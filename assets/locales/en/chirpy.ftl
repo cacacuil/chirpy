@@ -1222,6 +1222,8 @@ import-a-pack-48061560 = Import a pack
 
 importing-the-pack-1ad01384 = Importing the pack…
 
+in-40e8c8be = In
+
 inbox-880e46db = Inbox
 
 include-downloaded-attachments-zip-2b888440 = Include downloaded attachments (ZIP)
@@ -2262,6 +2264,8 @@ select-one-answer-50c16719 = Select one answer
 
 send-as-document-42600baa = Send as document
 
+send-as-name-2e3a592e = Send as { $name }
+
 send-f28e14cf = Send
 
 send-files-34f48578 = Send files
@@ -2293,6 +2297,8 @@ sending-file-4873120d =
         [0] Sending { $arg } file…
        *[1] Sending { $arg } files…
     }
+
+sending-from-sender-not-c0797517 = Sending from { $sender }, not { $owner }, the number this chat belongs to.
 
 sending-gif-7007d29d = Sending GIF…
 
@@ -2985,6 +2991,8 @@ window-e78631fd = Window
 windows-credential-manager-is-29c7eedf = Windows Credential Manager is full. Remove entries you no longer need in Credential Manager and try again
 
 without-the-password-the-5ac78e7e = Without the password, the only way back in is to unlink. This removes the device from WhatsApp, deletes the chats stored here, and turns the app lock off. You can link again with a new code.
+
+write-a-message-aec5c1bc = Write a message
 
 write-in-the-group-7bc2e267 = Write in the group.
 
