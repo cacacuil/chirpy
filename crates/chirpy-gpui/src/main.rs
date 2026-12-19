@@ -11,8 +11,10 @@ mod conversation;
 mod demo;
 mod inbox;
 mod link;
+mod lock;
 mod markup;
 mod media;
+mod notify;
 mod palette;
 mod prefs;
 mod probe;
@@ -20,7 +22,11 @@ mod settings;
 mod shell;
 mod showcase;
 mod theme;
+mod tray;
 mod widgets;
+
+/// The identity the desktop entry, the macOS bundle and Windows share.
+const APP_ID: &str = "io.github.cacacuil.chirpy";
 
 use std::time::Instant;
 
@@ -87,6 +93,9 @@ fn main() {
             gpui_component::init(cx);
             shell::bind_keys(cx);
             palette::bind_keys(cx);
+            // The Windows AppUserModelID and the name notifications carry;
+            // the same id as the desktop entry and the macOS bundle.
+            cx.set_app_identity(APP_ID, "Chirpy");
             // One window: closing it quits, which stops the accounts.
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
@@ -99,7 +108,7 @@ fn main() {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitleBar::title_bar_options()),
                 window_min_size: Some(size(px(720.), px(480.))),
-                app_id: Some("io.github.cacacuil.chirpy".into()),
+                app_id: Some(APP_ID.into()),
                 ..Default::default()
             };
             cx.open_window(options, move |window, cx| {

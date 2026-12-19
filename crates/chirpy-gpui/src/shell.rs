@@ -91,6 +91,8 @@ actions!(
         NextUnread,
         /// Opens the next unread chat up the list.
         PreviousUnread,
+        /// Locks the window behind the app lock's password.
+        LockApp,
     ]
 );
 
@@ -122,6 +124,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", Dismiss, None),
         KeyBinding::new("alt-down", NextUnread, None),
         KeyBinding::new("alt-up", PreviousUnread, None),
+        KeyBinding::new(primary!("l"), LockApp, None),
     ];
     const KEYS: [&str; 9] = [
         primary!("1"),
@@ -208,6 +211,18 @@ pub struct Shell {
     pub(crate) ticking: bool,
     /// Short notices waiting for the next frame to show them.
     pub(crate) toasts: Vec<SharedString>,
+    /// The window has focus: only then is the open chat marked read.
+    pub(crate) focused: bool,
+    /// The lock screen, while the app lock is on.
+    pub(crate) lock: Option<crate::lock::Lock>,
+    /// The Settings form that sets or removes the lock's password.
+    pub(crate) lock_form: Option<crate::lock::LockForm>,
+    /// When the person last pressed a key or clicked.
+    pub(crate) last_input: Instant,
+    /// The notifications on screen, by chat.
+    pub(crate) shown: crate::notify::Shown,
+    /// The tray item and the unread badge.
+    pub(crate) outside: crate::tray::Presence,
     pub(crate) thread: Option<Thread>,
     /// Unsent text of the chats not on screen.
     pub(crate) drafts: HashMap<ChatKey, String>,
@@ -222,7 +237,7 @@ pub struct Shell {
     pub(crate) overlay: Option<Overlay>,
     pub(crate) linking: Option<Linking>,
     pub(crate) label_fields: Vec<LabelField>,
-    focus: FocusHandle,
+    pub(crate) focus: FocusHandle,
     _quit: Subscription,
 }
 
@@ -236,10 +251,25 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Self {
         let prefs = Prefs::load(&prefs_file);
+        let locale = i18n::detect();
+        let lockable = prefs.app_lock.is_some();
         theme::apply(prefs.appearance, window, cx);
         cx.observe_window_appearance(window, |this, window, cx| {
             theme::apply(this.prefs.appearance, window, cx);
             cx.notify();
+        })
+        .detach();
+        // Coming back to the window reads the chat on screen, and takes
+        // back its notifications.
+        cx.observe_window_activation(window, |this, window, cx| {
+            this.focused = window.is_window_active();
+            if this.focused
+                && this.lock.is_none()
+                && let Some(key) = this.open_key().cloned()
+            {
+                this.mark_read(&key);
+                this.shown.clear(&key, cx);
+            }
         })
         .detach();
         let focus = cx.focus_handle();
@@ -266,7 +296,7 @@ impl Shell {
             manager,
             prefs,
             prefs_file,
-            locale: i18n::detect(),
+            locale,
             selection: Selection::Inbox,
             inbox_unread: false,
             inbox_number: None,
@@ -275,9 +305,18 @@ impl Shell {
             reveal_open: false,
             pending_reveal: None,
             palette: None,
+            outside: crate::tray::Presence::new(locale, lockable, {
+                let waker = waker.clone();
+                move || waker.wake()
+            }),
             player: chirpy_core::audio::Player::new(waker),
             ticking: false,
             toasts: Vec::new(),
+            focused: window.is_window_active(),
+            lock: None,
+            lock_form: None,
+            last_input: Instant::now(),
+            shown: Default::default(),
             thread: None,
             drafts: HashMap::new(),
             typing: HashMap::new(),
@@ -301,6 +340,7 @@ impl Shell {
                     self.take_search_hits(&account, query, messages);
                 }
                 self.follow_activity(&account, &event);
+                self.follow_alerts(&account, &event, cx);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
@@ -336,6 +376,7 @@ impl Shell {
     /// Unlinks `account` and deletes what it keeps here, once confirmed.
     pub(crate) fn unlink(&mut self, account: &AccountId, cx: &mut Context<Self>) {
         self.manager.remove(account);
+        self.shown.clear_account(account, cx);
         self.overlay = Some(Overlay::Settings);
         cx.notify();
     }
@@ -451,11 +492,26 @@ impl Render for Shell {
         // A closed overlay can take the focused field with it, and its
         // handle can outlive it: the keys then reach nothing until the
         // shell holds focus again.
-        if self.overlay.is_none() && !self.focus.contains_focused(window, cx) {
+        if self.overlay.is_none() && self.lock.is_none() && !self.focus.contains_focused(window, cx)
+        {
             window.focus(&self.focus, cx);
         }
-        self.sync_rows();
         let tokens = *theme::tokens(cx);
+        if let Some(lock) = &self.lock {
+            let screen = self.lock_screen(lock, &tokens, cx);
+            return v_flex()
+                .id("shell")
+                .key_context("Shell")
+                .track_focus(&self.focus)
+                .size_full()
+                .bg(tokens.background)
+                .text_color(tokens.foreground)
+                .text_size(size::BODY)
+                .child(self.title_bar(&tokens))
+                .child(screen)
+                .into_any_element();
+        }
+        self.sync_rows();
         let overlay = self
             .overlay
             .clone()
@@ -472,6 +528,9 @@ impl Render for Shell {
             .on_action(cx.listener(Self::toggle_info))
             .on_action(cx.listener(Self::next_unread))
             .on_action(cx.listener(Self::previous_unread))
+            .on_action(cx.listener(|this, _: &LockApp, window, cx| this.lock_now(window, cx)))
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.touched()))
+            .capture_key_down(cx.listener(|this, _, _, _| this.touched()))
             .size_full()
             .bg(tokens.background)
             .text_color(tokens.foreground)
@@ -493,6 +552,7 @@ impl Render for Shell {
             .on_drag_move(cx.listener(Self::drag_info_edge))
             .on_drop(cx.listener(|this, _: &InfoEdge, _, _| this.save_prefs()))
             .when_some(overlay, |shell, overlay| shell.child(overlay))
+            .into_any_element()
     }
 }
 
@@ -508,7 +568,7 @@ impl Shell {
         )
     }
 
-    fn store(&self) -> &Store {
+    pub(crate) fn store(&self) -> &Store {
         self.manager.store()
     }
 
@@ -1381,14 +1441,35 @@ pub fn open(
         if shell.manager.roster().accounts.is_empty() {
             shell.start_linking(window, cx);
         }
-        cx.spawn(async move |this, cx| {
+        shell.lock_now(window, cx);
+        Shell::watch_idle(window, cx);
+        shell.outside.attach();
+        shell.follow_tray(window, cx);
+        cx.spawn_in(window, async move |this, cx| {
             while wakes.recv().await.is_ok() {
-                if this.update(cx, |shell, cx| shell.pump(cx)).is_err() {
+                let alive = this.update_in(cx, |shell, window, cx| {
+                    shell.pump(cx);
+                    shell.follow_tray(window, cx);
+                });
+                if alive.is_err() {
                     break;
                 }
             }
         })
         .detach();
+    });
+    // A clicked notification opens its chat in this window.
+    let handle = window.window_handle();
+    let weak = shell.downgrade();
+    cx.on_system_notification_response(move |response, cx| {
+        let Some(shell) = weak.upgrade() else {
+            return;
+        };
+        handle
+            .update(cx, |_, window, cx| {
+                shell.update(cx, |shell, cx| shell.open_alert(&response.tag, window, cx));
+            })
+            .ok();
     });
     shell
 }

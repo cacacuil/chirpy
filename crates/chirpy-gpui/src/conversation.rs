@@ -172,6 +172,7 @@ impl Shell {
             _subscription: subscription,
         });
         self.mark_read(&key);
+        self.shown.clear(&key, cx);
         cx.notify();
     }
 
@@ -253,7 +254,7 @@ impl Shell {
 
     /// Marks `key` read when it has anything unread, with read receipts when
     /// its number sends them.
-    fn mark_read(&self, key: &ChatKey) {
+    pub(crate) fn mark_read(&self, key: &ChatKey) {
         let unread = self.manager.store().chat(key).is_some_and(is_unread);
         if !unread {
             return;
@@ -420,7 +421,8 @@ impl Shell {
                         thread.list.splice(before..before, added);
                         thread.list.remeasure();
                     }
-                    if incoming && added > 0 {
+                    // Read only while someone can see it.
+                    if incoming && added > 0 && self.focused && self.lock.is_none() {
                         let key = thread.key.clone();
                         self.mark_read(&key);
                     }

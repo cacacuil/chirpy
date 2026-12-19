@@ -35,6 +35,11 @@ pub struct Prefs {
     pub lock_replies: bool,
     /// The info panel's width in points, as last dragged.
     pub info_width: f32,
+    /// Notifications show who wrote and what; off, only that a message came.
+    pub notification_content: bool,
+    /// The app lock's password verifier (`chirpy_core::app_lock`); `None`
+    /// leaves the lock off. Never the password.
+    pub app_lock: Option<String>,
 }
 
 impl Default for Prefs {
@@ -45,6 +50,8 @@ impl Default for Prefs {
             on_new_message: OnNewMessage::default(),
             lock_replies: true,
             info_width: f32::from(crate::theme::size::INFO),
+            notification_content: true,
+            app_lock: None,
         }
     }
 }
@@ -86,6 +93,8 @@ mod tests {
             on_new_message: OnNewMessage::SwitchToNumber,
             lock_replies: false,
             info_width: 400.,
+            notification_content: false,
+            app_lock: Some("pbkdf2-sha256$1$00$00".into()),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);

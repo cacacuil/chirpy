@@ -144,6 +144,25 @@ impl Shell {
                 )
             })
             .child(div().pt(px(8.)).child(heading(
+                translated(self.locale, "Privacy"),
+                tokens,
+            )))
+            .child(
+                Switch::new("notification-content")
+                    .checked(self.prefs.notification_content)
+                    .label(translated(self.locale, "Show who wrote and what in notifications"))
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.prefs.notification_content = *checked;
+                        this.save_prefs();
+                        cx.notify();
+                    })),
+            )
+            .child(div().pt(px(4.)).font_weight(FontWeight::MEDIUM).child(translated(
+                self.locale,
+                "App lock",
+            )))
+            .child(self.lock_settings(tokens, cx))
+            .child(div().pt(px(8.)).child(heading(
                 translated(self.locale, "Behaviour"),
                 tokens,
             )))

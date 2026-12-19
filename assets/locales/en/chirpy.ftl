@@ -326,6 +326,8 @@ chats-fdd029a8 = Chats
 
 check-for-updates-70ad7706 = Check for updates
 
+checking-87f62cb7 = Checking…
+
 checking-download-fcf37c61 = Checking download…
 
 checking-the-number-a415d039 = Checking the number…
@@ -992,6 +994,8 @@ enter-your-local-chirpy-e6325153 = Enter your local Chirpy code. Leaving the Loc
 
 enter-your-password-to-0f9cd434 = Enter your password to unlock.
 
+enter-your-password-to-7d621ec3 = Enter your password to see your chats.
+
 error-click-to-retry-79d998b5 = { $error } · Click to retry.
 
 error-click-to-retry-fc9f4ca0 = { $error }. Click to retry.
@@ -1093,6 +1097,8 @@ for-safety-open-this-f7c018a7 = For safety, open this file yourself from its fol
 for-whatsapp-media-and-9270b44f = For WhatsApp, media, and updates. Empty uses ALL_PROXY or HTTPS_PROXY.
 
 for-your-whole-account-e3095ad0 = For your whole account. Groups always send them.
+
+forgot-it-unlinking-every-86337b9a = Forgot it? Unlinking every number from your phone and linking again starts over.
 
 forgot-password-unlink-this-bb327c42 = Forgot password? Unlink this computer
 
@@ -1418,6 +1424,8 @@ lock-chirpy-58fa92ad = Lock Chirpy
 
 lock-chirpy-with-an-bc4568d2 = Lock Chirpy (with an app lock password)
 
+lock-now-1aa78686 = Lock now
+
 lock-this-chat-e37ba991 = Lock this chat?
 
 locked-406a5eb3 = Locked
@@ -1672,11 +1680,15 @@ new-label-eb83e12b = New label
 
 new-message-19f3ec27 = New message
 
+new-message-207f0fea = New message
+
 new-messages-from-every-248b1b92 = New messages from every account appear here.
 
 new-number-1dd0b7a2 = New number
 
 new-pack-89ba6bce = New pack…
+
+new-password-6a3aaab2 = New password
 
 new-password-at-least-12cecc8b = New password, at least { $count } characters
 
@@ -1830,11 +1842,15 @@ october-ecf21807 = October
 
 off-0dc6b4aa = Off
 
+off-a-password-hides-55a6065d = Off. A password hides your chats from others using this computer.
+
 off-for-your-account-a9a63af7 = Off for your account, so only groups get them.
 
 offline-reason-reconnecting-265189f2 = Offline ({ $reason }). Reconnecting…
 
 olive-0fcd236c = Olive
+
+on-chirpy-locks-at-893a839d = On. Chirpy locks at start, after 15 minutes without input, and on Ctrl+L.
 
 online-8f73308a = online
 
@@ -2174,6 +2190,8 @@ rename-c80631f3 = Rename
 
 rename-or-recolour-721cbad1 = Rename or recolour
 
+repeat-the-password-73766b36 = Repeat the password
+
 replied-message-not-found-37601c48 = Replied message not found
 
 reply-as-9166b16d = Reply as
@@ -2372,6 +2390,8 @@ september-44f862ea = September
 
 september-c212b600 = September
 
+set-a-password-c52cc3b1 = Set a password
+
 set-an-app-lock-76771a79 = Set an app lock password
 
 set-chat-wallpaper-dd269509 = Set chat wallpaper
@@ -2417,6 +2437,8 @@ show-the-photo-1cfe72a3 = Show the photo
 show-votes-03d7ea91 = Show votes
 
 show-when-you-are-a79b6f10 = Show when you are typing
+
+show-who-wrote-and-02596a0d = Show who wrote and what in notifications
 
 signal-art-request-failed-6d54951a = signal.art request failed: { $error }
 
@@ -2599,6 +2621,8 @@ the-os-keyring-did-c637f64c = The OS keyring did not retain the copied archive k
 the-other-side-s-88f77497 = The other side's audio is not getting through
 
 the-password-needs-at-1601c77d = The password needs at least { $count } characters.
+
+the-passwords-differ-a071a498 = The passwords differ.
 
 the-phone-cleared-this-4f141b38 = The phone cleared this chat, but Chirpy could not clear it here
 
@@ -2910,6 +2934,8 @@ upload-cancelled-1249862f = Upload cancelled
 
 use-another-account-b57cc04c = Use another account
 
+use-at-least-6-1e1a26e4 = Use at least 6 characters.
+
 use-default-1a9ec191 = Use default
 
 use-new-chat-to-44dcd9a7 = Use New chat to message a contact or yourself.
@@ -3066,7 +3092,11 @@ write-a-message-aec5c1bc = Write a message
 
 write-in-the-group-7bc2e267 = Write in the group.
 
+wrong-password-30db69d3 = Wrong password.
+
 wrong-password-try-again-6045aa10 = Wrong password. Try again.
+
+wrong-password-try-again-be249ed9 = Wrong password. Try again in { $seconds } s.
 
 yellow-31364165 = Yellow
 

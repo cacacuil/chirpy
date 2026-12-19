@@ -38,6 +38,8 @@ pub struct DemoClient {
     pending: RefCell<Vec<Event>>,
     script: Vec<Event>,
     links_at: Cell<Option<Instant>>,
+    /// The chat that answers the last message sent, and when.
+    reply_at: RefCell<Option<(Instant, ChatId)>>,
     chats: RefCell<HashMap<ChatId, Chat>>,
     history: RefCell<HashMap<ChatId, Vec<Message>>>,
     sent: Cell<u32>,
@@ -72,6 +74,61 @@ impl DemoClient {
         }
     }
 }
+
+impl DemoClient {
+    /// `chat`'s made-up answer, arriving live as a real one would.
+    fn reply(&mut self, chat: ChatId) {
+        let number = self.sent.get() + 1;
+        self.sent.set(number);
+        let mut message = demo_message(
+            &chat,
+            &format!("demo-reply-{number}"),
+            chirpy_core::util::now(),
+            DEMO_REPLY,
+            None,
+        );
+        message.status = Delivery::None;
+        let Some(filed) = self.chats.get_mut().get_mut(&chat) else {
+            return;
+        };
+        filed.unread += 1;
+        filed.last_activity = message.timestamp;
+        filed.last = Some(LastMessage {
+            from_me: false,
+            sender: chat.clone(),
+            sender_name: None,
+            summary: DEMO_REPLY.into(),
+            full: DEMO_REPLY.into(),
+            labelled: false,
+            status: Delivery::None,
+        });
+        let updated = filed.clone();
+        self.history
+            .get_mut()
+            .entry(chat.clone())
+            .or_default()
+            .push(message.clone());
+        let pending = self.pending.get_mut();
+        pending.push(Event::ChatUpdated(Box::new(updated)));
+        pending.push(Event::Messages {
+            chat: chat.clone(),
+            messages: vec![message.clone()],
+            older: false,
+            complete: false,
+        });
+        pending.push(Event::Incoming {
+            chat,
+            message: Box::new(message),
+            notify: true,
+        });
+    }
+}
+
+/// How long a demo chat takes to answer.
+const DEMO_REPLY_DELAY: Duration = Duration::from_secs(3);
+
+/// What a demo chat answers.
+const DEMO_REPLY: &str = "Got it, thanks!";
 
 impl WaClient for DemoClient {
     fn send(&self, command: Command) {
@@ -295,6 +352,15 @@ impl WaClient for DemoClient {
                     status: Delivery::Sent,
                 });
                 pending.push(Event::ChatUpdated(Box::new(filed.clone())));
+                // The other side answers a moment later, so notifications
+                // can be seen.
+                *self.reply_at.borrow_mut() =
+                    Some((Instant::now() + DEMO_REPLY_DELAY, chat.clone()));
+                let waker = self.waker.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(DEMO_REPLY_DELAY);
+                    waker.wake();
+                });
                 self.history
                     .borrow_mut()
                     .entry(chat.clone())
@@ -314,6 +380,14 @@ impl WaClient for DemoClient {
     }
 
     fn poll(&mut self) -> Vec<Event> {
+        let reply = self
+            .reply_at
+            .get_mut()
+            .take_if(|(at, _)| Instant::now() >= *at)
+            .map(|(_, chat)| chat);
+        if let Some(chat) = reply {
+            self.reply(chat);
+        }
         // The link comes on a poll of its own, after the code was shown.
         let due = self.links_at.get().is_some_and(|at| Instant::now() >= at);
         if due && self.pending.get_mut().is_empty() {
@@ -397,6 +471,7 @@ impl ClientFactory for DemoFactory {
             pending: RefCell::new(Vec::new()),
             script,
             links_at: Cell::new(None),
+            reply_at: RefCell::new(None),
             media: self.media.join(account.as_str()),
         })
     }
@@ -477,7 +552,7 @@ const MEMBERS: [(&str, &str); 3] = [
     ("15550100903@s.whatsapp.net", "Rosa"),
 ];
 
-fn demo_message(
+pub(crate) fn demo_message(
     chat: &str,
     id: &str,
     timestamp: i64,

@@ -322,7 +322,7 @@ impl Shell {
     }
 
     /// Opens `key` where the list shows it, and at `message` when given.
-    fn show_chat(
+    pub(crate) fn show_chat(
         &mut self,
         key: ChatKey,
         message: Option<String>,
