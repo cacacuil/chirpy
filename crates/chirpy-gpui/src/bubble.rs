@@ -1,0 +1,617 @@
+//! One message in the open chat, and what can be done to it.
+//!
+//! A bubble shows the text with WhatsApp's markup ([`crate::markup`]), the
+//! message it replies to, its reactions and its delivery marks. Hovering it
+//! offers quick reactions beside it; a right click (or Shift+F10) opens its
+//! menu: reply, edit and delete for everyone while WhatsApp still allows
+//! them ([`chirpy_core::messages::can_edit`], [`can_revoke`]), delete here,
+//! star and copy.
+//!
+//! [`can_revoke`]: chirpy_core::messages::can_revoke
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+};
+use gpui_component::menu::{ContextMenuExt, PopupMenuItem};
+use gpui_component::{h_flex, v_flex};
+
+use chirpy_core::backend::Command;
+use chirpy_core::messages::{can_edit, can_revoke};
+use chirpy_core::model::{Content, LinkPreview, Message, Reaction};
+use chirpy_core::text_markup::Mention;
+
+use crate::conversation::Reply;
+use crate::markup::Body;
+use crate::shell::Shell;
+use crate::theme::{Tokens, size};
+use crate::widgets::translated;
+
+/// The reactions a hover offers, as WhatsApp's quick row does.
+pub const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+impl Shell {
+    /// The row of message `index` in the open chat.
+    pub(crate) fn message_row(
+        &self,
+        index: usize,
+        group: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(thread) = &self.thread else {
+            return div().into_any_element();
+        };
+        let Some(message) = thread.messages.get(index) else {
+            return div().into_any_element();
+        };
+        let store = self.manager.store();
+        let account = &thread.key.account;
+        let previous = index.checked_sub(1).and_then(|at| thread.messages.get(at));
+        let new_day = previous.is_none_or(|previous| {
+            chirpy_core::util::day_key(previous.timestamp)
+                != chirpy_core::util::day_key(message.timestamp)
+        });
+        // A group names each run of messages by its sender once.
+        let named = group
+            && !message.from_me
+            && (new_day || previous.is_none_or(|previous| previous.sender != message.sender));
+        let mine = message.from_me;
+        let name_of = |id: &str, hint: Option<&str>| {
+            store
+                .person_name(account, id, hint)
+                .unwrap_or_else(|| translated(self.locale, "Unknown").to_string())
+        };
+        let mentions: Vec<Mention> = message
+            .mentions
+            .iter()
+            .map(|mention| Mention {
+                user: mention.user.clone(),
+                name: name_of(&mention.id, None),
+            })
+            .collect();
+        let preview = match &message.content {
+            Content::Text {
+                preview: Some(preview),
+                ..
+            } => Some(link_card(&message.id, preview, tokens)),
+            _ => None,
+        };
+        let body = match &message.content {
+            Content::Text { text, .. } => Body::new(text, &mentions, tokens)
+                .into_element(SharedString::from(format!("body-{}", message.id))),
+            other => div()
+                .italic()
+                .text_color(tokens.muted_foreground)
+                .child(other.summary_in(self.locale))
+                .into_any_element(),
+        };
+        let hue = chirpy_core::util::hue(&message.sender) / 360.;
+        let name_color = gpui::hsla(hue, 0.55, if tokens.dark { 0.7 } else { 0.38 }, 1.);
+        let starred = thread.stars.contains(&message.id);
+        let meta = {
+            let mut meta = chirpy_core::util::clock(message.timestamp);
+            if message.edited {
+                meta = format!("{} · {meta}", translated(self.locale, "edited"));
+            }
+            if starred {
+                meta = format!("★ {meta}");
+            }
+            meta
+        };
+        let quote = message.quoted.as_ref().map(|quoted| {
+            let me = store.account(account).and_then(|state| state.me.as_deref());
+            let ours = me == Some(quoted.sender.as_str())
+                || thread
+                    .messages
+                    .iter()
+                    .any(|loaded| loaded.id == quoted.id && loaded.from_me);
+            let who = if ours {
+                translated(self.locale, "You").to_string()
+            } else {
+                name_of(&quoted.sender, quoted.sender_name.as_deref())
+            };
+            (
+                quoted.id.clone(),
+                who,
+                chirpy_core::text_markup::plain(&quoted.summary_in(self.locale), &[]),
+            )
+        });
+        let unread_here = thread
+            .first_unread
+            .filter(|(at, _)| *at == index)
+            .map(|(_, count)| count);
+        let id = message.id.clone();
+        let row_group = SharedString::from(format!("message-{index}"));
+        v_flex()
+            .w_full()
+            .px(px(16.))
+            .py(px(2.))
+            .when(new_day, |row| {
+                row.child(divider(
+                    chirpy_core::util::day_label(self.locale, message.timestamp),
+                    tokens,
+                ))
+            })
+            .when_some(unread_here, |row, count| {
+                let text = chirpy_core::i18n::fill(
+                    &translated(self.locale, "{count} unread messages"),
+                    &[("count", &count.to_string())],
+                );
+                row.child(divider(text, tokens))
+            })
+            .child(
+                h_flex()
+                    .id(SharedString::from(format!("row-{}", message.id)))
+                    .group(row_group.clone())
+                    .w_full()
+                    .gap(px(6.))
+                    .when(mine, |row| row.flex_row_reverse())
+                    .child(
+                        v_flex()
+                            .max_w(size::BUBBLE)
+                            .px(px(10.))
+                            .py(px(6.))
+                            .gap(px(2.))
+                            .rounded(px(10.))
+                            .bg(tokens.bubble(mine))
+                            .when(named, |bubble| {
+                                bubble.child(
+                                    div()
+                                        .text_size(size::META)
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(name_color)
+                                        .child(name_of(
+                                            &message.sender,
+                                            message.sender_name.as_deref(),
+                                        )),
+                                )
+                            })
+                            .when(message.forwarded, |bubble| {
+                                bubble.child(
+                                    div()
+                                        .text_size(size::META)
+                                        .italic()
+                                        .text_color(tokens.muted_foreground)
+                                        .child(translated(self.locale, "Forwarded")),
+                                )
+                            })
+                            .when_some(quote, |bubble, (quoted, who, summary)| {
+                                bubble.child(
+                                    v_flex()
+                                        .id(SharedString::from(format!("quote-{}", message.id)))
+                                        .px(px(8.))
+                                        .py(px(4.))
+                                        .rounded(px(6.))
+                                        .border_l_2()
+                                        .border_color(tokens.accent)
+                                        .bg(tokens.muted)
+                                        .cursor_pointer()
+                                        .text_size(size::META)
+                                        .on_click(cx.listener(
+                                            move |this, _: &ClickEvent, _, cx| {
+                                                this.reveal(&quoted, cx)
+                                            },
+                                        ))
+                                        .child(
+                                            div()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(tokens.accent)
+                                                .child(who),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_color(tokens.muted_foreground)
+                                                .line_clamp(2)
+                                                .child(summary),
+                                        ),
+                                )
+                            })
+                            .child(body)
+                            .children(preview)
+                            .when(!message.reactions.is_empty(), |bubble| {
+                                bubble.child(self.reactions(message, tokens, cx))
+                            })
+                            .child(
+                                h_flex()
+                                    .justify_end()
+                                    .gap(px(4.))
+                                    .text_size(px(11.))
+                                    .text_color(tokens.muted_foreground)
+                                    .child(meta)
+                                    .when(mine, |meta| meta.child(ticks(message.status, tokens))),
+                            ),
+                    )
+                    .when(!matches!(message.content, Content::Revoked), |row| {
+                        row.child(
+                            h_flex()
+                                .invisible()
+                                .group_hover(row_group, |style| style.visible())
+                                .gap(px(2.))
+                                .children(QUICK_REACTIONS.into_iter().map(|emoji| {
+                                    let id = id.clone();
+                                    div()
+                                        .id(SharedString::from(format!("react-{index}-{emoji}")))
+                                        .px(px(4.))
+                                        .rounded(px(6.))
+                                        .cursor_pointer()
+                                        .hover(|style| style.bg(tokens.muted))
+                                        .child(emoji)
+                                        .on_click(cx.listener(
+                                            move |this, _: &ClickEvent, _, cx| {
+                                                this.react(&id, emoji, cx)
+                                            },
+                                        ))
+                                })),
+                        )
+                    })
+                    .context_menu(self.message_menu(message, cx)),
+            )
+            .into_any_element()
+    }
+
+    /// The reactions under a bubble, one chip per emoji with its count.
+    /// Clicking one we left takes it back; clicking another leaves it.
+    fn reactions(
+        &self,
+        message: &Message,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        h_flex()
+            .gap(px(4.))
+            .flex_wrap()
+            .children(
+                tally(&message.reactions)
+                    .into_iter()
+                    .map(|(emoji, count, ours)| {
+                        let id = message.id.clone();
+                        let chosen = emoji.clone();
+                        h_flex()
+                            .id(SharedString::from(format!(
+                                "reaction-{}-{emoji}",
+                                message.id
+                            )))
+                            .px(px(6.))
+                            .gap(px(3.))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(if ours { tokens.accent } else { tokens.border })
+                            .bg(tokens.background)
+                            .text_size(size::META)
+                            .cursor_pointer()
+                            .child(emoji)
+                            .when(count > 1, |chip| chip.child(count.to_string()))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                let emoji = if ours { "" } else { chosen.as_str() };
+                                this.react(&id, emoji, cx)
+                            }))
+                    }),
+            )
+    }
+
+    /// The right-click menu of one message.
+    fn message_menu(
+        &self,
+        message: &Message,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(
+        gpui_component::menu::PopupMenu,
+        &mut Window,
+        &mut Context<gpui_component::menu::PopupMenu>,
+    ) -> gpui_component::menu::PopupMenu
+    + 'static {
+        let now = chirpy_core::util::now();
+        let revoked = matches!(message.content, Content::Revoked);
+        let editable = can_edit(message, now);
+        let revocable = can_revoke(message, now);
+        let starred = self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| thread.stars.contains(&message.id));
+        let text = match &message.content {
+            Content::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        };
+        let id = message.id.clone();
+        let shell = cx.entity().downgrade();
+        let locale = self.locale;
+        move |menu, _, _| {
+            let act = |run: fn(&mut Shell, &str, &mut Window, &mut Context<Shell>)| {
+                let shell = shell.clone();
+                let id = id.clone();
+                move |_: &ClickEvent, window: &mut Window, cx: &mut gpui::App| {
+                    let _ = shell.update(cx, |shell, cx| run(shell, &id, window, cx));
+                }
+            };
+            let mut menu = menu;
+            if !revoked {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Reply")).on_click(act(Shell::reply_to)),
+                );
+            }
+            if let Some(text) = text.clone() {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Copy text")).on_click(
+                        move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
+                        },
+                    ),
+                );
+            }
+            if !revoked {
+                let label = if starred {
+                    translated(locale, "Unstar")
+                } else {
+                    translated(locale, "Star")
+                };
+                menu = menu.item(PopupMenuItem::new(label).on_click(act(Shell::toggle_star)));
+            }
+            if editable {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Edit")).on_click(act(Shell::start_edit)),
+                );
+            }
+            menu = menu.separator();
+            if revocable {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Delete for everyone"))
+                        .on_click(act(Shell::revoke)),
+                );
+            }
+            menu.item(
+                PopupMenuItem::new(translated(locale, "Delete for me"))
+                    .on_click(act(Shell::delete_for_me)),
+            )
+        }
+    }
+
+    fn message(&self, id: &str) -> Option<&Message> {
+        let thread = self.thread.as_ref()?;
+        thread.messages.iter().find(|message| message.id == id)
+    }
+
+    /// Scrolls the message `id` into view, when it is loaded.
+    fn reveal(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        if let Some(at) = thread.messages.iter().position(|message| message.id == id) {
+            thread.list.scroll_to_reveal_item(at);
+            cx.notify();
+        }
+    }
+
+    /// Quotes `id` in the next message.
+    fn reply_to(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(message) = self.message(id) else {
+            return;
+        };
+        let who = if message.from_me {
+            translated(self.locale, "You").to_string()
+        } else {
+            self.thread
+                .as_ref()
+                .and_then(|thread| {
+                    self.manager.store().person_name(
+                        &thread.key.account,
+                        &message.sender,
+                        message.sender_name.as_deref(),
+                    )
+                })
+                .unwrap_or_default()
+        };
+        let reply = Reply {
+            id: message.id.clone(),
+            who,
+            summary: chirpy_core::text_markup::plain(&message.summary_in(self.locale), &[]),
+        };
+        if let Some(thread) = &mut self.thread {
+            thread.editing = None;
+            thread.reply = Some(reply);
+            // A quote names a message of this number's chat, so the reply
+            // goes out from it.
+            thread.sender = thread.key.account.clone();
+            thread
+                .composer
+                .update(cx, |composer, cx| composer.focus(window, cx));
+        }
+        cx.notify();
+    }
+
+    /// Puts one of our text messages back in the composer to be edited.
+    pub(crate) fn start_edit(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(message) = self.message(id) else {
+            return;
+        };
+        let Content::Text { text, .. } = &message.content else {
+            return;
+        };
+        if !can_edit(message, chirpy_core::util::now()) {
+            return;
+        }
+        let text = text.clone();
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        thread.reply = None;
+        thread.editing = Some(id.to_string());
+        thread.sender = thread.key.account.clone();
+        thread.composer.update(cx, |composer, cx| {
+            composer.set_value(text, window, cx);
+            composer.focus(window, cx);
+        });
+        cx.notify();
+    }
+
+    /// Leaves `emoji` on `id`, or takes our reaction back with an empty one.
+    fn react(&mut self, id: &str, emoji: &str, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let command = Command::React {
+            chat: thread.key.chat.clone(),
+            message: id.to_string(),
+            emoji: emoji.to_string(),
+        };
+        let key = thread.key.clone();
+        self.manager.send_in_chat(&key, command);
+        cx.notify();
+    }
+
+    fn toggle_star(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let command = Command::SetStar {
+            chat: thread.key.chat.clone(),
+            message: id.to_string(),
+            starred: !thread.stars.contains(id),
+        };
+        let key = thread.key.clone();
+        self.manager.send_in_chat(&key, command);
+        cx.notify();
+    }
+
+    fn revoke(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let command = Command::Revoke {
+            chat: thread.key.chat.clone(),
+            id: id.to_string(),
+        };
+        let key = thread.key.clone();
+        self.manager.send_in_chat(&key, command);
+        cx.notify();
+    }
+
+    fn delete_for_me(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let command = Command::DeleteLocal {
+            chat: thread.key.chat.clone(),
+            id: id.to_string(),
+        };
+        let key = thread.key.clone();
+        self.manager.send_in_chat(&key, command);
+        cx.notify();
+    }
+}
+
+/// The card WhatsApp attached for a link: its title, a line of its
+/// description and its site. Clicking it opens the link.
+fn link_card(id: &str, preview: &LinkPreview, tokens: &Tokens) -> impl IntoElement {
+    let url = preview.url.clone();
+    let site = url
+        .split("://")
+        .nth(1)
+        .unwrap_or(&url)
+        .split('/')
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    v_flex()
+        .id(SharedString::from(format!("preview-{id}")))
+        .max_w(px(360.))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(6.))
+        .bg(tokens.muted)
+        .cursor_pointer()
+        .text_size(size::META)
+        .on_click(move |_: &ClickEvent, _, cx| cx.open_url(&url))
+        .when_some(preview.title.clone(), |card, title| {
+            card.child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .line_clamp(2)
+                    .child(title),
+            )
+        })
+        .when_some(preview.description.clone(), |card, description| {
+            card.child(
+                div()
+                    .text_color(tokens.muted_foreground)
+                    .line_clamp(2)
+                    .child(description),
+            )
+        })
+        .child(div().text_color(tokens.muted_foreground).child(site))
+}
+
+/// A centred pill across the message list: a day, or where unread begins.
+fn divider(text: impl Into<SharedString>, tokens: &Tokens) -> impl IntoElement {
+    h_flex().w_full().justify_center().py(px(8.)).child(
+        div()
+            .px(px(10.))
+            .py(px(2.))
+            .rounded_full()
+            .bg(tokens.muted)
+            .text_size(size::META)
+            .text_color(tokens.muted_foreground)
+            .child(text.into()),
+    )
+}
+
+/// Reactions grouped by emoji, in the order first left, each with how many
+/// left it and whether we did.
+fn tally(reactions: &[Reaction]) -> Vec<(String, usize, bool)> {
+    let mut tallied: Vec<(String, usize, bool)> = Vec::new();
+    for reaction in reactions
+        .iter()
+        .filter(|reaction| !reaction.emoji.is_empty())
+    {
+        match tallied
+            .iter_mut()
+            .find(|(emoji, ..)| *emoji == reaction.emoji)
+        {
+            Some((_, count, ours)) => {
+                *count += 1;
+                *ours |= reaction.from_me;
+            }
+            None => tallied.push((reaction.emoji.clone(), 1, reaction.from_me)),
+        }
+    }
+    tallied
+}
+
+/// The delivery marks on one of our messages.
+fn ticks(status: chirpy_core::model::Delivery, tokens: &Tokens) -> impl IntoElement {
+    use chirpy_core::model::Delivery;
+    let (marks, color) = match status {
+        Delivery::Pending => ("◷", tokens.muted_foreground),
+        Delivery::Sent => ("✓", tokens.muted_foreground),
+        Delivery::Delivered => ("✓✓", tokens.muted_foreground),
+        Delivery::Read | Delivery::Played => ("✓✓", tokens.accent),
+        Delivery::Failed => ("!", tokens.warning),
+        Delivery::None => ("", tokens.muted_foreground),
+    };
+    div().text_color(color).child(SharedString::from(marks))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reactions_are_counted_per_emoji_and_ours_is_marked() {
+        let reaction = |sender: &str, emoji: &str, from_me| Reaction {
+            sender: sender.into(),
+            from_me,
+            emoji: emoji.into(),
+        };
+        let tallied = tally(&[
+            reaction("a", "👍", false),
+            reaction("b", "❤️", false),
+            reaction("me", "👍", true),
+            reaction("c", "", false),
+        ]);
+        assert_eq!(
+            tallied,
+            vec![("👍".into(), 2, true), ("❤️".into(), 1, false)]
+        );
+    }
+}

@@ -5,6 +5,7 @@
 //! keeps only what is its own: what is selected, what is open, and the
 //! remembered preferences.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -17,16 +18,17 @@ use gpui::{
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window, actions, div, px,
     uniform_list,
 };
+use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_component::{TitleBar, h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
 use chirpy_core::accounts::{AccountManager, BackendFactory, ClientFactory, Profile, WaClient};
-use chirpy_core::backend::LinkStatus;
+use chirpy_core::backend::{Command, LinkStatus};
 use chirpy_core::i18n::{self, Locale};
-use chirpy_core::model::{AccountId, Chat};
+use chirpy_core::model::{AccountId, Chat, ChatId, ChatKind};
 use chirpy_core::store::{ChatKey, Folder, LabelKey, PhoneAway, Selection, Store, is_unread};
 
-use crate::conversation::{InfoEdge, Thread};
+use crate::conversation::{InfoEdge, Thread, Typist};
 use crate::demo::{DemoClient, DemoFactory};
 use crate::link::Linking;
 use crate::prefs::Prefs;
@@ -36,6 +38,32 @@ use crate::widgets::{
     account_avatar, account_chip, avatar, badge, count_text, dot, hex, icon_of, one_line,
     row_frame, section, shortcut, translated,
 };
+
+/// A change a chat row's menu makes.
+#[derive(Clone, Copy, Debug)]
+enum ChatChange {
+    Pin(bool),
+    Mute(Option<i64>),
+    Archive(bool),
+    Read,
+    Unread,
+}
+
+impl ChatChange {
+    fn command(self, chat: ChatId) -> Command {
+        match self {
+            Self::Pin(pinned) => Command::SetPinned(chat, pinned),
+            Self::Mute(until) => Command::SetMuted(chat, until),
+            Self::Archive(archived) => Command::SetArchived(chat, archived),
+            // Read from the menu sends no receipts: nothing was read.
+            Self::Read => Command::MarkRead {
+                chat,
+                receipts: false,
+            },
+            Self::Unread => Command::MarkUnread(chat),
+        }
+    }
+}
 
 /// How long quitting waits for the accounts to stop before leaving the
 /// rest to end with the process.
@@ -142,7 +170,16 @@ pub struct Shell {
     pub(crate) locale: Locale,
     selection: Selection,
     pub(crate) thread: Option<Thread>,
+    /// Unsent text of the chats not on screen.
+    pub(crate) drafts: HashMap<ChatKey, String>,
+    /// Who is typing or recording in which chat, and since when.
+    pub(crate) typing: HashMap<ChatKey, Vec<Typist>>,
+    /// Whether each person is online and when they were last seen, as
+    /// each number hears it.
+    pub(crate) presence: HashMap<ChatKey, (bool, Option<i64>)>,
     pub(crate) info_open: bool,
+    /// Frame times, with `--frame-times`.
+    pub(crate) frames: Option<crate::probe::Frames>,
     pub(crate) overlay: Option<Overlay>,
     pub(crate) linking: Option<Linking>,
     pub(crate) label_fields: Vec<LabelField>,
@@ -168,6 +205,16 @@ impl Shell {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let quit = cx.on_app_quit(|shell, _| {
+            if let Some(summary) = shell.frames.as_ref().and_then(|frames| frames.summary()) {
+                log::info!("frame gaps while busy: {summary:?}");
+                println!(
+                    "frames {} median {:.1} ms p95 {:.1} ms max {:.1} ms",
+                    summary.gaps,
+                    summary.median.as_secs_f64() * 1e3,
+                    summary.p95.as_secs_f64() * 1e3,
+                    summary.max.as_secs_f64() * 1e3,
+                );
+            }
             let busy = shell.manager.quit(Instant::now() + QUIT_WAIT);
             log::info!("accounts stopped, {busy} still busy");
             if busy > 0 {
@@ -182,7 +229,11 @@ impl Shell {
             locale: i18n::detect(),
             selection: Selection::Inbox,
             thread: None,
+            drafts: HashMap::new(),
+            typing: HashMap::new(),
+            presence: HashMap::new(),
             info_open: false,
+            frames: None,
             overlay: None,
             linking: None,
             label_fields: Vec::new(),
@@ -196,6 +247,7 @@ impl Shell {
         let events = self.manager.poll();
         if !events.is_empty() {
             for (account, event) in events {
+                self.follow_activity(&account, &event);
                 self.follow_thread(&account, event);
             }
             self.follow_linking(cx);
@@ -214,7 +266,7 @@ impl Shell {
             Selection::Inbox | Selection::Mentions => false,
         };
         if self.open_key().is_some_and(|key| gone(&key.account)) {
-            self.close_chat();
+            self.close_chat(cx);
         }
         if selection_gone {
             self.select(Selection::Inbox, cx);
@@ -237,7 +289,7 @@ impl Shell {
     pub(crate) fn select(&mut self, selection: Selection, cx: &mut Context<Self>) {
         if self.selection != selection {
             self.selection = selection;
-            self.close_chat();
+            self.close_chat(cx);
         }
         self.overlay = None;
         cx.notify();
@@ -307,6 +359,9 @@ impl Focusable for Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(frames) = &mut self.frames {
+            frames.frame();
+        }
         if self.overlay == Some(Overlay::Settings) {
             self.prepare_settings(window, cx);
         }
@@ -938,11 +993,28 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let when = chirpy_core::util::chat_stamp(self.locale, chat.last_activity);
-        let preview = chat
-            .last
-            .as_ref()
-            .map(|last| one_line(&last.summary))
-            .unwrap_or_default();
+        let group = chat.kind == ChatKind::Group;
+        // Someone typing, then an unsent draft, then the last message.
+        let lively = self.typing_line(&key, group).or_else(|| {
+            let open = self.open_key() == Some(&key);
+            let draft = self.drafts.get(&key).filter(|_| !open)?;
+            Some(i18n::fill(
+                &translated(self.locale, "Draft: {text}"),
+                &[("text", &one_line(draft))],
+            ))
+        });
+        let (preview, preview_color) = match lively {
+            Some(line) => (line, tokens.accent),
+            None => (
+                chat.last
+                    .as_ref()
+                    .map(|last| one_line(&last.summary))
+                    .unwrap_or_default(),
+                tokens.muted_foreground,
+            ),
+        };
+        let muted = chat.muted(chirpy_core::util::now());
+        let menu = self.chat_menu(&key, chat, cx);
         let unread = is_unread(chat);
         let id = SharedString::from(format!("chat-{}-{}", key.account.as_str(), key.chat));
         row_frame(id, active, tokens)
@@ -989,11 +1061,14 @@ impl Shell {
                                 div()
                                     .flex_1()
                                     .truncate()
-                                    .text_color(tokens.muted_foreground)
+                                    .text_color(preview_color)
                                     .child(preview),
                             )
                             .when_some(chip, |row, (name, tint)| {
                                 row.child(account_chip(name, tint, tokens))
+                            })
+                            .when(muted, |row| {
+                                row.child(icon_of(IconName::BellOff, tokens.muted_foreground))
                             })
                             .when(chat.pinned, |row| {
                                 row.child(icon_of(IconName::Pin, tokens.muted_foreground))
@@ -1009,6 +1084,73 @@ impl Shell {
                             }),
                     ),
             )
+            .context_menu(menu)
+    }
+
+    /// A chat row's right-click menu: pin, mute, archive and read state,
+    /// each sent to the number that owns the chat.
+    fn chat_menu(
+        &self,
+        key: &ChatKey,
+        chat: &Chat,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+        let now = chirpy_core::util::now();
+        let muted = chat.muted(now);
+        let mut choices = vec![if chat.pinned {
+            (translated(self.locale, "Unpin"), ChatChange::Pin(false))
+        } else {
+            (translated(self.locale, "Pin"), ChatChange::Pin(true))
+        }];
+        if muted {
+            choices.push((translated(self.locale, "Unmute"), ChatChange::Mute(None)));
+        } else {
+            choices.push((
+                translated(self.locale, "Mute for 8 hours"),
+                ChatChange::Mute(Some(now + 8 * 3600)),
+            ));
+            // WhatsApp's "always" is a mute until 0.
+            choices.push((
+                translated(self.locale, "Mute always"),
+                ChatChange::Mute(Some(0)),
+            ));
+        }
+        choices.push(if chat.archived {
+            (
+                translated(self.locale, "Unarchive"),
+                ChatChange::Archive(false),
+            )
+        } else {
+            (
+                translated(self.locale, "Archive"),
+                ChatChange::Archive(true),
+            )
+        });
+        choices.push(if is_unread(chat) {
+            (translated(self.locale, "Mark as read"), ChatChange::Read)
+        } else {
+            (
+                translated(self.locale, "Mark as unread"),
+                ChatChange::Unread,
+            )
+        });
+        let shell = cx.entity().downgrade();
+        let key = key.clone();
+        move |menu, _, _| {
+            choices.iter().fold(menu, |menu, (label, change)| {
+                let shell = shell.clone();
+                let key = key.clone();
+                let change = *change;
+                menu.item(PopupMenuItem::new(label.clone()).on_click(move |_, _, cx| {
+                    let _ = shell.update(cx, |shell, cx| {
+                        shell
+                            .manager
+                            .send_in_chat(&key, change.command(key.chat.clone()));
+                        cx.notify();
+                    });
+                }))
+            })
+        }
     }
 
     fn overlay(

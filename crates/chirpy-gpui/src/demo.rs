@@ -16,7 +16,8 @@ use chirpy_core::Waker;
 use chirpy_core::accounts::{ClientFactory, Profile, Roster, Tint, WaClient};
 use chirpy_core::backend::{Command, Event, LinkStatus};
 use chirpy_core::model::{
-    AccountId, Chat, ChatId, ChatKind, Content, Delivery, Label, LastMessage, Message,
+    AccountId, Chat, ChatActivity, ChatId, ChatKind, Content, Delivery, Label, LastMessage,
+    LinkPreview, Message, Quoted, Reaction,
 };
 
 /// How long after its pairing code a demo account links (at once in tests).
@@ -39,6 +40,34 @@ pub struct DemoClient {
     sent: Cell<u32>,
 }
 
+impl DemoClient {
+    /// Changes one of the demo's chats and says so, as the archive would.
+    fn change_chat(&self, chat: &str, pending: &mut Vec<Event>, change: impl FnOnce(&mut Chat)) {
+        if let Some(found) = self.chats.borrow_mut().get_mut(chat) {
+            change(found);
+            pending.push(Event::ChatUpdated(Box::new(found.clone())));
+        }
+    }
+
+    /// Changes one message of a chat's history and says so.
+    fn change_message(
+        &self,
+        chat: &str,
+        id: &str,
+        pending: &mut Vec<Event>,
+        change: impl FnOnce(&mut Message),
+    ) {
+        let mut history = self.history.borrow_mut();
+        let found = history
+            .get_mut(chat)
+            .and_then(|messages| messages.iter_mut().find(|message| message.id == id));
+        if let Some(message) = found {
+            change(message);
+            pending.push(Event::MessageUpdated(Box::new(message.clone())));
+        }
+    }
+}
+
 impl WaClient for DemoClient {
     fn send(&self, command: Command) {
         let mut pending = self.pending.borrow_mut();
@@ -54,34 +83,93 @@ impl WaClient for DemoClient {
             Command::Unlink => pending.push(Event::Link(LinkStatus::LoggedOut)),
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
             Command::LoadChat { chat, before } => {
-                // The whole made-up history fits one page.
-                let messages = if before.is_none() {
-                    self.history
-                        .borrow()
-                        .get(&chat)
-                        .cloned()
-                        .unwrap_or_default()
-                } else {
-                    Vec::new()
-                };
+                // Pages as the archive does: the newest PAGE before `before`.
+                let history = self.history.borrow();
+                let all = history.get(&chat).map_or(&[][..], Vec::as_slice);
+                let older = before.is_some();
+                let end = before.map_or(all.len(), |(timestamp, id)| {
+                    all.iter()
+                        .position(|message| (message.timestamp, &message.id) >= (timestamp, &id))
+                        .unwrap_or(all.len())
+                });
+                let start = end.saturating_sub(PAGE);
+                let messages = all[start..end].to_vec();
+                drop(history);
                 pending.push(Event::Messages {
                     chat,
                     messages,
-                    older: before.is_some(),
-                    complete: true,
+                    older,
+                    complete: start == 0,
                 });
             }
-            Command::MarkRead { chat, .. } => {
-                let mut chats = self.chats.borrow_mut();
-                let Some(read) = chats.get_mut(&chat) else {
-                    return;
-                };
-                read.unread = 0;
-                read.marked_unread = false;
-                read.unread_mention = None;
-                pending.push(Event::ChatUpdated(Box::new(read.clone())));
+            Command::MarkRead { chat, .. } => self.change_chat(&chat, &mut pending, |chat| {
+                chat.unread = 0;
+                chat.marked_unread = false;
+                chat.unread_mention = None;
+            }),
+            Command::MarkUnread(chat) => {
+                self.change_chat(&chat, &mut pending, |chat| chat.marked_unread = true)
             }
-            Command::SendText { chat, text, .. } => {
+            Command::SetPinned(chat, pinned) => {
+                self.change_chat(&chat, &mut pending, |chat| chat.pinned = pinned)
+            }
+            Command::SetMuted(chat, until) => {
+                self.change_chat(&chat, &mut pending, |chat| chat.muted_until = until)
+            }
+            Command::SetArchived(chat, archived) => {
+                self.change_chat(&chat, &mut pending, |chat| chat.archived = archived)
+            }
+            Command::React {
+                chat,
+                message,
+                emoji,
+            } => self.change_message(&chat, &message, &mut pending, |message| {
+                message.reactions.retain(|reaction| !reaction.from_me);
+                if !emoji.is_empty() {
+                    message.reactions.push(Reaction {
+                        sender: String::new(),
+                        from_me: true,
+                        emoji,
+                    });
+                }
+            }),
+            Command::EditText { chat, id, text, .. } => {
+                self.change_message(&chat, &id, &mut pending, |message| {
+                    message.content = Content::Text {
+                        text,
+                        preview: None,
+                    };
+                    message.edited = true;
+                })
+            }
+            Command::Revoke { chat, id } => {
+                self.change_message(&chat, &id, &mut pending, |message| {
+                    message.content = Content::Revoked;
+                    message.reactions.clear();
+                })
+            }
+            Command::DeleteLocal { chat, id } => {
+                if let Some(messages) = self.history.borrow_mut().get_mut(&chat) {
+                    messages.retain(|message| message.id != id);
+                }
+                pending.push(Event::MessageDeleted { chat, id });
+            }
+            Command::SetStar {
+                chat,
+                message,
+                starred,
+            } => pending.push(Event::StarChanged {
+                chat,
+                message,
+                starred,
+                local: true,
+            }),
+            Command::SendText {
+                chat,
+                text,
+                quoting,
+                ..
+            } => {
                 let number = self.sent.get() + 1;
                 self.sent.set(number);
                 let mut message = demo_message(
@@ -94,6 +182,11 @@ impl WaClient for DemoClient {
                 message.from_me = true;
                 message.sender = String::new();
                 message.status = Delivery::Sent;
+                message.quoted = quoting.and_then(|target| {
+                    let history = self.history.borrow();
+                    let quoted = history.get(&chat)?.iter().find(|m| m.id == target.id)?;
+                    Some(quote_of(quoted))
+                });
                 let mut chats = self.chats.borrow_mut();
                 // A message to a person this number has no chat with yet
                 // starts one, as WhatsApp does.
@@ -165,6 +258,8 @@ impl WaClient for DemoClient {
 pub struct DemoFactory {
     /// Unix seconds the demo's times are counted back from.
     pub now: i64,
+    /// Gives one chat [`LONG_HISTORY`] messages, to measure scrolling.
+    pub long: bool,
     /// Wakes the window when a client has events.
     pub waker: Waker,
 }
@@ -185,7 +280,14 @@ impl ClientFactory for DemoFactory {
             .collect();
         let history = chats
             .values()
-            .map(|chat| (chat.id.clone(), history(chat)))
+            .map(|chat| {
+                let messages = if self.long && chat.name == LONG_CHAT {
+                    long_history(chat, LONG_HISTORY)
+                } else {
+                    history(chat)
+                };
+                (chat.id.clone(), messages)
+            })
             .collect();
         Ok(DemoClient {
             chats: RefCell::new(chats),
@@ -262,8 +364,8 @@ const LINES: [&str; 8] = [
     "Morning! Are we still on for later?",
     "Yes, running ten minutes behind",
     "No rush, take your time",
-    "Did you see the photos?",
-    "Not yet, sending them tonight",
+    "Did you see the *photos*? They're on example.com/album",
+    "Not yet, sending them _tonight_, the ~old~ new `v2` set",
     "Perfect, thanks",
     "Can you bring the charger?",
     "Sure thing",
@@ -362,7 +464,83 @@ fn history(chat: &Chat) -> Vec<Message> {
         }
         messages.push(message);
     }
+    // The fifth answers the fourth, which drew two reactions, one ours.
+    if messages.len() > 4 {
+        messages[4].quoted = Some(quote_of(&messages[3]));
+        if let Content::Text { preview, .. } = &mut messages[3].content {
+            *preview = Some(LinkPreview {
+                url: "https://example.com/album".into(),
+                title: Some("Weekend album".into()),
+                description: Some("42 photos from the coast".into()),
+            });
+        }
+        messages[3].reactions = vec![
+            Reaction {
+                sender: chat.id.clone(),
+                from_me: false,
+                emoji: "👍".into(),
+            },
+            Reaction {
+                sender: String::new(),
+                from_me: true,
+                emoji: "❤️".into(),
+            },
+        ];
+    }
     messages
+}
+
+/// How many messages a page of the made-up archive holds.
+const PAGE: usize = 200;
+/// The chat `--demo-long` fills, and with how many messages.
+const LONG_CHAT: &str = "Noor Haddad";
+pub const LONG_HISTORY: usize = 10_000;
+
+/// `count` made-up messages, a few minutes apart and ending at the chat's
+/// last activity, mixing short and long lines, markup and both sides.
+fn long_history(chat: &Chat, count: usize) -> Vec<Message> {
+    (0..count)
+        .map(|index| {
+            let back = (count - 1 - index) as i64;
+            let text = match index % 5 {
+                0 => format!("Order #{index} is *ready*"),
+                1 => LINES[index % LINES.len()].to_string(),
+                2 => format!(
+                    "{} {}",
+                    LINES[index % LINES.len()],
+                    LINES[(index + 3) % LINES.len()]
+                ),
+                3 => format!("_Note {index}_: the ~old~ new `ref-{index}` see example.com/{index}"),
+                _ => "Thanks".to_string(),
+            };
+            let mut message = demo_message(
+                &chat.id,
+                &format!("long-{index}"),
+                chat.last_activity - back * 7 * 60,
+                &text,
+                None,
+            );
+            message.from_me = index % 3 == 0;
+            if message.from_me {
+                message.sender = String::new();
+                message.status = Delivery::Read;
+            }
+            message
+        })
+        .collect()
+}
+
+/// How a reply quotes `message`.
+fn quote_of(message: &Message) -> Quoted {
+    Quoted {
+        chat: None,
+        id: message.id.clone(),
+        sender: message.sender.clone(),
+        sender_name: message.sender_name.clone(),
+        summary: message.summary(),
+        labelled: Some(false),
+        mentions: Vec::new(),
+    }
 }
 
 /// A made-up pairing payload, shaped like WhatsApp's.
@@ -493,7 +671,21 @@ fn script(account: &str, now: i64) -> Vec<Event> {
         chats[1].labels = vec!["1".into()];
         chats[3].archived = true;
     }
-    vec![
+    // The first chat's person is online; in Personal they are typing too.
+    let first = chats[0].id.clone();
+    let mut activity = vec![Event::Presence {
+        id: first.clone(),
+        online: true,
+        last_seen: None,
+    }];
+    if account == "1" {
+        activity.push(Event::Typing {
+            chat: first.clone(),
+            sender: first,
+            activity: Some(ChatActivity::Typing),
+        });
+    }
+    let mut events = vec![
         Event::Link(link),
         Event::Me {
             id: format!("{number}@s.whatsapp.net"),
@@ -506,7 +698,9 @@ fn script(account: &str, now: i64) -> Vec<Event> {
         Event::PhoneSeen {
             at: now - phone_ago,
         },
-    ]
+    ];
+    events.extend(activity);
+    events
 }
 
 #[cfg(test)]
@@ -520,6 +714,7 @@ mod tests {
         let mut manager = AccountManager::new(
             DemoFactory {
                 now: 1,
+                long: false,
                 waker: Waker::default(),
             },
             roster(),
@@ -557,11 +752,72 @@ mod tests {
     }
 
     #[test]
+    fn a_long_demo_chat_pages_back_to_its_start() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                now: 1_800_000_000,
+                long: true,
+                waker: Waker::default(),
+            },
+            roster(),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let key = manager
+            .store()
+            .chats(&Selection::Inbox)
+            .into_iter()
+            .find(|key| manager.store().chat(key).unwrap().name == LONG_CHAT)
+            .unwrap();
+        let mut loaded: Vec<Message> = Vec::new();
+        let mut pages = 0;
+        loop {
+            let before = loaded
+                .first()
+                .map(|first| (first.timestamp, first.id.clone()));
+            manager.send_in_chat(
+                &key,
+                Command::LoadChat {
+                    chat: key.chat.clone(),
+                    before: before.clone(),
+                },
+            );
+            let complete = manager
+                .poll()
+                .into_iter()
+                .find_map(|(_, event)| match event {
+                    Event::Messages {
+                        messages, complete, ..
+                    } => {
+                        chirpy_core::messages::merge(&mut loaded, messages, before.is_some());
+                        Some(complete)
+                    }
+                    _ => None,
+                })
+                .unwrap();
+            pages += 1;
+            if complete {
+                break;
+            }
+        }
+        assert_eq!(loaded.len(), LONG_HISTORY);
+        assert_eq!(pages, LONG_HISTORY.div_ceil(PAGE));
+        assert!(
+            loaded
+                .windows(2)
+                .all(|pair| pair[0].timestamp < pair[1].timestamp)
+        );
+    }
+
+    #[test]
     fn the_demo_fills_three_accounts_with_unread_chats_and_a_mention() {
         let now = 1_800_000_000;
         let mut manager = AccountManager::new(
             DemoFactory {
                 now,
+                long: false,
                 waker: Waker::default(),
             },
             roster(),

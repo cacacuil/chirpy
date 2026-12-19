@@ -762,6 +762,8 @@ count-selected-message-0d74911e =
 
 count-unread-chats-9611652c = { $count } unread chats
 
+count-unread-messages-0c840d89 = { $count } unread messages
+
 count-updates-a7cdf1fa = { $count } updates
 
 count-video-66873797 =
@@ -909,6 +911,8 @@ downloading-update-51286c00 = Downloading update…
 downloads-539307de = Downloads
 
 draft-33a305a2 = Draft:
+
+draft-text-2f5739e7 = Draft: { $text }
 
 drag-a-number-to-c38e8151 = Drag a number to change its place in the sidebar.
 
@@ -1312,6 +1316,8 @@ last-seen-today-at-a9012ca5 = last seen today at { $time }
 
 last-seen-weekday-at-6f93f43c = last seen { $weekday } at { $time }
 
+last-seen-when-a3577b28 = last seen { $when }
+
 last-seen-yesterday-at-28c8276c = last seen yesterday at { $time }
 
 leave-channel-86b1d2eb = Leave channel
@@ -1558,6 +1564,10 @@ mute-3f609f74 = Mute
 
 mute-all-channels-87b06415 = Mute all channels
 
+mute-always-7e3dd4d9 = Mute always
+
+mute-for-8-hours-b3dfe730 = Mute for 8 hours
+
 mute-notifications-d06da210 = Mute notifications
 
 muted-d51a6630 = Muted
@@ -1785,6 +1795,8 @@ off-for-your-account-a9a63af7 = Off for your account, so only groups get them.
 offline-reason-reconnecting-265189f2 = Offline ({ $reason }). Reconnecting…
 
 olive-0fcd236c = Olive
+
+online-8f73308a = online
 
 online-f97a81f6 = Online
 

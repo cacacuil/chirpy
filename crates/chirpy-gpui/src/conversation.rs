@@ -12,44 +12,87 @@
 //! the send button names that number. Opening a chat always starts from its
 //! owner again.
 
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, DragMoveEvent, Entity, FontWeight,
     InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels, Render,
-    SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div, list, px,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, list, px,
 };
-use gpui_component::input::{InputEvent, Textarea, TextareaState};
+use gpui_component::input::{Escape, InputEvent, MoveUp, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::i18n;
-use chirpy_core::model::{AccountId, ChatKind, Content, Delivery, Message};
+use chirpy_core::model::{AccountId, ChatActivity, ChatKind, Message};
 use chirpy_core::store::{ChatKey, is_unread};
 
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, account_chip, avatar, button, icon_of, translated};
+use crate::widgets::{Look, account_chip, avatar, button, icon_of, one_line, translated};
 
 /// How far past the visible rows the message list lays out.
 const OVERDRAW: f32 = 600.;
+/// How often "typing…" is sent again while the person keeps typing;
+/// WhatsApp lets it lapse on its own after a while.
+const COMPOSING_EVERY: Duration = Duration::from_secs(10);
 
 /// The chat on screen.
 pub struct Thread {
     /// The chat.
     pub key: ChatKey,
-    messages: Vec<Message>,
+    pub(crate) messages: Vec<Message>,
     /// The archive has nothing older.
     complete: bool,
     loading_older: bool,
     /// The phone was asked for older history since the chat opened.
     phone_asked: bool,
-    list: ListState,
-    composer: Entity<TextareaState>,
+    pub(crate) list: ListState,
+    pub(crate) composer: Entity<TextareaState>,
     /// Who the next message goes out from: the chat's own number unless
     /// the person picked another.
-    sender: AccountId,
+    pub(crate) sender: AccountId,
+    /// The message the next one quotes.
+    pub(crate) reply: Option<Reply>,
+    /// The message the composer is editing.
+    pub(crate) editing: Option<String>,
+    /// The chat's starred messages.
+    pub(crate) stars: HashSet<String>,
+    /// How many messages were unread when the chat opened.
+    unread_at_open: u32,
+    /// Where the unread messages begin, and how many there were.
+    pub(crate) first_unread: Option<(usize, u32)>,
+    /// When "typing…" last went out.
+    composing_at: Option<Instant>,
     _subscription: Subscription,
+}
+
+/// Someone typing or recording in a chat.
+#[derive(Clone, Debug)]
+pub struct Typist {
+    /// Who.
+    pub sender: String,
+    /// Typing or recording.
+    pub activity: ChatActivity,
+    /// When we heard; a stop that never came lapses after [`TYPING_LAPSES`].
+    pub since: Instant,
+}
+
+/// How long a "typing…" with no word since stays on screen.
+const TYPING_LAPSES: Duration = Duration::from_secs(25);
+
+/// The message a reply quotes, as the composer shows it.
+#[derive(Clone, Debug)]
+pub struct Reply {
+    /// The quoted message.
+    pub id: String,
+    /// Who wrote it.
+    pub who: String,
+    /// What it said, on one line.
+    pub summary: String,
 }
 
 /// The info panel's edge, being dragged.
@@ -69,17 +112,25 @@ impl Shell {
         if self.thread.as_ref().is_some_and(|thread| thread.key == key) {
             return;
         }
+        self.close_chat(cx);
+        let draft = self.drafts.get(&key).cloned().unwrap_or_default();
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, 6)
                 .submit_on_enter(true)
                 .placeholder(translated(self.locale, "Write a message"))
+                .default_value(draft)
         });
-        let subscription = cx.subscribe_in(&composer, window, |this, _, event, window, cx| {
-            if let InputEvent::PressEnter { shift: false, .. } = event {
-                this.send_composed(window, cx);
-            }
-        });
+        let subscription =
+            cx.subscribe_in(
+                &composer,
+                window,
+                |this, _, event, window, cx| match event {
+                    InputEvent::PressEnter { shift: false, .. } => this.send_composed(window, cx),
+                    InputEvent::Change => this.composing(cx),
+                    _ => {}
+                },
+            );
         let list = ListState::new(0, ListAlignment::Bottom, px(OVERDRAW));
         let shell = cx.entity().downgrade();
         list.set_scroll_handler(move |event, _, cx| {
@@ -95,6 +146,11 @@ impl Shell {
             },
         );
         composer.update(cx, |composer, cx| composer.focus(window, cx));
+        let unread_at_open = self
+            .manager
+            .store()
+            .chat(&key)
+            .map_or(0, |chat| chat.unread);
         self.thread = Some(Thread {
             sender: key.account.clone(),
             key: key.clone(),
@@ -104,16 +160,87 @@ impl Shell {
             phone_asked: false,
             list,
             composer,
+            reply: None,
+            editing: None,
+            stars: HashSet::new(),
+            unread_at_open,
+            first_unread: None,
+            composing_at: None,
             _subscription: subscription,
         });
         self.mark_read(&key);
         cx.notify();
     }
 
-    /// Closes the chat on screen, if any.
-    pub(crate) fn close_chat(&mut self) {
-        self.thread = None;
+    /// Closes the chat on screen, if any, keeping what its composer held
+    /// as the chat's draft.
+    pub(crate) fn close_chat(&mut self, cx: &mut Context<Self>) {
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
         self.info_open = false;
+        if thread.composing_at.is_some() {
+            self.manager.send_in_chat(
+                &thread.key,
+                Command::Composing {
+                    chat: thread.key.chat.clone(),
+                    composing: false,
+                },
+            );
+        }
+        // An edit in progress is not a draft.
+        let text = if thread.editing.is_some() {
+            String::new()
+        } else {
+            thread.composer.read(cx).value().to_string()
+        };
+        self.keep_draft(&thread.key, text);
+    }
+
+    /// Remembers `text` as the draft of `key`, in the archive too, when it
+    /// changed.
+    fn keep_draft(&mut self, key: &ChatKey, text: String) {
+        let kept = self.drafts.get(key).map_or("", String::as_str);
+        if kept.trim() == text.trim() {
+            return;
+        }
+        self.manager.send_in_chat(
+            key,
+            Command::SaveDraft {
+                chat: key.chat.clone(),
+                text: text.clone(),
+            },
+        );
+        if text.trim().is_empty() {
+            self.drafts.remove(key);
+        } else {
+            self.drafts.insert(key.clone(), text);
+        }
+    }
+
+    /// Tells the chat we are typing, at most every [`COMPOSING_EVERY`].
+    fn composing(&mut self, cx: &mut Context<Self>) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        if thread.composer.read(cx).value().trim().is_empty() {
+            return;
+        }
+        if thread
+            .composing_at
+            .is_some_and(|at| at.elapsed() < COMPOSING_EVERY)
+        {
+            return;
+        }
+        thread.composing_at = Some(Instant::now());
+        let key = thread.key.clone();
+        self.manager.send_in_chat(
+            &key,
+            Command::Composing {
+                chat: key.chat.clone(),
+                composing: true,
+            },
+        );
     }
 
     /// The chat on screen.
@@ -142,6 +269,114 @@ impl Shell {
         );
     }
 
+    /// Keeps what an event says about chats not on screen: their drafts and
+    /// who is typing in them.
+    pub(crate) fn follow_activity(&mut self, account: &AccountId, event: &Event) {
+        match event {
+            Event::Drafts(drafts) => {
+                for (chat, text) in drafts {
+                    let key = ChatKey::new(account.clone(), chat.clone());
+                    if text.trim().is_empty() {
+                        self.drafts.remove(&key);
+                    } else {
+                        self.drafts.insert(key, text.clone());
+                    }
+                }
+            }
+            Event::Typing {
+                chat,
+                sender,
+                activity,
+            } => {
+                let key = ChatKey::new(account.clone(), chat.clone());
+                let typists = self.typing.entry(key.clone()).or_default();
+                typists.retain(|typist| &typist.sender != sender);
+                if let Some(activity) = activity {
+                    typists.push(Typist {
+                        sender: sender.clone(),
+                        activity: *activity,
+                        since: Instant::now(),
+                    });
+                }
+                if typists.is_empty() {
+                    self.typing.remove(&key);
+                }
+            }
+            Event::Presence {
+                id,
+                online,
+                last_seen,
+            } => {
+                self.presence.insert(
+                    ChatKey::new(account.clone(), id.clone()),
+                    (*online, *last_seen),
+                );
+            }
+            // A message from someone ends their typing.
+            Event::Messages { chat, messages, .. } => {
+                let key = ChatKey::new(account.clone(), chat.clone());
+                if let Some(typists) = self.typing.get_mut(&key) {
+                    typists.retain(|typist| {
+                        !messages
+                            .iter()
+                            .any(|message| message.sender == typist.sender)
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The line under a chat's name: who is typing, else for a person
+    /// whether they are online or when they were last seen.
+    fn status_line(&self, key: &ChatKey, group: bool) -> Option<String> {
+        self.typing_line(key, group).or_else(|| {
+            // A group has no presence of its own.
+            if group {
+                return None;
+            }
+            let (online, last_seen) = *self.presence.get(key)?;
+            if online {
+                return Some(translated(self.locale, "online").to_string());
+            }
+            let stamp = chirpy_core::util::chat_stamp(self.locale, last_seen?);
+            Some(i18n::fill(
+                &translated(self.locale, "last seen {when}"),
+                &[("when", &stamp)],
+            ))
+        })
+    }
+
+    /// "typing…" for a chat, naming who in a group; `None` when nobody is.
+    pub(crate) fn typing_line(&self, key: &ChatKey, group: bool) -> Option<String> {
+        let typist = self
+            .typing
+            .get(key)?
+            .iter()
+            .rev()
+            .find(|typist| typist.since.elapsed() < TYPING_LAPSES)?;
+        let recording = typist.activity == ChatActivity::RecordingAudio;
+        if !group {
+            let line = if recording {
+                translated(self.locale, "recording audio…")
+            } else {
+                translated(self.locale, "typing…")
+            };
+            return Some(line.to_string());
+        }
+        let name = self
+            .manager
+            .store()
+            .person_name(&key.account, &typist.sender, None)
+            .unwrap_or_default();
+        let line = if recording {
+            translated(self.locale, "{name} is recording audio…")
+        } else {
+            translated(self.locale, "{name} is typing…")
+        };
+        Some(i18n::fill(&line, &[("name", &name)]))
+    }
+
     /// Takes one account's event into the chat on screen, if it concerns it.
     pub(crate) fn follow_thread(&mut self, account: &AccountId, event: Event) {
         let Some(thread) = &mut self.thread else {
@@ -165,10 +400,19 @@ impl Shell {
                     thread.loading_older = false;
                     thread.complete = complete;
                     thread.list.splice(0..0, added);
+                    if let Some((at, _)) = &mut thread.first_unread {
+                        *at += added;
+                    }
                 } else {
                     if before == 0 {
                         thread.complete = complete;
                         thread.list.reset(thread.messages.len());
+                        let unread = thread.unread_at_open as usize;
+                        if unread > 0 && unread <= thread.messages.len() {
+                            let at = thread.messages.len() - unread;
+                            thread.first_unread = Some((at, thread.unread_at_open));
+                            thread.list.scroll_to_reveal_item(at);
+                        }
                     } else {
                         thread.list.splice(before..before, added);
                         thread.list.remeasure();
@@ -185,6 +429,32 @@ impl Shell {
             }
             Event::HistoryUnavailable { chat, .. } if chat == thread.key.chat => {
                 thread.loading_older = false;
+            }
+            Event::MessageDeleted { chat, id } if chat == thread.key.chat => {
+                if let Some(at) = thread.messages.iter().position(|message| message.id == id) {
+                    thread.messages.remove(at);
+                    thread.list.splice(at..at + 1, 0);
+                    if let Some((unread, _)) = &mut thread.first_unread
+                        && *unread > at
+                    {
+                        *unread -= 1;
+                    }
+                }
+            }
+            Event::Stars { chat, ids } if chat == thread.key.chat => {
+                thread.stars = ids.into_iter().collect();
+            }
+            Event::StarChanged {
+                chat,
+                message,
+                starred,
+                ..
+            } if chat == thread.key.chat => {
+                if starred {
+                    thread.stars.insert(message);
+                } else {
+                    thread.stars.remove(&message);
+                }
             }
             _ => {}
         }
@@ -231,22 +501,38 @@ impl Shell {
         if text.is_empty() {
             return;
         }
-        let command = Command::SendText {
-            chat: thread.key.chat.clone(),
-            text,
-            quoting: None,
-            mentions: Vec::new(),
-            preview: None,
+        let chat = thread.key.chat.clone();
+        let command = match &thread.editing {
+            Some(id) => Command::EditText {
+                chat,
+                id: id.clone(),
+                text,
+                mentions: Vec::new(),
+            },
+            None => Command::SendText {
+                chat,
+                text,
+                quoting: thread.reply.as_ref().map(|reply| reply.id.clone().into()),
+                mentions: Vec::new(),
+                preview: None,
+            },
         };
         // The owner unless the person explicitly picked another number.
         let sent = self.manager.send_from(&thread.sender, &thread.key, command);
-        if sent {
+        if !sent {
+            log::warn!("a message was not sent: its number is gone or cannot answer this chat");
+            return;
+        }
+        let key = thread.key.clone();
+        if let Some(thread) = &mut self.thread {
+            thread.reply = None;
+            thread.editing = None;
+            thread.composing_at = None;
             thread
                 .composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
-        } else {
-            log::warn!("a message was not sent: its number is gone or cannot answer this chat");
         }
+        self.keep_draft(&key, String::new());
         cx.notify();
     }
 
@@ -261,10 +547,70 @@ impl Shell {
             .store()
             .chat(&thread.key)
             .is_some_and(|chat| chat.kind == ChatKind::Direct);
-        if self.prefs.lock_replies || !person {
+        // A quote or an edit names a message of the chat's own number.
+        let bound = thread.reply.is_some() || thread.editing.is_some();
+        if self.prefs.lock_replies || !person || bound {
             return vec![thread.key.account.clone()];
         }
         self.manager.roster().order()
+    }
+
+    /// Up in an empty composer edits our last message, while WhatsApp still
+    /// allows it.
+    fn edit_last(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let now = chirpy_core::util::now();
+        let last = self.thread.as_ref().and_then(|thread| {
+            thread
+                .messages
+                .iter()
+                .rev()
+                .find(|message| message.from_me)
+                .filter(|message| chirpy_core::messages::can_edit(message, now))
+                .map(|message| message.id.clone())
+        });
+        match last {
+            Some(id) => {
+                self.start_edit(&id, window, cx);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Drops the quote or the edit the composer holds; an edit takes its
+    /// text with it.
+    fn cancel_compose_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(thread) = &mut self.thread else {
+            return false;
+        };
+        if thread.editing.take().is_some() {
+            thread
+                .composer
+                .update(cx, |composer, cx| composer.set_value("", window, cx));
+        } else if thread.reply.take().is_none() {
+            return false;
+        }
+        cx.notify();
+        true
+    }
+
+    /// Up in an empty composer edits our last message; otherwise the
+    /// cursor moves as usual. The text box binds Up to an action, so the
+    /// composer takes it in the capture phase, before the box.
+    fn composer_up(&mut self, _: &MoveUp, window: &mut Window, cx: &mut Context<Self>) {
+        let ready = self.thread.as_ref().is_some_and(|thread| {
+            thread.editing.is_none() && thread.composer.read(cx).value().is_empty()
+        });
+        if ready && self.edit_last(window, cx) {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Escape drops a quote or an edit before anything else.
+    fn composer_escape(&mut self, _: &Escape, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cancel_compose_mode(window, cx) {
+            cx.stop_propagation();
+        }
     }
 
     fn next_sender(&mut self, cx: &mut Context<Self>) {
@@ -314,7 +660,7 @@ impl Shell {
             let tokens = *tokens;
             list(
                 thread.list.clone(),
-                cx.processor(move |this, index, _, _| this.message_row(index, group, &tokens)),
+                cx.processor(move |this, index, _, cx| this.message_row(index, group, &tokens, cx)),
             )
             .flex_1()
             .into_any_element()
@@ -339,115 +685,29 @@ impl Shell {
                     }))
                     .child(avatar(&chat.name, chat.kind, tokens))
                     .child(
-                        div()
+                        v_flex()
                             .flex_1()
-                            .truncate()
-                            .text_size(size::TITLE)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(chat.name.clone()),
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(size::TITLE)
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(chat.name.clone()),
+                            )
+                            .when_some(self.status_line(&thread.key, group), |title, line| {
+                                title.child(
+                                    div()
+                                        .truncate()
+                                        .text_size(size::META)
+                                        .text_color(tokens.accent)
+                                        .child(line),
+                                )
+                            }),
                     ),
             )
             .child(body)
             .child(self.composer(thread, tokens, cx))
-            .into_any_element()
-    }
-
-    fn message_row(&self, index: usize, group: bool, tokens: &Tokens) -> AnyElement {
-        let Some(thread) = &self.thread else {
-            return div().into_any_element();
-        };
-        let Some(message) = thread.messages.get(index) else {
-            return div().into_any_element();
-        };
-        let previous = index.checked_sub(1).and_then(|at| thread.messages.get(at));
-        let new_day = previous.is_none_or(|previous| {
-            chirpy_core::util::day_key(previous.timestamp)
-                != chirpy_core::util::day_key(message.timestamp)
-        });
-        // A group names each run of messages by its sender once.
-        let named = group
-            && !message.from_me
-            && (new_day || previous.is_none_or(|previous| previous.sender != message.sender));
-        let mine = message.from_me;
-        let (text, plain) = match &message.content {
-            Content::Text { text, .. } => (text.clone(), true),
-            other => (other.summary_in(self.locale), false),
-        };
-        let sender = message.sender_name.clone().unwrap_or_else(|| {
-            chirpy_core::util::phone(message.sender.split('@').next().unwrap_or_default())
-        });
-        let hue = chirpy_core::util::hue(&message.sender) / 360.;
-        let name_color = gpui::hsla(hue, 0.55, if tokens.dark { 0.7 } else { 0.38 }, 1.);
-        let meta = {
-            let mut meta = chirpy_core::util::clock(message.timestamp);
-            if message.edited {
-                meta = format!("{} · {meta}", translated(self.locale, "edited"));
-            }
-            meta
-        };
-        v_flex()
-            .w_full()
-            .px(px(16.))
-            .py(px(2.))
-            .when(new_day, |row| {
-                row.child(
-                    h_flex().w_full().justify_center().py(px(8.)).child(
-                        div()
-                            .px(px(10.))
-                            .py(px(2.))
-                            .rounded_full()
-                            .bg(tokens.muted)
-                            .text_size(size::META)
-                            .text_color(tokens.muted_foreground)
-                            .child(chirpy_core::util::day_label(self.locale, message.timestamp)),
-                    ),
-                )
-            })
-            .child(
-                h_flex().w_full().when(mine, |row| row.justify_end()).child(
-                    v_flex()
-                        .max_w(size::BUBBLE)
-                        .px(px(10.))
-                        .py(px(6.))
-                        .gap(px(2.))
-                        .rounded(px(10.))
-                        .bg(tokens.bubble(mine))
-                        .when(named, |bubble| {
-                            bubble.child(
-                                div()
-                                    .text_size(size::META)
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(name_color)
-                                    .child(sender),
-                            )
-                        })
-                        .when(message.forwarded, |bubble| {
-                            bubble.child(
-                                div()
-                                    .text_size(size::META)
-                                    .italic()
-                                    .text_color(tokens.muted_foreground)
-                                    .child(translated(self.locale, "Forwarded")),
-                            )
-                        })
-                        .child(
-                            div()
-                                .when(!plain, |text| {
-                                    text.italic().text_color(tokens.muted_foreground)
-                                })
-                                .child(text),
-                        )
-                        .child(
-                            h_flex()
-                                .justify_end()
-                                .gap(px(4.))
-                                .text_size(px(11.))
-                                .text_color(tokens.muted_foreground)
-                                .child(meta)
-                                .when(mine, |meta| meta.child(ticks(message.status, tokens))),
-                        ),
-                ),
-            )
             .into_any_element()
     }
 
@@ -468,6 +728,7 @@ impl Shell {
         let switched = thread.sender != thread.key.account;
         let can_switch = self.senders().len() > 1;
         let send_label = match (&sender, switched) {
+            _ if thread.editing.is_some() => translated(self.locale, "Save"),
             (Some((name, _)), true) => i18n::fill(
                 &translated(self.locale, "Send as {name}"),
                 &[("name", name)],
@@ -475,13 +736,64 @@ impl Shell {
             .into(),
             _ => translated(self.locale, "Send"),
         };
+        let mode = match (&thread.editing, &thread.reply) {
+            (Some(_), _) => Some((translated(self.locale, "Editing message").to_string(), None)),
+            (None, Some(reply)) => Some((reply.who.clone(), Some(one_line(&reply.summary)))),
+            (None, None) => None,
+        };
         v_flex()
+            .id("composer")
             .flex_shrink_0()
             .px(px(16.))
             .py(px(10.))
             .gap(px(8.))
             .border_t_1()
             .border_color(tokens.border)
+            .capture_action(cx.listener(Self::composer_up))
+            .capture_action(cx.listener(Self::composer_escape))
+            .when_some(mode, |column, (title, summary)| {
+                column.child(
+                    h_flex()
+                        .gap(px(8.))
+                        .px(px(10.))
+                        .py(px(6.))
+                        .rounded(px(6.))
+                        .border_l_2()
+                        .border_color(tokens.accent)
+                        .bg(tokens.muted)
+                        .text_size(size::META)
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(tokens.accent)
+                                        .child(title),
+                                )
+                                .when_some(summary, |text, summary| {
+                                    text.child(
+                                        div()
+                                            .truncate()
+                                            .text_color(tokens.muted_foreground)
+                                            .child(summary),
+                                    )
+                                }),
+                        )
+                        .child(
+                            div()
+                                .id("cancel-compose-mode")
+                                .px(px(6.))
+                                .cursor_pointer()
+                                .text_color(tokens.muted_foreground)
+                                .child("✕")
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.cancel_compose_mode(window, cx);
+                                })),
+                        ),
+                )
+            })
             .when(switched, |column| {
                 let text = i18n::fill(
                     &translated(
@@ -635,16 +947,3 @@ impl Shell {
 
 /// The grip between the conversation and the info panel.
 const EDGE: Pixels = px(5.);
-
-/// The delivery marks on one of our messages.
-fn ticks(status: Delivery, tokens: &Tokens) -> impl IntoElement {
-    let (marks, color) = match status {
-        Delivery::Pending => ("◷", tokens.muted_foreground),
-        Delivery::Sent => ("✓", tokens.muted_foreground),
-        Delivery::Delivered => ("✓✓", tokens.muted_foreground),
-        Delivery::Read | Delivery::Played => ("✓✓", tokens.accent),
-        Delivery::Failed => ("!", tokens.warning),
-        Delivery::None => ("", tokens.muted_foreground),
-    };
-    div().text_color(color).child(SharedString::from(marks))
-}

@@ -1,13 +1,18 @@
 //! Chirpy's GPUI window.
 //!
 //! `chirpy-gpui` opens the linked accounts; `chirpy-gpui --demo` opens
-//! made-up ones with no network. `--startup-time` prints how long the first
-//! frame took and quits, for BENCHMARKS.md.
+//! made-up ones with no network (`--demo-long` gives one chat ten thousand
+//! messages). `--startup-time` prints how long the first frame took and
+//! quits, and `--frame-times` prints the gaps between frames on quit, both
+//! for BENCHMARKS.md.
 
+mod bubble;
 mod conversation;
 mod demo;
 mod link;
+mod markup;
 mod prefs;
+mod probe;
 mod settings;
 mod shell;
 mod theme;
@@ -26,8 +31,10 @@ use crate::shell::{ChannelWake, Clients};
 fn main() {
     let started = Instant::now();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
-    let demo = std::env::args().any(|arg| arg == "--demo");
+    let demo = std::env::args().any(|arg| arg == "--demo" || arg == "--demo-long");
     let measure = std::env::args().any(|arg| arg == "--startup-time");
+    let long = std::env::args().any(|arg| arg == "--demo-long");
+    let frame_times = std::env::args().any(|arg| arg == "--frame-times");
 
     let dirs = AppDirs::discover();
     let (wake_tx, wakes) = async_channel::unbounded();
@@ -35,7 +42,7 @@ fn main() {
     let (clients, roster, saved) = if demo {
         let now = chirpy_core::util::now();
         (
-            Clients::Demo(demo::DemoFactory { now, waker }),
+            Clients::Demo(demo::DemoFactory { now, long, waker }),
             demo::roster(),
             None,
         )
@@ -86,6 +93,9 @@ fn main() {
             };
             cx.open_window(options, move |window, cx| {
                 let view = shell::open(manager, wakes, prefs_file, window, cx);
+                if frame_times {
+                    view.update(cx, |shell, _| shell.frames = Some(Default::default()));
+                }
                 window.on_next_frame(move |window, _| {
                     // The frame after the first starts once the first is
                     // presented, so this bounds the time to a visible window.
