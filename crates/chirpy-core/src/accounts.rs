@@ -129,37 +129,20 @@ pub fn delete_account_files(dirs: &AccountDirs, forget_key: bool) -> std::io::Re
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Tint {
-    /// Green.
+    /// Zinc, the neutral one.
     #[default]
-    Green,
+    Zinc,
     /// Blue.
     Blue,
-    /// Orange.
-    Orange,
+    /// Amber.
+    Amber,
     /// Purple.
     Purple,
-    /// Pink.
-    Pink,
-    /// Teal.
-    Teal,
-    /// Yellow.
-    Yellow,
-    /// Red.
-    Red,
 }
 
 impl Tint {
     /// Every tint, in the order new accounts take them.
-    pub const ALL: [Tint; 8] = [
-        Tint::Green,
-        Tint::Blue,
-        Tint::Orange,
-        Tint::Purple,
-        Tint::Pink,
-        Tint::Teal,
-        Tint::Yellow,
-        Tint::Red,
-    ];
+    pub const ALL: [Tint; 4] = [Tint::Zinc, Tint::Blue, Tint::Amber, Tint::Purple];
 }
 
 /// How the person tells one account from another.

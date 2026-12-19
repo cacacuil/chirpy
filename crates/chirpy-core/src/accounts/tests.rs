@@ -296,12 +296,15 @@ fn adding_labels_tints_and_starts_an_account() {
     assert_eq!(added, id("3"));
     let profile = manager.roster().profile(&added).unwrap();
     assert_eq!(profile.label, "Shop");
-    assert_eq!(profile.tint, Tint::Orange);
+    assert_eq!(profile.tint, Tint::Amber);
     assert!(line(&manager, "3").borrow().started);
     manager.set_label(&added, "Store");
-    manager.set_tint(&added, Tint::Red);
+    manager.set_tint(&added, Tint::Purple);
     let profile = manager.roster().profile(&added).unwrap();
-    assert_eq!((profile.label.as_str(), profile.tint), ("Store", Tint::Red));
+    assert_eq!(
+        (profile.label.as_str(), profile.tint),
+        ("Store", Tint::Purple)
+    );
 }
 
 #[test]

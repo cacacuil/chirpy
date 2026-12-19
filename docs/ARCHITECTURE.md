@@ -56,7 +56,7 @@ what a new interface talks to (the egui window still keeps its own list of
 `Backend`s and is not moved onto it):
 
 - **Roster.** `Roster` lists the accounts in the person's order, each with a
-  label and a colour (`Tint`), in `config/roster.json`. Without that file it
+  label and a colour (`Tint`: zinc, blue, amber or purple), in `config/roster.json`. Without that file it
   adopts the egui window's `accounts.json` order, so both open the same
   accounts. Ids are folder names and are checked before any path is built.
 - **Clients.** A `ClientFactory` makes each account's `WaClient` and deletes a
