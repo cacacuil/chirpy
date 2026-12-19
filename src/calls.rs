@@ -17,8 +17,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::image::Rgba;
 use anyhow::{Context, Result, anyhow};
-use egui::ColorImage;
 
 use crate::model::CallDirection;
 use crate::video_rate::{Cadence, Change as RateChange, FrameClock, RateControl, RateShare};
@@ -524,12 +524,12 @@ fn require_video(requested: bool, pipeline: bool) -> Result<()> {
 #[derive(Clone, Debug)]
 pub enum VideoTick {
     /// Our own camera, for the corner preview.
-    Local(Arc<ColorImage>),
+    Local(Arc<Rgba>),
     /// The peer's picture, on a one-to-one call.
-    Remote(Arc<ColorImage>),
+    Remote(Arc<Rgba>),
     /// One member's picture on a group call, by the sender the media named, so the call screen
     /// can put it on that member's tile.
-    RemoteFrom { sender: Jid, image: Arc<ColorImage> },
+    RemoteFrom { sender: Jid, image: Arc<Rgba> },
     /// The peer's picture could not be decoded: the peer is asked for a keyframe.
     Lost,
 }
@@ -1345,7 +1345,7 @@ fn capture_frames(
             }
         }
 
-        let image = crate::video::rgb_image(
+        let image = crate::image::rgb_image(
             luma,
             chroma_u,
             chroma_v,
@@ -1479,7 +1479,7 @@ fn decode_remote(
                         orientation as u32 * 90
                     );
                 }
-                let turns = crate::video::orientation_turns(orientation);
+                let turns = crate::image::orientation_turns(orientation);
                 match stream.decoder.decode(&frame.data) {
                     Ok(Some(decoded)) => {
                         let (width, height) = decoded.dimensions();
@@ -1499,7 +1499,7 @@ fn decode_remote(
                         } else {
                             (width, height)
                         };
-                        let image = Arc::new(crate::video::rgb_image(
+                        let image = Arc::new(crate::image::rgb_image(
                             decoded.y(),
                             decoded.u(),
                             decoded.v(),

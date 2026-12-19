@@ -928,7 +928,7 @@ pub enum Command {
     /// Internal: the bounded preview produced by a blocking worker.
     PicturePreviewReady {
         target: crate::app::AttachmentId,
-        image: Option<egui::ColorImage>,
+        image: Option<crate::image::Rgba>,
     },
     /// Reads a staged picture's size, so the cropper can open on it.
     InspectPicture {
@@ -1562,7 +1562,7 @@ pub enum Event {
     /// Bounded preview pixels; only the UI uploads the texture.
     PicturePreviewReady {
         target: crate::app::AttachmentId,
-        image: Option<egui::ColorImage>,
+        image: Option<crate::image::Rgba>,
     },
     /// A staged picture's size, so the cropper can open on it.
     PictureInspected {
@@ -1751,8 +1751,8 @@ pub enum Event {
     },
     /// One video frame for the call screen: our own preview, the peer's picture, or both.
     CallVideo {
-        local: Option<Arc<egui::ColorImage>>,
-        remote: Option<Arc<egui::ColorImage>>,
+        local: Option<Arc<crate::image::Rgba>>,
+        remote: Option<Arc<crate::image::Rgba>>,
         /// Whose picture `remote` is on a group call, by chat id; `None` for the peer of a
         /// one-to-one call.
         from: Option<String>,

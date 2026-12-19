@@ -478,7 +478,7 @@ struct Shared {
 /// The newest frame the camera delivered.
 #[derive(Clone)]
 struct Latest {
-    preview: std::sync::Arc<egui::ColorImage>,
+    preview: std::sync::Arc<crate::image::Rgba>,
     full: Full,
 }
 
@@ -492,16 +492,16 @@ enum Full {
     },
     /// A picture already in RGBA, as tests and the demo hand over.
     #[cfg(any(test, feature = "demo"))]
-    Image(std::sync::Arc<egui::ColorImage>),
+    Image(std::sync::Arc<crate::image::Rgba>),
 }
 
 impl Full {
-    fn image(&self) -> egui::ColorImage {
+    fn image(&self) -> crate::image::Rgba {
         match self {
             Self::Yuv { planes, size } => {
                 let (width, height) = *size;
                 let (luma, chroma) = (width * height, (width / 2) * (height / 2));
-                crate::video::rgb_image(
+                crate::image::rgb_image(
                     &planes[..luma],
                     &planes[luma..luma + chroma],
                     &planes[luma + chroma..luma + 2 * chroma],
@@ -524,16 +524,16 @@ fn locked<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Shared {
-    fn fail(&self, error: String, repaint: &egui::Context) {
+    fn fail(&self, error: String, repaint: &crate::wake::Waker) {
         log::warn!("[CAMERA] the viewfinder stopped: {error}");
         *locked(&self.error) = Some(error);
-        repaint.request_repaint();
+        repaint.wake();
     }
 }
 
 impl Viewfinder {
     /// Opens the first camera; every frame it delivers repaints `repaint`.
-    pub fn open(repaint: egui::Context) -> Self {
+    pub fn open(repaint: crate::wake::Waker) -> Self {
         let shared = std::sync::Arc::new(Shared::default());
         let reader = shared.clone();
         let painter = repaint.clone();
@@ -549,7 +549,7 @@ impl Viewfinder {
     /// A viewfinder showing `frame`, with no camera behind it: tests and the
     /// demo never open a real one.
     #[cfg(any(test, feature = "demo"))]
-    pub fn showing(frame: egui::ColorImage) -> Self {
+    pub fn showing(frame: crate::image::Rgba) -> Self {
         let frame = std::sync::Arc::new(frame);
         let shared = Shared::default();
         *locked(&shared.latest) = Some(Latest {
@@ -572,7 +572,7 @@ impl Viewfinder {
     }
 
     /// The picture to show, once the camera has delivered one.
-    pub fn preview(&self) -> Option<std::sync::Arc<egui::ColorImage>> {
+    pub fn preview(&self) -> Option<std::sync::Arc<crate::image::Rgba>> {
         locked(&self.shared.latest)
             .as_ref()
             .map(|latest| latest.preview.clone())
@@ -580,7 +580,7 @@ impl Viewfinder {
 
     /// The newest frame at full size, as the photo, while the camera still
     /// delivers: one that stopped keeps a last frame that is not one to take.
-    pub fn photo(&self) -> Option<egui::ColorImage> {
+    pub fn photo(&self) -> Option<crate::image::Rgba> {
         if self.error().is_some() {
             return None;
         }
@@ -603,7 +603,7 @@ impl Drop for Viewfinder {
 }
 
 /// The viewfinder's thread: reads frames until it is dropped.
-fn view(shared: &Shared, repaint: &egui::Context) {
+fn view(shared: &Shared, repaint: &crate::wake::Waker) {
     let mut source = match Source::open(None, PHOTO_BUDGET, 30) {
         Ok(source) => source,
         Err(error) => return shared.fail(error, repaint),
@@ -622,7 +622,7 @@ fn view(shared: &Shared, repaint: &egui::Context) {
                 break;
             }
         }
-        let image = crate::video::rgb_image(
+        let image = crate::image::rgb_image(
             &planes[..luma],
             &planes[luma..luma + chroma],
             &planes[luma + chroma..],
@@ -638,7 +638,7 @@ fn view(shared: &Shared, repaint: &egui::Context) {
                 size,
             },
         });
-        repaint.request_repaint();
+        repaint.wake();
     }
     source.stop();
 }
@@ -1077,18 +1077,18 @@ mod tests {
         let (width, height) = (4, 2);
         let mut planes = vec![200u8; width * height];
         planes.extend(vec![128u8; 2 * (width / 2) * (height / 2)]);
-        let viewfinder = Viewfinder::showing(egui::ColorImage::filled([2, 1], egui::Color32::RED));
+        let viewfinder = Viewfinder::showing(crate::image::Rgba::filled(2, 1, [255, 0, 0, 255]));
         *locked(&viewfinder.shared.latest) = Some(Latest {
-            preview: std::sync::Arc::new(egui::ColorImage::filled([2, 1], egui::Color32::RED)),
+            preview: std::sync::Arc::new(crate::image::Rgba::filled(2, 1, [255, 0, 0, 255])),
             full: Full::Yuv {
                 planes: std::sync::Arc::new(planes),
                 size: (width, height),
             },
         });
-        assert_eq!(viewfinder.preview().unwrap().resolution(), [2, 1]);
+        assert_eq!(viewfinder.preview().unwrap().size(), [2, 1]);
         let photo = viewfinder.photo().unwrap();
-        assert_eq!(photo.resolution(), [4, 2]);
-        let [r, g, b, _] = photo.pixels()[0].to_array();
+        assert_eq!(photo.size(), [4, 2]);
+        let [r, g, b, _] = photo.pixel(0, 0);
         assert!(r == g && g == b && r > 180, "grey from neutral chroma");
         *locked(&viewfinder.shared.error) = Some("gone".to_owned());
         assert!(viewfinder.photo().is_none());

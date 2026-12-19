@@ -5175,17 +5175,18 @@ pub fn group_call_sample(app: &mut App, incoming: bool, video: bool) {
 /// stand-in for a camera, with no person a real call could show.
 /// What the camera shows in the demo and in tests: a stock picture, never a
 /// real camera.
-pub fn camera_frame() -> egui::ColorImage {
+pub fn camera_frame() -> crate::image::Rgba {
     stock_frame(stock::DUSK, 720)
 }
 
-fn stock_frame(photo: stock::Photo, height: u32) -> egui::ColorImage {
+fn stock_frame(photo: stock::Photo, height: u32) -> crate::image::Rgba {
     let picture = image::load_from_memory(photo.bytes)
         .expect("the demo pictures decode")
         .resize(height * 2, height, image::imageops::FilterType::Triangle)
         .to_rgba8();
-    egui::ColorImage::from_rgba_unmultiplied(
-        [picture.width() as usize, picture.height() as usize],
+    crate::image::Rgba::from_unmultiplied(
+        picture.width() as usize,
+        picture.height() as usize,
         picture.as_raw(),
     )
 }
@@ -15162,7 +15163,7 @@ mod tests {
             std::thread::spawn(move || crate::backend::picture_edit::preview(width, height, &rgba))
                 .join()
                 .unwrap()
-                .map(std::sync::Arc::new);
+                .map(|image| std::sync::Arc::new(crate::bitmap::color_image(&image)));
         assert_eq!(app.pending[0].id, target);
         render(&mut app, &ctx);
         let crate::app::Pending::Picture {
@@ -23016,7 +23017,7 @@ mod tests {
         app.attach(&ctx);
         app.camera_chat = app.camera_target();
         app.camera = Some(crate::camera::Viewfinder::showing(
-            egui::ColorImage::filled([4, 2], egui::Color32::RED),
+            crate::image::Rgba::filled(4, 2, [255, 0, 0, 255]),
         ));
         render(&mut app, &ctx);
         ctx.data_mut(|data| {
@@ -29731,10 +29732,7 @@ mod call_preview_tests {
             "a video preview has both pictures"
         );
         assert_eq!(
-            screen
-                .call_remote_frame
-                .as_ref()
-                .map(|frame| frame.resolution()),
+            screen.call_remote_frame.as_ref().map(|frame| frame.size()),
             Some([540, 720]),
             "the peer's picture keeps the shape a portrait phone sends"
         );

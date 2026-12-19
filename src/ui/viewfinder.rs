@@ -75,7 +75,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     "camera-viewfinder",
                     frame,
                 );
-                (id, frame.resolution())
+                (id, frame.size())
             });
             match (&texture, &error) {
                 (_, Some(_)) => note(

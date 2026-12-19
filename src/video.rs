@@ -1383,50 +1383,6 @@ impl Output<'_> {
     }
 }
 
-/// Converts a YUV 4:2:0 picture to RGB, scaled to `out` when it differs from `size`.
-///
-/// Shared with the call screen, which has raw camera planes and decoded peer frames rather than a
-/// whole file to play. `turns` is quarter turns clockwise to apply while converting; a call passes
-/// [`orientation_turns`] of the peer's `device_orientation`, and `out` stays the size the picture
-/// has *before* those turns, since the rotation swaps the result's sides.
-pub(crate) fn rgb_image(
-    y: &[u8],
-    u: &[u8],
-    v: &[u8],
-    strides: (usize, usize, usize),
-    size: (usize, usize),
-    out: (usize, usize),
-    turns: u8,
-) -> ColorImage {
-    convert(
-        &Planes {
-            y,
-            u,
-            v,
-            strides,
-            size,
-        },
-        out,
-        turns,
-    )
-}
-
-/// How many quarter turns clockwise a peer's `device_orientation` asks the picture to take.
-///
-/// WhatsApp's low two bits are a counter-clockwise quarter-turn count, not a clockwise one: the
-/// shipped web renderer applies `rotate(Math.PI * (orientation - 1) / 2)`, and whatsapp-rust's own
-/// `voip-cli` example undoes the same value with `transpose=cclock` for 1 and `transpose=clock`
-/// for 3 (`examples/voip-cli/src/video.rs`). [`convert`] turns clockwise, so the count flips; 2 is
-/// its own inverse. Anything else, including the 0 an upright camera reports, is no turn at all.
-pub(crate) fn orientation_turns(orientation: u8) -> u8 {
-    match orientation & 0x03 {
-        1 => 3,
-        2 => 2,
-        3 => 1,
-        _ => 0,
-    }
-}
-
 /// Turns one decoded frame into an upright picture no larger than `side`
 /// on its longest side.
 fn picture(yuv: &openh264::decoder::DecodedYUV<'_>, turns: u8, side: u32) -> Option<ColorImage> {
@@ -1437,85 +1393,18 @@ fn picture(yuv: &openh264::decoder::DecodedYUV<'_>, turns: u8, side: u32) -> Opt
         return None;
     }
     let (out_width, out_height) = fitted(width as u32, height as u32, side);
-    let planes = Planes {
+    let planes = crate::image::Planes {
         y: yuv.y(),
         u: yuv.u(),
         v: yuv.v(),
         strides: yuv.strides(),
         size: (width, height),
     };
-    Some(convert(
+    Some(crate::bitmap::color_image(&crate::image::convert(
         &planes,
         (out_width as usize, out_height as usize),
         turns,
-    ))
-}
-
-/// A YUV 4:2:0 picture as the decoder leaves it.
-struct Planes<'a> {
-    y: &'a [u8],
-    u: &'a [u8],
-    v: &'a [u8],
-    strides: (usize, usize, usize),
-    size: (usize, usize),
-}
-
-/// Converts limited-range BT.601 YUV to RGB at `out` size, turned clockwise
-/// by `turns` quarter turns. Scaling happens during the conversion, one
-/// sample per output pixel, so a large video costs about as much as a small
-/// one; when scaling, luma is averaged over the first two by two source
-/// pixels each output pixel covers, which keeps downscaled edges smooth.
-fn convert(planes: &Planes<'_>, out: (usize, usize), turns: u8) -> ColorImage {
-    let (width, height) = planes.size;
-    let (out_width, out_height) = out;
-    let turned = if turns % 2 == 1 {
-        [out_height, out_width]
-    } else {
-        [out_width, out_height]
-    };
-    let scaling = out != planes.size;
-    let mut pixels = vec![egui::Color32::BLACK; out_width * out_height];
-    for oy in 0..out_height {
-        let sy = (oy * height / out_height).min(height - 1);
-        let below = if scaling {
-            (sy + 1).min(height - 1)
-        } else {
-            sy
-        };
-        let luma = &planes.y[sy * planes.strides.0..];
-        let luma_below = &planes.y[below * planes.strides.0..];
-        let u = &planes.u[sy / 2 * planes.strides.1..];
-        let v = &planes.v[sy / 2 * planes.strides.2..];
-        for ox in 0..out_width {
-            let sx = (ox * width / out_width).min(width - 1);
-            let right = if scaling { (sx + 1).min(width - 1) } else { sx };
-            let y = (u32::from(luma[sx])
-                + u32::from(luma[right])
-                + u32::from(luma_below[sx])
-                + u32::from(luma_below[right])
-                + 2)
-                / 4;
-            let (tx, ty) = match turns {
-                1 => (out_height - 1 - oy, ox),
-                2 => (out_width - 1 - ox, out_height - 1 - oy),
-                3 => (oy, out_width - 1 - ox),
-                _ => (ox, oy),
-            };
-            pixels[ty * turned[0] + tx] = rgb(y as i32, i32::from(u[sx / 2]), i32::from(v[sx / 2]));
-        }
-    }
-    ColorImage::new(turned, pixels)
-}
-
-/// One limited-range BT.601 pixel in RGB.
-fn rgb(y: i32, u: i32, v: i32) -> egui::Color32 {
-    let (c, d, e) = (298 * (y - 16), u - 128, v - 128);
-    let channel = |value: i32| ((value + 128) >> 8).clamp(0, 255) as u8;
-    egui::Color32::from_rgb(
-        channel(c + 409 * e),
-        channel(c - 100 * d - 208 * e),
-        channel(c + 516 * d),
-    )
+    )))
 }
 
 #[cfg(test)]
@@ -2020,89 +1909,6 @@ mod tests {
         std::fs::write(&path, b"not really a video").unwrap();
         let deliveries = collect(&path, Duration::ZERO);
         assert!(matches!(deliveries.last(), Some(Delivery::Unsupported(_))));
-    }
-
-    #[test]
-    fn conversion_scales_and_turns_the_picture() {
-        // Four by two: a dark left half and a white right half, neutral colour.
-        let y = [16, 16, 235, 235, 16, 16, 235, 235];
-        let chroma = [128, 128];
-        let planes = Planes {
-            y: &y,
-            u: &chroma,
-            v: &chroma,
-            strides: (4, 2, 2),
-            size: (4, 2),
-        };
-        let black = egui::Color32::from_rgb(0, 0, 0);
-        let white = egui::Color32::from_rgb(255, 255, 255);
-        let full = convert(&planes, (4, 2), 0);
-        assert_eq!(full.resolution(), [4, 2]);
-        assert_eq!(full.pixels()[..4], [black, black, white, white]);
-        let half = convert(&planes, (2, 1), 0);
-        assert_eq!(half.pixels(), [black, white]);
-        // A quarter turn clockwise puts the left half on top.
-        let turned = convert(&planes, (2, 1), 1);
-        assert_eq!(turned.resolution(), [1, 2]);
-        assert_eq!(turned.pixels(), [black, white]);
-        let upside_down = convert(&planes, (2, 1), 2);
-        assert_eq!(upside_down.pixels(), [white, black]);
-        let back = convert(&planes, (2, 1), 3);
-        assert_eq!(back.pixels(), [white, black]);
-    }
-
-    #[test]
-    fn a_peer_orientation_turns_the_picture_upright() {
-        // The low two bits are the rotation; the keyframe flag rides in a higher bit.
-        assert_eq!(orientation_turns(0), 0);
-        assert_eq!(orientation_turns(1), 3);
-        assert_eq!(orientation_turns(2), 2);
-        assert_eq!(orientation_turns(3), 1);
-        assert_eq!(orientation_turns(0x08 | 1), 3);
-
-        // A four by two picture, dark on the left. A peer whose device orientation is one quarter
-        // turn counter-clockwise has sent it rotated, so it must be turned back the same amount:
-        // the picture comes out portrait, two wide by four tall, with the half that was on the
-        // right now on top.
-        let y = [16, 16, 235, 235, 16, 16, 235, 235];
-        let chroma = [128, 128];
-        let planes = Planes {
-            y: &y,
-            u: &chroma,
-            v: &chroma,
-            strides: (4, 2, 2),
-            size: (4, 2),
-        };
-        let black = egui::Color32::from_rgb(0, 0, 0);
-        let white = egui::Color32::from_rgb(255, 255, 255);
-        let upright = convert(&planes, (4, 2), orientation_turns(1));
-        assert_eq!(
-            upright.resolution(),
-            [2, 4],
-            "the sides swap, so a portrait stays portrait"
-        );
-        assert_eq!(
-            upright.pixels(),
-            [white, white, white, white, black, black, black, black]
-        );
-        // An upright frame is left alone, and a half turn swaps the halves without reshaping.
-        let alone = convert(&planes, (4, 2), orientation_turns(0));
-        assert_eq!(alone.resolution(), [4, 2]);
-        assert_eq!(alone.pixels()[..4], [black, black, white, white]);
-        let halves = convert(&planes, (4, 2), orientation_turns(2));
-        assert_eq!(halves.resolution(), [4, 2]);
-        assert_eq!(halves.pixels()[..4], [white, white, black, black]);
-    }
-
-    #[test]
-    fn primaries_convert_to_their_colours() {
-        let near = |a: egui::Color32, b: [u8; 3]| {
-            a.r().abs_diff(b[0]) <= 2 && a.g().abs_diff(b[1]) <= 2 && a.b().abs_diff(b[2]) <= 2
-        };
-        // Limited-range BT.601 red, green, and blue.
-        assert!(near(rgb(81, 90, 240), [255, 0, 0]));
-        assert!(near(rgb(145, 54, 34), [0, 255, 0]));
-        assert!(near(rgb(41, 240, 110), [0, 0, 255]));
     }
 
     #[test]

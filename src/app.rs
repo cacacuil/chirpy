@@ -56,7 +56,7 @@ const CALL_FAREWELL: Duration = Duration::from_millis(1500);
 /// A video call's picture on the GPU, and the frame it was last filled from.
 pub struct CallTexture {
     pub texture: egui::TextureHandle,
-    pub frame: std::sync::Arc<egui::ColorImage>,
+    pub frame: std::sync::Arc<crate::image::Rgba>,
 }
 
 /// A pane that scrolls on its own, which a scroll gesture stays with.
@@ -982,15 +982,15 @@ pub struct App {
     /// said anything about it yet.
     call_placed: Option<Instant>,
     /// The newest camera preview and peer picture of a video call.
-    pub call_local_frame: Option<std::sync::Arc<egui::ColorImage>>,
-    pub call_remote_frame: Option<std::sync::Arc<egui::ColorImage>>,
+    pub call_local_frame: Option<std::sync::Arc<crate::image::Rgba>>,
+    pub call_remote_frame: Option<std::sync::Arc<crate::image::Rgba>>,
     /// The textures those pictures are drawn through, updated in place rather
     /// than made afresh for every frame.
     pub call_local_texture: Option<CallTexture>,
     pub call_remote_texture: Option<CallTexture>,
     /// The newest picture of each group member whose video is arriving, by chat id, and the
     /// texture each is drawn through.
-    pub call_member_frames: HashMap<String, std::sync::Arc<egui::ColorImage>>,
+    pub call_member_frames: HashMap<String, std::sync::Arc<crate::image::Rgba>>,
     pub call_member_textures: HashMap<String, CallTexture>,
     /// Whether Chirpy starts at login, when this installation supports it.
     pub start_with_system: Option<bool>,
@@ -5495,7 +5495,9 @@ impl App {
                     && matches!(staged.item, Pending::Picture { .. })
                 {
                     staged.preview = Some(std::sync::Arc::new(
-                        image.unwrap_or_else(egui::ColorImage::example),
+                        image
+                            .map(|image| crate::bitmap::color_image(&image))
+                            .unwrap_or_else(egui::ColorImage::example),
                     ));
                 }
             }
@@ -9436,10 +9438,10 @@ impl App {
                     let camera = if self.backend.is_offline() {
                         crate::camera::Viewfinder::showing(crate::demo::camera_frame())
                     } else {
-                        crate::camera::Viewfinder::open(ctx.clone())
+                        crate::camera::Viewfinder::open(crate::repaint::window(ctx))
                     };
                     #[cfg(not(any(test, feature = "demo")))]
-                    let camera = crate::camera::Viewfinder::open(ctx.clone());
+                    let camera = crate::camera::Viewfinder::open(crate::repaint::window(ctx));
                     self.camera = Some(camera);
                     self.camera_chat = self.camera_target();
                 }
@@ -9459,14 +9461,14 @@ impl App {
                     && self.camera_target() == self.camera_chat
                 {
                     self.camera = None;
-                    let [width, height] = frame.resolution();
+                    let [width, height] = frame.size();
                     // Mirrored, as the viewfinder showed it. Camera frames
                     // are opaque, so premultiplied is straight.
                     let rgba = frame
-                        .pixels()
+                        .colors()
                         .chunks_exact(width)
                         .flat_map(|row| row.iter().rev())
-                        .flat_map(|pixel| pixel.to_array())
+                        .flat_map(|pixel| *pixel)
                         .collect();
                     let id = self.stage(Pending::Picture {
                         width,
@@ -15203,7 +15205,7 @@ mod tests {
         app.apply_backend_event(
             Event::PicturePreviewReady {
                 target,
-                image: Some(egui::ColorImage::example()),
+                image: Some(crate::bitmap::rgba(&egui::ColorImage::example())),
             },
             false,
         );
@@ -15222,7 +15224,7 @@ mod tests {
         app.apply_backend_event(
             Event::PicturePreviewReady {
                 target,
-                image: Some(egui::ColorImage::example()),
+                image: Some(crate::bitmap::rgba(&egui::ColorImage::example())),
             },
             false,
         );
@@ -20690,10 +20692,15 @@ mod tests {
     fn attaching_a_new_window_releases_call_textures_but_keeps_frames() {
         let mut app = app();
         let old_ctx = egui::Context::default();
-        let image = std::sync::Arc::new(egui::ColorImage::example());
+        let image = std::sync::Arc::new(crate::image::Rgba::filled(2, 2, [255; 4]));
+        let picture = crate::bitmap::color_image(&image);
         app.call_local_frame = Some(image.clone());
         app.call_local_texture = Some(CallTexture {
-            texture: old_ctx.load_texture("old-call", image.clone(), egui::TextureOptions::LINEAR),
+            texture: old_ctx.load_texture(
+                "old-call",
+                picture.clone(),
+                egui::TextureOptions::LINEAR,
+            ),
             frame: image.clone(),
         });
         app.call_member_frames
@@ -20701,11 +20708,7 @@ mod tests {
         app.call_member_textures.insert(
             "member".into(),
             CallTexture {
-                texture: old_ctx.load_texture(
-                    "old-member",
-                    image.clone(),
-                    egui::TextureOptions::LINEAR,
-                ),
+                texture: old_ctx.load_texture("old-member", picture, egui::TextureOptions::LINEAR),
                 frame: image.clone(),
             },
         );
@@ -25465,9 +25468,8 @@ mod tests {
         app.open_chat = Some(chat.into());
         // Red on the left of the camera's frame, blue on the right.
         app.camera_chat = app.camera_target();
-        app.camera = Some(crate::camera::Viewfinder::showing(egui::ColorImage::new(
-            [2, 1],
-            vec![egui::Color32::RED, egui::Color32::BLUE],
+        app.camera = Some(crate::camera::Viewfinder::showing(crate::bitmap::rgba(
+            &egui::ColorImage::new([2, 1], vec![egui::Color32::RED, egui::Color32::BLUE]),
         )));
         app.apply(Action::TakePhoto, &ctx);
         assert!(app.camera.is_none(), "the camera closes");
@@ -25493,7 +25495,7 @@ mod tests {
         app.open_chat = Some(first.into());
         app.camera_chat = app.camera_target();
         app.camera = Some(crate::camera::Viewfinder::showing(
-            egui::ColorImage::filled([4, 2], egui::Color32::RED),
+            crate::image::Rgba::filled(4, 2, [255, 0, 0, 255]),
         ));
         app.apply(Action::OpenChat(second.into()), &ctx);
         assert!(app.camera.is_none());
@@ -25513,7 +25515,7 @@ mod tests {
         app.open_chat = Some(chat.into());
         app.camera_chat = app.camera_target();
         app.camera = Some(crate::camera::Viewfinder::showing(
-            egui::ColorImage::filled([4, 2], egui::Color32::RED),
+            crate::image::Rgba::filled(4, 2, [255, 0, 0, 255]),
         ));
         app.apply(Action::CloseChat, &ctx);
         app.apply(Action::TakePhoto, &ctx);
@@ -25533,7 +25535,7 @@ mod tests {
         app.open_chat = Some(chat.into());
         app.camera_chat = app.camera_target();
         app.camera = Some(crate::camera::Viewfinder::showing(
-            egui::ColorImage::filled([4, 2], egui::Color32::RED),
+            crate::image::Rgba::filled(4, 2, [255, 0, 0, 255]),
         ));
         app.apply(Action::CloseCamera, &ctx);
         assert!(app.camera.is_none());
