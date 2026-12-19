@@ -1,0 +1,176 @@
+//! Self-update from GitHub releases, through ff-update.
+//!
+//! The crate checks for a newer release, refuses package-managed copies,
+//! downloads and verifies the update against the publisher signature, and
+//! hands it to a helper that installs it and rolls back if it does not start.
+//! Update checks are opt-in (off by default). The publisher keys in
+//! `assets/update-public-key*.hex` are still upstream's: until Chirpy has its
+//! own signing key, no Chirpy release verifies, so nothing is ever installed.
+//! See docs/DECISIONS.md.
+
+use std::sync::mpsc;
+
+pub use ff_update::{
+    CHECK_INTERVAL, DownloadState, Installation, Kind, Prepared, Release, Source, Unsupported,
+    Updater,
+};
+use ff_update::{MacConfig, ReqwestTransport, UpdateConfig};
+
+/// Chirpy's releases.
+pub const CONFIG: UpdateConfig = UpdateConfig {
+    legacy_names: &[],
+    macos: MacConfig {
+        bundle_ids: &["io.github.cacacuil.chirpy"],
+        executable_names: &[],
+        legacy_bundle_names: &[],
+    },
+    publisher_key: Some(include_str!("../../../assets/update-public-key.hex")),
+    // The next release key, backed up outside GitHub. Releases stay signed
+    // with the current key until installs trust this one too.
+    additional_publisher_keys: &[include_str!("../../../assets/update-public-key-next.hex")],
+    ..UpdateConfig::new(
+        "cacacuil/chirpy",
+        "Chirpy",
+        "chirpy",
+        env!("CARGO_PKG_VERSION"),
+    )
+};
+
+/// An updater on the proxy-aware reqwest client.
+pub fn updater() -> anyhow::Result<Updater> {
+    crate::proxy::https_ready();
+    let mut builder = reqwest::blocking::Client::builder();
+    if let Some(proxy) = crate::proxy::reqwest_proxy() {
+        builder = builder.proxy(proxy);
+    }
+    Ok(Updater::new(CONFIG, ReqwestTransport::new(builder)?))
+}
+
+/// Work the updater does off the interface thread.
+#[derive(Debug)]
+pub enum Task {
+    /// Asks GitHub whether a newer release exists.
+    Check,
+    /// Asks whether this copy can update itself.
+    Inspect,
+    Download {
+        release: Release,
+        source: Source,
+    },
+    Install {
+        prepared: Box<Prepared>,
+        arguments: Vec<String>,
+    },
+}
+
+/// What a [`Task`] answers.
+#[derive(Debug)]
+pub enum Answer {
+    /// A newer release than this build exists.
+    Available {
+        version: String,
+        url: String,
+    },
+    Support(Result<Installation, String>),
+    Progress {
+        received: u64,
+        total: u64,
+    },
+    Downloaded(Result<Box<Prepared>, String>),
+    Installing(Result<(), String>),
+}
+
+/// Runs update tasks on threads of their own and queues their answers.
+#[derive(Debug)]
+pub struct Tasks {
+    answers: (mpsc::Sender<Answer>, mpsc::Receiver<Answer>),
+    waker: chirpy_core::Waker,
+}
+
+impl Tasks {
+    pub fn new(waker: chirpy_core::Waker) -> Self {
+        Self {
+            answers: mpsc::channel(),
+            waker,
+        }
+    }
+
+    /// Starts `task`; its answers arrive through [`Tasks::poll`].
+    pub fn run(&self, task: Task) {
+        let answers = self.answers.0.clone();
+        let waker = self.waker.clone();
+        let spawned = std::thread::Builder::new()
+            .name("chirpy-update".into())
+            .spawn(move || {
+                let send = |answer| {
+                    let _ = answers.send(answer);
+                    waker.wake();
+                };
+                perform(task, &send);
+            });
+        if let Err(error) = spawned {
+            log::warn!("could not start the updater: {error}");
+        }
+    }
+
+    /// The answers that arrived since the last poll.
+    pub fn poll(&self) -> Vec<Answer> {
+        self.answers.1.try_iter().collect()
+    }
+}
+
+fn perform(task: Task, send: &dyn Fn(Answer)) {
+    match task {
+        Task::Check => match updater().and_then(|updater| updater.check()) {
+            Ok(Some(release)) => send(Answer::Available {
+                version: release.version,
+                url: release.url,
+            }),
+            Ok(None) => log::debug!("this is the newest release"),
+            Err(error) => log::debug!("could not check for a newer release: {error:#}"),
+        },
+        Task::Inspect => send(Answer::Support(
+            updater()
+                .map_err(|error| format!("{error:#}"))
+                .and_then(|updater| updater.installation().map_err(|reason| reason.to_string())),
+        )),
+        Task::Download { release, source } => {
+            let result = updater()
+                .and_then(|updater| {
+                    updater
+                        .with_source(source)
+                        .download(&release, |received, total| {
+                            send(Answer::Progress { received, total });
+                        })
+                })
+                .map(Box::new)
+                .map_err(|error| format!("{error:#}"));
+            send(Answer::Downloaded(result));
+        }
+        Task::Install {
+            prepared,
+            arguments,
+        } => send(Answer::Installing(
+            updater()
+                .and_then(|updater| updater.handoff(*prepared, arguments))
+                .map_err(|error| format!("{error:#}")),
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_config_is_valid() {
+        CONFIG.validate().unwrap();
+        assert_eq!(CONFIG.current_version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(CONFIG.slug, "chirpy");
+    }
+
+    #[test]
+    fn the_updater_starts_on_github() {
+        assert!(updater().unwrap().source().is_github());
+    }
+}

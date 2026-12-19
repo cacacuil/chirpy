@@ -892,6 +892,8 @@ pub struct App {
     pub update_download: crate::updates::DownloadState,
     pub update_support: Option<Result<crate::updates::Installation, String>>,
     update_inspecting: bool,
+    /// The updater's work, off the interface thread.
+    update_tasks: crate::updates::Tasks,
     pub update_arguments: Vec<String>,
     /// Whether to scroll the conversation to its newest message.
     pub scroll_to_bottom: bool,
@@ -1842,6 +1844,7 @@ impl App {
             update_download: Default::default(),
             update_support: None,
             update_inspecting: false,
+            update_tasks: crate::updates::Tasks::new(crate::repaint::shell(&waker)),
             update_arguments: Vec::new(),
             scroll_to_bottom: true,
             scroll_to_bottom_forced: false,
@@ -4205,7 +4208,50 @@ impl App {
             .unwrap_or_default()
     }
 
+    /// Applies what the updater answered.
+    fn handle_update(&mut self, answer: crate::updates::Answer) {
+        use crate::updates::Answer;
+        match answer {
+            Answer::Available { version, url } => {
+                let notice = crate::updates::Release {
+                    version,
+                    url,
+                    published_at: None,
+                };
+                if self.update.as_ref() != Some(&notice) {
+                    self.toast(
+                        crate::i18n::gettext(self.locale, "Chirpy {} is available")
+                            .replace("{}", &notice.version),
+                    );
+                }
+                self.update = Some(notice);
+            }
+            Answer::Support(result) => {
+                self.update_support = Some(result);
+                self.update_inspecting = false;
+                self.maybe_download_update();
+            }
+            Answer::Progress { received, total } => {
+                self.update_download =
+                    crate::updates::DownloadState::Downloading { received, total };
+            }
+            Answer::Downloaded(result) => {
+                self.update_download = match result {
+                    Ok(prepared) => crate::updates::DownloadState::Ready(prepared),
+                    Err(error) => crate::updates::DownloadState::Failed(error),
+                };
+            }
+            Answer::Installing(result) => match result {
+                Ok(()) => self.actions.push(Action::Quit),
+                Err(error) => self.update_download = crate::updates::DownloadState::Failed(error),
+            },
+        }
+    }
+
     fn handle_events(&mut self) {
+        for answer in self.update_tasks.poll() {
+            self.handle_update(answer);
+        }
         let mut removed = Vec::new();
         let mut deferred = Vec::new();
         let real_active = self.active;
@@ -5556,39 +5602,6 @@ impl App {
                     }
                 }
             }
-            Event::UpdateAvailable { version, url } => {
-                let notice = crate::updates::Release {
-                    version,
-                    url,
-                    published_at: None,
-                };
-                if self.update.as_ref() != Some(&notice) {
-                    self.toast(
-                        crate::i18n::gettext(self.locale, "Chirpy {} is available")
-                            .replace("{}", &notice.version),
-                    );
-                }
-                self.update = Some(notice);
-            }
-            Event::UpdateSupport(result) => {
-                self.update_support = Some(result);
-                self.update_inspecting = false;
-                self.maybe_download_update();
-            }
-            Event::UpdateProgress { received, total } => {
-                self.update_download =
-                    crate::updates::DownloadState::Downloading { received, total };
-            }
-            Event::UpdateDownloaded(result) => {
-                self.update_download = match result {
-                    Ok(prepared) => crate::updates::DownloadState::Ready(prepared),
-                    Err(error) => crate::updates::DownloadState::Failed(error),
-                };
-            }
-            Event::UpdateInstalling(result) => match result {
-                Ok(()) => self.actions.push(Action::Quit),
-                Err(error) => self.update_download = crate::updates::DownloadState::Failed(error),
-            },
             Event::SendRefused {
                 chat,
                 quoting,
@@ -7791,7 +7804,7 @@ impl App {
                 .is_none_or(|at| at.elapsed() >= crate::updates::CHECK_INTERVAL)
         {
             self.last_update_check = Some(now);
-            self.backend.send(Command::CheckForUpdates);
+            self.update_tasks.run(crate::updates::Task::Check);
         }
         self.maybe_download_update();
         if self.settings_dirty && self.last_settings_save.elapsed() > SETTINGS_SAVE_DELAY {
@@ -7836,7 +7849,7 @@ impl App {
     fn inspect_update(&mut self) {
         if self.update_support.is_none() && !self.update_inspecting {
             self.update_inspecting = true;
-            self.backend.send(Command::InspectUpdate);
+            self.update_tasks.run(crate::updates::Task::Inspect);
         }
     }
 
@@ -7867,7 +7880,7 @@ impl App {
                 received: 0,
                 total: 0,
             };
-            self.backend.send(Command::DownloadUpdate {
+            self.update_tasks.run(crate::updates::Task::Download {
                 release,
                 source: crate::updates::Source::github(),
             });
@@ -10694,7 +10707,7 @@ impl App {
                     ) else {
                         unreachable!()
                     };
-                    self.backend.send(Command::InstallUpdate {
+                    self.update_tasks.run(crate::updates::Task::Install {
                         prepared,
                         arguments: self.update_arguments.clone(),
                     });

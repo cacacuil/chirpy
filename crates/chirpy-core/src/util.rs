@@ -180,7 +180,10 @@ mod clock_preference {
         if !crate::platform::desktop::is_gnome() {
             return None;
         }
-        clock_format(crate::platform::desktop::setting("org.gnome.desktop.interface", "clock-format").as_deref())
+        clock_format(
+            crate::platform::desktop::setting("org.gnome.desktop.interface", "clock-format")
+                .as_deref(),
+        )
     }
 
     /// Whether GNOME's `clock-format` names a 12-hour clock, or `None` for

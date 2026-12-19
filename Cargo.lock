@@ -1057,7 +1057,6 @@ dependencies = [
  "emojis",
  "ff-audio",
  "ff-i18n",
- "ff-update",
  "gethostname",
  "getrandom 0.4.3",
  "hkdf",
