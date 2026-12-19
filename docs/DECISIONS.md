@@ -5,6 +5,62 @@ each section.
 
 ## Taken
 
+### Phase 5: reading and writing chats (2026-12-19)
+
+- **Only the chat on screen keeps messages in the window.** `Thread` holds
+  the open chat's loaded messages; every other chat's stay in its archive.
+  Pages arrive as `Event::Messages` and fold in through
+  `chirpy_core::messages::merge`, which the egui window now calls too, so
+  both order and refresh rows the same way. Reaching the top asks the archive
+  for the next page, then the phone once (`FetchOlder { explicit: true }`).
+- **Both lists are virtual.** The chat list is a `uniform_list` (fixed 60 px
+  rows); the messages are a GPUI `list` anchored at the bottom with 600 px
+  of overdraw, so a 10,000-message chat lays out only what is near the
+  screen (BENCHMARKS.md: median and p95 frame gaps of 16.0 ms while
+  scrolling through all of it under a software renderer).
+- **Markup is parsed once, in the core.** Bubbles lay out
+  `text_markup::parse`'s runs as one string with highlights. GPUI
+  highlights cannot change the font family, so a monospace run is shown on
+  a tinted ground rather than in a fixed-width face.
+- **Replying from another number stays narrow.** `AccountManager::send_from`
+  sends through the chat's own number, or through another one only for a
+  one-to-one chat (a group would get a message from a number not in it).
+  The "Reply as" chip offers other numbers only with "Always reply from the
+  number that owns the chat" off; the composer then says in words which
+  number sends and which owns the chat, and the button reads "Send as
+  {name}". A quote or an edit names a message of the owner's chat, so
+  either one pins the sender back to the owner. Opening a chat always
+  starts from its owner.
+- **Edit and delete follow WhatsApp's windows, kept in the core.**
+  `messages::can_edit` (our text messages, 15 minutes) and `can_revoke`
+  (ours, two days) are shared with the egui window. Up in an empty composer
+  edits our last message; Escape drops a quote or an edit. The text box
+  binds Up and Escape to actions, so the composer takes them in the capture
+  phase and lets them through when it has nothing to do.
+- **One right-click menu per message and per chat.** A message offers
+  Reply, Copy text, Star, Edit, Delete for everyone and Delete for me (each
+  only when allowed); hovering offers six quick reactions, and clicking a
+  reaction we left takes it back. A chat row offers Pin, Mute for 8 hours,
+  Mute always, Archive and Mark as read or unread. "Mark as read" from the
+  menu sends no read receipts: nothing was read.
+- **Drafts and typing are kept per chat, outside the thread.** Leaving a
+  chat keeps its composer text as a draft, in the archive too
+  (`Command::SaveDraft`, read back from `Event::Drafts`); the row shows
+  "Draft: …". Typing (`Event::Typing`) shows in the row and under the
+  header, and lapses after 25 seconds without word. We send "typing" at most
+  every 10 seconds while the person types, and its end when the chat closes.
+  A person's online state shows under the header of a one-to-one chat;
+  opening it subscribes, as the worker already did for the egui window.
+- **People are named by the store.** `Store` keeps each number's contacts
+  (`Event::Contacts`) and `Store::person_name` names a person as WhatsApp
+  does: the saved name, else the profile name with a tilde, else a chat's
+  name, else the number. Group sender names, quotes and mentions use it.
+- **Unread is where the chat opens.** A chat with unread messages opens with
+  "N unread messages" above the first of them, scrolled to it.
+- **Pins stay out of the unified Inbox's order.** The Inbox merges every
+  number's chats by time, as the prompt asks; pinned chats lead only within
+  a number's own Chats folder (Phase 2's store order, unchanged).
+
 ### Phase 4: linking and the linked numbers (2026-12-19)
 
 - **Per-number choices live in the roster.** `Profile` gained

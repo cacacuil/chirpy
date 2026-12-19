@@ -92,8 +92,9 @@ warning survives a restart.
 `crates/chirpy-gpui/src/`:
 
 - `main.rs` builds an `AccountManager` (live, or `--demo`'s made-up
-  accounts) and opens the window; `--startup-time` prints the time to the
-  first presented frame and quits.
+  accounts; `--demo-long` adds a 10,000-message chat) and opens the window;
+  `--startup-time` prints the time to the first presented frame and quits,
+  and `--frame-times` (`probe.rs`) prints the gaps between frames on quit.
 - `shell.rs` is the root view. It reads the `Store` every frame: lists come
   from `Store::chats(&Selection)`, badges and status from its counts and
   link states, never kept twice. Actions: ⌘B/Ctrl+B sidebar, ⌃1 to ⌃9
@@ -102,6 +103,11 @@ warning survives a restart.
 - `link.rs` is the "Link a number" flow: it adds an account, shows its QR
   (`widgets::qr`) or pairing code, a label and a notifications switch, and
   removes the account again if the flow is left before the phone links.
+- `conversation.rs` is the open chat (`Thread`): paging through the
+  archive and the phone, the composer (reply, edit, drafts, "Reply as"),
+  typing and presence, and the info panel. `bubble.rs` draws one message
+  and holds what can be done to it (reply, react, edit, delete, star,
+  copy); `markup.rs` turns the core's parsed markup into GPUI text.
 - `settings.rs` is Settings: appearance, Linked numbers (drag to reorder,
   rename, recolour, notifications and read receipts, status, phone last
   seen, archive size, the 7-day warning, unlink after a confirmation) and
