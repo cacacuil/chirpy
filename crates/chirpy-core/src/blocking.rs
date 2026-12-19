@@ -4,13 +4,17 @@ use std::collections::HashSet;
 
 use crate::model::ChatId;
 
+/// Why a block or unblock could not be made.
 #[derive(Clone, Copy, Debug)]
 pub enum Failure {
+    /// There is no connection to WhatsApp.
     Offline,
+    /// WhatsApp refused the change.
     Refused,
 }
 
 impl Failure {
+    /// The failure worded for the reader in `locale`.
     pub fn message(self, locale: crate::i18n::Locale) -> std::borrow::Cow<'static, str> {
         match self {
             Self::Offline => {
@@ -37,21 +41,28 @@ pub fn localize_error(locale: crate::i18n::Locale, error: String) -> String {
     }
 }
 
+/// The account's blocklist and the state of its latest read or write.
 #[derive(Clone, Debug, Default)]
 pub struct Blocklist {
     /// `None` until a successful read; an empty set is a confirmed empty list.
     pub ids: Option<HashSet<ChatId>>,
+    /// Whether the list is being read from the server.
     pub loading: bool,
+    /// Whether the last read or write failed.
     pub failed: bool,
+    /// Whether a change is waiting for the server's answer.
     pub pending: bool,
+    /// Counts reads and writes so an answer to an earlier one can be told apart.
     pub generation: u64,
 }
 
 impl Blocklist {
+    /// Whether the chat is on the blocklist.
     pub fn contains(&self, chat: &str) -> bool {
         self.ids.as_ref().is_some_and(|ids| ids.contains(chat))
     }
 
+    /// Whether blocking can be changed now: the list is known and nothing is in flight.
     pub fn editable(&self) -> bool {
         self.ids.is_some() && !self.loading && !self.pending
     }

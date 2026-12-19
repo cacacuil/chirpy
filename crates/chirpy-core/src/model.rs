@@ -59,7 +59,9 @@ pub type ChatId = String;
 /// Live activity another participant is performing in a chat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatActivity {
+    /// The participant is typing a message.
     Typing,
+    /// The participant is recording a voice message.
     RecordingAudio,
 }
 
@@ -68,10 +70,12 @@ pub enum ChatActivity {
 pub struct AccountId(pub String);
 
 impl AccountId {
+    /// The folder name as a string slice.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
+    /// The id of the first account, used when a single-account layout is migrated.
     pub fn first() -> Self {
         Self("1".into())
     }
@@ -86,6 +90,7 @@ impl AccountId {
         first.is_ascii_digit() && first != '0' && chars.all(|character| character.is_ascii_digit())
     }
 
+    /// Wraps `value` as an account id when it is a safe folder name, otherwise `None`.
     pub fn parse(value: &str) -> Option<Self> {
         Self::is_safe(value).then(|| Self(value.to_owned()))
     }
@@ -106,7 +111,9 @@ impl From<&str> for AccountId {
 /// A composer quote, optionally from a different chat (a private group reply).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplyTarget {
+    /// The id of the quoted message.
     pub id: String,
+    /// The chat the quoted message lives in, or `None` for the same chat as the reply.
     pub chat: Option<ChatId>,
 }
 
@@ -140,16 +147,20 @@ impl std::ops::Deref for ReplyTarget {
     }
 }
 
+/// The kind of conversation a chat is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChatKind {
+    /// A one-to-one chat with a single person.
     Direct,
+    /// A group chat with several participants.
     Group,
     /// Read-only newsletter or broadcast list.
     Broadcast,
 }
 
 impl ChatKind {
+    /// Works out the kind from a chat id's server part (`g.us`, `newsletter`, `broadcast`).
     pub fn from_id(id: &str) -> Self {
         match id.rsplit('@').next() {
             Some("g.us") => Self::Group,
@@ -163,18 +174,24 @@ impl ChatKind {
 /// Not a WhatsApp Business label; Chirpy neither reads nor syncs those.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Label {
+    /// Unique id of the label.
     pub id: String,
+    /// The label's display name.
     pub name: String,
     /// `#rrggbb`, lower case.
     pub color_hex: String,
+    /// When the label was created, in Unix time.
     pub created_at: i64,
 }
 
 /// A subgroup linked to a WhatsApp Community.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommunitySubgroup {
+    /// The subgroup's chat id.
     pub id: ChatId,
+    /// The subgroup's name.
     pub name: String,
+    /// How many people are in the subgroup, when known.
     pub participant_count: Option<u32>,
     /// Whether this is the community's default Announcements group.
     pub is_default_sub_group: bool,
@@ -187,10 +204,15 @@ pub struct CommunitySubgroup {
 /// A WhatsApp Community parent group and its linked subgroups.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommunityInfo {
+    /// The community's chat id.
     pub id: ChatId,
+    /// The community's name.
     pub name: String,
+    /// The community's description, when it has one.
     pub description: Option<String>,
+    /// How many people are in the community, when known.
     pub participant_count: Option<u32>,
+    /// The subgroups linked to this community.
     pub subgroups: Vec<CommunitySubgroup>,
 }
 
@@ -204,13 +226,16 @@ impl CommunityInfo {
 /// Chat-list filter chosen from the chips under the search field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatFilter {
+    /// Every chat except channels.
     #[default]
     All,
+    /// Chats with unread messages.
     Unread,
     /// One-to-one chats: neither groups nor broadcasts.
     Private,
     /// Chats marked as a favorite, here or on the phone.
     Favorites,
+    /// Group chats.
     Groups,
     /// Followed channels (newsletters), kept out of the other filters as in
     /// the official apps.
@@ -221,7 +246,9 @@ pub enum ChatFilter {
 /// the All chip.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListFilter {
+    /// One of the filter chips.
     Chip(ChatFilter),
+    /// A local label, by its id.
     Label(String),
 }
 
@@ -263,6 +290,7 @@ impl ListFilter {
 }
 
 impl ChatFilter {
+    /// Every chip, in the order they are shown.
     pub const EVERY: [Self; 6] = [
         Self::All,
         Self::Unread,
@@ -272,6 +300,7 @@ impl ChatFilter {
         Self::Channels,
     ];
 
+    /// The chip's translated name.
     pub fn label(self, locale: crate::i18n::Locale) -> std::borrow::Cow<'static, str> {
         use crate::i18n::gettext;
         match self {
@@ -284,6 +313,7 @@ impl ChatFilter {
         }
     }
 
+    /// Whether `chat` belongs under this chip.
     pub fn matches(self, chat: &Chat) -> bool {
         match self {
             Self::All => !chat.is_channel(),
@@ -300,6 +330,7 @@ impl ChatFilter {
 /// field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CallFilter {
+    /// Every call.
     #[default]
     All,
     /// Calls to us that nobody took, group calls included.
@@ -307,8 +338,10 @@ pub enum CallFilter {
 }
 
 impl CallFilter {
+    /// Every call filter, in the order they are shown.
     pub const EVERY: [Self; 2] = [Self::All, Self::Missed];
 
+    /// The chip's translated name.
     pub fn label(self, locale: crate::i18n::Locale) -> std::borrow::Cow<'static, str> {
         use crate::i18n::gettext;
         match self {
@@ -335,21 +368,27 @@ impl CallFilter {
     }
 }
 
+/// A conversation as the chat list and header know it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chat {
+    /// The chat's canonical id.
     pub id: ChatId,
     /// Best known address-book, push, or phone-number name.
     pub name: String,
     /// Distinguishes an actual subject "Group" from older cached placeholders.
     pub group_subject_known: bool,
+    /// Whether this is a direct chat, a group, or a broadcast.
     pub kind: ChatKind,
     /// Latest-message Unix timestamp used for ordering.
     pub last_activity: i64,
+    /// Number of unread messages.
     pub unread: u32,
     /// Marked unread here or on another device: the empty unread dot, with no
     /// pending count. Synced with the phone.
     pub marked_unread: bool,
+    /// Whether the chat is archived.
     pub archived: bool,
+    /// Whether the chat is pinned to the top of the list.
     pub pinned: bool,
     /// Pin time in Unix milliseconds; zero for older archives with no ordering.
     pub pinned_at: i64,
@@ -423,12 +462,16 @@ pub struct GroupSettings {
     pub super_admins: Vec<String>,
 }
 
+/// The message shown as a chat's preview in the chat list.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LastMessage {
+    /// Whether we sent the message.
     pub from_me: bool,
+    /// Id of the sender.
     pub sender: String,
     /// Group-message sender.
     pub sender_name: Option<String>,
+    /// One-line preview text of the message.
     pub summary: String,
     /// The whole message behind `summary`, every line of it: the chat row
     /// shows it in a tooltip when the one-line preview cannot.
@@ -436,6 +479,7 @@ pub struct LastMessage {
     /// Whether `summary` and `full` start with a content label such as
     /// "Photo" rather than the message's own text.
     pub labelled: bool,
+    /// Delivery state of the message, which matters when we sent it.
     pub status: Delivery,
 }
 
@@ -459,6 +503,7 @@ impl LastMessage {
 }
 
 impl Chat {
+    /// Creates an empty chat with the given id and name, its kind taken from the id.
     pub fn new(id: ChatId, name: String) -> Self {
         let kind = ChatKind::from_id(&id);
         Self {
@@ -505,6 +550,7 @@ impl Chat {
         self.id.ends_with("@newsletter")
     }
 
+    /// Whether this chat is a group.
     pub fn is_group(&self) -> bool {
         self.kind == ChatKind::Group
     }
@@ -611,6 +657,7 @@ impl Chat {
             .any(|id| ours.contains(&id.as_str()))
     }
 
+    /// Whether the chat is muted at `now` (Unix seconds).
     pub fn muted(&self, now: i64) -> bool {
         matches!(self.muted_until, Some(0)) || self.muted_until.is_some_and(|until| until > now)
     }
@@ -658,10 +705,15 @@ pub enum Delivery {
     None,
     /// Sent to the backend but not acknowledged by the server.
     Pending,
+    /// The server acknowledged the message.
     Sent,
+    /// The message reached the recipient's device.
     Delivered,
+    /// The recipient read the message.
     Read,
+    /// The recipient played the voice or audio message.
     Played,
+    /// The message could not be sent.
     Failed,
 }
 
@@ -672,15 +724,18 @@ impl Delivery {
     }
 }
 
+/// A single message in a chat, as the archive and views hold it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Message {
     /// WhatsApp message id, unique within a chat.
     pub id: String,
+    /// The chat the message belongs to.
     pub chat: ChatId,
     /// Sender JID, including our own for outgoing messages.
     pub sender: String,
     /// Group sender's push name at receipt time.
     pub sender_name: Option<String>,
+    /// Whether we sent the message.
     pub from_me: bool,
     /// Unix seconds.
     pub timestamp: i64,
@@ -688,7 +743,9 @@ pub struct Message {
     /// ties. Live messages and older archives may not have one.
     #[serde(default)]
     pub history_order: Option<i64>,
+    /// What the message holds: text, media, a poll, a call, and so on.
     pub content: Content,
+    /// Delivery state of the message.
     pub status: Delivery,
     /// First delivered-receipt Unix timestamp for outgoing messages.
     #[serde(default)]
@@ -696,8 +753,11 @@ pub struct Message {
     /// First read or played receipt Unix timestamp.
     #[serde(default)]
     pub read_at: Option<i64>,
+    /// The message this one replies to, if any.
     pub quoted: Option<Quoted>,
+    /// Reactions left on the message.
     pub reactions: Vec<Reaction>,
+    /// Whether the message was edited after sending.
     pub edited: bool,
     /// Mentions in the text or caption.
     #[serde(default)]
@@ -713,22 +773,29 @@ pub struct Message {
 /// Raw WhatsApp mention token and its canonical id.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MentionRef {
+    /// The mention's raw token as it appears in the text.
     pub user: String,
+    /// The mentioned person's canonical chat id.
     pub id: String,
 }
 
 /// Link metadata attached by WhatsApp.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinkPreview {
+    /// The linked address.
     pub url: String,
+    /// The page title, when WhatsApp attached one.
     pub title: Option<String>,
+    /// A short description of the page, when WhatsApp attached one.
     pub description: Option<String>,
 }
 
 /// A link preview made here for an outgoing message, with its picture as JPEG.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ComposedPreview {
+    /// The link preview text.
     pub preview: LinkPreview,
+    /// JPEG bytes of the preview's picture, when there is one.
     pub thumbnail: Option<Vec<u8>>,
 }
 
@@ -775,7 +842,9 @@ impl Message {
 pub struct ChatLink {
     /// The message it was written in.
     pub message: String,
+    /// When the message was sent, in Unix seconds.
     pub timestamp: i64,
+    /// The linked address.
     pub url: String,
     /// The preview's title, when WhatsApp attached one for this address.
     pub title: Option<String>,
@@ -790,13 +859,19 @@ pub const MEDIA_LIST_LIMIT: usize = 500;
 /// documents, and the web links in its text, each newest first.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChatMedia {
+    /// The chat the lists belong to.
     pub chat: ChatId,
+    /// Pictures and videos, newest first.
     pub media: Vec<Message>,
+    /// Documents, newest first.
     pub docs: Vec<Message>,
+    /// Web links found in text messages, newest first.
     pub links: Vec<ChatLink>,
     /// Whether the archive held more than each list carries.
     pub media_truncated: bool,
+    /// Whether the archive held more documents than the list carries.
     pub docs_truncated: bool,
+    /// Whether the archive held more links than the list carries.
     pub links_truncated: bool,
 }
 
@@ -842,14 +917,19 @@ impl ChatMedia {
     }
 }
 
+/// The message a reply quotes, kept as a short snapshot.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Quoted {
     /// Source chat for a cross-chat quote, absent for ordinary replies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat: Option<ChatId>,
+    /// The id of the quoted message.
     pub id: String,
+    /// The quoted message's sender id.
     pub sender: String,
+    /// The quoted sender's push name, when known.
     pub sender_name: Option<String>,
+    /// One-line summary of the quoted content.
     pub summary: String,
     /// Whether `summary` starts with a content label such as "Photo" rather
     /// than quoting text. `None` for quotes archived before it was kept.
@@ -872,59 +952,89 @@ impl Quoted {
     }
 }
 
+/// One person's reaction to a message.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Reaction {
+    /// Id of the person who reacted.
     pub sender: String,
+    /// Whether we reacted.
     pub from_me: bool,
+    /// The reaction emoji.
     pub emoji: String,
 }
 
+/// What a message holds.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Content {
+    /// Plain text, optionally with a link preview.
     Text {
+        /// The message text.
         text: String,
+        /// Link preview attached to the text, if any.
         #[serde(default)]
         preview: Option<LinkPreview>,
     },
     /// Readable text plus presentation metadata. Raw protocol data stays in the worker.
     Interactive {
+        /// The message text.
         text: String,
+        /// Card of images and buttons shown with the text, if any.
         #[serde(default)]
         card: Option<Box<InteractiveCard>>,
     },
+    /// A photo.
     Image {
+        /// The photo's caption, if any.
         caption: Option<String>,
+        /// Where the photo is stored and how to fetch it.
         media: Media,
         /// The short clip of a motion photo.
         #[serde(default)]
         motion: Option<Motion>,
     },
+    /// A video or GIF.
     Video {
+        /// The video's caption, if any.
         caption: Option<String>,
+        /// Where the video is stored and how to fetch it.
         media: Media,
+        /// Length of the video in seconds, when known.
         seconds: Option<u32>,
+        /// Whether this is a GIF (a looping video without sound).
         gif: bool,
         /// A round video message, which WhatsApp calls PTV.
         #[serde(default)]
         note: bool,
     },
+    /// An audio file or voice message.
     Audio {
+        /// Where the audio is stored and how to fetch it.
         media: Media,
+        /// Length of the audio in seconds, when known.
         seconds: Option<u32>,
+        /// Whether this is a recorded voice message rather than an audio file.
         voice_note: bool,
         /// Sender-provided 64-bar voice waveform.
         #[serde(default)]
         waveform: Vec<u8>,
     },
+    /// A document or other file.
     Document {
+        /// Where the file is stored and how to fetch it.
         media: Media,
+        /// The file's name.
         file_name: String,
+        /// The document's caption, if any.
         caption: Option<String>,
+        /// Number of pages, when the sender reported it.
         pages: Option<u32>,
     },
+    /// A sticker.
     Sticker {
+        /// Where the sticker is stored and how to fetch it.
         media: Media,
+        /// Whether the sticker is animated.
         animated: bool,
         /// The sound of an audio sticker. Its download keys stay in the
         /// raw message.
@@ -935,22 +1045,33 @@ pub enum Content {
     /// someone opens it.
     #[serde(rename = "sticker_pack")]
     StickerPack {
+        /// The pack's name.
         name: String,
+        /// The pack's publisher.
         publisher: String,
+        /// How many stickers the pack holds.
         count: u32,
+        /// The caption sent with the pack, if any.
         caption: Option<String>,
     },
+    /// A fixed location pin.
     Location {
+        /// Latitude in degrees.
         latitude: f64,
+        /// Longitude in degrees.
         longitude: f64,
+        /// The place's name, if any.
         name: Option<String>,
+        /// The place's street address, if any.
         address: Option<String>,
     },
     /// A live location that updates in place as the sender moves. The map
     /// preview rides in `Message.thumbnail`; the shared `(chat, id)` upsert
     /// keeps one bubble per session.
     LiveLocation {
+        /// Latitude of the latest position, in degrees.
         latitude: f64,
+        /// Longitude of the latest position, in degrees.
         longitude: f64,
         /// Position accuracy reported by the sender, in metres.
         #[serde(default)]
@@ -978,13 +1099,20 @@ pub enum Content {
         #[serde(default)]
         newer_on_phone: bool,
     },
+    /// A shared contact card.
     Contact {
+        /// The name shown for the contact.
         display_name: String,
+        /// The contact's vCard text.
         vcard: String,
     },
+    /// A poll.
     Poll {
+        /// The poll's question.
         question: String,
+        /// The poll's answer options, in order.
         options: Vec<String>,
+        /// Votes and selection state of the poll.
         #[serde(default)]
         state: PollState,
     },
@@ -1000,11 +1128,13 @@ pub enum Content {
     },
     /// Unsupported content with a user-facing description.
     Unsupported {
+        /// Short description of what is unsupported.
         what: String,
     },
     /// A message WhatsApp only delivers to the phone, such as view-once
     /// media. Linked devices receive a placeholder that never fills in.
     PhoneOnly {
+        /// Whether it is a view-once message.
         view_once: bool,
         /// A live location, which WhatsApp shows only on the phone.
         #[serde(default)]
@@ -1019,7 +1149,9 @@ pub enum Content {
     /// writes itself carry an id that starts with [`CALL_ENTRY_PREFIX`] and are
     /// never sent anywhere.
     Call {
+        /// Whether the call was a video call.
         video: bool,
+        /// What became of the call.
         status: CallStatus,
         /// Seconds the call was up; zero when it never was.
         #[serde(default)]
@@ -1102,9 +1234,13 @@ impl CallStatus {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OnceMedia {
+    /// A view-once photo.
     Photo,
+    /// A view-once video.
     Video,
+    /// A view-once voice message.
     Voice,
+    /// A view-once audio file.
     Audio,
 }
 
@@ -1124,23 +1260,29 @@ impl OnceMedia {
     }
 }
 
+/// Presentation data for an interactive message: body, buttons and images.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct InteractiveCard {
     /// Message text without the action labels, which have their own rows.
     pub body: String,
+    /// Buttons shown under the body, each a link or a local action.
     pub buttons: Vec<InteractiveButton>,
+    /// The card's image, when it has one.
     pub image: Option<Media>,
     /// Unrenderable attachments, forms, or missing message text.
     pub needs_phone: bool,
     /// Independent carousel cards, in wire order. No protocol ids or keys.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carousel: Vec<InteractiveCard>,
+    /// JPEG bytes of a preview picture, when there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<Vec<u8>>,
 }
 
+/// A button on an interactive message.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct InteractiveButton {
+    /// The button's visible label.
     pub label: String,
     /// Validated HTTP(S) target, also retained for older archived cards.
     pub url: Option<String>,
@@ -1149,19 +1291,28 @@ pub struct InteractiveButton {
     pub action: InteractiveAction,
 }
 
+/// What pressing an interactive button does.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum InteractiveAction {
+    /// The button does nothing here (it needs the phone).
     #[default]
     Unavailable,
+    /// Sends a quick reply.
     Reply,
+    /// Copies the given text to the clipboard.
     Copy(String),
+    /// Opens a single-choice list of options to pick from.
     Select(Vec<InteractiveOption>),
 }
 
+/// One choice in a single-select list.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct InteractiveOption {
+    /// The section the choice is listed under.
     pub section: String,
+    /// The choice's title.
     pub title: String,
+    /// A longer description of the choice.
     pub description: String,
 }
 
@@ -1169,14 +1320,23 @@ pub struct InteractiveOption {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PollState {
+    /// How many options a voter may pick at most.
     pub selectable: usize,
+    /// Votes per option, in the order of the options.
     pub counts: Vec<usize>,
+    /// Indices of the options we picked.
     pub selected: Vec<usize>,
+    /// How many people have voted.
     pub voters: usize,
+    /// Whether we hold what is needed to vote.
     pub can_vote: bool,
+    /// Whether the poll's vote snapshot from phone history is complete.
     pub history_complete: bool,
+    /// Whether phone history should be requested for this poll's votes.
     pub refresh_needed: bool,
+    /// Whether a history request for this poll's votes is in flight.
     pub refreshing: bool,
+    /// Whether the last history request for this poll's votes has not been answered.
     pub refresh_failed: bool,
     /// Latest decrypted votes only. Derived on load, never stored in content JSON.
     #[serde(skip)]
@@ -1187,19 +1347,29 @@ pub struct PollState {
     pub hide_voter_names: bool,
 }
 
+/// One person's latest vote in a poll.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PollVoter {
+    /// The voter's canonical id.
     pub id: String,
+    /// The voter's name.
     pub name: String,
+    /// Whether the voter is us.
     pub from_me: bool,
+    /// When the vote was cast, in Unix seconds.
     pub timestamp: i64,
+    /// Indices of the options chosen.
     pub choices: Vec<usize>,
 }
 
+/// A poll being composed, before it is sent.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PollDraft {
+    /// The question text.
     pub question: String,
+    /// The answer texts, in order.
     pub options: Vec<String>,
+    /// Whether voters may pick more than one answer.
     pub multiple: bool,
 }
 
@@ -1261,6 +1431,7 @@ impl std::fmt::Display for PollRefusal {
 }
 
 impl PollDraft {
+    /// Trims the draft and checks it against WhatsApp's limits, or says why it is not ready.
     pub fn validated(&self) -> Result<Self, PollRefusal> {
         let question = self.question.trim().to_owned();
         let options: Vec<String> = self
@@ -1289,6 +1460,7 @@ impl PollDraft {
         })
     }
 
+    /// How many answers a voter may pick: all of them when `multiple`, otherwise one.
     pub fn selectable(&self) -> usize {
         if self.multiple { self.options.len() } else { 1 }
     }
@@ -1309,12 +1481,15 @@ pub const LIVE_LOCATION_LIMIT: i64 = 8 * 60 * 60;
 /// is loaded. Any view that lists a chat's photos and clips reads these.
 #[derive(Clone, Debug)]
 pub struct MediaItem {
+    /// The id of the message the item comes from.
     pub id: String,
     /// For an interactive message's picture, which one: `None` for the
     /// message's own attachment or a card's header image, and the carousel
     /// card's index otherwise, as `Action::Download` counts them.
     pub card: Option<usize>,
+    /// When the message was sent, in Unix seconds.
     pub timestamp: i64,
+    /// Whether the item is a video rather than a photo.
     pub video: bool,
     /// `None` until the attachment is downloaded.
     pub path: Option<std::path::PathBuf>,
@@ -1414,7 +1589,9 @@ impl MediaItem {
 /// A photo or a playable video, as the in-app viewer album counts them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GalleryKind {
+    /// A still picture.
     Photo,
+    /// A playable video.
     Video,
 }
 
@@ -1428,6 +1605,7 @@ impl Content {
         }
     }
 
+    /// Plain text content with no link preview.
     pub fn text(text: impl Into<String>) -> Self {
         Self::Text {
             text: text.into(),
@@ -1570,6 +1748,7 @@ impl Content {
         }
     }
 
+    /// One-line summary of the content, with an English content label such as "Photo".
     pub fn summary(&self) -> String {
         match self {
             Self::Text { text, .. } | Self::Interactive { text, .. } => {
@@ -1663,6 +1842,7 @@ impl Content {
         matches!(self, Self::Unsupported { .. } | Self::PhoneOnly { .. })
     }
 
+    /// The attachment of this content, if it has one (including a card's image).
     pub fn media(&self) -> Option<&Media> {
         match self {
             Self::Image { media, .. }
@@ -1677,6 +1857,7 @@ impl Content {
         }
     }
 
+    /// The mutable attachment of the message itself, or of carousel card `card_index`.
     pub fn media_at_mut(&mut self, card_index: Option<usize>) -> Option<&mut Media> {
         match card_index {
             None => self.media_mut(),
@@ -1854,6 +2035,7 @@ impl Content {
         }
     }
 
+    /// Mutable access to the content's own attachment, if it has one.
     pub fn media_mut(&mut self) -> Option<&mut Media> {
         match self {
             Self::Image { media, .. }
@@ -2055,9 +2237,13 @@ pub const ATTACHMENT_DOWNLOAD_LIMIT: u64 = 64 * 1024 * 1024;
 /// remain in the archive's raw message.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Media {
+    /// The attachment's MIME type.
     pub mime: String,
+    /// The declared size in bytes, zero when unknown.
     pub size: u64,
+    /// Width in pixels, when known.
     pub width: Option<u32>,
+    /// Height in pixels, when known.
     pub height: Option<u32>,
     /// Parent message id when WhatsApp sent this picture or video as an album.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2096,13 +2282,21 @@ pub struct Motion {
 /// storage rows in Settings. The kind comes from each file's extension.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StorageStats {
+    /// Number of cached images.
     pub images: u64,
+    /// Total size of the cached images in bytes.
     pub image_bytes: u64,
+    /// Number of cached videos (animated GIFs included).
     pub videos: u64,
+    /// Total size of the cached videos in bytes.
     pub video_bytes: u64,
+    /// Number of cached stickers.
     pub stickers: u64,
+    /// Total size of the cached stickers in bytes.
     pub sticker_bytes: u64,
+    /// Number of cached files of any other kind.
     pub other: u64,
+    /// Total size of the other cached files in bytes.
     pub other_bytes: u64,
 }
 
@@ -2154,11 +2348,15 @@ impl StorageStats {
     }
 }
 
+/// Where an attachment's download stands.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum MediaState {
+    /// Nothing is being downloaded.
     #[default]
     Idle,
+    /// The attachment is downloading.
     Downloading,
+    /// The last download failed, with the reason.
     Failed(String),
 }
 
@@ -2195,6 +2393,7 @@ impl UploadGate {
         self.settle(Self::COMMITTED) || !self.is_cancelled()
     }
 
+    /// Whether the send was cancelled.
     pub fn is_cancelled(&self) -> bool {
         self.0.load(std::sync::atomic::Ordering::Acquire) == Self::CANCELLED
     }
@@ -2204,10 +2403,15 @@ impl UploadGate {
 /// is a pasted picture.
 #[derive(Clone, Debug)]
 pub struct Upload {
+    /// The upload's unique id.
     pub id: u64,
+    /// The gate that settles whether the send is cancelled or goes out.
     pub gate: UploadGate,
+    /// The chat the file is going to.
     pub chat: ChatId,
+    /// The file's name, empty for a pasted picture.
     pub name: String,
+    /// How much of the upload is done, from 0 to 100.
     pub percent: u8,
     /// Roughly how long the rest takes, once the pace is known.
     pub seconds_left: Option<u32>,
@@ -2216,20 +2420,26 @@ pub struct Upload {
 /// Decoded straight-alpha RGBA image bytes ready for the clipboard.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DecodedImage {
+    /// Width in pixels.
     pub width: usize,
+    /// Height in pixels.
     pub height: usize,
+    /// The pixel data as RGBA bytes, row by row.
     pub bytes: Vec<u8>,
 }
 
 /// Contact names from app-state sync and message push names.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contact {
+    /// The contact's chat id.
     pub id: String,
+    /// The name saved in the phone's address book, if any.
     pub full_name: Option<String>,
     /// The first name saved with `full_name`, which WhatsApp shows where
     /// space is short, as in a group's member line. It may hold several
     /// words; only a contact saved with a separate first name has one.
     pub first_name: Option<String>,
+    /// The name the person chose for themselves in WhatsApp, if known.
     pub push_name: Option<String>,
     /// Whether the phone's address book has this person saved. A chat's
     /// name or a push name alone does not make a saved contact, so a
@@ -2238,6 +2448,7 @@ pub struct Contact {
 }
 
 impl Contact {
+    /// The best name to show: the saved name, else the push name.
     pub fn display_name(&self) -> Option<&str> {
         self.full_name
             .as_deref()
@@ -2266,8 +2477,10 @@ impl Contact {
     }
 }
 
+/// A top-level page of the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Page {
+    /// The chat list and the open conversation.
     Chats,
     /// Every call of the account, newest first.
     Calls,
@@ -2275,7 +2488,9 @@ pub enum Page {
     Updates,
     /// WhatsApp Communities and their linked subgroups.
     Communities,
+    /// The settings page.
     Settings,
+    /// The chat wallpaper page.
     Wallpaper,
 }
 
@@ -2333,15 +2548,20 @@ pub const STATUS_LIFE_SECS: i64 = 24 * 60 * 60;
 /// Which side of a call this account was on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallDirection {
+    /// A call we received.
     Incoming,
+    /// A call we placed.
     Outgoing,
 }
 
 /// The tabs of the picker above the composer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickerTab {
+    /// The emoji tab.
     Emoji,
+    /// The GIF search tab.
     Gifs,
+    /// The stickers tab.
     Stickers,
 }
 
@@ -2361,6 +2581,7 @@ pub enum StickerShelf {
     /// Stickers we sent, and the phone's recent list.
     #[default]
     Recent,
+    /// Stickers marked as favorites.
     Favorites,
     /// Stickers others sent us, newest first.
     Received,
@@ -2373,8 +2594,11 @@ pub enum StickerShelf {
 /// A square region of a picture, in its pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StickerCrop {
+    /// Distance of the square's left edge from the picture's left edge, in pixels.
     pub x: u32,
+    /// Distance of the square's top edge from the picture's top edge, in pixels.
     pub y: u32,
+    /// Side length of the square, in pixels.
     pub side: u32,
 }
 
@@ -2427,14 +2651,23 @@ impl StickerCrop {
 /// moves two, and `Inside` moves the whole region.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CropEdge {
+    /// The inside of the region, which moves all of it.
     Inside,
+    /// The left edge.
     Left,
+    /// The right edge.
     Right,
+    /// The top edge.
     Top,
+    /// The bottom edge.
     Bottom,
+    /// The top left corner.
     TopLeft,
+    /// The top right corner.
     TopRight,
+    /// The bottom left corner.
     BottomLeft,
+    /// The bottom right corner.
     BottomRight,
 }
 
@@ -2466,9 +2699,13 @@ pub const CROP_MIN_SIDE: u32 = 16;
 /// A region of a picture to keep, in its pixels, as the picture is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PictureCrop {
+    /// Distance of the region's left edge from the picture's left edge, in pixels.
     pub x: u32,
+    /// Distance of the region's top edge from the picture's top edge, in pixels.
     pub y: u32,
+    /// Width of the region, in pixels.
     pub width: u32,
+    /// Height of the region, in pixels.
     pub height: u32,
 }
 
@@ -2580,6 +2817,7 @@ impl PictureCrop {
 /// was pasted and only lives in memory.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PictureSource {
+    /// A file on disk.
     File(PathBuf),
     /// Straight RGBA rows, as the clipboard gives them.
     Pasted(Arc<Vec<u8>>),
@@ -2591,10 +2829,13 @@ pub struct PictureEdit {
     /// The staged attachment it replaces, named rather than numbered, so that
     /// removing another attachment cannot point it at a different picture.
     pub target: AttachmentId,
+    /// Where the picture comes from.
     pub source: PictureSource,
     /// The source picture's own size, before any turn.
     pub width: u32,
+    /// Height in pixels of the source picture, before any turn.
     pub height: u32,
+    /// The region of the picture to keep.
     pub crop: PictureCrop,
     /// Quarter turns clockwise already applied to the source.
     pub turns: u8,
@@ -2658,21 +2899,30 @@ impl PictureEdit {
 /// second pass does not stack another lossy generation on the first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PictureOrigin {
+    /// Where the original picture came from.
     pub source: PictureSource,
+    /// Width in pixels of the original picture, before any turn.
     pub width: u32,
+    /// Height in pixels of the original picture, before any turn.
     pub height: u32,
+    /// The crop last applied to the picture.
     pub crop: PictureCrop,
+    /// Quarter turns clockwise last applied to the picture.
     pub turns: u8,
 }
 
 /// A picture on its way to becoming a sticker.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StickerDraft {
+    /// The picture file the sticker is made from.
     pub source: PathBuf,
+    /// Width in pixels of the source picture.
     pub width: u32,
+    /// Height in pixels of the source picture.
     pub height: u32,
     /// The picture has see-through pixels.
     pub transparent: bool,
+    /// The square region of the picture that becomes the sticker.
     pub crop: StickerCrop,
     /// Keep see-through pixels instead of filling them with white.
     pub keep_transparent: bool,
@@ -2683,8 +2933,11 @@ pub struct StickerDraft {
 /// Sticker pack stored as a folder of WebP files, imported or made here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StickerPack {
+    /// The pack's name.
     pub name: String,
+    /// The folder holding the pack's files.
     pub dir: PathBuf,
+    /// The WebP files of the pack's stickers.
     pub stickers: Vec<PathBuf>,
     /// Put together in Chirpy, so stickers can be filed into it.
     pub local: bool,
@@ -2693,13 +2946,18 @@ pub struct StickerPack {
 /// Markup offered for selected composer text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ComposerFormat {
+    /// Bold text.
     Bold,
+    /// Italic text.
     Italic,
+    /// Struck-through text.
     Strikethrough,
+    /// Monospaced text.
     Monospace,
 }
 
 impl ComposerFormat {
+    /// The markup character that wraps text in this format.
     pub fn marker(self) -> &'static str {
         match self {
             Self::Bold => "*",
@@ -2713,6 +2971,7 @@ impl ComposerFormat {
 /// GIF search failure.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GifError {
+    /// The error text.
     pub message: String,
     /// GIPHY rejected the API key.
     pub bad_key: bool,
@@ -2721,13 +2980,16 @@ pub struct GifError {
 /// One page from GIPHY, with an offset based on all returned API entries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GifPage {
+    /// The GIFs on this page.
     pub gifs: Vec<Gif>,
+    /// Offset to request the next page from, or `None` when there are no more.
     pub next_offset: Option<usize>,
 }
 
 /// A GIF found through GIPHY.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Gif {
+    /// GIPHY's id for the GIF.
     pub id: String,
     /// Downloaded still-frame path.
     pub still: Option<PathBuf>,
@@ -2736,16 +2998,22 @@ pub struct Gif {
     /// URL and file extension of the animated thumbnail, downloaded when the
     /// tile first shows.
     pub animated_source: Option<(String, String)>,
+    /// URL of the GIF's MP4 rendition, which is what gets sent.
     pub mp4: String,
+    /// Width in pixels.
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
 }
 
 /// The tab open in the info panel's media view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MediaTab {
+    /// Pictures and videos.
     Media,
+    /// Documents.
     Docs,
+    /// Web links.
     Links,
 }
 
@@ -2753,7 +3021,9 @@ pub enum MediaTab {
 /// of the tabs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InfoView {
+    /// The chat's overview.
     Overview,
+    /// The media view on the given tab.
     Media(MediaTab),
     /// A group's permissions, for its admins.
     Permissions,
@@ -2765,15 +3035,22 @@ pub enum InfoView {
 /// group, so its chat is not always the open one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InfoPanel {
+    /// The chat the panel shows.
     pub chat: ChatId,
+    /// Which view of that chat the panel is on.
     pub view: InfoView,
 }
 
+/// A modal dialog open over the window.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Dialog {
+    /// The keyboard shortcuts list.
     Shortcuts,
+    /// The About dialog.
     About,
+    /// Confirms unlinking this device from the phone.
     ConfirmUnlink,
+    /// Confirms removing the given account from this computer.
     ConfirmRemoveAccount(AccountId),
     /// Confirms emptying one account's media cache.
     ConfirmClearMediaCache(AccountId),
@@ -2783,12 +3060,19 @@ pub enum Dialog {
     NewChat,
     /// Manually entered number for messaging or saving a contact.
     NewContact,
+    /// Asks for the code that opens the locked chats.
     UnlockLockedChats,
+    /// Confirms locking the given chat.
     ConfirmLockChat(ChatId),
+    /// The list of blocked contacts.
     BlockedContacts,
+    /// Confirms blocking or unblocking a contact.
     ConfirmBlock {
+        /// The contact's chat id.
         chat: ChatId,
+        /// Whether the action is to block (true) or to unblock (false).
         blocked: bool,
+        /// Whether the dialog was opened from the blocked-contacts list.
         from_list: bool,
     },
     /// Manages the local labels.
@@ -2797,8 +3081,11 @@ pub enum Dialog {
     ConfirmDeleteChat(ChatId),
     /// Confirms clearing a chat's messages, which cannot be undone.
     ConfirmClearChat(ChatId),
+    /// Chooses how to export a chat.
     ExportChat {
+        /// The chat to export.
         chat: ChatId,
+        /// Whether to include the chat's downloaded media in the export.
         include_media: bool,
     },
     /// Leaves a group or channel, optionally archiving the chat.
@@ -2806,38 +3093,54 @@ pub enum Dialog {
     /// Confirms deleting one message. The archive is the only copy, so a
     /// local delete cannot be undone either.
     ConfirmDeleteMessage {
+        /// The chat the message is in.
         chat: ChatId,
+        /// The message's id.
         message: String,
         /// Revokes for everyone instead of deleting only this copy.
         for_everyone: bool,
     },
     /// Confirms removing an imported sticker pack from disk.
     ConfirmRemoveStickerPack {
+        /// The pack's name.
         name: String,
+        /// The pack's folder.
         dir: PathBuf,
     },
     /// Confirms deleting the complete selection, captured when the menu opens.
     ConfirmDeleteSelection {
+        /// The chat the messages are in.
         chat: ChatId,
+        /// The ids of the selected messages.
         messages: Vec<String>,
+        /// Whether to revoke the messages for everyone instead of deleting only this copy.
         for_everyone: bool,
     },
     /// Chooses a destination for an archived message.
     Forward {
+        /// The chat the messages are in.
         chat: ChatId,
         /// Message ids, in the order they appear in the chat.
         messages: Vec<String>,
     },
+    /// Composes a poll to send to the given chat.
     CreatePoll(ChatId),
     /// Picks the spot to send, from coordinates or a map link.
     SendLocation(ChatId),
+    /// Shows who voted for what in a poll.
     PollResults {
+        /// The chat the poll is in.
         chat: ChatId,
+        /// The poll message's id.
         message: String,
     },
+    /// Shows the options of an interactive list message and lets the reader pick one.
     InteractiveList {
+        /// The chat the message is in.
         chat: ChatId,
+        /// The message's id.
         message: String,
+        /// Index of the button that opened the list.
         button: usize,
     },
     /// Previews a group invite link before joining.
@@ -2850,7 +3153,9 @@ pub enum Dialog {
     StickerMaker,
     /// Who has received and read one of our messages.
     MessageInfo {
+        /// The chat the message is in.
         chat: ChatId,
+        /// The message's id.
         message: String,
     },
     /// Picks people to add to a group, with New group's check boxes.
@@ -2859,14 +3164,18 @@ pub enum Dialog {
     ConfirmResetInviteLink(ChatId),
     /// Confirms removing someone from a group.
     ConfirmRemoveMember {
+        /// The group the member is in.
         chat: ChatId,
+        /// The member to remove.
         member: ChatId,
     },
     /// Asks before joining a call link, whose text or button may say
     /// something else, since joining turns on the microphone (and the
     /// camera for a video link).
     ConfirmJoinCallLink {
+        /// The call link's token.
         token: String,
+        /// Whether the link is for a video call.
         video: bool,
     },
 }
@@ -2874,11 +3183,15 @@ pub enum Dialog {
 /// One recipient's receipts for one of our group messages.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Recipient {
+    /// The recipient's chat id.
     pub id: String,
     /// Named in the audience saved when the message was sent.
     pub expected: bool,
+    /// When the message reached the recipient's device, in Unix seconds.
     pub delivered_at: Option<i64>,
+    /// When the recipient read the message, in Unix seconds.
     pub read_at: Option<i64>,
+    /// When the recipient played the message, in Unix seconds.
     pub played_at: Option<i64>,
 }
 
@@ -2886,8 +3199,11 @@ pub struct Recipient {
 /// known. Receipts are only kept from when Chirpy began recording them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MessageReceipts {
+    /// The chat the message is in.
     pub chat: ChatId,
+    /// The message's id.
     pub message: String,
+    /// Receipts per recipient.
     pub recipients: Vec<Recipient>,
 }
 
@@ -2944,32 +3260,46 @@ impl MessageReceipts {
 /// A group invite link being previewed or joined.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GroupInvite {
+    /// The invite link's code.
     pub code: String,
+    /// Where the preview or join stands.
     pub state: InviteState,
 }
 
+/// How far a group invite preview or join has got.
 #[derive(Clone, Debug, PartialEq)]
 pub enum InviteState {
+    /// The invite is being looked up.
     Loading,
+    /// The group's details are shown and it can be joined.
     Ready(InviteInfo),
+    /// The group is being joined.
     Joining(InviteInfo),
+    /// Looking up or joining failed, with the reason.
     Failed(String),
 }
 
 /// What an invite link says about its group, without joining it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InviteInfo {
+    /// The group's chat id.
     pub id: ChatId,
+    /// The group's name.
     pub subject: String,
+    /// The group's description, if it has one.
     pub description: Option<String>,
+    /// How many members the group has.
     pub members: usize,
     /// Admins approve new members before they join.
     pub approval: bool,
 }
 
+/// The kind of a toast.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToastKind {
+    /// A plain notice that fades by itself.
     Info,
+    /// An error that stays until dismissed.
     Error,
 }
 
@@ -2977,8 +3307,11 @@ pub enum ToastKind {
 /// can be read to the end and copied.
 #[derive(Clone, Debug)]
 pub struct Toast {
+    /// The text shown.
     pub message: String,
+    /// Whether this is a notice or an error.
     pub kind: ToastKind,
+    /// When the toast was created.
     pub created: Instant,
 }
 

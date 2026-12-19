@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS favorite_stickers (
 /// One favorite sticker's sync state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FavoriteSticker {
+    /// Whether the sticker is a favorite.
     pub favorite: bool,
     /// When it last changed, in Unix milliseconds.
     pub updated_at: i64,

@@ -12,21 +12,32 @@
 /// A pixel layout this module converts from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pixel {
+    /// Planar YUV 4:2:0.
     I420,
+    /// Semi-planar YUV 4:2:0.
     Nv12,
+    /// Packed YUV 4:2:2.
     Yuyv,
+    /// Motion JPEG frames.
     Mjpeg,
+    /// Packed 24-bit RGB.
     Rgb,
+    /// Packed 24-bit BGR.
     Bgr,
+    /// Single-channel grayscale.
     Gray,
 }
 
 /// One way a camera can deliver: a size, a rate and a layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mode {
+    /// Width in pixels.
     pub width: u32,
+    /// Height in pixels.
     pub height: u32,
+    /// Frames per second.
     pub fps: u32,
+    /// Pixel layout of the frames.
     pub pixel: Pixel,
 }
 
@@ -222,10 +233,15 @@ pub fn fit_even(size: (usize, usize), bounds: (usize, usize)) -> (usize, usize) 
 /// A YUV 4:2:0 picture with both sides even.
 #[derive(Debug, PartialEq)]
 pub struct I420 {
+    /// Width in pixels.
     pub width: usize,
+    /// Height in pixels.
     pub height: usize,
+    /// Luma plane.
     pub y: Vec<u8>,
+    /// Blue-difference chroma plane, a quarter of the luma's size.
     pub u: Vec<u8>,
+    /// Red-difference chroma plane, a quarter of the luma's size.
     pub v: Vec<u8>,
 }
 

@@ -634,14 +634,20 @@ pub fn unhex(value: &str) -> Option<Vec<u8>> {
         .flatten()
 }
 
+/// A clock tests set per thread, so formatted times do not depend on the
+/// machine running them.
 #[cfg(any(test, feature = "test-support"))]
 pub mod fixed_clock {
     use std::cell::RefCell;
 
+    /// The time a test reads.
     #[derive(Clone)]
     pub struct Clock {
+        /// Now, in Unix seconds.
         pub now: i64,
+        /// The local time zone.
         pub zone: jiff::tz::TimeZone,
+        /// Whether times show on a 12-hour clock.
         pub twelve_hour: bool,
     }
 
@@ -663,6 +669,7 @@ pub mod fixed_clock {
         }
     }
 
+    /// Sets this thread's clock until the guard drops.
     pub fn set(clock: Clock) -> Guard {
         Guard(CLOCK.with(|slot| slot.borrow_mut().replace(clock)))
     }

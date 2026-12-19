@@ -27,8 +27,7 @@ static CAPTURE: Capture = Capture(Mutex::new(Vec::new()));
 fn tracing_events_reach_a_log_logger() {
     log::set_logger(&CAPTURE).unwrap();
     log::set_max_level(log::LevelFilter::Trace);
-    let words =
-        chirpy_core::redact::words("fetch https://x/y failed", chirpy_core::redact::is_link);
+    let words = "fetch <link> failed";
     tracing::warn!("download failed: {words}");
     let lines = CAPTURE.0.lock().unwrap();
     assert!(

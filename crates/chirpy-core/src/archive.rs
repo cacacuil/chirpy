@@ -49,24 +49,33 @@ pub struct Removed {
 /// Recent phone sticker metadata, last-used time, and optional local file.
 #[derive(Clone, Debug)]
 pub struct PhoneSticker {
+    /// Hash of the sticker file, the key of its row.
     pub hash: String,
+    /// The sticker's raw protobuf metadata as the phone sent it.
     pub raw: Vec<u8>,
+    /// When the sticker was last used, in Unix seconds.
     pub last_used: i64,
+    /// Where the sticker file is stored locally, once downloaded.
     pub path: Option<std::path::PathBuf>,
 }
 
 /// Downloaded chat sticker with its last-seen time and source message.
 #[derive(Clone, Debug)]
 pub struct ArchivedSticker {
+    /// When the sticker was last seen in a chat, in Unix seconds.
     pub last_used: i64,
+    /// Where the downloaded sticker file is stored.
     pub path: std::path::PathBuf,
+    /// The raw sticker message it came from, when known.
     pub raw: Option<Vec<u8>>,
 }
 
+/// The encrypted SQLite store of one account's chats, messages and contacts.
 pub struct Archive {
     connection: Connection,
 }
 
+/// Result of an archive operation.
 pub type Result<T> = std::result::Result<T, rusqlite::Error>;
 
 /// Writes that commit together, or not at all.
@@ -81,6 +90,7 @@ pub struct Batch<'a> {
 }
 
 impl<'a> Batch<'a> {
+    /// Opens a batch: the outermost one starts a transaction, a nested one a savepoint.
     pub fn begin(connection: &'a Connection) -> Result<Self> {
         connection.execute_batch("SAVEPOINT batch")?;
         Ok(Self {
@@ -684,17 +694,20 @@ impl Archive {
         !self.connection.is_autocommit()
     }
 
+    /// Whether a batch is open, for tests.
     #[cfg(test)]
     pub fn in_batch_for_test(&self) -> bool {
         self.in_batch()
     }
 
+    /// How many messages the archive holds, for tests.
     #[cfg(test)]
     pub fn count_messages_for_test(&self) -> Result<i64> {
         self.connection
             .query_row("SELECT COUNT(*) FROM messages", [], |row| row.get(0))
     }
 
+    /// Opens an unencrypted archive in memory, for tests and demos.
     pub fn in_memory() -> Result<Self> {
         Self::prepare(Connection::open_in_memory()?)
     }
@@ -1101,6 +1114,7 @@ impl Archive {
             .unwrap_or(false))
     }
 
+    /// Sets a chat's name and marks its group subject as known.
     pub fn rename_chat(&self, id: &str, name: &str) -> Result<()> {
         self.connection.execute(
             "UPDATE chats SET name = ?2, group_subject_known = 1 WHERE id = ?1",
@@ -1157,6 +1171,7 @@ impl Archive {
         Ok(())
     }
 
+    /// Pins or unpins a chat as of now.
     pub fn set_pinned(&self, id: &str, pinned: bool) -> Result<()> {
         self.set_pinned_at(id, pinned, jiff::Timestamp::now().as_millisecond())
     }
@@ -1173,6 +1188,7 @@ impl Archive {
         Ok(())
     }
 
+    /// Mutes a chat until the given time (`None` unmutes) as of now.
     pub fn set_muted(&self, id: &str, until: Option<i64>) -> Result<()> {
         self.set_muted_at(id, until, jiff::Timestamp::now().as_millisecond())
     }
@@ -1187,6 +1203,7 @@ impl Archive {
         Ok(())
     }
 
+    /// Locks or unlocks a chat as of now.
     pub fn set_locked(&self, id: &str, locked: bool) -> Result<()> {
         self.set_locked_at(id, locked, jiff::Timestamp::now().as_millisecond())
     }
@@ -1243,6 +1260,7 @@ impl Archive {
             .map(Option::flatten)
     }
 
+    /// Marks a chat read up to its latest real message and clears its unread counters.
     pub fn mark_read(&self, id: &str) -> Result<()> {
         let through = self
             .latest_real_message_timestamp(id, i64::MAX)?
@@ -1306,6 +1324,7 @@ impl Archive {
         Ok(())
     }
 
+    /// The timestamp the chat has been read through, if any.
     pub fn read_through(&self, id: &str) -> Result<Option<i64>> {
         self.connection
             .query_row(
@@ -1317,6 +1336,7 @@ impl Archive {
             .map(Option::flatten)
     }
 
+    /// Queues the chat's current read position to be synced to the phone.
     pub fn queue_read_sync(&self, id: &str) -> Result<()> {
         self.connection.execute(
             "UPDATE chats SET pending_read = read_through WHERE id = ?1",
@@ -1325,6 +1345,7 @@ impl Archive {
         Ok(())
     }
 
+    /// Chats with a read position waiting to sync, with the position for each.
     pub fn pending_reads(&self) -> Result<Vec<(String, i64)>> {
         self.connection
             .prepare("SELECT id, pending_read FROM chats WHERE pending_read IS NOT NULL")?
@@ -1332,6 +1353,7 @@ impl Archive {
             .collect()
     }
 
+    /// Clears a chat's pending read sync once the phone has acknowledged `through`.
     pub fn finish_read_sync(&self, id: &str, through: i64) -> Result<()> {
         self.connection.execute(
             "UPDATE chats SET pending_read = NULL WHERE id = ?1 AND pending_read <= ?2",
@@ -1433,6 +1455,7 @@ impl Archive {
         rows.collect()
     }
 
+    /// Loads one chat by id.
     pub fn chat(&self, id: &str) -> Result<Option<Chat>> {
         let mut statement = self.connection.prepare(&format!(
             "SELECT {CHAT_COLUMNS} {CHAT_JOIN} WHERE c.id = ?1"
@@ -1440,6 +1463,7 @@ impl Archive {
         statement.query_row(params![id], chat_from_row).optional()
     }
 
+    /// Counts one more unread message in a chat.
     pub fn bump_unread(&self, id: &str) -> Result<()> {
         self.connection.execute(
             "UPDATE chats SET unread = unread + 1, marked_unread = 0 WHERE id = ?1",
@@ -1476,6 +1500,7 @@ impl Archive {
         self.put_media_path_at(chat, id, None, path)
     }
 
+    /// Sets or clears the downloaded media path of a message, or of one card of a carousel.
     pub fn put_media_path_at(
         &self,
         chat: &str,
@@ -2027,6 +2052,7 @@ impl Archive {
         Ok(pn.map_or_else(|| sender.to_owned(), |pn| format!("{pn}@s.whatsapp.net")))
     }
 
+    /// Every privacy-id to phone-number mapping, as `(lid, pn)` pairs.
     pub fn lids(&self) -> Result<Vec<(String, String)>> {
         let mut statement = self.connection.prepare("SELECT lid, pn FROM lids")?;
         let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
@@ -2410,6 +2436,7 @@ impl Archive {
         rows.collect()
     }
 
+    /// Records where a sticker's file was saved.
     pub fn set_sticker_path(&self, hash: &str, path: &Path) -> Result<()> {
         self.connection.execute(
             "UPDATE stickers SET path = ?2 WHERE hash = ?1",
@@ -3067,6 +3094,7 @@ impl Archive {
         Ok(None)
     }
 
+    /// Loads one message by chat and id.
     pub fn message(&self, chat: &str, id: &str) -> Result<Option<Message>> {
         let mut statement = self.connection.prepare(
             "SELECT sender, sender_name, from_me, timestamp, content, status, quoted, reactions, edited, thumbnail, mentions, forwarded, delivered_at, read_at, history_order
@@ -3235,6 +3263,7 @@ impl Archive {
         Ok(ids)
     }
 
+    /// Replaces a message's content, marking it edited if `edited`; true if a row changed.
     pub fn set_content(
         &self,
         chat: &str,
@@ -3350,6 +3379,7 @@ impl Archive {
         Ok(Some(message))
     }
 
+    /// Inserts a contact or merges it into the existing entry.
     pub fn upsert_contact(&self, contact: &Contact) -> Result<()> {
         self.connection.execute(
             "INSERT INTO contacts (id, full_name, first_name, push_name, saved) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -3389,6 +3419,7 @@ impl Archive {
             .optional()
     }
 
+    /// Every known contact.
     pub fn contacts(&self) -> Result<Vec<Contact>> {
         let mut statement = self
             .connection
@@ -3545,6 +3576,7 @@ impl Archive {
         rows.collect()
     }
 
+    /// Reads a value from the key-value metadata table.
     pub fn meta(&self, key: &str) -> Result<Option<String>> {
         self.connection
             .query_row(
@@ -3632,6 +3664,7 @@ impl Archive {
         Ok(disabled)
     }
 
+    /// Writes a value in the key-value metadata table.
     pub fn set_meta(&self, key: &str, value: &str) -> Result<()> {
         self.connection.execute(
             "INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -3692,6 +3725,7 @@ fn status_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StatusUpdate> {
 }
 
 #[cfg(test)]
+#[allow(missing_docs)] // Test helpers shared with the archive's submodules.
 pub mod tests {
     /// Makes filing the message `id` fail, as a full disk would.
     pub fn reject_message(archive: &super::Archive, id: &str) {

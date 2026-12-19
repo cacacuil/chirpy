@@ -199,6 +199,7 @@ pub struct HappyEyeballsTransportFactory {
 }
 
 impl HappyEyeballsTransportFactory {
+    /// Creates a factory that dials WhatsApp's WebSocket address.
     pub fn new() -> Self {
         Self {
             url: WHATSAPP_WEB_WS_URL.to_owned(),

@@ -86,12 +86,16 @@ impl Permission {
 /// What a member may be made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MemberChange {
+    /// Make the member an admin.
     Promote,
+    /// Take the member's admin role away.
     Demote,
+    /// Remove the member from the group.
     Remove,
 }
 
 impl MemberChange {
+    /// A short stable name for the change, for logs.
     pub fn kind(self) -> &'static str {
         match self {
             Self::Promote => "promote",
@@ -112,12 +116,16 @@ pub fn member_changes(chat: &Chat, member: &str, ours: &[&str]) -> Vec<MemberCha
 /// frame rather than borrowed from the chat.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roles {
+    /// Whether we may manage the group.
     pub manage: bool,
+    /// Chat ids of the group's admins.
     pub admins: Vec<String>,
+    /// Chat ids of the group's creators, whose role cannot be changed.
     pub creators: Vec<String>,
 }
 
 impl Roles {
+    /// Reads the roles from a group chat.
     pub fn of(chat: &Chat) -> Self {
         let settings = chat.group_settings.as_ref();
         Self {
@@ -127,10 +135,12 @@ impl Roles {
         }
     }
 
+    /// Whether the member is an admin.
     pub fn is_admin(&self, member: &str) -> bool {
         self.admins.iter().any(|id| id == member)
     }
 
+    /// The changes the member menu offers for `member`, given the ids `ours` we are listed under.
     pub fn changes(&self, member: &str, ours: &[&str]) -> Vec<MemberChange> {
         if !self.manage || ours.contains(&member) || self.creators.iter().any(|id| id == member) {
             return Vec::new();
@@ -156,6 +166,7 @@ impl InviteLink {
         (!code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric())).then_some(Self(link))
     }
 
+    /// The link as a string. Handle with care: it is a secret.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -170,8 +181,11 @@ impl fmt::Debug for InviteLink {
 /// The info panel's link row: asked for, known, or refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkState {
+    /// The link has been asked for.
     Loading,
+    /// The link is known.
     Known(InviteLink),
+    /// The link could not be had, and why.
     Failed(Failure),
 }
 
@@ -184,12 +198,14 @@ pub enum Failure {
     Timeout,
     /// We may not make it (no longer an admin, a locked setting).
     Refused,
+    /// WhatsApp is limiting how often this can be asked.
     RateLimited,
     /// Anything else.
     Failed,
 }
 
 impl Failure {
+    /// A short stable name for the failure, for logs.
     pub fn kind(self) -> &'static str {
         match self {
             Self::Offline => "offline",
@@ -247,6 +263,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
+    /// Reads WhatsApp's per-person error code into a refusal.
     pub fn from_code(code: &str) -> Self {
         match code {
             "403" => Self::Privacy,
@@ -260,6 +277,7 @@ impl Refusal {
 /// What WhatsApp did with an Add members request.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Added {
+    /// The group the people were added to.
     pub chat: ChatId,
     /// The people now in the group, by canonical chat id.
     pub added: Vec<ChatId>,

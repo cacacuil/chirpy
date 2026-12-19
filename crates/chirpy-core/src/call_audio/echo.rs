@@ -59,6 +59,7 @@ struct Played {
 }
 
 impl FarEnd {
+    /// Creates a far end with nothing played yet.
     pub fn new() -> Self {
         Self::default()
     }
@@ -162,6 +163,7 @@ impl Downsampler {
 pub enum Stages {
     /// Echo cancellation, noise suppression, and level control.
     All,
+    /// Echo cancellation alone, for tests that measure it.
     #[cfg(test)]
     EchoOnly,
 }
@@ -248,6 +250,7 @@ impl Level {
 }
 
 impl Canceller {
+    /// Builds a canceller fed by `far_end`, with the microphone's clock and the stages to run.
     pub fn new(far_end: FarEnd, input: Option<ff_audio::Clock>, stages: Stages) -> Self {
         Self {
             chain: Chain::new(&settings(stages)),

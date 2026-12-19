@@ -31,8 +31,11 @@ const MAX_GAIN_DB: f32 = 20.0;
 /// What the chain runs.
 #[derive(Clone, Debug)]
 pub struct ChainSettings {
+    /// Configuration of the echo canceller.
     pub aec3: EchoCanceller3Config,
+    /// Whether noise suppression runs.
     pub noise_suppression: bool,
+    /// Whether automatic gain control runs.
     pub gain_control: bool,
 }
 
@@ -236,6 +239,7 @@ pub struct Chain {
 }
 
 impl Chain {
+    /// Builds the chain from `settings`, clamping out-of-range echo canceller values.
     pub fn new(settings: &ChainSettings) -> Self {
         let mut aec3 = settings.aec3.clone();
         if !aec3.validate() {

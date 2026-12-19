@@ -6,12 +6,14 @@
 //! [`backend::Event`]s back; the core wakes it through a [`wake::Notify`].
 //! No interface toolkit is named here (docs/ARCHITECTURE.md).
 
+#![warn(missing_docs)]
+
 pub mod archive;
 pub mod audio;
 pub mod backend;
 pub mod blocking;
 pub mod call_audio;
-pub mod call_diag;
+pub(crate) mod call_diag;
 pub mod calls;
 pub mod camera;
 pub mod dialogs;
@@ -28,7 +30,7 @@ pub mod paths;
 pub mod platform;
 pub mod privacy;
 pub mod proxy;
-pub mod redact;
+pub(crate) mod redact;
 pub mod safety;
 pub mod sticker_meta;
 pub mod sticker_search;
@@ -37,7 +39,7 @@ pub mod text_markup;
 pub mod timestretch;
 pub mod transport;
 pub mod util;
-pub mod video_rate;
+pub(crate) mod video_rate;
 pub mod voice;
 pub mod wake;
 pub mod wallpaper_file;

@@ -167,10 +167,13 @@ pub struct CallUpdate {
     pub direction: CallDirection,
     /// Whether this call carries video.
     pub video: bool,
+    /// Where the call is in its life.
     pub phase: CallPhase,
     /// Set when the call became active; the timer counts from here.
     pub started: Option<Instant>,
+    /// Whether our microphone is muted.
     pub muted: bool,
+    /// Whether our camera is on.
     pub camera_on: bool,
     /// Whether the peer's picture has started arriving.
     pub remote_video: bool,
@@ -186,7 +189,9 @@ pub struct CallUpdate {
     pub lost_devices: Vec<LostDevice>,
     /// The selected input, output and camera nodes; `None` means the system default.
     pub microphone: Option<String>,
+    /// The selected output node, or `None` for the system default.
     pub speaker: Option<String>,
+    /// The selected camera node, or `None` for the system default.
     pub camera: Option<String>,
     /// Who else is on the call, for a group call; `None` for a one-to-one call.
     pub group: Option<GroupCall>,
@@ -210,6 +215,7 @@ pub struct GroupCall {
 /// One person on a group call's roster.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Participant {
+    /// The participant's chat id.
     pub id: String,
     /// Whether the call service counts them as in the call, rather than only asked to it.
     pub joined: bool,
@@ -280,24 +286,33 @@ pub struct CameraDevice {
 /// The devices the call screen offers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DeviceList {
+    /// The microphones the machine offers.
     pub microphones: Vec<AudioDevice>,
+    /// The speakers the machine offers.
     pub speakers: Vec<AudioDevice>,
+    /// The cameras the machine offers.
     pub cameras: Vec<CameraDevice>,
 }
 
 /// Which of the three kinds of call device a selection belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceKind {
+    /// An input device.
     Microphone,
+    /// An output device.
     Speaker,
+    /// A camera.
     Camera,
 }
 
 /// What a set of selections resolved to against the machine's own list.
 #[derive(Clone, Debug, Default)]
 pub struct ResolvedDevices {
+    /// The resolved input node, or `None` for the system default.
     pub microphone: Option<String>,
+    /// The resolved output node, or `None` for the system default.
     pub speaker: Option<String>,
+    /// The resolved camera node, or `None` for the system default.
     pub camera: Option<String>,
     /// Whatever had to be given up, so the call screen can say so in the reader's language.
     pub lost_devices: Vec<LostDevice>,
@@ -309,6 +324,7 @@ pub struct ResolvedDevices {
 /// the only place that knows the reader's language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LostDevice {
+    /// Which kind of device was lost.
     pub kind: DeviceKind,
     /// The friendliest name at hand: what the picker showed, or the node itself.
     pub name: String,
@@ -529,7 +545,12 @@ pub enum VideoTick {
     Remote(Arc<Rgba>),
     /// One member's picture on a group call, by the sender the media named, so the call screen
     /// can put it on that member's tile.
-    RemoteFrom { sender: Jid, image: Arc<Rgba> },
+    RemoteFrom {
+        /// The member the picture came from.
+        sender: Jid,
+        /// The decoded picture.
+        image: Arc<Rgba>,
+    },
     /// The peer's picture could not be decoded: the peer is asked for a keyframe.
     Lost,
 }
@@ -2454,10 +2475,12 @@ impl Call {
         &self.chat
     }
 
+    /// The call's current phase.
     pub fn phase(&self) -> CallPhase {
         self.phase
     }
 
+    /// Whether the call carries video.
     pub fn is_video(&self) -> bool {
         self.video
     }
@@ -5722,7 +5745,9 @@ mod hardware_tests {
 
 /// Group call offers and rosters as the library hands them over, for the tests here and the
 /// worker's.
+/// Synthetic call offers for tests: fixed ids, never a real number.
 #[cfg(any(test, feature = "test-support"))]
+#[allow(missing_docs)] // Fixture constants named for what they stand in for.
 pub mod test_offers {
     use super::*;
 

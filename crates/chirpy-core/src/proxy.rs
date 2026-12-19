@@ -27,6 +27,7 @@ enum Scheme {
     Socks5h,
 }
 
+/// A proxy WhatsApp traffic goes through, with its address and scheme.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Proxy {
     scheme: Scheme,
@@ -318,6 +319,7 @@ fn bypassed(host: &str, no_proxy: &str) -> bool {
     })
 }
 
+/// The proxy the environment names for `host`, honouring `NO_PROXY`.
 pub fn from_env(host: &str) -> Option<Proxy> {
     let no_proxy = std::env::var("NO_PROXY")
         .or_else(|_| std::env::var("no_proxy"))
@@ -428,6 +430,7 @@ pub struct ProxyTransportFactory {
 }
 
 impl ProxyTransportFactory {
+    /// Creates a factory that dials through `proxy`.
     pub fn new(proxy: Proxy) -> Self {
         Self {
             proxy,

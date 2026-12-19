@@ -14,24 +14,28 @@ const STICKER_TAG: u16 = 0x5741;
 /// The JSON WhatsApp keeps in a sticker's EXIF chunk.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 pub struct StickerInfo {
+    /// Id of the pack the sticker belongs to.
     #[serde(
         rename = "sticker-pack-id",
         default,
         skip_serializing_if = "String::is_empty"
     )]
     pub pack_id: String,
+    /// Display name of the pack.
     #[serde(
         rename = "sticker-pack-name",
         default,
         skip_serializing_if = "String::is_empty"
     )]
     pub pack_name: String,
+    /// Name of the pack's publisher.
     #[serde(
         rename = "sticker-pack-publisher",
         default,
         skip_serializing_if = "String::is_empty"
     )]
     pub publisher: String,
+    /// Emoji the sticker is tagged with.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub emojis: Vec<String>,
 }

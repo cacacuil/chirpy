@@ -36,19 +36,27 @@ pub use microphone::{Microphone, microphones};
 pub use output::{MixOutput, Monitor};
 pub use output::{Output, open_output};
 
+/// What a voice message's playback is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
+    /// Nothing is loaded for this message.
     Idle,
+    /// The clip is being decoded.
     Loading,
+    /// The clip is playing.
     Playing,
+    /// The clip is paused.
     Paused,
 }
 
 /// Playback state for one message.
 #[derive(Clone, Copy, Debug)]
 pub struct Status {
+    /// The current playback state.
     pub state: State,
+    /// How far into the clip playback is.
     pub position: Duration,
+    /// The clip's full length.
     pub total: Duration,
 }
 
@@ -160,6 +168,7 @@ struct Decoding {
 }
 
 impl Player {
+    /// Creates a player that wakes the window through `waker` when its state changes.
     pub fn new(waker: Waker) -> Self {
         Self {
             waker,
@@ -395,6 +404,7 @@ impl Player {
                 .is_some_and(|loaded| !loaded.paused && !loaded.done)
     }
 
+    /// The playback status of `message`, idle when it is not the loaded clip.
     pub fn status(&self, message: &str) -> Status {
         if let Some(decoding) = &self.decoding
             && decoding.message == message
@@ -691,6 +701,7 @@ pub struct Recorder {
 }
 
 impl Recorder {
+    /// Starts recording from the default microphone.
     pub fn start(waker: Waker) -> Self {
         Self::spawn(waker, record)
     }
@@ -792,11 +803,13 @@ impl Recorder {
         self.stepped.store(stepped, Ordering::Relaxed);
     }
 
+    /// Whether the recorder only advances when a test steps it.
     #[cfg(any(test, feature = "test-support"))]
     pub fn is_stepped(&self) -> bool {
         self.stepped.load(Ordering::Relaxed)
     }
 
+    /// The loudness levels recorded so far, one per 50 ms, for the live bars.
     pub fn levels(&self) -> Vec<f32> {
         self.live
             .levels

@@ -16,12 +16,19 @@ use crate::i18n::{Locale, gettext, pgettext};
 /// Account privacy category shown in Settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PrivacyKind {
+    /// Who can see when we were last online.
     LastSeen,
+    /// Who can see that we are online now.
     Online,
+    /// Who can see our profile photo.
     Profile,
+    /// Who can see our About text.
     About,
+    /// Who can add us to groups.
     GroupAdd,
+    /// Whether read receipts are sent.
     ReadReceipts,
+    /// Who can ring us.
     CallAdd,
 }
 
@@ -37,6 +44,7 @@ impl PrivacyKind {
         Self::CallAdd,
     ];
 
+    /// The category's name for Settings.
     pub fn label(self, locale: Locale) -> Cow<'static, str> {
         match self {
             Self::LastSeen => pgettext(locale, "privacy", "Last seen"),
@@ -49,6 +57,7 @@ impl PrivacyKind {
         }
     }
 
+    /// Extra explanation for Settings, empty when the label says enough.
     pub fn hint(self, locale: Locale) -> Cow<'static, str> {
         match self {
             // The label and the choices say the rest.
@@ -92,6 +101,7 @@ impl PrivacyKind {
         }
     }
 
+    /// Converts the library's category, if it is one we show.
     pub fn from_wire(category: &PrivacyCategory) -> Option<Self> {
         match category {
             PrivacyCategory::Last => Some(Self::LastSeen),
@@ -107,6 +117,7 @@ impl PrivacyKind {
         }
     }
 
+    /// Converts to the library's category.
     pub fn to_wire(self) -> PrivacyCategory {
         match self {
             Self::LastSeen => PrivacyCategory::Last,
@@ -123,17 +134,22 @@ impl PrivacyKind {
 /// One account privacy value. Not every value is valid for every category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PrivacyChoice {
+    /// Anyone.
     Everyone,
+    /// Only the account's contacts.
     Contacts,
     /// My contacts except a list the phone edits.
     Except,
+    /// No one.
     Nobody,
+    /// Follows the last seen setting.
     SameAsLastSeen,
     /// Calls: only known callers ring.
     Known,
 }
 
 impl PrivacyChoice {
+    /// The choice's name for Settings.
     pub fn label(self, locale: Locale) -> Cow<'static, str> {
         match self {
             Self::Everyone => pgettext(locale, "privacy", "Everyone"),
@@ -145,6 +161,7 @@ impl PrivacyChoice {
         }
     }
 
+    /// Converts the library's value, if it is one we show.
     pub fn from_wire(value: &PrivacyValue) -> Option<Self> {
         match value {
             PrivacyValue::All => Some(Self::Everyone),
@@ -157,6 +174,7 @@ impl PrivacyChoice {
         }
     }
 
+    /// Converts to the library's value.
     pub fn to_wire(self) -> PrivacyValue {
         match self {
             Self::Everyone => PrivacyValue::All,
@@ -183,10 +201,12 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    /// The value for a category, if known.
     pub fn get(&self, kind: PrivacyKind) -> Option<PrivacyChoice> {
         self.values.get(&kind).copied()
     }
 
+    /// Whether a write for the category is still in flight.
     pub fn pending(&self, kind: PrivacyKind) -> bool {
         self.revert.contains_key(&kind)
     }

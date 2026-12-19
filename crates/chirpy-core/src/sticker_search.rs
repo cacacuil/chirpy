@@ -38,10 +38,15 @@ fn named_emojis(word: &str) -> HashSet<String> {
 
 /// Where a search looks: the picker's lists and each sticker's emojis.
 pub struct Library<'a> {
+    /// Recently used stickers.
     pub recent: &'a [PathBuf],
+    /// Favorite stickers.
     pub favorites: &'a [PathBuf],
+    /// Installed sticker packs.
     pub packs: &'a [StickerPack],
+    /// Stickers received in chats.
     pub received: &'a [PathBuf],
+    /// The emoji each sticker is tagged with, by file.
     pub emojis: &'a HashMap<PathBuf, Vec<String>>,
 }
 

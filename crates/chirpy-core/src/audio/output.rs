@@ -156,6 +156,7 @@ impl MixOutput {
         })
     }
 
+    /// The mixer sounds are connected to.
     pub fn mixer(&self) -> &rodio::mixer::Mixer {
         &self.mixer
     }
@@ -165,6 +166,7 @@ impl MixOutput {
         (self.output.sample_rate(), self.output.channels())
     }
 
+    /// The system id of the device the output plays on.
     pub fn device_id(&self) -> &ff_audio::DeviceId {
         self.output.device_id()
     }
@@ -174,6 +176,7 @@ impl MixOutput {
         self.output.clock()
     }
 
+    /// Resumes playback on the output after a pause.
     pub fn resume(&mut self) {
         self.output.resume();
     }
@@ -237,6 +240,7 @@ pub struct Output {
 }
 
 impl Output {
+    /// The mixer sounds are connected to.
     pub fn mixer(&self) -> &rodio::mixer::Mixer {
         &self.mixer
     }

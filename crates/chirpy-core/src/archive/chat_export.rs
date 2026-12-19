@@ -13,10 +13,14 @@ use crate::model::Content;
 
 const PAGE: i64 = 128;
 
+/// What an export of a chat wrote or could not write.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
+    /// Messages written to the export.
     pub messages: u64,
+    /// Attachment files copied into the export.
     pub files: u64,
+    /// Attachments the messages mention that were not available locally.
     pub missing: u64,
 }
 

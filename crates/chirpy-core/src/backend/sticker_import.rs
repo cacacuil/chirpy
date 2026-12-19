@@ -96,7 +96,9 @@ pub fn decrypt_blob(payload: &[u8], pack_key: &[u8; 32]) -> Result<Vec<u8>, Stri
 /// One sticker in a Signal manifest: its id and the emoji it expresses.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ManifestSticker {
+    /// The sticker's id within the pack.
     pub id: u64,
+    /// The emoji the sticker expresses, if the manifest names one.
     pub emoji: Option<String>,
 }
 

@@ -27,6 +27,7 @@ pub enum Stage {
 /// A group being put together in the New chat dialog.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Draft {
+    /// Which step the dialog is on.
     pub stage: Stage,
     /// The people picked, in the order they were picked.
     pub members: Vec<ChatId>,
@@ -85,6 +86,7 @@ impl Draft {
         Step::Stay
     }
 
+    /// Whether the chat is among the people picked.
     pub fn picked(&self, id: &str) -> bool {
         self.members.iter().any(|member| member == id)
     }
@@ -99,6 +101,7 @@ impl Draft {
         self.adding.is_some() && !self.creating && !self.members.is_empty()
     }
 
+    /// Moves from choosing people to naming the group, when allowed.
     pub fn advance(&mut self) {
         if self.can_advance() {
             self.stage = Stage::Naming;
@@ -150,8 +153,11 @@ impl Draft {
 /// Why a group was not created, in the terms the window explains it in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CreateFailure {
+    /// The group has no name.
     NoName,
+    /// The name is longer than WhatsApp allows.
     NameTooLong,
+    /// No one was picked.
     NoMembers,
     /// There is no link to WhatsApp.
     Offline,
@@ -235,6 +241,7 @@ impl CreateFailure {
 /// A group WhatsApp created, as the window hears of it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Created {
+    /// The new group's chat id.
     pub chat: ChatId,
     /// The people picked whom WhatsApp did not add (their privacy settings
     /// allow only some to add them), by canonical chat id.

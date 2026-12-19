@@ -53,6 +53,7 @@ impl AudioDump {
         }
     }
 
+    /// Creates the files for one microphone stream's dump in `folder`.
     pub fn create(folder: &Path) -> std::io::Result<Self> {
         static STREAM: AtomicU32 = AtomicU32::new(1);
         let started = std::time::SystemTime::now()
@@ -121,6 +122,7 @@ pub struct Wav {
 }
 
 impl Wav {
+    /// Creates a WAV file at `path` and writes its header.
     pub fn create(path: &Path) -> std::io::Result<Self> {
         let mut file = BufWriter::new(File::create(path)?);
         file.write_all(&header(0))?;
@@ -130,6 +132,7 @@ impl Wav {
         })
     }
 
+    /// Appends float samples to the file.
     pub fn write(&mut self, samples: &[f32]) {
         let Some(file) = &mut self.file else {
             return;

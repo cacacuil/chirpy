@@ -9,7 +9,9 @@
 /// A spot on the earth, in degrees.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spot {
+    /// Degrees north of the equator, negative in the south.
     pub latitude: f64,
+    /// Degrees east of the prime meridian, negative in the west.
     pub longitude: f64,
 }
 

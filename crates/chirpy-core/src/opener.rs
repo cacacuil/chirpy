@@ -10,9 +10,12 @@
 
 use std::path::Path;
 
+/// Why showing a file in its folder failed.
 #[derive(Debug, PartialEq)]
 pub enum RevealError {
+    /// The file no longer exists.
     Missing,
+    /// Any other failure, with its message.
     Other(String),
 }
 
@@ -90,6 +93,7 @@ pub fn open_or_reveal(locale: crate::i18n::Locale, path: &Path) -> Result<(), St
     })
 }
 
+/// One way of doing something, tried in turn until one works.
 pub type Attempt<'a> = Box<dyn Fn() -> Result<(), String> + 'a>;
 
 /// Runs the attempts in order and stops at the first that works; if none
@@ -140,6 +144,7 @@ fn attempts(path: &Path) -> Vec<Attempt<'_>> {
     attempts
 }
 
+/// Linux helpers: file managers and desktop portals.
 #[cfg(all(unix, not(target_os = "macos")))]
 pub mod linux {
     use std::path::Path;

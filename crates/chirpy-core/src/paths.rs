@@ -9,16 +9,21 @@ use directories::ProjectDirs;
 
 use crate::model::AccountId;
 
+/// The process-wide folders: settings, shared state and caches.
 #[derive(Clone, Debug)]
 pub struct AppDirs {
+    /// Folder for settings and the account list.
     pub config: PathBuf,
+    /// Folder for durable data, such as each account's databases.
     pub state: PathBuf,
+    /// Folder for data that can be rebuilt, such as media caches.
     pub cache: PathBuf,
     /// Per-user directory for the single-instance lock and control socket.
     pub runtime: PathBuf,
 }
 
 impl AppDirs {
+    /// Finds the platform's folders for the app, falling back to the working directory.
     pub fn discover() -> Self {
         match Self::of("chirpy") {
             Some(dirs) => dirs,
@@ -59,6 +64,7 @@ impl AppDirs {
         }
     }
 
+    /// The process-wide settings file.
     pub fn settings_file(&self) -> PathBuf {
         self.config.join("settings.json")
     }
@@ -68,6 +74,7 @@ impl AppDirs {
         self.config.join("accounts.json")
     }
 
+    /// The folders of one account.
     pub fn account(&self, id: &AccountId) -> AccountDirs {
         assert!(
             AccountId::is_safe(id.as_str()),
@@ -259,6 +266,7 @@ impl AppDirs {
             .join(format!("{stem}{}.jpg", if full { "-full" } else { "" }))
     }
 
+    /// Creates the folders with private permissions.
     pub fn ensure(&self) -> std::io::Result<()> {
         for dir in [&self.config, &self.state, &self.cache] {
             let mut builder = std::fs::DirBuilder::new();
@@ -279,12 +287,16 @@ impl AppDirs {
 /// Per-account session, archive, stickers, and caches.
 #[derive(Clone, Debug)]
 pub struct AccountDirs {
+    /// The account these folders belong to.
     pub id: AccountId,
+    /// Folder for the account's durable data.
     pub state: PathBuf,
+    /// Folder for the account's caches.
     pub cache: PathBuf,
 }
 
 impl AccountDirs {
+    /// Creates the account's folders with private permissions.
     pub fn ensure(&self) -> std::io::Result<()> {
         for dir in [&self.state, &self.cache] {
             let mut builder = std::fs::DirBuilder::new();
@@ -305,26 +317,32 @@ impl AccountDirs {
         self.state.join("session.db")
     }
 
+    /// The account's encrypted message archive.
     pub fn archive_db(&self) -> PathBuf {
         self.state.join("archive.db")
     }
 
+    /// The account's settings file.
     pub fn settings_file(&self) -> PathBuf {
         self.state.join("settings.json")
     }
 
+    /// Folder for the account's downloaded media.
     pub fn media_cache_dir(&self) -> PathBuf {
         self.cache.join("media")
     }
 
+    /// Folder for the account's cached profile pictures.
     pub fn avatar_cache_dir(&self) -> PathBuf {
         self.cache.join("avatars")
     }
 
+    /// Folder for the account's cached stickers.
     pub fn sticker_cache_dir(&self) -> PathBuf {
         self.cache.join("stickers")
     }
 
+    /// Folder for the stickers the account has saved.
     pub fn saved_sticker_dir(&self) -> PathBuf {
         self.state.join("stickers")
     }
@@ -334,6 +352,7 @@ impl AccountDirs {
         self.state.join(format!("wallpaper.{extension}"))
     }
 
+    /// Cached profile picture file for a chat, the full-size one when `full` is set.
     pub fn avatar_file(&self, id: &str, full: bool) -> PathBuf {
         let stem: String = id
             .chars()

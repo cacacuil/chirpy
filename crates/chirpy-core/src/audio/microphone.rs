@@ -99,10 +99,12 @@ impl Microphone {
         })
     }
 
+    /// The number of channels the input delivers.
     pub fn channels(&self) -> u16 {
         self.opened.1
     }
 
+    /// The input's sample rate in hertz.
     pub fn rate(&self) -> u32 {
         self.opened.0
     }

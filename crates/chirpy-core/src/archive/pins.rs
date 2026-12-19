@@ -50,13 +50,19 @@ impl Pinner {
 /// One pinned message, as the line under the chat header shows it.
 #[derive(Clone, Debug)]
 pub struct Pinned {
+    /// The chat the message is in.
     pub chat: String,
+    /// The pinned message's id.
     pub id: String,
+    /// When the message was pinned, in Unix seconds.
     pub pinned_at: i64,
+    /// When the pin lapses, in Unix seconds.
     pub expires_at: i64,
     /// The message's own words, whole, for the line under the header.
     pub text: String,
+    /// Whether we sent the pinned message.
     pub from_me: bool,
+    /// When the message was sent.
     pub sent_at: i64,
     /// Who made the pin, for the notice in the chat.
     pub pinner: Pinner,

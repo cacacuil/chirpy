@@ -35,7 +35,9 @@ const SYNCED_AT: &str = "favorites_synced_at";
 /// here, and the JID to send back so the phone recognises its own entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Favorite {
+    /// The chat's canonical id, as used throughout the app.
     pub chat: String,
+    /// The JID as the phone named it, sent back unchanged.
     pub jid: String,
 }
 

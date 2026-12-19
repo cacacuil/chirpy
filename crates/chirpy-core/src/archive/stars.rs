@@ -77,6 +77,7 @@ impl Archive {
         Ok(())
     }
 
+    /// Removes a message's star as of time `at`.
     pub fn unstar(&self, chat: &str, id: &str, at: i64) -> Result<()> {
         self.set_star(chat, id, false, at, false)?;
         Ok(())

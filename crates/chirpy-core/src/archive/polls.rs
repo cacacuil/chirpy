@@ -28,21 +28,31 @@ CREATE TRIGGER IF NOT EXISTS delete_polls AFTER DELETE ON messages BEGIN
 END;
 ";
 
+/// One voter's latest vote on a poll, decrypted or still waiting to be.
 #[derive(Clone, Debug)]
 pub struct PollVote {
+    /// The chat the poll is in.
     pub chat: String,
+    /// The poll message's id.
     pub poll: String,
+    /// The voter's canonical chat id.
     pub voter: String,
     /// Original wire identity, retained for vote decryption across LID migration.
     pub sender: String,
+    /// Id of the update message that carried this vote.
     pub update_id: String,
+    /// When the vote was cast.
     pub at: i64,
+    /// Whether the vote is ours.
     pub from_me: bool,
+    /// Indices of the chosen options, or `None` while the vote is not yet decrypted.
     pub choices: Option<Vec<usize>>,
+    /// The encrypted vote payload, kept until it can be decrypted.
     pub encrypted: Option<Vec<u8>>,
 }
 
 impl Archive {
+    /// Notes that the poll's vote history has been requested or received.
     pub fn mark_poll_history(&self, chat: &str, id: &str) -> Result<()> {
         self.connection.execute(
             "INSERT OR IGNORE INTO poll_history (chat, id) VALUES (?1, ?2)",
@@ -51,6 +61,7 @@ impl Archive {
         Ok(())
     }
 
+    /// Whether the poll's vote history has been marked as complete.
     pub fn has_poll_history(&self, chat: &str, id: &str) -> Result<bool> {
         self.connection.query_row(
             "SELECT EXISTS(SELECT 1 FROM poll_history WHERE chat = ?1 AND id = ?2)",
@@ -74,6 +85,7 @@ impl Archive {
         Ok(next.unwrap_or_else(|| (String::new(), false, row.timestamp.saturating_add(1))))
     }
 
+    /// Stores the poll creator's identity and secret, needed to decrypt its votes.
     pub fn save_poll(&self, chat: &str, id: &str, creator: &str, secret: &[u8]) -> Result<()> {
         self.connection.execute(
             "INSERT INTO polls (chat, id, creator, secret) VALUES (?1, ?2, ?3, ?4)
@@ -83,6 +95,7 @@ impl Archive {
         Ok(())
     }
 
+    /// The poll's creator and secret, if saved.
     pub fn poll_key(&self, chat: &str, id: &str) -> Result<Option<(String, Vec<u8>)>> {
         self.connection
             .query_row(
@@ -110,6 +123,7 @@ impl Archive {
         ).map(|changed| changed > 0)
     }
 
+    /// Every stored vote on a poll, oldest first.
     pub fn poll_votes(&self, chat: &str, poll: &str) -> Result<Vec<PollVote>> {
         let mut statement = self.connection.prepare(
             "SELECT chat, poll, voter, sender, update_id, at, from_me, choices, encrypted
@@ -132,6 +146,7 @@ impl Archive {
         statement.query_map([limit as i64], vote_row)?.collect()
     }
 
+    /// Marks a vote as tried so it is not decrypted again until a retry is requested.
     pub fn attempt_poll_vote(&self, vote: &PollVote) -> Result<()> {
         self.connection.execute(
             "UPDATE poll_votes SET attempted = 1
@@ -159,6 +174,7 @@ impl Archive {
             .map(|changed| changed > 0)
     }
 
+    /// Lets every still-undecrypted vote be tried again.
     pub fn retry_poll_votes(&self) -> Result<()> {
         self.connection.execute(
             "UPDATE poll_votes SET attempted = 0 WHERE choices IS NULL",

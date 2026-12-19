@@ -13,7 +13,9 @@ const QUALITY: u8 = 92;
 /// A cropped picture, encoded, with the extension its format goes by.
 #[derive(Debug)]
 pub struct Edited {
+    /// The encoded picture.
     pub bytes: Vec<u8>,
+    /// File extension of the encoded format, without the dot.
     pub extension: &'static str,
 }
 
