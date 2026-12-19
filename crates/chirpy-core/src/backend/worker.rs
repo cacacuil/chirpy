@@ -94,6 +94,18 @@ const AVATAR_FRESH: Duration = Duration::from_secs(24 * 60 * 60);
 const PHONE_PATIENCE: Duration = Duration::from_secs(30);
 /// Phone history-request batch size.
 const PHONE_BATCH: i32 = 50;
+/// The archive meta key holding when the primary phone was last heard from.
+const PHONE_SEEN_META: &str = "phone_seen";
+
+/// How often, in seconds, the phone being heard from is reported again.
+const PHONE_REPORT_EVERY: i64 = 60;
+
+/// Whether a message or receipt came from our own primary phone (device 0),
+/// rather than from someone else or another of our companions.
+fn from_phone(source: &whatsapp_rust::wacore::types::message::MessageSource) -> bool {
+    source.is_from_me && source.sender.device == 0
+}
+
 /// `HistorySync.sync_type` for on-demand history responses.
 const ON_DEMAND: i32 = 6;
 
@@ -1314,6 +1326,7 @@ pub async fn run(
                 .is_ok());
     let mut worker = Worker {
         dialogs,
+        phone_reported: None,
         cache_drops_after_commit: Default::default(),
         locale,
         privacy_ready: privacy_confirmed,
@@ -1435,6 +1448,7 @@ pub async fn run(
         link_watch: Default::default(),
         forward_queue: None,
     };
+    worker.report_phone_on_record();
     worker.load_state();
     worker.backfill();
     worker.backfill_wrapped_stickers();
@@ -1847,6 +1861,8 @@ struct PendingAvatar {
 struct Worker {
     /// The host's file choosers.
     dialogs: crate::dialogs::Dialogs,
+    /// When the primary phone was last reported to the interface.
+    phone_reported: Option<i64>,
     /// Cached files whose removal waits for the open archive batch to
     /// commit: should it roll back, their messages still point at them.
     cache_drops_after_commit: std::sync::Mutex<Vec<std::path::PathBuf>>,
@@ -4986,6 +5002,13 @@ impl Worker {
                 ));
             }
             E::Messages(batch) => {
+                if batch
+                    .messages
+                    .iter()
+                    .any(|inbound| from_phone(&inbound.info.source))
+                {
+                    self.phone_seen();
+                }
                 for inbound in batch.messages.iter() {
                     self.resolve_lid_chat(&inbound.info.source.chat).await;
                     self.ingest(&inbound.message, &inbound.info);
@@ -4999,7 +5022,12 @@ impl Worker {
                     undecryptable.decrypt_fail_mode,
                 );
             }
-            E::Receipt(receipt) => self.on_receipt(receipt),
+            E::Receipt(receipt) => {
+                if from_phone(&receipt.source) {
+                    self.phone_seen();
+                }
+                self.on_receipt(receipt);
+            }
             E::ChatPresence(presence) => {
                 self.learn_source(&presence.source);
                 // Match WhatsApp: only other participants appear as typing,
@@ -5274,7 +5302,11 @@ impl Worker {
                 }
                 self.emit_chat(&chat);
             }
-            E::HistorySync(lazy) => self.on_history_sync(lazy).await,
+            E::HistorySync(lazy) => {
+                // Only the primary phone shares history.
+                self.phone_seen();
+                self.on_history_sync(lazy).await;
+            }
             E::DisappearingModeChanged(update) => {
                 // This is a contact's default for new conversations, not a
                 // timer change in an existing chat. Per-chat changes arrive
@@ -5580,6 +5612,36 @@ impl Worker {
         }
         if let Err(error) = self.archive.set_contact_saved(&id, false) {
             tracing::warn!("could not mark a contact removed: {error}");
+        }
+    }
+
+    /// Reports the primary phone as heard from now, at most once a minute,
+    /// and keeps the time for the next start.
+    fn phone_seen(&mut self) {
+        let now = crate::util::now();
+        if self
+            .phone_reported
+            .is_some_and(|at| now.saturating_sub(at) < PHONE_REPORT_EVERY)
+        {
+            return;
+        }
+        self.phone_reported = Some(now);
+        if let Err(error) = self.archive.set_meta(PHONE_SEEN_META, &now.to_string()) {
+            tracing::warn!("could not keep when the phone was last seen: {error}");
+        }
+        self.emit(Event::PhoneSeen { at: now });
+    }
+
+    /// Reports the last time on record that the phone was heard from.
+    fn report_phone_on_record(&mut self) {
+        let at = self
+            .archive
+            .meta(PHONE_SEEN_META)
+            .ok()
+            .flatten()
+            .and_then(|value| value.parse::<i64>().ok());
+        if let Some(at) = at {
+            self.emit(Event::PhoneSeen { at });
         }
     }
 
@@ -21290,6 +21352,7 @@ pub mod testing {
             std::env::temp_dir().join(format!("chirpy-worker-test-{}-{n}", std::process::id()));
         let worker = Worker {
             cache_drops_after_commit: Default::default(),
+            phone_reported: None,
             dialogs: Default::default(),
             locale: crate::i18n::Locale::default(),
             privacy_ready: true,
@@ -30767,5 +30830,68 @@ mod extended_poll_tests {
         let mut message = wa::Message::default();
         message.poll_creation_message_v5 = MessageField::some(poll());
         assert!(matches!(classify(&message), Some(Content::Poll { .. })));
+    }
+}
+
+#[cfg(test)]
+mod phone_seen_tests {
+    use super::*;
+    use crate::util::fixed_clock::{Clock, set};
+
+    fn at(now: i64) -> crate::util::fixed_clock::Guard {
+        set(Clock {
+            now,
+            zone: jiff::tz::TimeZone::UTC,
+            twelve_hour: false,
+        })
+    }
+
+    fn seen(events: &std::sync::mpsc::Receiver<Event>) -> Vec<i64> {
+        events
+            .try_iter()
+            .filter_map(|event| match event {
+                Event::PhoneSeen { at } => Some(at),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_phone_is_reported_once_a_minute_and_remembered() {
+        let (mut worker, events, _commands, _wa) = super::receipt_tests::worker();
+        {
+            let _clock = at(1_000);
+            worker.phone_seen();
+        }
+        {
+            let _clock = at(1_030);
+            worker.phone_seen();
+        }
+        {
+            let _clock = at(1_060);
+            worker.phone_seen();
+        }
+        assert_eq!(seen(&events), [1_000, 1_060]);
+        // A restart reports the last time on record.
+        worker.report_phone_on_record();
+        assert_eq!(seen(&events), [1_060]);
+    }
+
+    #[test]
+    fn only_our_own_primary_device_counts_as_the_phone() {
+        let jid = |device: u16| {
+            let mut jid: whatsapp_rust::Jid = "15550000000@s.whatsapp.net".parse().unwrap();
+            jid.device = device;
+            jid
+        };
+        let source = |sender, is_from_me| whatsapp_rust::wacore::types::message::MessageSource {
+            chat: jid(0),
+            sender,
+            is_from_me,
+            ..Default::default()
+        };
+        assert!(from_phone(&source(jid(0), true)));
+        assert!(!from_phone(&source(jid(3), true)), "another companion");
+        assert!(!from_phone(&source(jid(0), false)), "someone else");
     }
 }

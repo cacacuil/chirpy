@@ -4352,6 +4352,8 @@ impl App {
                 self.me_name = name;
                 self.me_about = about;
             }
+            // The egui window shows no phone-away warning; the GPUI shell does.
+            Event::PhoneSeen { .. } => {}
             Event::LinkPreviewsDisabled(disabled) => {
                 self.link_previews_disabled = disabled;
                 // Only this event's own account is touched: the composer

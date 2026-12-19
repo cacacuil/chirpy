@@ -1881,6 +1881,14 @@ pub enum Event {
     },
     /// The phone-link state changed.
     Link(LinkStatus),
+    /// The account's primary phone was heard from: a message or receipt it
+    /// sent, or history it shared. Sent at most once a minute, and once at
+    /// start with the last time on record, so an interface can warn before
+    /// WhatsApp unlinks a companion whose phone stays away for 14 days.
+    PhoneSeen {
+        /// When, in Unix seconds.
+        at: i64,
+    },
     /// Linked account identity.
     Me {
         /// Our own id.
