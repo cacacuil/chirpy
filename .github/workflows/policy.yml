@@ -34,3 +34,6 @@ jobs:
       - name: Policy check regressions
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/test-policy-checks.py
+      - name: English catalog matches the sources
+        if: ${{ !cancelled() }}
+        run: python3 scripts/l10n.py check

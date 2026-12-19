@@ -15423,11 +15423,11 @@ mod reaction_tests {
 
     #[test]
     fn every_message_menu_label_can_be_translated() {
-        const TEMPLATE: &str = include_str!("../../../../assets/i18n/chirpy.pot");
+        const TEMPLATE: &str = include_str!("../../../../assets/locales/en/chirpy.ftl");
         // Line by line: a Windows checkout may end the template's lines in CRLF.
         let translatable = |text: &str| {
-            let msgid = format!("msgid \"{text}\"");
-            TEMPLATE.lines().any(|line| line == msgid)
+            let id = format!("{} =", crate::i18n::message_id(None, text));
+            TEMPLATE.lines().any(|line| line.starts_with(&id))
         };
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("photo.jpg");

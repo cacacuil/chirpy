@@ -114,14 +114,15 @@ cargo test --locked --all-targets --all-features
 RUSTDOCFLAGS='-D warnings' cargo doc --locked --all-features --no-deps
 ```
 
-Leave the translation template and catalogs (`chirpy.pot` and the PO files)
-out of pull requests that add or change UI strings: the maintainer regenerates
-them on `main`, and regenerated catalogs bury the real change and conflict with
-every other pull request. Keep each translatable literal inside its own
-`gettext` call so extraction can find it. A pull request that is a translation
-itself edits its PO file and passes `.github/scripts/update-translations.sh
---check`, using GNU gettext tools with Rust support. Normal Cargo builds compile
-the catalogs without gettext tools.
+Translations are Fluent catalogs in `assets/locales/<language>/chirpy.ftl`,
+built into the binary by `crates/chirpy-l10n`. Keep each translatable literal
+inside its own `gettext`, `pgettext` or `ngettext` call, then run
+`python3 scripts/l10n.py sync`, which rewrites the English catalog from the
+sources; CI runs `scripts/l10n.py check`. A message's id is derived from its
+English text, so changing the text makes a new message that falls back to
+English until translated. A pull request that is a translation itself edits
+its language's `.ftl`; a plural message selects on `$form`, the language's
+gettext plural form, numbered as before.
 
 Linux needs the development packages listed in
 [Getting started](https://github.com/cacacuil/chirpy/blob/main/docs/_guide/getting-started.md); `nix develop`

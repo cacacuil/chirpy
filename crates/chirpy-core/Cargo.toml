@@ -150,7 +150,8 @@ webp-animation = "0.10"
 libwebp-sys2 = { version = "0.2", features = ["1_2"] }
 # Vendored fastframe crates (vendor/README.md), renamed so chirpy-core
 # names no external fastframe crate.
-ff-i18n = { path = "../../vendor/ff-i18n" }
+# Chirpy's languages and Fluent catalogs, shared with every interface.
+chirpy-l10n = { path = "../chirpy-l10n" }
 ff-audio = { path = "../../vendor/ff-audio" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -187,8 +188,6 @@ png = "0.18"
 # the tree through the window, at this version.
 qrcode = { version = "0.14", default-features = false }
 
-[build-dependencies]
-ff-i18n = { path = "../../vendor/ff-i18n", features = ["build"] }
 
 [features]
 # Sample data the window's demo and layout tests draw. Not in release builds.

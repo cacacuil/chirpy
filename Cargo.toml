@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/chirpy-core", "crates/chirpy-egui", "vendor/*"]
-default-members = ["crates/chirpy-core", "crates/chirpy-egui"]
+members = ["crates/chirpy-core", "crates/chirpy-egui", "crates/chirpy-l10n", "vendor/*"]
+default-members = ["crates/chirpy-core", "crates/chirpy-egui", "crates/chirpy-l10n"]
 
 [workspace.package]
 version = "0.1.0"

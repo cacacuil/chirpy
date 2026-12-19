@@ -17,7 +17,7 @@ pub mod camera;
 pub mod dialogs;
 pub mod geo;
 pub mod group_admin;
-pub mod i18n;
+pub use chirpy_l10n as i18n;
 pub mod image;
 pub mod mentions;
 pub mod model;

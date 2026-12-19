@@ -186,14 +186,6 @@ webp-animation = "0.10"
 # Encodes stickers made from pictures as still lossy WebP. Already included
 # through webp-animation, whose animation encoder always writes an animation.
 libwebp-sys2 = { version = "0.2", features = ["1_2"] }
-# Shared foundation of Carmine's egui apps (github.com/crmne/fastframe). Every
-# crate comes from the same release, 0.19.0: egui 0.38, fastframe-ui, the
-# hidden loop sleeping until the soonest repaint asked for, busy indicators
-# kept to a frame budget, scripts drawn with the face chosen for them (#1264)
-# and faces for Tai Le, Limbu and other scripts (#1159), and the activation
-# token sent with a notification click (#1072).
-# Bundled gettext catalogs: lookups and system language detection.
-ff-i18n = { path = "../../vendor/ff-i18n" }
 # The icons! table, a loader that survives reduce_texture_memory, and the Lucide
 # icons shared with Spotifast.
 fastframe-icons = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }

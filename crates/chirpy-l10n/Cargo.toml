@@ -1,0 +1,21 @@
+[package]
+name = "chirpy-l10n"
+description = "Chirpy's languages and Fluent catalogs, for every interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+# Reads and formats the catalogs in assets/locales.
+fluent-bundle = "0.16"
+# The catalogs' syntax tree, to find the variables a message names.
+fluent-syntax = "0.12"
+# The operating system's preferred languages.
+sys-locale = "0.3"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
