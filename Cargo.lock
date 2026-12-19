@@ -1044,7 +1044,79 @@ dependencies = [
 ]
 
 [[package]]
-name = "chirpy"
+name = "chirpy-core"
+version = "0.1.0"
+dependencies = [
+ "aes 0.9.3",
+ "anyhow",
+ "apple-native-keyring-store",
+ "async-channel",
+ "base64 0.23.1",
+ "cbc",
+ "directories",
+ "emojis",
+ "env_logger",
+ "ff-audio",
+ "ff-desktop",
+ "ff-file",
+ "ff-i18n",
+ "ff-log",
+ "ff-update",
+ "gethostname",
+ "getrandom 0.4.3",
+ "hkdf",
+ "hmac 0.13.0",
+ "http",
+ "icu_normalizer",
+ "icu_properties",
+ "image",
+ "jiff 1.0.3",
+ "keyring-core",
+ "libc",
+ "libwebp-sys2 0.2.0",
+ "linuxvideo",
+ "log",
+ "mime_guess2",
+ "mp4",
+ "nokhwa",
+ "objc2-foundation 0.3.2",
+ "ogg",
+ "open",
+ "openh264",
+ "openh264-sys2",
+ "opus",
+ "phonenumber",
+ "png 0.18.1",
+ "rand 0.10.3",
+ "reqwest",
+ "rfd",
+ "ring",
+ "rodio 0.22.2",
+ "rtrb",
+ "rusqlite",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sonora",
+ "sonora-aec3",
+ "tempfile",
+ "tokio",
+ "tokio-websockets",
+ "unicode-segmentation",
+ "ureq",
+ "webp-animation",
+ "whatsapp-rust",
+ "windows-native-keyring-store",
+ "windows-sys 0.60.2",
+ "zbus",
+ "zbus-secret-service-keyring-store",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "chirpy-egui"
 version = "0.1.0"
 dependencies = [
  "aes 0.9.3",
@@ -1054,6 +1126,7 @@ dependencies = [
  "async-channel",
  "base64 0.23.1",
  "cbc",
+ "chirpy-core",
  "clap",
  "directories",
  "eframe",
@@ -1061,17 +1134,13 @@ dependencies = [
  "egui_extras",
  "emojis",
  "env_logger",
- "fastframe-audio",
  "fastframe-autostart",
- "fastframe-desktop",
  "fastframe-dock",
  "fastframe-emoji",
  "fastframe-file",
  "fastframe-fonts",
- "fastframe-i18n",
  "fastframe-icons",
  "fastframe-instance",
- "fastframe-log",
  "fastframe-notifications",
  "fastframe-power",
  "fastframe-scroll",
@@ -1081,7 +1150,11 @@ dependencies = [
  "fastframe-titlebar",
  "fastframe-tray",
  "fastframe-ui",
- "fastframe-update",
+ "ff-audio",
+ "ff-desktop",
+ "ff-i18n",
+ "ff-log",
+ "ff-update",
  "gethostname",
  "getrandom 0.4.3",
  "hkdf",
@@ -1117,7 +1190,7 @@ dependencies = [
  "resvg 0.45.1",
  "rfd",
  "ring",
- "rodio",
+ "rodio 0.22.2",
  "rtrb",
  "rusqlite",
  "rustls",
@@ -2355,18 +2428,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
 
 [[package]]
-name = "fastframe-audio"
-version = "0.19.0"
-source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
-dependencies = [
- "cpal",
- "libc",
- "log",
- "windows-sys 0.61.2",
- "zbus",
-]
-
-[[package]]
 name = "fastframe-autostart"
 version = "0.19.0"
 source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
@@ -2386,14 +2447,6 @@ version = "0.19.0"
 source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
 dependencies = [
  "zbus",
-]
-
-[[package]]
-name = "fastframe-dirs"
-version = "0.19.0"
-source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
-dependencies = [
- "directories",
 ]
 
 [[package]]
@@ -2452,17 +2505,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fastframe-i18n"
-version = "0.19.0"
-source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
-dependencies = [
- "include-po",
- "polib",
- "sys-locale",
- "tr",
-]
-
-[[package]]
 name = "fastframe-icons"
 version = "0.19.0"
 source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
@@ -2477,16 +2519,6 @@ source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b70
 dependencies = [
  "directories",
  "getrandom 0.4.3",
- "log",
-]
-
-[[package]]
-name = "fastframe-log"
-version = "0.19.0"
-source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
-dependencies = [
- "env_logger",
- "jiff 0.2.38",
  "log",
 ]
 
@@ -2618,22 +2650,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fastframe-update"
-version = "0.19.0"
-source = "git+https://github.com/crmne/fastframe?tag=v0.19.0#f90acaa23b41f928b700d18d07e6cc9b6ea40ecd"
-dependencies = [
- "anyhow",
- "fastframe-dirs",
- "reqwest",
- "ring",
- "serde",
- "serde_json",
- "sha2",
- "url",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2669,6 +2685,78 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.4",
+]
+
+[[package]]
+name = "ff-audio"
+version = "0.19.0"
+dependencies = [
+ "cpal",
+ "libc",
+ "log",
+ "rodio 0.23.0",
+ "windows-sys 0.61.2",
+ "zbus",
+]
+
+[[package]]
+name = "ff-desktop"
+version = "0.19.0"
+dependencies = [
+ "zbus",
+]
+
+[[package]]
+name = "ff-dirs"
+version = "0.19.0"
+dependencies = [
+ "directories",
+ "tempfile",
+]
+
+[[package]]
+name = "ff-file"
+version = "0.19.0"
+dependencies = [
+ "log",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ff-i18n"
+version = "0.19.0"
+dependencies = [
+ "include-po",
+ "polib",
+ "sys-locale",
+ "tempfile",
+ "tr",
+]
+
+[[package]]
+name = "ff-log"
+version = "0.19.0"
+dependencies = [
+ "env_logger",
+ "jiff 0.2.38",
+ "log",
+]
+
+[[package]]
+name = "ff-update"
+version = "0.19.0"
+dependencies = [
+ "anyhow",
+ "ff-dirs",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "url",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6146,6 +6234,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rodio"
+version = "0.23.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "36e3ee0a5ca418bac59a15d5506e498ab138359edbb67257a6b8a3b93d411f39"
+dependencies = [
+ "dasp_sample",
+ "num-rational",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "ron"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7275,7 +7374,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.4",
  "windows-sys 0.61.2",

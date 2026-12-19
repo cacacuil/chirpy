@@ -1,0 +1,45 @@
+//! Chirpy's core: everything but the window.
+//!
+//! The WhatsApp link (through whatsapp-rust), the encrypted archive, calls,
+//! media and the domain model. An interface talks to an account's
+//! [`backend::Backend`] through [`backend::Command`]s and reads
+//! [`backend::Event`]s back; the core wakes it through a [`wake::Notify`].
+//! No interface toolkit is named here (docs/ARCHITECTURE.md).
+
+pub mod archive;
+pub mod audio;
+pub mod backend;
+pub mod blocking;
+pub mod call_audio;
+pub mod call_diag;
+pub mod calls;
+pub mod camera;
+pub mod geo;
+pub mod group_admin;
+pub mod i18n;
+pub mod image;
+pub mod mentions;
+pub mod model;
+pub mod mp4_video;
+pub mod new_group;
+pub mod opener;
+pub mod paths;
+pub mod privacy;
+pub mod proxy;
+pub mod safety;
+pub mod sticker_meta;
+pub mod sticker_search;
+pub mod target;
+pub mod text_markup;
+pub mod timestretch;
+pub mod transport;
+pub mod updates;
+pub mod util;
+pub mod video_rate;
+pub mod voice;
+pub mod wake;
+pub mod wallpaper_file;
+
+pub use backend::{Backend, Command, Event};
+pub use paths::{AccountDirs, AppDirs};
+pub use wake::{Notify, Waker};

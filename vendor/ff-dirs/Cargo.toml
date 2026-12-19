@@ -1,0 +1,38 @@
+# Vendored from fastframe v0.19.0 (https://github.com/crmne/fastframe,
+# crates/fastframe-dirs, MIT, Copyright (c) 2026 Carmine Paolino; see LICENSE).
+# Renamed so no external crate named fastframe remains in chirpy-core
+# (docs/ARCHITECTURE.md). Changes are kept to the rename.
+[package]
+publish = false
+name = "ff-dirs"
+description = "An app's config, state and cache folders: the platform's per-user folders, or a folder next to a portable copy on Windows"
+version = "0.19.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+authors = ["Carmine Paolino <carmine@paolino.me>"]
+repository = "https://github.com/crmne/fastframe"
+keywords = ["directories", "xdg", "config", "cache", "portable"]
+categories = ["filesystem", "config"]
+
+[dependencies]
+# The platform's per-user folders, as the apps already compute them.
+directories = "6"
+
+[dev-dependencies]
+# Installed and portable folders in throwaway directories.
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+print_stdout = "warn"
+print_stderr = "warn"

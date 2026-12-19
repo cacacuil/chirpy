@@ -111,7 +111,7 @@
           ];
           chirpy = rustPlatform.buildRustPackage rec {
             pname = "chirpy";
-            version = (pkgs.lib.importTOML ./Cargo.toml).package.version;
+            version = (pkgs.lib.importTOML ./Cargo.toml).workspace.package.version;
             src = self;
 
             # Import registry dependencies directly from Cargo.lock so ordinary

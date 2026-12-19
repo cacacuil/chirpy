@@ -40,7 +40,7 @@ done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/chirpy.icns"
 
 # The notification plays Chirpy's built-in sounds from the bundle by name, so
-# Do Not Disturb and Focus silence them (src/notify/macos.rs).
+# Do Not Disturb and Focus silence them (crates/chirpy-egui/src/notify/macos.rs).
 sounds="$here/../../assets/sounds"
 cp "$sounds/receive.wav" "$app/Contents/Resources/chirpy-receive.wav"
 cp "$sounds/alert.wav" "$app/Contents/Resources/chirpy-alert.wav"
