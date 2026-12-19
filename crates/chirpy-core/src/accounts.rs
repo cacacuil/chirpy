@@ -36,6 +36,24 @@ pub trait WaClient {
     fn stop(&mut self);
 }
 
+impl<C: WaClient + ?Sized> WaClient for Box<C> {
+    fn send(&self, command: Command) {
+        (**self).send(command);
+    }
+
+    fn poll(&mut self) -> Vec<Event> {
+        (**self).poll()
+    }
+
+    fn start(&mut self) {
+        (**self).start();
+    }
+
+    fn stop(&mut self) {
+        (**self).stop();
+    }
+}
+
 /// The one real [`WaClient`]: whatsapp-rust on a runtime of its own.
 pub type WhatsappRustClient = Backend;
 
