@@ -60,6 +60,8 @@ add-a-sticker-pack-fe9969b5 = Add a sticker pack
 
 add-account-5b8e0593 = Add account
 
+add-an-answer-415d5103 = Add an answer
+
 add-answer-b61078fe = Add answer
 
 add-attachments-a339cd1e = Add attachments
@@ -124,6 +126,8 @@ all-synced-37abfd8e = all synced
 
 allow-chirpy-in-system-f09d95c5 = Allow Chirpy in System Settings, under Login Items.
 
+allow-more-than-one-f40a3dd4 = Allow more than one answer
+
 allow-multiple-answers-908e13d9 = Allow multiple answers
 
 also-save-to-your-8dcdc5f6 = Also save to your phone's contacts
@@ -145,6 +149,8 @@ animals-nature-431413db = Animals & Nature
 announcements-3f2266eb = Announcements
 
 another-whatsapp-web-session-d1693b28 = Another WhatsApp Web session replaced this one
+
+answer-f94ea0ff = Answer
 
 answer-index-39974131 = Answer { $index }
 
@@ -1692,6 +1698,8 @@ new-password-6a3aaab2 = New password
 
 new-password-at-least-12cecc8b = New password, at least { $count } characters
 
+new-poll-2c4978c2 = New poll
+
 new-status-3abaae75 = New status
 
 newer-positions-are-on-a456814e = Newer positions are on the phone
@@ -2125,6 +2133,8 @@ reconnect-to-vote-1af502b5 = Reconnect to vote
 reconnecting-cbdbf3ca = Reconnecting…
 
 record-a-voice-message-df0a2aca = Record a voice message
+
+record-a-voice-note-d9aa7d83 = Record a voice note
 
 recording-audio-1dee5eee = recording audio…
 
@@ -3025,6 +3035,8 @@ voting-key-unavailable-use-0bdea1a0 = Voting key unavailable · use your phone
 waiting-for-a-code-0aaa1b77 = Waiting for a code…
 
 waiting-for-a-code-480de6d9 = Waiting for a code from WhatsApp…
+
+waiting-for-the-microphone-a0b82ca0 = Waiting for the microphone…
 
 waiting-for-this-message-7ff08cc6 = Waiting for this message. Open WhatsApp on your phone
 

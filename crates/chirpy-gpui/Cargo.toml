@@ -15,6 +15,12 @@ repository = "https://github.com/cacacuil/chirpy"
 name = "chirpy-gpui"
 path = "src/main.rs"
 
+[features]
+# The demo's simulated microphone and camera. The demo itself is always
+# built; packaging can leave the simulation out with --no-default-features.
+default = ["demo"]
+demo = ["chirpy-core/demo"]
+
 [dependencies]
 chirpy-core = { path = "../chirpy-core" }
 gpui = "=0.3.0"

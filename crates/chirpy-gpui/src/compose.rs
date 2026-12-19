@@ -1,0 +1,425 @@
+//! What the composer sends besides text: voice notes recorded here, and
+//! polls. Both go out from the number the text would, the chat's own unless
+//! the person explicitly picked another.
+
+use std::time::Duration;
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
+    IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    px,
+};
+use gpui_component::input::{Input, InputState};
+use gpui_component::switch::Switch;
+use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
+
+use chirpy_core::audio::Recorder;
+use chirpy_core::backend::Command;
+use chirpy_core::model::{PollDraft, PollRefusal};
+use chirpy_core::store::ChatKey;
+
+use crate::shell::{Overlay, Shell};
+use crate::theme::{Tokens, size};
+use crate::widgets::{Look, button, icon_of, translated};
+
+/// How often the live bars redraw while recording.
+const RECORDING_TICK: Duration = Duration::from_millis(100);
+
+/// How many of the latest levels the live bars show.
+const LIVE_BARS: usize = 48;
+
+/// The most answers a poll takes.
+const MOST_ANSWERS: usize = 12;
+
+/// A voice note being recorded for one chat.
+pub(crate) struct Recording {
+    key: ChatKey,
+    recorder: Recorder,
+}
+
+/// The poll being written.
+pub(crate) struct PollForm {
+    key: ChatKey,
+    question: Entity<InputState>,
+    answers: Vec<Entity<InputState>>,
+    multiple: bool,
+    problem: Option<PollRefusal>,
+}
+
+/// The answers worth sending: blank ones after the first two are dropped,
+/// so an unused last field does not refuse the poll.
+fn answers_of(written: Vec<String>) -> Vec<String> {
+    let mut answers: Vec<String> = written;
+    while answers.len() > 2
+        && answers
+            .last()
+            .is_some_and(|answer| answer.trim().is_empty())
+    {
+        answers.pop();
+    }
+    let (first, rest) = answers.split_at(answers.len().min(2));
+    first
+        .iter()
+        .cloned()
+        .chain(
+            rest.iter()
+                .filter(|answer| !answer.trim().is_empty())
+                .cloned(),
+        )
+        .collect()
+}
+
+impl Shell {
+    /// Whether a voice note is being recorded for the chat on screen.
+    pub(crate) fn recording_here(&self) -> bool {
+        self.recording
+            .as_ref()
+            .is_some_and(|recording| Some(&recording.key) == self.open_key())
+    }
+
+    /// Starts recording a voice note for the chat on screen.
+    pub(crate) fn start_recording(&mut self, cx: &mut Context<Self>) {
+        let Some(key) = self.open_key().cloned() else {
+            return;
+        };
+        if self.recording.is_some() {
+            return;
+        }
+        #[cfg(feature = "demo")]
+        let recorder = if self.demo {
+            Recorder::simulated(self.waker.clone())
+        } else {
+            Recorder::start(self.waker.clone())
+        };
+        #[cfg(not(feature = "demo"))]
+        let recorder = Recorder::start(self.waker.clone());
+        self.recording = Some(Recording { key, recorder });
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(RECORDING_TICK).await;
+                let going = this.update(cx, |shell, cx| {
+                    if let Some(failure) = shell
+                        .recording
+                        .as_ref()
+                        .and_then(|recording| recording.recorder.failure())
+                    {
+                        shell.recording = None;
+                        shell.toast(failure, cx);
+                    }
+                    cx.notify();
+                    shell.recording.is_some()
+                });
+                if !matches!(going, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Drops the take.
+    pub(crate) fn cancel_recording(&mut self, cx: &mut Context<Self>) {
+        if let Some(recording) = self.recording.take() {
+            // Stops the microphone; the samples go nowhere.
+            let _ = recording.recorder.finish();
+        }
+        cx.notify();
+    }
+
+    /// Sends the take as a voice note, quoting the message being replied to.
+    pub(crate) fn send_recording(&mut self, cx: &mut Context<Self>) {
+        let Some(recording) = self.recording.take() else {
+            return;
+        };
+        let samples = match recording.recorder.finish() {
+            Ok(samples) if !samples.is_empty() => samples,
+            Ok(_) => return,
+            Err(error) => {
+                self.toast(error, cx);
+                return;
+            }
+        };
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        if thread.key != recording.key {
+            return;
+        }
+        let command = Command::SendVoice {
+            chat: thread.key.chat.clone(),
+            samples,
+            quoting: thread.reply.take().map(|reply| reply.id.into()),
+        };
+        if !self.manager.send_from(&thread.sender, &thread.key, command) {
+            log::warn!("a voice note was not sent: its number is gone or cannot answer this chat");
+        }
+        cx.notify();
+    }
+
+    /// The composer's row while recording: a stop, the live bars, the time,
+    /// and send.
+    pub(crate) fn recording_row(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(recording) = &self.recording else {
+            return div().into_any_element();
+        };
+        let levels = recording.recorder.levels();
+        let shown = &levels[levels.len().saturating_sub(LIVE_BARS)..];
+        let seconds = recording.recorder.elapsed().as_secs();
+        let clock = format!("{}:{:02}", seconds / 60, seconds % 60);
+        let listening = recording.recorder.listening();
+        h_flex()
+            .flex_1()
+            .gap(px(10.))
+            .items_center()
+            .child(
+                div()
+                    .id("recording-cancel")
+                    .cursor_pointer()
+                    .child(icon_of(IconName::CircleX, tokens.muted_foreground))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.cancel_recording(cx))),
+            )
+            .child(div().size(px(8.)).rounded_full().bg(gpui::red()))
+            .child(
+                div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(if listening {
+                        clock
+                    } else {
+                        translated(self.locale, "Waiting for the microphone…").to_string()
+                    }),
+            )
+            .child(
+                h_flex()
+                    .flex_1()
+                    .h(px(28.))
+                    .gap(px(2.))
+                    .items_center()
+                    .children(shown.iter().map(|level| {
+                        let height = 3. + level.clamp(0., 1.) * 24.;
+                        div()
+                            .w(px(3.))
+                            .h(px(height))
+                            .rounded(px(1.))
+                            .bg(tokens.accent)
+                    })),
+            )
+            .child(
+                button(
+                    "recording-send",
+                    translated(self.locale, "Send"),
+                    Look::Primary,
+                    tokens,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.send_recording(cx))),
+            )
+            .into_any_element()
+    }
+
+    /// The composer's buttons for a poll and a voice note.
+    pub(crate) fn compose_tools(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let tool = |id: &'static str, icon: IconName, tip: SharedString| {
+            div()
+                .id(id)
+                .size(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .cursor_pointer()
+                .hover(|style| style.bg(tokens.muted))
+                .tooltip(move |window, cx| {
+                    gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                })
+                .child(icon_of(icon, tokens.muted_foreground))
+        };
+        h_flex()
+            .gap(px(2.))
+            .child(
+                tool(
+                    "compose-poll",
+                    IconName::ChartPie,
+                    translated(self.locale, "Poll"),
+                )
+                .on_click(
+                    cx.listener(|this, _: &ClickEvent, window, cx| this.open_poll_form(window, cx)),
+                ),
+            )
+            .child(
+                tool(
+                    "compose-voice",
+                    IconName::Mic,
+                    translated(self.locale, "Record a voice note"),
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.start_recording(cx))),
+            )
+            .into_any_element()
+    }
+
+    /// Opens the poll form for the chat on screen.
+    pub(crate) fn open_poll_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.open_key().cloned() else {
+            return;
+        };
+        let field = |placeholder: SharedString, window: &mut Window, cx: &mut Context<Self>| {
+            cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
+        };
+        let question = field(translated(self.locale, "Question"), window, cx);
+        let answers = vec![
+            field(translated(self.locale, "Answer"), window, cx),
+            field(translated(self.locale, "Answer"), window, cx),
+        ];
+        question.update(cx, |field, cx| field.focus(window, cx));
+        self.poll_form = Some(PollForm {
+            key,
+            question,
+            answers,
+            multiple: true,
+            problem: None,
+        });
+        self.overlay = Some(Overlay::Poll);
+        cx.notify();
+    }
+
+    fn add_answer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let placeholder = translated(self.locale, "Answer");
+        let Some(form) = &mut self.poll_form else {
+            return;
+        };
+        if form.answers.len() >= MOST_ANSWERS {
+            return;
+        }
+        let field = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        field.update(cx, |field, cx| field.focus(window, cx));
+        form.answers.push(field);
+        cx.notify();
+    }
+
+    fn send_poll(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = &mut self.poll_form else {
+            return;
+        };
+        let draft = PollDraft {
+            question: form.question.read(cx).value().to_string(),
+            options: answers_of(
+                form.answers
+                    .iter()
+                    .map(|answer| answer.read(cx).value().to_string())
+                    .collect(),
+            ),
+            multiple: form.multiple,
+        };
+        let draft = match draft.validated() {
+            Ok(draft) => draft,
+            Err(refusal) => {
+                form.problem = Some(refusal);
+                cx.notify();
+                return;
+            }
+        };
+        let key = form.key.clone();
+        let sender = self
+            .thread
+            .as_ref()
+            .filter(|thread| thread.key == key)
+            .map_or_else(|| key.account.clone(), |thread| thread.sender.clone());
+        let command = Command::CreatePoll {
+            chat: key.chat.clone(),
+            draft,
+        };
+        if !self.manager.send_from(&sender, &key, command) {
+            log::warn!("a poll was not sent: its number is gone or cannot answer this chat");
+        }
+        self.poll_form = None;
+        self.overlay = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// The poll form.
+    pub(crate) fn poll_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(form) = &self.poll_form else {
+            return div().into_any_element();
+        };
+        v_flex()
+            .gap(px(10.))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(translated(self.locale, "New poll")),
+            )
+            .child(Input::new(&form.question))
+            .children(form.answers.iter().map(Input::new))
+            .when(form.answers.len() < MOST_ANSWERS, |column| {
+                column.child(
+                    h_flex().child(
+                        button(
+                            "poll-add",
+                            translated(self.locale, "Add an answer"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| this.add_answer(window, cx),
+                        )),
+                    ),
+                )
+            })
+            .child(
+                Switch::new("poll-multiple")
+                    .checked(form.multiple)
+                    .label(translated(self.locale, "Allow more than one answer"))
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        if let Some(form) = &mut this.poll_form {
+                            form.multiple = *checked;
+                        }
+                        cx.notify();
+                    })),
+            )
+            .when_some(form.problem, |column, problem| {
+                column.child(
+                    div()
+                        .text_size(size::META)
+                        .text_color(tokens.warning)
+                        .child(problem.said(self.locale).into_owned()),
+                )
+            })
+            .child(
+                h_flex().justify_end().child(
+                    button(
+                        "poll-send",
+                        translated(self.locale, "Send poll"),
+                        Look::Primary,
+                        tokens,
+                    )
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, window, cx| this.send_poll(window, cx)),
+                    ),
+                ),
+            )
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn owned(answers: &[&str]) -> Vec<String> {
+        answers.iter().map(|answer| (*answer).to_owned()).collect()
+    }
+
+    #[test]
+    fn blank_answers_after_the_first_two_are_dropped() {
+        assert_eq!(
+            answers_of(owned(&["a", "b", "", "c", " "])),
+            owned(&["a", "b", "c"])
+        );
+        // The first two stay, blank or not, so the poll says what is missing.
+        assert_eq!(answers_of(owned(&["a", "", ""])), owned(&["a", ""]));
+    }
+}

@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use chirpy_core::model::{
-    Chat, Content, Delivery, InteractiveAction, InteractiveButton, InteractiveCard, Media,
-    MediaState, Message, PollState,
+    Chat, Content, Delivery, InteractiveAction, InteractiveButton, InteractiveCard,
+    InteractiveOption, Media, MediaState, Message, PollState,
 };
 
 /// The chat that holds the showcase.
@@ -16,7 +16,7 @@ pub const CHAT_NAME: &str = "Priya Nair";
 /// Seconds of the made-up voice note.
 const VOICE_SECONDS: u32 = 5;
 
-fn media(mime: &str, size: u64, width: Option<u32>, height: Option<u32>) -> Media {
+pub(crate) fn media(mime: &str, size: u64, width: Option<u32>, height: Option<u32>) -> Media {
     Media {
         mime: mime.into(),
         size,
@@ -126,6 +126,15 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
                             action: InteractiveAction::Unavailable,
                         },
                         InteractiveButton {
+                            label: "Pick a delivery slot".into(),
+                            url: None,
+                            action: InteractiveAction::Select(vec![
+                                slot("Tomorrow", "Morning", "8:00 to 12:00"),
+                                slot("Tomorrow", "Afternoon", "13:00 to 18:00"),
+                                slot("Saturday", "All day", "9:00 to 17:00"),
+                            ]),
+                        },
+                        InteractiveButton {
                             label: "Rate delivery".into(),
                             url: None,
                             action: InteractiveAction::Unavailable,
@@ -212,6 +221,15 @@ pub fn fetch(message: &Message, dir: &Path) -> Result<PathBuf, String> {
     let path = dir.join(format!("{}-{name}", message.id.replace(['@', '.'], "_")));
     std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
     Ok(path)
+}
+
+/// One option of the showcase's delivery list.
+fn slot(section: &str, title: &str, description: &str) -> InteractiveOption {
+    InteractiveOption {
+        section: section.into(),
+        title: title.into(),
+        description: description.into(),
+    }
 }
 
 /// A 24-bit BMP of `width` × `height`, a diagonal gradient from `from` to `to`.

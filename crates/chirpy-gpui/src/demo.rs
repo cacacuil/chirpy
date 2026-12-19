@@ -48,6 +48,74 @@ pub struct DemoClient {
 }
 
 impl DemoClient {
+    /// Files a message of ours in `chat`, as the archive would once sent.
+    fn send_own(
+        &self,
+        chat: ChatId,
+        content: Content,
+        text: String,
+        quoting: Option<chirpy_core::model::ReplyTarget>,
+        pending: &mut Vec<Event>,
+    ) {
+        let number = self.sent.get() + 1;
+        self.sent.set(number);
+        let mut message = demo_message(
+            &chat,
+            &format!("demo-sent-{number}"),
+            chirpy_core::util::now(),
+            &text,
+            None,
+        );
+        message.from_me = true;
+        message.sender = String::new();
+        message.status = Delivery::Sent;
+        message.content = content;
+        message.quoted = quoting.and_then(|target| {
+            let history = self.history.borrow();
+            let quoted = history.get(&chat)?.iter().find(|m| m.id == target.id)?;
+            Some(quote_of(quoted))
+        });
+        let mut chats = self.chats.borrow_mut();
+        // A message to a person this number has no chat with yet
+        // starts one, as WhatsApp does.
+        let filed = chats.entry(chat.clone()).or_insert_with(|| {
+            Chat::new(
+                chat.clone(),
+                chirpy_core::util::phone(chat.split('@').next().unwrap_or_default()),
+            )
+        });
+        filed.last_activity = message.timestamp;
+        filed.last = Some(LastMessage {
+            from_me: true,
+            sender: String::new(),
+            sender_name: None,
+            summary: text.clone(),
+            full: text,
+            labelled: false,
+            status: Delivery::Sent,
+        });
+        pending.push(Event::ChatUpdated(Box::new(filed.clone())));
+        // The other side answers a moment later, so notifications
+        // can be seen.
+        *self.reply_at.borrow_mut() = Some((Instant::now() + DEMO_REPLY_DELAY, chat.clone()));
+        let waker = self.waker.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(DEMO_REPLY_DELAY);
+            waker.wake();
+        });
+        self.history
+            .borrow_mut()
+            .entry(chat.clone())
+            .or_default()
+            .push(message.clone());
+        pending.push(Event::Messages {
+            chat,
+            messages: vec![message],
+            older: false,
+            complete: false,
+        });
+    }
+
     /// Changes one of the demo's chats and says so, as the archive would.
     fn change_chat(&self, chat: &str, pending: &mut Vec<Event>, change: impl FnOnce(&mut Chat)) {
         if let Some(found) = self.chats.borrow_mut().get_mut(chat) {
@@ -315,63 +383,86 @@ impl WaClient for DemoClient {
                 quoting,
                 ..
             } => {
+                let content = Content::Text {
+                    text: text.clone(),
+                    preview: None,
+                };
+                self.send_own(chat, content, text, quoting, &mut pending);
+            }
+            Command::SendVoice {
+                chat,
+                samples,
+                quoting,
+            } => {
+                let seconds = (samples.len() / chirpy_core::voice::RATE as usize) as u32;
+                let mut media = crate::showcase::media("audio/ogg; codecs=opus", 0, None, None);
                 let number = self.sent.get() + 1;
-                self.sent.set(number);
-                let mut message = demo_message(
-                    &chat,
-                    &format!("demo-sent-{number}"),
-                    chirpy_core::util::now(),
-                    &text,
-                    None,
-                );
-                message.from_me = true;
-                message.sender = String::new();
-                message.status = Delivery::Sent;
-                message.quoted = quoting.and_then(|target| {
-                    let history = self.history.borrow();
-                    let quoted = history.get(&chat)?.iter().find(|m| m.id == target.id)?;
-                    Some(quote_of(quoted))
+                let path = self.media.join(format!("demo-voice-{number}.ogg"));
+                let written = chirpy_core::voice::encode(&samples).and_then(|bytes| {
+                    std::fs::create_dir_all(&self.media)
+                        .and_then(|()| std::fs::write(&path, &bytes))
+                        .map_err(|error| error.to_string())?;
+                    Ok(bytes.len())
                 });
-                let mut chats = self.chats.borrow_mut();
-                // A message to a person this number has no chat with yet
-                // starts one, as WhatsApp does.
-                let filed = chats.entry(chat.clone()).or_insert_with(|| {
-                    Chat::new(
-                        chat.clone(),
-                        chirpy_core::util::phone(chat.split('@').next().unwrap_or_default()),
-                    )
+                if let Ok(size) = written {
+                    media.size = size as u64;
+                    media.path = Some(path);
+                }
+                let content = Content::Audio {
+                    media,
+                    seconds: Some(seconds),
+                    voice_note: true,
+                    waveform: chirpy_core::voice::waveform(&samples),
+                };
+                let summary = content.summary();
+                self.send_own(chat, content, summary, quoting, &mut pending);
+            }
+            // The worker sends the button's or the option's title as a reply.
+            Command::ReplyInteractive {
+                chat,
+                message,
+                button,
+                choice,
+            } => {
+                let label = self.history.borrow().get(&chat).and_then(|messages| {
+                    let found = messages.iter().find(|m| m.id == message)?;
+                    let Content::Interactive {
+                        card: Some(card), ..
+                    } = &found.content
+                    else {
+                        return None;
+                    };
+                    let pressed = card.buttons.get(button)?;
+                    match (&pressed.action, choice) {
+                        (chirpy_core::model::InteractiveAction::Select(options), Some(choice)) => {
+                            options.get(choice).map(|option| option.title.clone())
+                        }
+                        _ => Some(pressed.label.clone()),
+                    }
                 });
-                filed.last_activity = message.timestamp;
-                filed.last = Some(LastMessage {
-                    from_me: true,
-                    sender: String::new(),
-                    sender_name: None,
-                    summary: text.clone(),
-                    full: text,
-                    labelled: false,
-                    status: Delivery::Sent,
-                });
-                pending.push(Event::ChatUpdated(Box::new(filed.clone())));
-                // The other side answers a moment later, so notifications
-                // can be seen.
-                *self.reply_at.borrow_mut() =
-                    Some((Instant::now() + DEMO_REPLY_DELAY, chat.clone()));
-                let waker = self.waker.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(DEMO_REPLY_DELAY);
-                    waker.wake();
-                });
-                self.history
-                    .borrow_mut()
-                    .entry(chat.clone())
-                    .or_default()
-                    .push(message.clone());
-                pending.push(Event::Messages {
-                    chat,
-                    messages: vec![message],
-                    older: false,
-                    complete: false,
-                });
+                if let Some(label) = label {
+                    let content = Content::Text {
+                        text: label.clone(),
+                        preview: None,
+                    };
+                    self.send_own(chat, content, label, None, &mut pending);
+                }
+            }
+            Command::CreatePoll { chat, draft } => {
+                let count = draft.options.len();
+                let content = Content::Poll {
+                    question: draft.question.clone(),
+                    options: draft.options,
+                    state: chirpy_core::model::PollState {
+                        selectable: if draft.multiple { count } else { 1 },
+                        counts: vec![0; count],
+                        can_vote: true,
+                        history_complete: true,
+                        ..Default::default()
+                    },
+                };
+                let summary = content.summary();
+                self.send_own(chat, content, summary, None, &mut pending);
             }
             _ => return,
         }

@@ -181,9 +181,17 @@ pub enum Overlay {
     Link,
     /// Asking before a number is unlinked.
     Unlink(AccountId),
-    /// A picture, as large as the window allows.
     /// A picture, with the width and height its message gave.
     Viewer(PathBuf, Option<(Option<u32>, Option<u32>)>),
+    /// Writing a poll.
+    Poll,
+    /// Picking one of a business list's options.
+    Choose {
+        /// The list's message.
+        message: String,
+        /// Which of its buttons opened the list.
+        button: usize,
+    },
 }
 
 /// The window's root view.
@@ -223,6 +231,14 @@ pub struct Shell {
     pub(crate) shown: crate::notify::Shown,
     /// The tray item and the unread badge.
     pub(crate) outside: crate::tray::Presence,
+    /// A voice note being recorded.
+    pub(crate) recording: Option<crate::compose::Recording>,
+    /// The poll being written.
+    pub(crate) poll_form: Option<crate::compose::PollForm>,
+    /// Runs on made-up numbers: the microphone is simulated.
+    pub(crate) demo: bool,
+    /// Wakes the window from other threads.
+    pub(crate) waker: chirpy_core::Waker,
     pub(crate) thread: Option<Thread>,
     /// Unsent text of the chats not on screen.
     pub(crate) drafts: HashMap<ChatKey, String>,
@@ -309,7 +325,11 @@ impl Shell {
                 let waker = waker.clone();
                 move || waker.wake()
             }),
-            player: chirpy_core::audio::Player::new(waker),
+            recording: None,
+            poll_form: None,
+            demo: false,
+            player: chirpy_core::audio::Player::new(waker.clone()),
+            waker,
             ticking: false,
             toasts: Vec::new(),
             focused: window.is_window_active(),
@@ -1370,6 +1390,8 @@ impl Shell {
             Overlay::Settings => self.settings_panel(tokens, cx),
             Overlay::Link => self.link_panel(tokens, cx),
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
+            Overlay::Poll => self.poll_panel(tokens, cx),
+            Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
             Overlay::Viewer(path, size) => {
                 let room = window.viewport_size();
                 self.viewer(
@@ -1382,7 +1404,9 @@ impl Shell {
         let width = match overlay {
             Overlay::Settings => px(680.),
             Overlay::Link => px(600.),
-            Overlay::Palette | Overlay::Unlink(_) => px(520.),
+            Overlay::Palette | Overlay::Unlink(_) | Overlay::Poll | Overlay::Choose { .. } => {
+                px(520.)
+            }
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
         let panel = div()

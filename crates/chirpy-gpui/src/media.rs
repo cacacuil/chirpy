@@ -632,7 +632,7 @@ impl Shell {
             clock(status.position)
         };
         let speed = chirpy_core::audio::speed_label(self.player.speed());
-        let mut wave = h_flex().h(px(28.)).gap(px(2.)).items_center();
+        let mut wave = h_flex().h(px(28.)).gap(px(1.)).items_center();
         for (index, level) in bars.into_iter().enumerate() {
             let lit = (index as f32 + 0.5) / count as f32 <= played;
             let height = 4. + f32::from(level.min(100)) * 0.24;
@@ -982,7 +982,8 @@ impl Shell {
                 || matches!(
                     button.action,
                     InteractiveAction::Reply | InteractiveAction::Copy(_)
-                );
+                )
+                || matches!(&button.action, InteractiveAction::Select(options) if !options.is_empty());
             let id = message.id.clone();
             let url = button.url.clone();
             let action = button.action.clone();
@@ -1002,7 +1003,7 @@ impl Shell {
                     .when(usable, |button| {
                         button.cursor_pointer().hover(|s| s.bg(tokens.muted))
                     })
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if let Some(url) = &url {
                             cx.open_url(url);
                             return;
@@ -1012,7 +1013,15 @@ impl Shell {
                             InteractiveAction::Copy(code) => {
                                 cx.write_to_clipboard(ClipboardItem::new_string(code.clone()))
                             }
-                            InteractiveAction::Unavailable | InteractiveAction::Select(_) => {}
+                            InteractiveAction::Select(options) if !options.is_empty() => {
+                                this.overlay = Some(Overlay::Choose {
+                                    message: id.clone(),
+                                    button: index,
+                                });
+                                window.focus(&this.focus, cx);
+                                cx.notify();
+                            }
+                            InteractiveAction::Select(_) | InteractiveAction::Unavailable => {}
                         }
                     }))
                     .child(button.label.clone()),
@@ -1020,11 +1029,7 @@ impl Shell {
         }
         if card.needs_phone
             || card.buttons.iter().any(|button| {
-                button.url.is_none()
-                    && matches!(
-                        button.action,
-                        InteractiveAction::Unavailable | InteractiveAction::Select(_)
-                    )
+                button.url.is_none() && matches!(button.action, InteractiveAction::Unavailable)
             })
         {
             column = column.child(phone_only(
@@ -1036,6 +1041,19 @@ impl Shell {
     }
 
     fn press_reply(&mut self, id: &str, button: usize, cx: &mut Context<Self>) {
+        self.reply_interactive(id, button, None, cx);
+    }
+
+    /// Answers a business message's button, or a list's `choice`, from the
+    /// chat's own number: the worker re-reads what to send from the archived
+    /// message, never from these labels.
+    fn reply_interactive(
+        &mut self,
+        id: &str,
+        button: usize,
+        choice: Option<usize>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(thread) = &self.thread else {
             return;
         };
@@ -1045,10 +1063,80 @@ impl Shell {
                 chat: thread.key.chat.clone(),
                 message: id.to_owned(),
                 button,
-                choice: None,
+                choice,
             },
         );
         cx.notify();
+    }
+
+    /// A list's options, under their sections; picking one answers it.
+    pub(crate) fn choose_panel(
+        &self,
+        id: &str,
+        button: usize,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let found = self
+            .thread
+            .as_ref()
+            .and_then(|thread| thread.messages.iter().find(|message| message.id == id))
+            .and_then(|message| match &message.content {
+                Content::Interactive {
+                    card: Some(card), ..
+                } => card.buttons.get(button).cloned(),
+                _ => None,
+            });
+        let Some(found) = found else {
+            return div().into_any_element();
+        };
+        let InteractiveAction::Select(options) = &found.action else {
+            return div().into_any_element();
+        };
+        let mut column = v_flex().gap(px(4.)).child(
+            div()
+                .pb(px(6.))
+                .text_size(size::TITLE)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(found.label.clone()),
+        );
+        let mut section: Option<&str> = None;
+        for (choice, option) in options.iter().enumerate() {
+            if !option.section.is_empty() && section != Some(option.section.as_str()) {
+                section = Some(option.section.as_str());
+                column = column.child(
+                    div()
+                        .pt(px(8.))
+                        .text_size(size::META)
+                        .text_color(tokens.muted_foreground)
+                        .child(option.section.clone()),
+                );
+            }
+            let message = id.to_owned();
+            column = column.child(
+                v_flex()
+                    .id(SharedString::from(format!("choice-{choice}")))
+                    .px(px(10.))
+                    .py(px(8.))
+                    .rounded(px(6.))
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.overlay = None;
+                        this.reply_interactive(&message, button, Some(choice), cx);
+                    }))
+                    .child(option.title.clone())
+                    .when(!option.description.is_empty(), |row| {
+                        row.child(
+                            div()
+                                .text_size(size::META)
+                                .text_color(tokens.muted_foreground)
+                                .child(option.description.clone()),
+                        )
+                    }),
+            );
+        }
+        column.into_any_element()
     }
 
     /// The picture viewer's body: the picture as large as the window allows.

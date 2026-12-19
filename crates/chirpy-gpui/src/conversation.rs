@@ -853,17 +853,27 @@ impl Shell {
                                 ))
                             }),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(Textarea::new(&thread.composer)),
-                    )
-                    .child(button("send", send_label, Look::Primary, tokens).on_click(
-                        cx.listener(|this, _: &ClickEvent, window, cx| {
-                            this.send_composed(window, cx)
-                        }),
-                    )),
+                    .map(|row| {
+                        if self.recording_here() {
+                            return row.child(self.recording_row(tokens, cx));
+                        }
+                        row.when(thread.editing.is_none(), |row| {
+                            row.child(self.compose_tools(tokens, cx))
+                        })
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Textarea::new(&thread.composer)),
+                        )
+                        .child(
+                            button("send", send_label, Look::Primary, tokens).on_click(
+                                cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.send_composed(window, cx)
+                                }),
+                            ),
+                        )
+                    }),
             )
     }
 

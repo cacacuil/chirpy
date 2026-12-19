@@ -7,6 +7,7 @@
 //! for BENCHMARKS.md.
 
 mod bubble;
+mod compose;
 mod conversation;
 mod demo;
 mod inbox;
@@ -116,6 +117,7 @@ fn main() {
                 if frame_times {
                     view.update(cx, |shell, _| shell.frames = Some(Default::default()));
                 }
+                view.update(cx, |shell, _| shell.demo = demo);
                 window.on_next_frame(move |window, _| {
                     // The frame after the first starts once the first is
                     // presented, so this bounds the time to a visible window.
