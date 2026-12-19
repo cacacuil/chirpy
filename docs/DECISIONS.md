@@ -51,8 +51,17 @@ each section.
 1. **Update signing key.** Generate an Ed25519 key for Chirpy, store the
    private half as a release secret, replace `assets/update-public-key*.hex`,
    and add the signing step to `release.yml`? Until then the updater is inert.
-2. **Code signing.** Apple Developer ID + notarization and a Windows signing
-   certificate (or Azure Artifact Signing). Who holds the accounts?
+2. **Code signing.** Deferred (2026-12-19): no Apple Developer ID or Windows
+   signing certificate yet; both are paid and will be bought later. Until
+   then releases ship unsigned: the macOS bundle is ad-hoc signed (Gatekeeper
+   needs right-click, Open, or `xattr -dr com.apple.quarantine`) and the
+   Windows MSI and zip trigger SmartScreen ("More info", "Run anyway"); the
+   README's Install section says so. When the accounts exist, add the
+   Developer ID + notarization step to `release.yml`'s macOS job and a
+   signing step (a certificate, or Azure Artifact Signing) to its Windows
+   job, with the secrets in the repository's Actions settings. The bundle id
+   and installer UpgradeCode do not change, so signed builds upgrade
+   unsigned ones in place.
 3. **Repository name.** Decided (2026-12-19): the repository becomes
    `cacacuil/chirpy`; every URL in the tree already points there, and
    GitHub redirects the old `cacacuil/rust2wa` URLs.
