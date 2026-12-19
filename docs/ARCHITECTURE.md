@@ -1,8 +1,10 @@
 # Architecture
 
 Chirpy is a Cargo workspace. The core knows WhatsApp, the archive and the
-domain; an interface crate draws it. Today the interface is the egui window
-inherited from ZapFast; the GPUI shell replaces it from Phase 3.
+domain; an interface crate draws it. Two interfaces exist side by side: the
+egui window inherited from ZapFast (`chirpy`), and the GPUI shell that
+replaces it (`chirpy-gpui`, built from `crates/chirpy-gpui`, which has its
+own lockfile and toolchain until the egui window is deleted).
 
 ## Crates
 
@@ -11,6 +13,7 @@ inherited from ZapFast; the GPUI shell replaces it from Phase 3.
 | `crates/chirpy-core` | The link (whatsapp-rust), the encrypted archive, calls, audio, media, the domain model, the `Command`/`Event` boundary | whatsapp-rust, tokio, rusqlite (SQLCipher), `chirpy-l10n`, `vendor/ff-audio`; **no** interface toolkit |
 | `crates/chirpy-l10n` | Languages, detection and the Fluent catalogs in `assets/locales/`, for every interface | fluent-bundle, sys-locale |
 | `crates/chirpy-egui` | The current window, tray, notifications, themes and self-updater; binary `chirpy` | `chirpy-core`, egui/eframe, the fastframe UI crates, `vendor/ff-{log,update,dirs}`; **not** whatsapp-rust |
+| `crates/chirpy-gpui` | The new window (Phase 3 on): title bar, sidebar and rail, chat list, conversation, over `AccountManager`; binary `chirpy-gpui`. A workspace of its own until the egui window goes | `chirpy-core`, gpui 0.3, gpui-component 1.0 |
 | `vendor/ff-*` | fastframe v0.19.0 crates, renamed and vendored | see `vendor/README.md` |
 
 The rule that keeps the split honest:
@@ -83,6 +86,21 @@ The phone signal: the worker reports `Event::PhoneSeen` when the primary
 phone (our own device 0) sends a message, a receipt or a history chunk, at
 most once a minute, and remembers it in the archive's meta table so the
 warning survives a restart.
+
+## The GPUI shell
+
+`crates/chirpy-gpui/src/`:
+
+- `main.rs` builds an `AccountManager` (live, or `--demo`'s made-up
+  accounts) and opens the window; `--startup-time` prints the time to the
+  first presented frame and quits.
+- `shell.rs` is the root view. It reads the `Store` every frame: lists come
+  from `Store::chats(&Selection)`, badges and status from its counts and
+  link states, never kept twice. Actions: ⌘B/Ctrl+B sidebar, ⌃1 to ⌃9
+  accounts, ⌘K palette (stub), ⌘, settings, ⌘I/Ctrl+I info panel, Esc.
+- `theme.rs` holds every colour and size; `prefs.rs` the window's
+  remembered choices (`config/window.json`); `demo.rs` the synthetic
+  accounts.
 
 ## Features of `chirpy-core`
 

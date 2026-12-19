@@ -5,6 +5,40 @@ each section.
 
 ## Taken
 
+### Phase 3: the GPUI shell (2026-12-19)
+
+- **Pins.** `gpui` 0.3.0 and `gpui_platform` 0.3.0 (zed-industries/gpui,
+  crates.io), with `gpui-component` and `gpui-kit-assets` 1.0.0 from GPUI
+  Kit (crates.io), which pin that GPUI exactly. No git revisions needed.
+  `gpui_platform` must be given `x11` and `wayland` on Linux, or it starts
+  headless and never opens a window.
+- **A workspace of its own.** `crates/chirpy-gpui` has its own `[workspace]`,
+  `Cargo.lock` and `rust-toolchain.toml`, and the root excludes it. Two
+  reasons, both temporary: `gpui_platform` pins `unicode-properties =0.1.3`
+  (through its web backend, which Cargo locks on every target) while the
+  egui fork needs `^0.1.5`; and gpui 0.3.0 uses `str::trim_prefix`, newer
+  than the root's Rust 1.98, so the shell builds on 1.100.1. Both go away
+  when the egui window is deleted (Phase 7): the shell then becomes a normal
+  member and the root moves to the newer toolchain. CI builds it in its own
+  job.
+- **The shell owns an `AccountManager`** over `Box<dyn WaClient>`, so the
+  same window runs live accounts or `--demo`'s made-up ones. The core's
+  `Waker` sends on a channel; a task on the window drains it and polls the
+  manager, so an idle window does no work.
+- **Theme tokens are ours.** `theme.rs` holds the design's dark and light
+  tokens and pushes them into gpui-component's theme, so its controls match.
+  Views name no colour of their own. Appearance (System, Dark, Light) and the
+  sidebar's width live in `config/window.json`, apart from the egui
+  window's settings.
+- **Strings go through `translated(locale, "...")`**, the egui window's
+  helper name, so `scripts/l10n.py` finds them.
+- **The info panel has a fixed width for now.** Resizing it needs
+  gpui-component's resizable panels around the conversation; that comes with
+  the real conversation view in Phase 5.
+- **⌘K is a stub**, an overlay that says the palette is not ready, until
+  Phase 6. **⌘,** opens a small settings overlay with the appearance choice;
+  Phase 4 replaces it with Settings › Linked numbers.
+
 ### Phase 2: many accounts and the protocol seam (2026-12-19)
 
 - **The seam is the `Command`/`Event` boundary.** `WaClient` is four
