@@ -177,10 +177,10 @@ mod clock_preference {
     /// GNOME keeps its own clock format, independent of the locale. It is
     /// read through the desktop portal, which works inside a Flatpak too.
     fn gnome() -> Option<bool> {
-        if !ff_desktop::is_gnome() {
+        if !crate::platform::desktop::is_gnome() {
             return None;
         }
-        clock_format(ff_desktop::setting("org.gnome.desktop.interface", "clock-format").as_deref())
+        clock_format(crate::platform::desktop::setting("org.gnome.desktop.interface", "clock-format").as_deref())
     }
 
     /// Whether GNOME's `clock-format` names a 12-hour clock, or `None` for

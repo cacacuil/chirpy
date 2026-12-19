@@ -1056,8 +1056,6 @@ dependencies = [
  "directories",
  "emojis",
  "ff-audio",
- "ff-desktop",
- "ff-file",
  "ff-i18n",
  "ff-update",
  "gethostname",

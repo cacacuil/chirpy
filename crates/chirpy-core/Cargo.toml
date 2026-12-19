@@ -156,8 +156,6 @@ libwebp-sys2 = { version = "0.2", features = ["1_2"] }
 # names no external fastframe crate.
 ff-i18n = { path = "../../vendor/ff-i18n" }
 ff-audio = { path = "../../vendor/ff-audio" }
-ff-file = { path = "../../vendor/ff-file" }
-ff-desktop = { path = "../../vendor/ff-desktop" }
 ff-update = { path = "../../vendor/ff-update", features = ["reqwest"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -24,6 +24,7 @@ pub mod mp4_video;
 pub mod new_group;
 pub mod opener;
 pub mod paths;
+pub mod platform;
 pub mod privacy;
 pub mod proxy;
 pub mod redact;

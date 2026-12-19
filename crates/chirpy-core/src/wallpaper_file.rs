@@ -40,7 +40,7 @@ pub fn import(source: &Path, state: &Path) -> Result<PathBuf, String> {
         (bytes, extension)
     };
     let target = state.join(format!("wallpaper.{extension}"));
-    ff_file::write(&target, contents).map_err(|error| error.to_string())?;
+    crate::platform::fs::write_atomic(&target, contents).map_err(|error| error.to_string())?;
     for other in EXTENSIONS.into_iter().filter(|other| *other != extension) {
         let _ = std::fs::remove_file(state.join(format!("wallpaper.{other}")));
     }
