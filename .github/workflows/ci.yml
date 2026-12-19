@@ -61,13 +61,13 @@ jobs:
       - name: Formatting
         run: cargo fmt --all --check
       - name: Clippy (default features)
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Clippy (all features)
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: Rustdoc
         env:
           RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --all-features --no-deps
+        run: cargo doc --locked --workspace --all-features --no-deps
 
   test:
     name: test (${{ matrix.os }})
@@ -91,9 +91,9 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The demo feature carries the headless layout test of every screen.
       - name: Tests (default features)
-        run: cargo test --locked --all-targets
+        run: cargo test --locked --workspace --all-targets
       - name: Tests (all features)
-        run: cargo test --locked --all-targets --all-features
+        run: cargo test --locked --workspace --all-targets --all-features
       - name: Build macOS demo
         if: runner.os == 'macOS'
         run: cargo build --locked --features demo

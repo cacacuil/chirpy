@@ -5,6 +5,34 @@ each section.
 
 ## Taken
 
+### Phase 1: extract chirpy-core (2026-12-19)
+
+- **Workspace.** `crates/chirpy-core` (no interface toolkit) and
+  `crates/chirpy-egui` (the current window, binary still `chirpy`). The
+  window keeps its module paths through re-exports from the core, so the move
+  changed no behaviour; docs/ARCHITECTURE.md lists every cut.
+- **fastframe is vendored.** The seven fastframe crates the core needs live
+  under `vendor/ff-*`. This departs from AGENTS.md ("do not copy dependency
+  source"), which was ZapFast's rule for a project that shared fastframe with
+  the maintainer's other apps; Chirpy is a hard fork with no such line, and
+  the agent prompt requires a core with no fastframe dependency. The window
+  still uses fastframe's UI crates from git until the GPUI shell replaces it.
+- **Wide visibility for now.** The core's former `pub(crate)` items are `pub`
+  so the window compiles unchanged. Phase 1b narrows the API.
+- **`test-support` feature.** Test fixtures and recording backends the
+  window's tests need are behind `chirpy-core/test-support`, never in a
+  shipping build.
+- **File dialogs stay in the worker for Phase 1.** `rfd` is a native dialog
+  crate, not a toolkit, and moving the dialogs changes when they open.
+  Phase 1b moves them behind the interface.
+- **Translation template.** POTFILES names the new paths. The `.pot` and
+  catalogs keep their old `#:` source references until they are regenerated
+  with gettext 0.24 or newer (Rust support); nothing reads those references
+  at run time.
+- **`link_status` example.** The only example that touches an account. It
+  draws the QR and prints only the link's state; hard rule 1 allows nothing
+  more.
+
 ### Phase 0: fork and rebrand (2026-12-19)
 
 - **Name and identity.** App name **Chirpy**; crate, binary and data folder

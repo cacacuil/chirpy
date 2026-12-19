@@ -95,15 +95,19 @@ cargo run --release
 To try the interface without a WhatsApp account, with synthetic data only:
 
 ```sh
-cargo run --features demo -- --demo
+cargo run -p chirpy-egui --features demo -- --demo
 ```
+
+The code is a workspace: `crates/chirpy-core` holds the link, the archive and
+the domain, with no interface toolkit; `crates/chirpy-egui` is the current
+window. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Roadmap
 
 | Phase | What |
 |---|---|
 | 0 | Fork and rebrand ✅ |
-| 1 · 1b | Extract a UI-free `chirpy-core` crate behind the `Command`/`Event` boundary |
+| 1 · 1b | Extract a UI-free `chirpy-core` crate behind the `Command`/`Event` boundary (1 ✅) |
 | 2 | Multi-account runtime and a protocol seam (`WaClient`) |
 | 3 · 4 · 5 | GPUI app shell, linking and managing numbers, chats and conversation |
 | 6 | Unified inbox, mentions, labels, search, ⌘K command palette |

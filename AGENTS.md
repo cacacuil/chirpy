@@ -3,8 +3,15 @@
 > Chirpy is a hard fork of ZapFast v0.22.1 (docs/UPSTREAM.md). Most of this
 > guide is ZapFast's own and describes the egui app as it stands; the plan
 > that replaces its interface with GPUI lives in docs/ARCHITECTURE.md and
-> docs/DECISIONS.md once Phase 1 starts. Where this guide speaks of "the
-> maintainer", read the Chirpy maintainers.
+> docs/DECISIONS.md. Where this guide speaks of "the maintainer", read the
+> Chirpy maintainers.
+>
+> Since Phase 1 the code is a workspace. Paths below such as `src/backend.rs`
+> are under `crates/chirpy-core/src/` when the module has no interface
+> (backend, archive, calls, audio, model, voice, camera…) and under
+> `crates/chirpy-egui/src/` otherwise (app, account, ui, theme, markup…).
+> `chirpy-core` must never depend on egui, eframe or fastframe; the
+> fastframe crates it needs are vendored as `vendor/ff-*`.
 
 Chirpy is a small native WhatsApp client: Rust, egui, and the
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) library for the

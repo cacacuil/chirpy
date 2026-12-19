@@ -7,6 +7,14 @@ v0.22.1, commit 88786e7fb1038f4ac7b9286ac9850611cefb83ff, by Carmine
 Paolino, under the MIT License. Its copyright notice is kept in `LICENSE`.
 The sections below come from ZapFast's own notices and apply to Chirpy.
 
+## fastframe
+
+`vendor/ff-i18n`, `ff-log`, `ff-audio`, `ff-file`, `ff-desktop`, `ff-update`
+and `ff-dirs` are copied from fastframe v0.19.0
+(<https://github.com/crmne/fastframe>) by Carmine Paolino, under the MIT
+License; each keeps fastframe's `LICENSE`. The window still uses other
+fastframe crates as dependencies, under the same license.
+
 ## Pidgin notification sounds
 
 `assets/sounds/receive.wav` and `assets/sounds/alert.wav`, built into Chirpy,
