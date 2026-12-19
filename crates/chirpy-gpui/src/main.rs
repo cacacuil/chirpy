@@ -2,9 +2,9 @@
 //!
 //! `chirpy-gpui` opens the linked accounts; `chirpy-gpui --demo` opens
 //! made-up ones with no network (`--demo-long` gives one chat ten thousand
-//! messages). `--startup-time` prints how long the first frame took and
-//! quits, and `--frame-times` prints the gaps between frames on quit, both
-//! for BENCHMARKS.md.
+//! messages, `--demo-numbers N` only its first N numbers). `--startup-time`
+//! prints how long the first frame took and quits, and `--frame-times`
+//! prints the gaps between frames on quit, both for BENCHMARKS.md.
 
 mod bubble;
 mod compose;
@@ -46,6 +46,13 @@ fn main() {
     let demo = std::env::args().any(|arg| arg == "--demo" || arg == "--demo-long");
     let measure = std::env::args().any(|arg| arg == "--startup-time");
     let long = std::env::args().any(|arg| arg == "--demo-long");
+    // `--demo-numbers N` starts the demo with its first N numbers, to
+    // measure memory per number (docs/BENCHMARKS.md).
+    let numbers = std::env::args()
+        .skip_while(|arg| arg != "--demo-numbers")
+        .nth(1)
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(3);
     let frame_times = std::env::args().any(|arg| arg == "--frame-times");
 
     let dirs = AppDirs::discover();
@@ -61,7 +68,7 @@ fn main() {
                 waker,
                 media: dirs.cache.join("demo-media"),
             }),
-            demo::roster(),
+            demo::roster(numbers),
             None,
         )
     } else {

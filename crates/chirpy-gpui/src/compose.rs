@@ -2,6 +2,7 @@
 //! polls. Both go out from the number the text would, the chat's own unless
 //! the person explicitly picked another.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
@@ -240,6 +241,14 @@ impl Shell {
             .gap(px(2.))
             .child(
                 tool(
+                    "compose-attach",
+                    IconName::Paperclip,
+                    translated(self.locale, "Attach files"),
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.pick_files(cx))),
+            )
+            .child(
+                tool(
                     "compose-poll",
                     IconName::ChartPie,
                     translated(self.locale, "Poll"),
@@ -402,6 +411,152 @@ impl Shell {
                 ),
             )
             .into_any_element()
+    }
+}
+
+/// Files staged in the composer, sent with its text as the caption.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Attached {
+    /// The files, in the order they were added.
+    pub(crate) paths: Vec<PathBuf>,
+    /// Send every file as a document with its original bytes.
+    pub(crate) as_files: bool,
+}
+
+impl Attached {
+    /// Adds the files that are not already staged; folders are left out,
+    /// since only files can be sent.
+    pub(crate) fn add(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
+        for path in paths {
+            if !path.is_dir() && !self.paths.contains(&path) {
+                self.paths.push(path);
+            }
+        }
+    }
+}
+
+impl Shell {
+    /// Asks the system's file picker for files to send in the chat on
+    /// screen.
+    pub(crate) fn pick_files(&mut self, cx: &mut Context<Self>) {
+        if self.thread.is_none() {
+            return;
+        }
+        let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = picked.await {
+                this.update(cx, |this, cx| this.attach(paths, cx)).ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Stages `paths` in the open chat's composer.
+    pub(crate) fn attach(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if let Some(thread) = &mut self.thread
+            && thread.editing.is_none()
+        {
+            thread.attached.add(paths);
+            cx.notify();
+        }
+    }
+
+    fn unattach(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(thread) = &mut self.thread
+            && index < thread.attached.paths.len()
+        {
+            thread.attached.paths.remove(index);
+            cx.notify();
+        }
+    }
+
+    /// The staged files, each with its size and a way to drop it, and the
+    /// choice to send them as documents.
+    pub(crate) fn attached_strip(
+        &self,
+        thread: &crate::conversation::Thread,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let files = thread
+            .attached
+            .paths
+            .iter()
+            .enumerate()
+            .map(|(index, path)| {
+                let name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let size = std::fs::metadata(path)
+                    .map(|meta| chirpy_core::util::bytes(meta.len()))
+                    .unwrap_or_default();
+                h_flex()
+                    .gap(px(6.))
+                    .px(px(8.))
+                    .py(px(4.))
+                    .max_w(px(240.))
+                    .rounded(px(6.))
+                    .bg(tokens.muted)
+                    .text_size(size::META)
+                    .child(icon_of(IconName::File, tokens.muted_foreground))
+                    .child(div().min_w_0().truncate().child(name))
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_color(tokens.muted_foreground)
+                            .child(size),
+                    )
+                    .child(
+                        div()
+                            .id(("unattach", index))
+                            .flex_shrink_0()
+                            .cursor_pointer()
+                            .child(icon_of(IconName::X, tokens.muted_foreground))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.unattach(index, cx)
+                            })),
+                    )
+            });
+        v_flex()
+            .gap(px(6.))
+            .child(h_flex().flex_wrap().gap(px(6.)).children(files))
+            .child(
+                Switch::new("send-as-files")
+                    .checked(thread.attached.as_files)
+                    .label(translated(
+                        self.locale,
+                        "Send as files, in their original quality",
+                    ))
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        if let Some(thread) = &mut this.thread {
+                            thread.attached.as_files = *checked;
+                        }
+                        cx.notify();
+                    })),
+            )
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod attach_tests {
+    use super::*;
+
+    #[test]
+    fn staging_skips_folders_and_files_already_there() {
+        let dir = std::env::temp_dir();
+        let file = dir.join(format!("chirpy-attach-{}.txt", std::process::id()));
+        std::fs::write(&file, b"x").unwrap();
+        let mut attached = Attached::default();
+        attached.add([file.clone(), dir.clone(), file.clone()]);
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(attached.paths, vec![file]);
     }
 }
 

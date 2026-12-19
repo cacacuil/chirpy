@@ -196,6 +196,8 @@ asks-your-phone-in-5f6659be = Asks your phone in the background for older messag
 
 attach-88a92e64 = Attach
 
+attach-files-01ac02eb = Attach files
+
 attachment-3aa3fe8c = Attachment { $arg }
 
 attachment-download-keys-are-9b867246 = Attachment download keys are missing
@@ -2353,6 +2355,8 @@ select-one-answer-50c16719 = Select one answer
 select-one-or-more-c02338ab = Select one or more
 
 send-as-document-42600baa = Send as document
+
+send-as-files-in-50604a09 = Send as files, in their original quality
 
 send-as-name-2e3a592e = Send as { $name }
 

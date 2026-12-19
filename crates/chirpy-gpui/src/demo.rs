@@ -192,6 +192,36 @@ impl DemoClient {
     }
 }
 
+/// A picked file as the message the worker would send: a picture as an
+/// image unless it goes as a document, anything else as a document.
+fn sent_file(path: &std::path::Path, documents: bool, caption: Option<String>) -> Content {
+    let extension = path
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    let size = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+    let picture = ["png", "jpg", "jpeg", "bmp", "gif", "webp"].contains(&extension.as_str());
+    let mut media = crate::showcase::media("application/octet-stream", size, None, None);
+    media.path = Some(path.to_path_buf());
+    if picture && !documents {
+        media.mime = format!("image/{extension}");
+        return Content::Image {
+            caption,
+            media,
+            motion: None,
+        };
+    }
+    Content::Document {
+        media,
+        file_name: path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        caption,
+        pages: None,
+    }
+}
+
 /// How long a demo chat takes to answer.
 const DEMO_REPLY_DELAY: Duration = Duration::from_secs(3);
 
@@ -464,6 +494,23 @@ impl WaClient for DemoClient {
                 let summary = content.summary();
                 self.send_own(chat, content, summary, None, &mut pending);
             }
+            // The worker uploads each file; the demo files it as sent.
+            Command::SendFiles {
+                chat,
+                paths,
+                documents,
+                caption,
+                quoting,
+                ..
+            } => {
+                let mut caption = caption;
+                let mut quoting = quoting;
+                for path in paths {
+                    let content = sent_file(&path, documents, caption.take());
+                    let summary = content.summary();
+                    self.send_own(chat.clone(), content, summary, quoting.take(), &mut pending);
+                }
+            }
             Command::LoadStorageStats { token } => pending.push(Event::StorageStats {
                 stats: Some(crate::storage::measure(&self.media)),
                 token,
@@ -585,15 +632,17 @@ impl ClientFactory for DemoFactory {
 }
 
 /// The demo's three accounts.
-pub fn roster() -> Roster {
+pub fn roster(numbers: usize) -> Roster {
     let profile = |id: &str, label: &str, tint| Profile::new(AccountId(id.into()), label, tint);
+    let mut accounts = vec![
+        profile("1", "Personal", Tint::Zinc),
+        profile("2", "Work", Tint::Blue),
+        profile("3", "Shop", Tint::Amber),
+    ];
+    accounts.truncate(numbers.max(1));
     Roster {
         next_id: 4,
-        accounts: vec![
-            profile("1", "Personal", Tint::Zinc),
-            profile("2", "Work", Tint::Blue),
-            profile("3", "Shop", Tint::Amber),
-        ],
+        accounts,
     }
 }
 
@@ -997,7 +1046,7 @@ mod tests {
                 long: false,
                 waker: Waker::default(),
             },
-            roster(),
+            roster(3),
             None,
         )
         .unwrap();
@@ -1040,7 +1089,7 @@ mod tests {
                 long: true,
                 waker: Waker::default(),
             },
-            roster(),
+            roster(3),
             None,
         )
         .unwrap();
@@ -1093,6 +1142,24 @@ mod tests {
     }
 
     #[test]
+    fn a_sent_picture_is_an_image_unless_it_goes_as_a_file() {
+        let path = std::path::Path::new("holiday.PNG");
+        let image = sent_file(path, false, Some("Beach".into()));
+        assert!(matches!(
+            &image,
+            Content::Image { caption: Some(caption), media, .. }
+                if caption == "Beach" && media.path.as_deref() == Some(path)
+        ));
+        let document = sent_file(path, true, None);
+        assert!(matches!(
+            &document,
+            Content::Document { file_name, .. } if file_name == "holiday.PNG"
+        ));
+        let notes = sent_file(std::path::Path::new("notes.txt"), false, None);
+        assert!(matches!(notes, Content::Document { .. }));
+    }
+
+    #[test]
     fn the_demo_fills_three_accounts_with_unread_chats_and_a_mention() {
         let now = 1_800_000_000;
         let mut manager = AccountManager::new(
@@ -1102,7 +1169,7 @@ mod tests {
                 long: false,
                 waker: Waker::default(),
             },
-            roster(),
+            roster(3),
             None,
         )
         .unwrap();

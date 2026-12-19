@@ -17,9 +17,9 @@ use std::time::{Duration, Instant};
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, DragMoveEvent, Entity, FontWeight,
-    InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels, Render,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, list, px,
+    AnyElement, AppContext as _, ClickEvent, Context, DragMoveEvent, Entity, ExternalPaths,
+    FontWeight, InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels,
+    Render, StatefulInteractiveElement, Styled, Subscription, Window, div, list, px,
 };
 use gpui_component::input::{Escape, InputEvent, MoveUp, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
@@ -59,6 +59,9 @@ pub struct Thread {
     pub(crate) reply: Option<Reply>,
     /// The message the composer is editing.
     pub(crate) editing: Option<String>,
+    /// Files waiting to go with the next send, and whether they go as
+    /// documents with their original bytes.
+    pub(crate) attached: crate::compose::Attached,
     /// The chat's starred messages.
     pub(crate) stars: HashSet<String>,
     /// How many messages were unread when the chat opened.
@@ -164,6 +167,7 @@ impl Shell {
             composer,
             reply: None,
             editing: None,
+            attached: Default::default(),
             stars: HashSet::new(),
             unread_at_open,
             first_unread: None,
@@ -503,11 +507,23 @@ impl Shell {
             return;
         };
         let text = thread.composer.read(cx).value().trim().to_string();
-        if text.is_empty() {
+        let files = thread.attached.paths.clone();
+        if text.is_empty() && files.is_empty() {
             return;
         }
         let chat = thread.key.chat.clone();
+        let quoting = thread.reply.as_ref().map(|reply| reply.id.clone().into());
         let command = match &thread.editing {
+            // The caption goes with the first file, as WhatsApp sends it.
+            None if !files.is_empty() => Command::SendFiles {
+                chat,
+                paths: files,
+                documents: thread.attached.as_files,
+                view_once: false,
+                caption: (!text.is_empty()).then_some(text),
+                mentions: Vec::new(),
+                quoting,
+            },
             Some(id) => Command::EditText {
                 chat,
                 id: id.clone(),
@@ -517,7 +533,7 @@ impl Shell {
             None => Command::SendText {
                 chat,
                 text,
-                quoting: thread.reply.as_ref().map(|reply| reply.id.clone().into()),
+                quoting,
                 mentions: Vec::new(),
                 preview: None,
             },
@@ -532,6 +548,7 @@ impl Shell {
         if let Some(thread) = &mut self.thread {
             thread.reply = None;
             thread.editing = None;
+            thread.attached = Default::default();
             thread.composing_at = None;
             thread
                 .composer
@@ -671,9 +688,18 @@ impl Shell {
             .into_any_element()
         };
         v_flex()
+            .id("conversation")
             .flex_1()
             .min_w(size::CONVERSATION_MIN)
             .h_full()
+            // Files dropped anywhere on the chat wait in the composer.
+            .drag_over::<ExternalPaths>({
+                let muted = tokens.muted;
+                move |style, _, _, _| style.bg(muted)
+            })
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                this.attach(paths.paths().to_vec(), cx)
+            }))
             .child(
                 h_flex()
                     .id("conversation-header")
@@ -798,6 +824,9 @@ impl Shell {
                                 })),
                         ),
                 )
+            })
+            .when(!thread.attached.paths.is_empty(), |column| {
+                column.child(self.attached_strip(thread, tokens, cx))
             })
             .when(switched, |column| {
                 let text = i18n::fill(
