@@ -927,7 +927,7 @@ fn app_icon() -> egui::IconData {
     {
         const SIZE: usize = 128;
         egui::IconData {
-            rgba: chirpy::util::app_icon_rgba(SIZE),
+            rgba: chirpy::app_icon::app_icon_rgba(SIZE),
             width: SIZE as u32,
             height: SIZE as u32,
         }

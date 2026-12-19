@@ -1060,7 +1060,7 @@ pub fn mark(ui: &egui::Ui, center: egui::Pos2, diameter: f32) {
     let texture = match ctx.data_mut(|data| data.get_temp::<egui::TextureHandle>(id)) {
         Some(texture) => texture,
         None => {
-            let rgba = crate::util::app_icon_rgba(pixels);
+            let rgba = crate::app_icon::app_icon_rgba(pixels);
             let image = egui::ColorImage::from_rgba_unmultiplied([pixels, pixels], &rgba);
             let texture = ctx.load_texture(
                 format!("chirpy-mark-{pixels}"),

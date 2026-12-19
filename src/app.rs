@@ -1005,7 +1005,7 @@ pub struct App {
     /// Dock clicks on macOS, which bring a closed window back with or without
     /// a menu-bar item. `None` elsewhere, and in tests and demos.
     dock: Option<fastframe_tray::Dock>,
-    /// The unread level the tray icon shows (`util::tray_badge_level`).
+    /// The unread level the tray icon shows (`app_icon::tray_badge_level`).
     tray_badge: u32,
     /// A new window asks for the focus with its first frame.
     wants_focus: bool,
@@ -1423,8 +1423,8 @@ fn tray_config(lockable: bool, locale: crate::i18n::Locale) -> fastframe_tray::C
     fastframe_tray::Config {
         id: "chirpy",
         title: "Chirpy".into(),
-        icon: crate::util::app_icon_rgba,
-        template_icon: Some(crate::util::tray_template_rgba),
+        icon: crate::app_icon::app_icon_rgba,
+        template_icon: Some(crate::app_icon::tray_template_rgba),
         // The icon changes with the unread count, which a host that has the
         // installed icon's name would draw instead.
         themed_icon: false,
@@ -2580,11 +2580,11 @@ impl App {
         self.sync_tray_colour(Instant::now());
         // The same count as the taskbar's; a new icon only when it shows.
         let count = self.unread_chat_count_everywhere();
-        let level = crate::util::tray_badge_level(count);
+        let level = crate::app_icon::tray_badge_level(count);
         if level != self.tray_badge
             && let Some(tray) = &mut self.tray
         {
-            let (icon, template) = crate::util::tray_icons(count);
+            let (icon, template) = crate::app_icon::tray_icons(count);
             tray.set_icon(icon, Some(template));
             self.tray_badge = level;
         }
@@ -2622,7 +2622,7 @@ impl App {
     /// light or dark mode.
     #[cfg(windows)]
     fn panel_is_dark(&self) -> Option<bool> {
-        crate::util::windows_taskbar_dark()
+        crate::app_icon::windows_taskbar_dark()
     }
 
     /// The macOS menu bar recolours its template icon by itself.
