@@ -23,14 +23,16 @@ impl Worker {
         let waker = self.waker.clone();
         let locale = self.locale;
 
+        let dialogs = self.dialogs.clone();
         tokio::task::spawn_blocking(move || {
-            let Some(path) = rfd::FileDialog::new()
-                .set_title(crate::i18n::gettext(locale, "Choose a group photo"))
-                .add_filter(
+            let Some(path) = dialogs
+                .request(crate::dialogs::Pick::File)
+                .title(crate::i18n::gettext(locale, "Choose a group photo"))
+                .filter(
                     crate::i18n::gettext(locale, "Images"),
                     &["jpg", "jpeg", "png", "webp", "gif"],
                 )
-                .pick_file()
+                .path()
             else {
                 return;
             };

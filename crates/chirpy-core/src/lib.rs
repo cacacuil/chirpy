@@ -14,6 +14,7 @@ pub mod call_audio;
 pub mod call_diag;
 pub mod calls;
 pub mod camera;
+pub mod dialogs;
 pub mod geo;
 pub mod group_admin;
 pub mod i18n;
@@ -42,5 +43,6 @@ pub mod wake;
 pub mod wallpaper_file;
 
 pub use backend::{Backend, Command, Event};
+pub use dialogs::{Choose, Dialogs};
 pub use paths::{AccountDirs, AppDirs};
 pub use wake::{Notify, Waker};

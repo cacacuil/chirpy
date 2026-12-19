@@ -105,6 +105,7 @@ mod tests {
             dirs.as_account(),
             crate::i18n::Locale::default(),
             super::Waker::default(),
+            Default::default(),
         );
         assert!(!dirs.session_db().exists());
         assert!(!dirs.archive_db().exists());
@@ -1935,7 +1936,14 @@ impl Backend {
     /// `locale` is the interface's language from the first moment: the worker
     /// opens the archive and links before it reads its first command, and it
     /// may have to say why that failed.
-    pub fn spawn(dirs: AccountDirs, locale: crate::i18n::Locale, waker: Waker) -> Self {
+    ///
+    /// `dialogs` shows the file choosers the account's work asks for.
+    pub fn spawn(
+        dirs: AccountDirs,
+        locale: crate::i18n::Locale,
+        waker: Waker,
+        dialogs: crate::dialogs::Dialogs,
+    ) -> Self {
         let (command_tx, command_rx) = mpsc::unbounded_channel();
         let (event_tx, event_rx) = std::sync::mpsc::channel();
         let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -1951,8 +1959,16 @@ impl Backend {
             .spawn(move || {
                 runtime.block_on(async move {
                     if started.await.is_ok() {
-                        worker::run(dirs, locale, event_tx, worker_commands, command_rx, waker)
-                            .await;
+                        worker::run(
+                            dirs,
+                            locale,
+                            event_tx,
+                            worker_commands,
+                            command_rx,
+                            waker,
+                            dialogs,
+                        )
+                        .await;
                     }
                 });
                 runtime.shutdown_timeout(Duration::from_secs(3));

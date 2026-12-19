@@ -1192,6 +1192,7 @@ pub async fn run(
     commands: mpsc::UnboundedSender<Command>,
     mut inbox: mpsc::UnboundedReceiver<Command>,
     waker: Waker,
+    dialogs: crate::dialogs::Dialogs,
 ) {
     // The interface's language, from before there is a worker to keep it: an
     // archive that will not open is reported in it too.
@@ -1312,6 +1313,7 @@ pub async fn run(
                 .set_meta(star_recovery::STARS_RECOVERED, "complete")
                 .is_ok());
     let mut worker = Worker {
+        dialogs,
         cache_drops_after_commit: Default::default(),
         locale,
         privacy_ready: privacy_confirmed,
@@ -1843,6 +1845,8 @@ struct PendingAvatar {
 }
 
 struct Worker {
+    /// The host's file choosers.
+    dialogs: crate::dialogs::Dialogs,
     /// Cached files whose removal waits for the open archive batch to
     /// commit: should it roll back, their messages still point at them.
     cache_drops_after_commit: std::sync::Mutex<Vec<std::path::PathBuf>>,
@@ -8512,11 +8516,12 @@ impl Worker {
                 let commands = self.commands.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let paths = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Send to WhatsApp"))
-                        .pick_files()
-                        .unwrap_or_default();
+                    let paths = dialogs
+                        .request(crate::dialogs::Pick::Files)
+                        .title(crate::i18n::gettext(locale, "Send to WhatsApp"))
+                        .paths();
                     let _ = commands.send(Command::Picked {
                         chat,
                         paths,
@@ -8657,14 +8662,16 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    if let Some(path) = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Choose a notification sound"))
-                        .add_filter(
+                    if let Some(path) = dialogs
+                        .request(crate::dialogs::Pick::File)
+                        .title(crate::i18n::gettext(locale, "Choose a notification sound"))
+                        .filter(
                             crate::i18n::gettext(locale, "Audio"),
                             &["wav", "mp3", "ogg", "oga"],
                         )
-                        .pick_file()
+                        .path()
                     {
                         let _ = events.send(Event::ChatSoundPicked { chat, path });
                         waker.wake();
@@ -8676,13 +8683,15 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    if let Some(path) = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(
+                    if let Some(path) = dialogs
+                        .request(crate::dialogs::Pick::Folder)
+                        .title(crate::i18n::gettext(
                             locale,
                             "Choose a folder for downloads",
                         ))
-                        .pick_folder()
+                        .path()
                     {
                         let _ = events.send(Event::DownloadFolderPicked(path));
                         waker.wake();
@@ -8695,14 +8704,16 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let Some(path) = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Choose a wallpaper image"))
-                        .add_filter(
+                    let Some(path) = dialogs
+                        .request(crate::dialogs::Pick::File)
+                        .title(crate::i18n::gettext(locale, "Choose a wallpaper image"))
+                        .filter(
                             crate::i18n::gettext(locale, "Images"),
                             &["jpg", "jpeg", "png", "webp", "gif"],
                         )
-                        .pick_file()
+                        .path()
                     else {
                         return;
                     };
@@ -8719,14 +8730,16 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let Some(path) = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Choose a profile picture"))
-                        .add_filter(
+                    let Some(path) = dialogs
+                        .request(crate::dialogs::Pick::File)
+                        .title(crate::i18n::gettext(locale, "Choose a profile picture"))
+                        .filter(
                             crate::i18n::gettext(locale, "Images"),
                             &["jpg", "jpeg", "png", "webp", "gif"],
                         )
-                        .pick_file()
+                        .path()
                     else {
                         return;
                     };
@@ -8807,14 +8820,16 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let Some(path) = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Choose a group photo"))
-                        .add_filter(
+                    let Some(path) = dialogs
+                        .request(crate::dialogs::Pick::File)
+                        .title(crate::i18n::gettext(locale, "Choose a group photo"))
+                        .filter(
                             crate::i18n::gettext(locale, "Images"),
                             &["jpg", "jpeg", "png", "webp", "gif"],
                         )
-                        .pick_file()
+                        .path()
                     else {
                         return;
                     };
@@ -8896,14 +8911,16 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    if let Some(path) = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Choose a notification sound"))
-                        .add_filter(
+                    if let Some(path) = dialogs
+                        .request(crate::dialogs::Pick::File)
+                        .title(crate::i18n::gettext(locale, "Choose a notification sound"))
+                        .filter(
                             crate::i18n::gettext(locale, "Audio"),
                             &["wav", "mp3", "ogg", "oga"],
                         )
-                        .pick_file()
+                        .path()
                     {
                         let _ = events.send(Event::NotificationSoundPicked { mention, path });
                         waker.wake();
@@ -8915,17 +8932,19 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let mut dialog = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Save attachment"))
-                        .set_file_name(&name);
+                    let mut dialog = dialogs
+                        .request(crate::dialogs::Pick::Save)
+                        .title(crate::i18n::gettext(locale, "Save attachment"))
+                        .file_name(&name);
                     if let Some(downloads) = directories::UserDirs::new()
                         .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
                     {
-                        dialog = dialog.set_directory(downloads);
+                        dialog = dialog.directory(downloads);
                     }
                     // Cancelling the dialog saves nothing and says nothing.
-                    let Some(target) = dialog.save_file() else {
+                    let Some(target) = dialog.path() else {
                         return;
                     };
                     let event = match copy_unless_same_file(&source, &target) {
@@ -9006,15 +9025,17 @@ impl Worker {
                 let waker = self.waker.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let mut dialog = rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Save album"));
+                    let mut dialog = dialogs
+                        .request(crate::dialogs::Pick::Folder)
+                        .title(crate::i18n::gettext(locale, "Save album"));
                     if let Some(downloads) = directories::UserDirs::new()
                         .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
                     {
-                        dialog = dialog.set_directory(downloads);
+                        dialog = dialog.directory(downloads);
                     }
-                    let Some(folder) = dialog.pick_folder() else {
+                    let Some(folder) = dialog.path() else {
                         return;
                     };
                     let mut saved = 0usize;
@@ -9070,14 +9091,16 @@ impl Worker {
                 let commands = self.commands.clone();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let result = match rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Make a sticker"))
-                        .add_filter(
+                    let result = match dialogs
+                        .request(crate::dialogs::Pick::File)
+                        .title(crate::i18n::gettext(locale, "Make a sticker"))
+                        .filter(
                             crate::i18n::gettext(locale, "Pictures"),
                             &["png", "jpg", "jpeg", "webp", "gif"],
                         )
-                        .pick_file()
+                        .path()
                     {
                         Some(path) => std::fs::read(&path)
                             .map_err(|error| error.to_string())
@@ -9199,14 +9222,16 @@ impl Worker {
                 let packs = self.packs_dir();
                 let locale = self.locale;
 
+                let dialogs = self.dialogs.clone();
                 tokio::task::spawn_blocking(move || {
-                    let result = match rfd::FileDialog::new()
-                        .set_title(crate::i18n::gettext(locale, "Add a sticker pack"))
-                        .add_filter(
+                    let result = match dialogs
+                        .request(crate::dialogs::Pick::File)
+                        .title(crate::i18n::gettext(locale, "Add a sticker pack"))
+                        .filter(
                             crate::i18n::gettext(locale, "Sticker packs"),
                             &["wastickers", "zip"],
                         )
-                        .pick_file()
+                        .path()
                     {
                         Some(path) => super::sticker_import::import_archive(&path, &packs),
                         // Ignore file-picker cancellation.
@@ -21265,6 +21290,7 @@ pub mod testing {
             std::env::temp_dir().join(format!("chirpy-worker-test-{}-{n}", std::process::id()));
         let worker = Worker {
             cache_drops_after_commit: Default::default(),
+            dialogs: Default::default(),
             locale: crate::i18n::Locale::default(),
             privacy_ready: true,
             privacy_confirmed: true,

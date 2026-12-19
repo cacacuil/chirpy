@@ -18,7 +18,7 @@ use std::sync::mpsc;
 use chirpy_core::backend::LinkStatus;
 use chirpy_core::i18n::Locale;
 use chirpy_core::model::AccountId;
-use chirpy_core::{AppDirs, Backend, Event, Waker};
+use chirpy_core::{AppDirs, Backend, Dialogs, Event, Waker};
 use qrcode::QrCode;
 use qrcode::render::unicode::Dense1x2;
 
@@ -32,7 +32,7 @@ fn main() {
         let _ = tx.send(());
     });
     let dirs = AppDirs::under(&root).account(&AccountId::first());
-    let mut backend = Backend::spawn(dirs, Locale::English, waker);
+    let mut backend = Backend::spawn(dirs, Locale::English, waker, Dialogs::default());
     // The runtime waits for this permit before it opens anything; a window
     // gives it after its first frame, and there is no window here.
     if let Some(permit) = backend.take_startup() {

@@ -37,6 +37,7 @@ pub mod clipboard;
 pub mod demo;
 pub mod diagnostics;
 pub mod emoji;
+pub mod file_dialogs;
 pub mod image_cache;
 pub mod image_preview;
 pub mod ime;
