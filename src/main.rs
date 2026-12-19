@@ -490,7 +490,7 @@ fn run() -> eframe::Result<()> {
                     // Registered here rather than in `attach`, which headless
                     // tests call too: they must never start a browser.
                     #[cfg(all(unix, not(target_os = "macos")))]
-                    let links = chirpy::opener::Links::default();
+                    let links = chirpy::links::Links::default();
                     #[cfg(all(unix, not(target_os = "macos")))]
                     cc.egui_ctx.add_plugin(links.plugin());
                     #[cfg(feature = "demo")]
@@ -701,7 +701,7 @@ struct Shell {
     window_recovery_checked: bool,
     /// Opens this window's links with an activation token.
     #[cfg(all(unix, not(target_os = "macos")))]
-    links: chirpy::opener::Links,
+    links: chirpy::links::Links,
     /// Logs an update that froze the window for a moment.
     stalls: fastframe_shell::StallWatch,
     /// Whether this window was made transparent, for the Messages theme.

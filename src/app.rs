@@ -4950,7 +4950,7 @@ impl App {
                 // A changed picture arrives under the file name of the one it
                 // replaces, which egui would otherwise keep showing.
                 self.stale_images
-                    .extend(path.iter().map(|path| crate::util::image_uri(path)));
+                    .extend(path.iter().map(|path| crate::bitmap::image_uri(path)));
                 let previous = if full {
                     self.avatar_full_requests.remove(&id);
                     self.avatars_full.insert(id, path)
@@ -4961,7 +4961,7 @@ impl App {
                 self.stale_images.extend(
                     previous
                         .flatten()
-                        .map(|previous| crate::util::image_uri(&previous)),
+                        .map(|previous| crate::bitmap::image_uri(&previous)),
                 );
             }
             Event::Gifs {
@@ -8744,7 +8744,7 @@ impl App {
                 // The file may come back under the same name, which must be
                 // decoded afresh rather than answered with this failure.
                 crate::animation::forget(ctx, &path);
-                crate::image_cache::forget(ctx, &crate::util::image_uri(&path));
+                crate::image_cache::forget(ctx, &crate::bitmap::image_uri(&path));
                 // Taken before the message's media is borrowed below.
                 let locale = self.locale;
                 let Some(media) = self
@@ -26570,7 +26570,7 @@ mod tests {
         app.attach(&ctx);
         let group = "fixture@g.us";
         let path = std::path::PathBuf::from("/cache/avatars/fixture.jpg");
-        let uri = crate::util::image_uri(&path);
+        let uri = crate::bitmap::image_uri(&path);
         let picture = |events: &std::sync::mpsc::Sender<Event>| {
             events
                 .send(Event::Avatar {

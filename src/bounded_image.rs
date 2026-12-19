@@ -238,7 +238,7 @@ const SCALE_STEP: u32 = 64;
 /// GIF, WebP and SVG files keep their plain URI: egui animates the first two
 /// by their extension, and only egui_extras' loader draws the third.
 pub fn scaled_uri(path: &std::path::Path, size: egui::Vec2, pixels_per_point: f32) -> String {
-    let file = crate::util::image_uri(path);
+    let file = crate::bitmap::image_uri(path);
     let keep = path
         .extension()
         .and_then(|extension| extension.to_str())
@@ -1048,7 +1048,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("panorama.png");
         std::fs::write(&path, wide).unwrap();
-        match resolve(&loader, &ctx, &crate::util::image_uri(&path)) {
+        match resolve(&loader, &ctx, &crate::bitmap::image_uri(&path)) {
             Ok(ImagePoll::Ready { image }) => assert_eq!(image.resolution(), FITTED),
             Ok(ImagePoll::Pending { .. }) => panic!("the picture timed out decoding"),
             Err(err) => panic!("the picture should decode, got error: {err}"),
@@ -1379,7 +1379,7 @@ mod tests {
         let uri = scaled_uri(path, egui::vec2(330.0, 440.0), 2.0);
         assert_eq!(
             parse_scaled(&uri),
-            Some(([704, 896], crate::util::image_uri(path).as_str())),
+            Some(([704, 896], crate::bitmap::image_uri(path).as_str())),
             "{uri}"
         );
         assert_eq!(
@@ -1391,7 +1391,7 @@ mod tests {
             let path = std::path::Path::new(kept);
             assert_eq!(
                 scaled_uri(path, egui::vec2(100.0, 100.0), 1.0),
-                crate::util::image_uri(path),
+                crate::bitmap::image_uri(path),
                 "{kept} keeps its own loader"
             );
         }
@@ -1402,7 +1402,7 @@ mod tests {
         let ctx = egui::Context::default();
         let loader = BoundedImageLoader::default();
         let path = std::path::Path::new("/media/big.png");
-        let file = crate::util::image_uri(path);
+        let file = crate::bitmap::image_uri(path);
         ctx.include_bytes(file.clone(), encode_png(2000, 1000));
         let uri = scaled_uri(path, egui::vec2(100.0, 100.0), 1.0);
         match resolve(&loader, &ctx, &uri) {

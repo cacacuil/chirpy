@@ -338,7 +338,7 @@ pub fn selectable_rich_text(
 /// An image for a local file, registered so egui's caches for it can be
 /// released once it leaves the screen.
 pub fn file_image(ui: &Ui, path: &Path) -> egui::Image<'static> {
-    let uri = crate::util::image_uri(path);
+    let uri = crate::bitmap::image_uri(path);
     crate::image_cache::touch(ui.ctx(), &uri);
     egui::Image::new(uri)
 }

@@ -36,6 +36,7 @@ pub mod image;
 pub mod image_cache;
 pub mod image_preview;
 pub mod ime;
+pub mod links;
 pub mod lottie;
 #[cfg(target_os = "macos")]
 pub mod macos;

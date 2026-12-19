@@ -253,7 +253,7 @@ mod tests {
     fn forgetting_a_file_forgets_its_scaled_copies() {
         let ctx = context();
         let path = std::path::Path::new("/media/photo.jpg");
-        let file = crate::util::image_uri(path);
+        let file = crate::bitmap::image_uri(path);
         let scaled = crate::bounded_image::scaled_uri(path, egui::vec2(100.0, 100.0), 1.0);
         let other = crate::bounded_image::scaled_uri(
             std::path::Path::new("/media/other.jpg"),

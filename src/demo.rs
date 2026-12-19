@@ -17806,7 +17806,7 @@ mod tests {
             .messages
             .iter()
             .filter_map(|message| message.content.media()?.path.as_ref())
-            .map(|path| crate::util::image_uri(path))
+            .map(|path| crate::bitmap::image_uri(path))
             .collect();
         for _ in 0..200 {
             render(&mut app, &ctx);
@@ -17946,7 +17946,7 @@ mod tests {
         app.attach(ctx);
         render(app, ctx);
         let (photo, _) = sample_files(app);
-        let uri = crate::util::image_uri(&photo);
+        let uri = crate::bitmap::image_uri(&photo);
         app.actions.push(crate::model::Action::PreviewImage {
             card: None,
             path: photo,
