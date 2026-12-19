@@ -5,6 +5,57 @@ each section.
 
 ## Taken
 
+### Phase 6: the unified inbox, labels, search and the palette (2026-12-19)
+
+- **The inbox's tabs are the store's answer.** `Store::inbox(tab, number,
+  open)` gives the Unread, Mentions or All tab across every number or one;
+  the window lays it out and adds Today, Yesterday and Earlier headings
+  (`store::recency`, by local calendar day). The chat open stays listed in
+  Unread and Mentions after it is read, so reading a chat does not pull it
+  out from under the reader. Mentions, as before, include archived chats.
+- **The chat list became a GPUI `list`.** Day headings are shorter than
+  chats, which a `uniform_list` cannot mix. Only the rows that changed are
+  spliced (`inbox::changed`), so a chat moving up on a new message does not
+  scroll the reader back to the top.
+- **Every row says which number it is on twice.** In the mixed inbox each
+  avatar carries a dot in its number's colour and the row its chip; with
+  the inbox narrowed to one number both go.
+- **Alt+Down and Alt+Up step through unread chats.** `Store::next_unread`
+  walks the list on screen and wraps; with nothing unread there it walks
+  the whole inbox and switches to it. Opening a chat marks it read, so
+  pressing again reaches the next. ⌘1 to ⌘9 (Ctrl off macOS) show a
+  number's chats, matching the platform's other shortcuts instead of ⌃.
+- **Labels are toggled from a chat's menu.** A chat wears any of its
+  number's labels (`Command::SetChatLabels` with the whole new set); labels
+  are made and recoloured in Settings as in Phase 4. The sidebar counts the
+  chats wearing each label, read or not: an unread count vanished as soon
+  as the chats were read, and told nothing about the label.
+- **Message search reads an index, not every row.** The archive keeps an
+  FTS5 trigram table of the same folded text the search compares, filled
+  once on open and kept by triggers; it answers `LIKE '%…%'` on its own. A
+  needle with `%`, `_` or a backslash still reads every row. 100,000
+  messages answer in under 1 ms for a rare word and 64 ms for a word in
+  every message, in a debug build (BENCHMARKS.md). The triggers call
+  `search_key`, which every Chirpy build registers, so an older build can
+  still write to the archive.
+- **The palette is gpui-component's `Command`, filled by us.** Its search
+  field, keyboard movement and groups are the component's; we turn its
+  filtering off and rank chats, people, commands and numbers ourselves
+  (`palette::rank`: start of the text, then start of a word, then anywhere,
+  ignoring case and accents as the archive does). Messages come from each
+  number's archive (`Command::SearchMessages`), from two characters on.
+  Every result carries its number's chip. The palette starts scoped to the
+  number on screen, and chips switch it to every number or another one.
+  Tab and Shift+Tab change scope; they are actions in a `Palette` key
+  context because the window's focus handling takes Tab before any key
+  listener sees it.
+- **"Mark all as read" sends no receipts.** As with the menu's Mark as read,
+  nothing was read; it is offered per number while that number has unread
+  chats.
+- **A message picked in search opens its chat at it when it is loaded.**
+  The chat opens with its newest page; a hit in that page is scrolled to.
+  An older hit opens the chat at its end (section 2 of the report).
+
 ### Phase 5: reading and writing chats (2026-12-19)
 
 - **Only the chat on screen keeps messages in the window.** `Thread` holds

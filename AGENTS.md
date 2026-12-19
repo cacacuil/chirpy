@@ -149,6 +149,10 @@ protocol. These notes are for coding agents and new contributors.
   `messages_incoming` index and reads only rows in `messages_mentioning`:
   reading the window's rows made a long catch-up quadratic.
   `catch_up_bench::catch_up_bench` (ignored) measures a catch-up.
+  Message search reads `message_search`, an FTS5 trigram index of the same
+  folded text the search compares, kept by triggers on `messages` and filled
+  once on open (`archive/search_index.rs`); a needle with `%`, `_` or a
+  backslash reads every row. `search_index_bench` (ignored) measures it.
 - `src/model.rs` holds the app's own types. Views never touch a protobuf;
   the worker translates in `classify()` and `parse_conversation()`.
 - A motion photo is a photo plus a short clip sent as a second message in an

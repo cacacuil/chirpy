@@ -2292,7 +2292,7 @@ impl Archive {
     /// Searches visible message text, filenames, polls, contacts, and places,
     /// ignoring case and accents as the chat list's search does.
     ///
-    /// The trigram index ([`search_index`]) answers it from the same folded
+    /// The trigram index (`archive/search_index.rs`) answers it from the same folded
     /// text when the needle allows; otherwise every row is read.
     pub fn search_messages(&self, needle: &str, limit: usize) -> Result<Vec<Message>> {
         let Some(pattern) = search_pattern(needle) else {

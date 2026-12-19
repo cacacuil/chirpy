@@ -96,10 +96,17 @@ warning survives a restart.
   `--startup-time` prints the time to the first presented frame and quits,
   and `--frame-times` (`probe.rs`) prints the gaps between frames on quit.
 - `shell.rs` is the root view. It reads the `Store` every frame: lists come
-  from `Store::chats(&Selection)`, badges and status from its counts and
-  link states, never kept twice. Actions: ⌘B/Ctrl+B sidebar, ⌃1 to ⌃9
-  accounts, ⌘K palette (stub), ⌘, settings, ⌘I/Ctrl+I info panel, ⌘Q/Ctrl+Q
-  quit (stopping the accounts with a deadline), Esc.
+  from `Store::chats(&Selection)` and `Store::inbox`, badges and status from
+  its counts and link states, never kept twice. Actions: ⌘B/Ctrl+B sidebar,
+  ⌘1 to ⌘9 (Ctrl+1 to Ctrl+9) numbers, ⌥↑/⌥↓ (Alt) the next unread chat,
+  ⌘K/Ctrl+K palette, ⌘, settings, ⌘I/Ctrl+I info panel, ⌘Q/Ctrl+Q quit
+  (stopping the accounts with a deadline), Esc.
+- `inbox.rs` lays out the chat list: the inbox's tabs and number filter,
+  the Today, Yesterday and Earlier headings, the rows kept in step with the
+  store without losing the scroll, and stepping to the next unread chat.
+- `palette.rs` is the command palette: chats, people, messages (searched in
+  each number's archive), commands and numbers, ranked and chipped by
+  number, over gpui-component's `Command`.
 - `link.rs` is the "Link a number" flow: it adds an account, shows its QR
   (`widgets::qr`) or pairing code, a label and a notifications switch, and
   removes the account again if the flow is left before the phone links.
