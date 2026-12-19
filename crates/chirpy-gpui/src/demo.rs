@@ -464,6 +464,20 @@ impl WaClient for DemoClient {
                 let summary = content.summary();
                 self.send_own(chat, content, summary, None, &mut pending);
             }
+            Command::LoadStorageStats { token } => pending.push(Event::StorageStats {
+                stats: Some(crate::storage::measure(&self.media)),
+                token,
+                cleared: false,
+            }),
+            // As the worker does: only the cache, never the chats.
+            Command::ClearMediaCache { token } => {
+                let _ = std::fs::remove_dir_all(&self.media);
+                pending.push(Event::StorageStats {
+                    stats: Some(crate::storage::measure(&self.media)),
+                    token,
+                    cleared: true,
+                });
+            }
             _ => return,
         }
         // As the real backend does: every event wakes the window.

@@ -412,6 +412,8 @@ clear-the-day-filter-8245a3fb = Clear the day filter
 
 clear-the-media-cache-81338bc0 = Clear the media cache?
 
+clear-what-account-downloaded-e6bd03a1 = Clear what { $account } downloaded? Files in a download folder you chose are kept.
+
 click-a-person-to-26f86dad = Click a person to see their status. Updates disappear after 24 hours.
 
 click-to-download-d60a434c = Click to download
@@ -1496,6 +1498,8 @@ may-3ba7e226 = May
 
 may-6f7d0fcc = May
 
+measuring-6657e654 = Measuring…
+
 media-55a4cbc6 = Media
 
 media-cache-476d81e9 = Media cache
@@ -1989,6 +1993,8 @@ photo-53219983 = Photo
 photos-and-videos-shared-91f098ac = Photos and videos shared in this chat will show here.
 
 photos-videos-stickers-and-9e3bf3e0 = Photos, videos, stickers and files { $account } downloaded to this computer. Clearing them keeps your messages; attachments download again when you open them.
+
+photos-videos-stickers-and-fb6fab73 = Photos, videos, stickers and files each number downloaded to this computer. Clearing them keeps your messages; attachments download again when you open them.
 
 pictures-0d70feae = Pictures
 
@@ -2525,6 +2531,8 @@ stop-4b7f7705 = Stop
 stop-editing-esc-656fd6e5 = Stop editing (Esc)
 
 stop-the-sticker-s-227d19b0 = Stop the sticker's sound
+
+storage-34eddf06 = Storage
 
 storage-used-b99a1073 = Storage used
 

@@ -219,6 +219,8 @@ pub struct Shell {
     pub(crate) ticking: bool,
     /// Short notices waiting for the next frame to show them.
     pub(crate) toasts: Vec<SharedString>,
+    /// What Settings knows of every number's media cache.
+    pub(crate) storage: crate::storage::Storage,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -332,6 +334,7 @@ impl Shell {
             waker,
             ticking: false,
             toasts: Vec::new(),
+            storage: Default::default(),
             focused: window.is_window_active(),
             lock: None,
             lock_form: None,
@@ -361,6 +364,7 @@ impl Shell {
                 }
                 self.follow_activity(&account, &event);
                 self.follow_alerts(&account, &event, cx);
+                self.follow_storage(&account, &event);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
@@ -509,6 +513,7 @@ impl Render for Shell {
         if self.overlay == Some(Overlay::Settings) {
             self.prepare_settings(window, cx);
         }
+        self.measure_storage();
         // A closed overlay can take the focused field with it, and its
         // handle can outlive it: the keys then reach nothing until the
         // shell holds focus again.

@@ -163,6 +163,11 @@ impl Shell {
             )))
             .child(self.lock_settings(tokens, cx))
             .child(div().pt(px(8.)).child(heading(
+                translated(self.locale, "Storage"),
+                tokens,
+            )))
+            .child(self.storage_settings(tokens, cx))
+            .child(div().pt(px(8.)).child(heading(
                 translated(self.locale, "Behaviour"),
                 tokens,
             )))
