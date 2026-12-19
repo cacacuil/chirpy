@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use indexmap::IndexMap;
 
 use crate::backend::{Event, LinkStatus};
-use crate::model::{AccountId, Chat, ChatId, ChatKind, Label};
+use crate::model::{AccountId, Chat, ChatId, ChatKind, Contact, Label};
 
 /// WhatsApp unlinks a companion when the phone has been away this long.
 pub const PHONE_UNLINK_DAYS: i64 = 14;
@@ -97,6 +97,8 @@ pub struct AccountState {
     pub chats: HashMap<ChatId, Chat>,
     /// The account's labels, in the phone's order.
     pub labels: Vec<Label>,
+    /// The people the account knows, by id.
+    pub contacts: HashMap<String, Contact>,
 }
 
 impl Default for AccountState {
@@ -107,6 +109,7 @@ impl Default for AccountState {
             phone_seen: None,
             chats: HashMap::new(),
             labels: Vec::new(),
+            contacts: HashMap::new(),
         }
     }
 }
@@ -188,12 +191,41 @@ impl Store {
                 state.chats.remove(chat);
             }
             Event::Labels(labels) => state.labels = labels.clone(),
+            Event::Contacts(contacts) => {
+                for contact in contacts {
+                    state.contacts.insert(contact.id.clone(), contact.clone());
+                }
+            }
             Event::PhoneSeen { at } => {
                 state.phone_seen = Some(state.phone_seen.map_or(*at, |seen| seen.max(*at)));
             }
             _ => return false,
         }
         true
+    }
+
+    /// What one account calls a person: the name saved with the contact,
+    /// else their profile name (or `hint`, the one a message carried) with
+    /// WhatsApp's tilde, else a chat's name that is more than digits, else
+    /// the number. `None` only for an id that carries no number either.
+    pub fn person_name(&self, account: &AccountId, id: &str, hint: Option<&str>) -> Option<String> {
+        let state = self.accounts.get(account)?;
+        let present = |name: Option<&str>| name.filter(|name| !name.is_empty()).map(str::to_owned);
+        let contact = state.contacts.get(id);
+        let saved = present(contact.and_then(|contact| contact.full_name.as_deref()));
+        let called = present(contact.and_then(|contact| contact.push_name.as_deref()))
+            .or_else(|| present(hint));
+        if let Some(name) = saved.or_else(|| called.map(|name| format!("~{name}"))) {
+            return Some(name);
+        }
+        let phone = crate::model::phone_of(id);
+        if let Some(chat) = state.chats.get(id)
+            && !chat.name.is_empty()
+            && !crate::model::is_number_only(&chat.name)
+        {
+            return Some(chat.name.clone());
+        }
+        phone.map(crate::util::phone)
     }
 
     /// A chat, by key.
@@ -309,5 +341,43 @@ fn in_folder(chat: &Chat, folder: Folder) -> bool {
         Folder::Groups => !chat.archived && chat.kind == ChatKind::Group,
         Folder::Archived => chat.archived,
         Folder::Starred => chat.favorite,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_person_is_named_as_the_account_knows_them() {
+        let account = AccountId::from("1");
+        let mut store = Store::new();
+        store.add_account(account.clone());
+        let saved = "15550100011@s.whatsapp.net";
+        let pushed = "15550100012@s.whatsapp.net";
+        let unknown = "15550100013@s.whatsapp.net";
+        store.apply(
+            &account,
+            &Event::Contacts(vec![
+                Contact {
+                    id: saved.into(),
+                    full_name: Some("Mara Okafor".into()),
+                    push_name: Some("mara".into()),
+                    saved: true,
+                    ..Contact::default()
+                },
+                Contact {
+                    id: pushed.into(),
+                    push_name: Some("Kai".into()),
+                    ..Contact::default()
+                },
+            ]),
+        );
+        let name = |id: &str, hint| store.person_name(&account, id, hint);
+        assert_eq!(name(saved, None).as_deref(), Some("Mara Okafor"));
+        assert_eq!(name(pushed, None).as_deref(), Some("~Kai"));
+        assert_eq!(name(unknown, Some("Rosa")).as_deref(), Some("~Rosa"));
+        assert_eq!(name(unknown, None), Some(crate::util::phone("15550100013")));
+        assert_eq!(store.person_name(&AccountId::from("9"), saved, None), None);
     }
 }
