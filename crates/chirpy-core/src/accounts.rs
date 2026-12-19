@@ -1,0 +1,503 @@
+//! Every linked account of one process, behind one handle.
+//!
+//! [`AccountManager`] owns one client per account, keeps the roster of
+//! accounts on disk (order, label, colour), feeds every event into the
+//! [`Store`] tagged with its account, and routes commands. A command for a
+//! chat always goes to the account that owns the chat
+//! ([`AccountManager::send_in_chat`]); nothing here picks another sender.
+//!
+//! The client is a seam ([`WaClient`]): the real one is [`Backend`], which
+//! runs whatsapp-rust on its own runtime, and tests put a mock in its place.
+//! The seam sits at the `Command`/`Event` boundary the interface already
+//! speaks, so an interface never reaches the protocol library itself.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
+
+use crate::backend::{Backend, Command, Event};
+use crate::dialogs::Dialogs;
+use crate::model::AccountId;
+use crate::paths::{AccountDirs, AppDirs};
+use crate::store::{ChatKey, Store};
+use crate::wake::Waker;
+
+/// One account's link to WhatsApp, as the manager drives it.
+pub trait WaClient {
+    /// Queues a command for the account.
+    fn send(&self, command: Command);
+    /// Takes every event the account has produced since the last call.
+    fn poll(&mut self) -> Vec<Event>;
+    /// Lets the account open its archive and link. Until then it only queues.
+    fn start(&mut self);
+    /// Stops the account and waits for it.
+    fn stop(&mut self);
+}
+
+/// The one real [`WaClient`]: whatsapp-rust on a runtime of its own.
+pub type WhatsappRustClient = Backend;
+
+impl WaClient for Backend {
+    fn send(&self, command: Command) {
+        Backend::send(self, command);
+    }
+
+    fn poll(&mut self) -> Vec<Event> {
+        Backend::poll(self)
+    }
+
+    fn start(&mut self) {
+        if let Some(permit) = self.take_startup() {
+            let _ = permit.send(());
+        }
+    }
+
+    fn stop(&mut self) {
+        self.shutdown();
+    }
+}
+
+/// Makes the client of an account, and forgets an account's files once it
+/// is removed.
+pub trait ClientFactory {
+    /// The client it makes.
+    type Client: WaClient;
+    /// Makes `account`'s client, not yet started.
+    fn spawn(&mut self, account: &AccountId) -> std::io::Result<Self::Client>;
+    /// Deletes what `account` left on disk; its client has stopped.
+    fn forget(&mut self, account: &AccountId);
+}
+
+/// Makes [`Backend`]s under one set of application folders.
+pub struct BackendFactory {
+    /// Where accounts live.
+    pub dirs: AppDirs,
+    /// The interface's language, for the worker's own words.
+    pub locale: crate::i18n::Locale,
+    /// Wakes the interface when an account has events.
+    pub waker: Waker,
+    /// Shows the file choosers an account's work asks for.
+    pub dialogs: Dialogs,
+}
+
+impl ClientFactory for BackendFactory {
+    type Client = Backend;
+
+    fn spawn(&mut self, account: &AccountId) -> std::io::Result<Backend> {
+        let dirs = self.dirs.account(account);
+        dirs.ensure()?;
+        Ok(Backend::spawn(
+            dirs,
+            self.locale,
+            self.waker.clone(),
+            self.dialogs.clone(),
+        ))
+    }
+
+    fn forget(&mut self, account: &AccountId) {
+        if let Err(error) = delete_account_files(&self.dirs.account(account), true) {
+            tracing::warn!("could not delete a removed account's files: {error}");
+        }
+    }
+}
+
+/// Deletes an account's folders, and then, with `forget_key`, the archive's
+/// key in the keyring. The key goes only once the archive is gone, never
+/// before: a key outliving its archive is harmless, the reverse loses it.
+pub fn delete_account_files(dirs: &AccountDirs, forget_key: bool) -> std::io::Result<()> {
+    let key = crate::archive::archive_key_identity(&dirs.archive_db()).ok();
+    let state = std::fs::remove_dir_all(&dirs.state).err();
+    let cache = std::fs::remove_dir_all(&dirs.cache)
+        .err()
+        .filter(|error| error.kind() != std::io::ErrorKind::NotFound);
+    if forget_key
+        && let Some(identity) = key
+        && !dirs.archive_db().exists()
+        && let Err(error) = crate::archive::forget_archive_key(&identity)
+    {
+        tracing::warn!("could not delete a removed account's archive key: {error:#}");
+    }
+    match state.or(cache) {
+        Some(error) => Err(error),
+        None => Ok(()),
+    }
+}
+
+/// The colour that tells an account's chats apart in mixed lists.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tint {
+    /// Green.
+    #[default]
+    Green,
+    /// Blue.
+    Blue,
+    /// Orange.
+    Orange,
+    /// Purple.
+    Purple,
+    /// Pink.
+    Pink,
+    /// Teal.
+    Teal,
+    /// Yellow.
+    Yellow,
+    /// Red.
+    Red,
+}
+
+impl Tint {
+    /// Every tint, in the order new accounts take them.
+    pub const ALL: [Tint; 8] = [
+        Tint::Green,
+        Tint::Blue,
+        Tint::Orange,
+        Tint::Purple,
+        Tint::Pink,
+        Tint::Teal,
+        Tint::Yellow,
+        Tint::Red,
+    ];
+}
+
+/// How the person tells one account from another.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Profile {
+    /// The account's folder name.
+    pub id: AccountId,
+    /// The person's own name for it ("Work"); empty shows the account's
+    /// own name or number.
+    #[serde(default)]
+    pub label: String,
+    /// Its colour.
+    #[serde(default)]
+    pub tint: Tint,
+}
+
+/// The accounts on this computer, in the person's order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Roster {
+    /// The number the next account takes.
+    pub next_id: u32,
+    /// The accounts, in order.
+    pub accounts: Vec<Profile>,
+}
+
+impl Default for Roster {
+    fn default() -> Self {
+        Self {
+            next_id: 1,
+            accounts: Vec::new(),
+        }
+    }
+}
+
+/// The egui app's roster file, read once when the roster has none of its
+/// own.
+#[derive(Deserialize)]
+struct LegacyRoster {
+    order: Vec<String>,
+}
+
+impl Roster {
+    /// Where the roster lives under `dirs`.
+    pub fn file(dirs: &AppDirs) -> PathBuf {
+        dirs.config.join("roster.json")
+    }
+
+    /// Reads the roster under `dirs`. Without one, adopts the egui app's
+    /// account order (`accounts.json`), so the same accounts open; with
+    /// neither, it is empty.
+    pub fn load(dirs: &AppDirs) -> std::io::Result<Self> {
+        let mut roster = match std::fs::read_to_string(Self::file(dirs)) {
+            Ok(text) => serde_json::from_str(&text).map_err(std::io::Error::other)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Self::adopt(&dirs.accounts_file())?
+            }
+            Err(error) => return Err(error),
+        };
+        roster.sanitize();
+        Ok(roster)
+    }
+
+    fn adopt(path: &Path) -> std::io::Result<Self> {
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self::default());
+            }
+            Err(error) => return Err(error),
+        };
+        let legacy: LegacyRoster = serde_json::from_str(&text).map_err(std::io::Error::other)?;
+        let mut roster = Self::default();
+        for id in legacy.order.iter().filter_map(|id| AccountId::parse(id)) {
+            let tint = roster.next_tint();
+            roster.accounts.push(Profile {
+                id,
+                label: String::new(),
+                tint,
+            });
+        }
+        Ok(roster)
+    }
+
+    /// Writes the roster under `dirs`, replacing the file whole.
+    pub fn save(&self, dirs: &AppDirs) -> std::io::Result<()> {
+        let text = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        crate::platform::fs::write_atomic(&Self::file(dirs), text)
+    }
+
+    /// Drops ids that cannot be folder names and repeats, so a hand-edited
+    /// file cannot point at an arbitrary path or give two accounts one
+    /// archive, and keeps `next_id` past every id in use.
+    pub fn sanitize(&mut self) {
+        let mut seen = HashSet::new();
+        self.accounts.retain(|profile| {
+            AccountId::is_safe(profile.id.as_str()) && seen.insert(profile.id.clone())
+        });
+        let highest = self
+            .accounts
+            .iter()
+            .filter_map(|profile| profile.id.as_str().parse::<u32>().ok())
+            .max()
+            .unwrap_or(0);
+        self.next_id = self.next_id.max(highest + 1).max(1);
+    }
+
+    /// Adds an account at the end, labelled `label`, with the first tint
+    /// no account has yet.
+    pub fn allocate(&mut self, label: impl Into<String>) -> AccountId {
+        let id = AccountId(self.next_id.to_string());
+        self.next_id += 1;
+        let tint = self.next_tint();
+        self.accounts.push(Profile {
+            id: id.clone(),
+            label: label.into(),
+            tint,
+        });
+        id
+    }
+
+    fn next_tint(&self) -> Tint {
+        Tint::ALL
+            .into_iter()
+            .find(|tint| self.accounts.iter().all(|profile| profile.tint != *tint))
+            .unwrap_or(Tint::ALL[self.accounts.len() % Tint::ALL.len()])
+    }
+
+    /// An account's profile.
+    pub fn profile(&self, id: &AccountId) -> Option<&Profile> {
+        self.accounts.iter().find(|profile| &profile.id == id)
+    }
+
+    fn profile_mut(&mut self, id: &AccountId) -> Option<&mut Profile> {
+        self.accounts.iter_mut().find(|profile| &profile.id == id)
+    }
+
+    /// The account ids, in order.
+    pub fn order(&self) -> Vec<AccountId> {
+        self.accounts
+            .iter()
+            .map(|profile| profile.id.clone())
+            .collect()
+    }
+}
+
+/// Every account's client, roster and chats.
+pub struct AccountManager<F: ClientFactory> {
+    factory: F,
+    roster: Roster,
+    dirs: Option<AppDirs>,
+    clients: IndexMap<AccountId, F::Client>,
+    store: Store,
+    removing: HashSet<AccountId>,
+}
+
+impl<F: ClientFactory> AccountManager<F> {
+    /// Makes a client for every account in `roster`, not yet started.
+    /// With `dirs`, roster changes are saved there.
+    pub fn new(factory: F, roster: Roster, dirs: Option<AppDirs>) -> std::io::Result<Self> {
+        let mut manager = Self {
+            factory,
+            roster: Roster::default(),
+            dirs,
+            clients: IndexMap::new(),
+            store: Store::new(),
+            removing: HashSet::new(),
+        };
+        manager.roster.next_id = roster.next_id;
+        for profile in roster.accounts {
+            manager.open(profile)?;
+        }
+        Ok(manager)
+    }
+
+    fn open(&mut self, profile: Profile) -> std::io::Result<()> {
+        let client = self.factory.spawn(&profile.id)?;
+        self.store.add_account(profile.id.clone());
+        self.clients.insert(profile.id.clone(), client);
+        self.roster.accounts.push(profile);
+        Ok(())
+    }
+
+    /// Lets every account open its archive and link.
+    pub fn start(&mut self) {
+        for client in self.clients.values_mut() {
+            client.start();
+        }
+    }
+
+    /// Adds a new account, started at once, so the interface can show its
+    /// pairing code. Answers its id.
+    pub fn add(&mut self, label: impl Into<String>) -> std::io::Result<AccountId> {
+        let mut roster = self.roster.clone();
+        let id = roster.allocate(label);
+        let profile = roster.profile(&id).cloned().expect("just allocated");
+        self.roster.next_id = roster.next_id;
+        self.open(profile)?;
+        if let Some(client) = self.clients.get_mut(&id) {
+            client.start();
+        }
+        self.save();
+        Ok(id)
+    }
+
+    /// Unlinks `account` from its phone; it stays listed, waiting to be
+    /// linked again.
+    pub fn unlink(&mut self, account: &AccountId) {
+        self.send(account, Command::Unlink);
+    }
+
+    /// Unlinks `account` and, once its client reports it is done
+    /// ([`Event::AccountRemoved`] in [`poll`](Self::poll)), stops it and
+    /// forgets it and its files.
+    pub fn remove(&mut self, account: &AccountId) {
+        if self.send(account, Command::RemoveAccount) {
+            self.removing.insert(account.clone());
+        }
+    }
+
+    /// Renames `account` in the roster.
+    pub fn set_label(&mut self, account: &AccountId, label: impl Into<String>) {
+        if let Some(profile) = self.roster.profile_mut(account) {
+            profile.label = label.into();
+            self.save();
+        }
+    }
+
+    /// Recolours `account` in the roster.
+    pub fn set_tint(&mut self, account: &AccountId, tint: Tint) {
+        if let Some(profile) = self.roster.profile_mut(account) {
+            profile.tint = tint;
+            self.save();
+        }
+    }
+
+    /// Puts the accounts in `order`; ones it leaves out follow in their
+    /// current order.
+    pub fn reorder(&mut self, order: &[AccountId]) {
+        let rank = |id: &AccountId| {
+            order
+                .iter()
+                .position(|each| each == id)
+                .unwrap_or(usize::MAX)
+        };
+        self.roster
+            .accounts
+            .sort_by_key(|profile| rank(&profile.id));
+        self.clients.sort_by(|a, _, b, _| rank(a).cmp(&rank(b)));
+        self.store.reorder(&self.roster.order());
+        self.save();
+    }
+
+    /// Sends `command` to `account`; false when there is no such account.
+    pub fn send(&self, account: &AccountId, command: Command) -> bool {
+        match self.clients.get(account) {
+            Some(client) => {
+                client.send(command);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Sends `command`, which concerns the chat `key`, through the account
+    /// that owns the chat. False when that account is gone: the command is
+    /// then dropped, never sent from another account.
+    pub fn send_in_chat(&self, key: &ChatKey, command: Command) -> bool {
+        match self.store.reply_owner(key) {
+            Some(owner) => self.send(owner, command),
+            None => false,
+        }
+    }
+
+    /// Takes every account's events, in account order, applies them to the
+    /// store, and answers them tagged with their account. An account that
+    /// finished being removed is stopped and forgotten here, after its
+    /// events are answered.
+    pub fn poll(&mut self) -> Vec<(AccountId, Event)> {
+        let mut tagged = Vec::new();
+        let mut finished = Vec::new();
+        for (id, client) in &mut self.clients {
+            for event in client.poll() {
+                if matches!(event, Event::AccountRemoved) && self.removing.contains(id) {
+                    finished.push(id.clone());
+                }
+                self.store.apply(id, &event);
+                tagged.push((id.clone(), event));
+            }
+        }
+        for id in finished {
+            self.forget(&id);
+        }
+        tagged
+    }
+
+    fn forget(&mut self, account: &AccountId) {
+        self.removing.remove(account);
+        if let Some(mut client) = self.clients.shift_remove(account) {
+            client.stop();
+        }
+        self.factory.forget(account);
+        self.store.remove_account(account);
+        self.roster
+            .accounts
+            .retain(|profile| &profile.id != account);
+        self.save();
+    }
+
+    /// Stops every account and waits for each.
+    pub fn shutdown(&mut self) {
+        for client in self.clients.values_mut() {
+            client.stop();
+        }
+    }
+
+    /// The chats, link status and phone of every account.
+    pub fn store(&self) -> &Store {
+        &self.store
+    }
+
+    /// The accounts, in order, with their labels and colours.
+    pub fn roster(&self) -> &Roster {
+        &self.roster
+    }
+
+    /// The factory, for a test to look into.
+    pub fn factory(&self) -> &F {
+        &self.factory
+    }
+
+    fn save(&self) {
+        if let Some(dirs) = &self.dirs
+            && let Err(error) = self.roster.save(dirs)
+        {
+            tracing::warn!("could not save the account roster: {error}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

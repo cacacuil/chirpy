@@ -1065,6 +1065,7 @@ dependencies = [
  "icu_normalizer",
  "icu_properties",
  "image",
+ "indexmap",
  "jiff 1.0.3",
  "keyring-core",
  "libc",

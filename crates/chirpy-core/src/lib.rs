@@ -8,6 +8,7 @@
 
 #![warn(missing_docs)]
 
+pub mod accounts;
 pub mod archive;
 pub mod audio;
 pub mod backend;
@@ -34,6 +35,7 @@ pub(crate) mod redact;
 pub mod safety;
 pub mod sticker_meta;
 pub mod sticker_search;
+pub mod store;
 pub mod target;
 pub mod text_markup;
 pub mod timestretch;
@@ -44,6 +46,7 @@ pub mod voice;
 pub mod wake;
 pub mod wallpaper_file;
 
+pub use accounts::{AccountManager, WaClient, WhatsappRustClient};
 pub use backend::{Backend, Command, Event};
 pub use dialogs::{Choose, Dialogs};
 pub use paths::{AccountDirs, AppDirs};

@@ -1,0 +1,313 @@
+//! One view of every linked account's chats, for any interface.
+//!
+//! The store is fed the tagged events of every account
+//! ([`Store::apply`]) and answers the questions a chat list asks: one
+//! account's folder, the unified inbox across accounts, the chats that
+//! mention us, a label's chats, unread counts, each account's link status
+//! and when its phone was last heard from. It holds no messages: those stay
+//! in each account's archive.
+//!
+//! A chat is always known by its account and its id together ([`ChatKey`]):
+//! the same contact can be a chat in two accounts, and a reply goes out
+//! through the account that owns the chat ([`Store::reply_owner`]), never
+//! another.
+
+use std::collections::HashMap;
+
+use indexmap::IndexMap;
+
+use crate::backend::{Event, LinkStatus};
+use crate::model::{AccountId, Chat, ChatId, ChatKind, Label};
+
+/// WhatsApp unlinks a companion when the phone has been away this long.
+pub const PHONE_UNLINK_DAYS: i64 = 14;
+
+/// From how many days away the phone is worth a warning.
+pub const PHONE_WARNING_DAYS: i64 = 7;
+
+/// A chat in one account.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChatKey {
+    /// The account the chat belongs to, and the one replies go out from.
+    pub account: AccountId,
+    /// The chat's id inside that account.
+    pub chat: ChatId,
+}
+
+impl ChatKey {
+    /// The chat `chat` of `account`.
+    pub fn new(account: AccountId, chat: impl Into<ChatId>) -> Self {
+        Self {
+            account,
+            chat: chat.into(),
+        }
+    }
+}
+
+/// A WhatsApp label in one account (labels are per account).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LabelKey {
+    /// The account the label belongs to.
+    pub account: AccountId,
+    /// The label's id in that account.
+    pub id: String,
+}
+
+/// The folders of one account's chat list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Folder {
+    /// Every chat that is neither archived nor locked.
+    Chats,
+    /// The groups among them.
+    Groups,
+    /// Archived chats.
+    Archived,
+    /// Favourite chats (WhatsApp's Favorites).
+    Starred,
+}
+
+/// What a chat list shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Selection {
+    /// Every account's chats, newest activity first.
+    Inbox,
+    /// Every account's chats with an unread mention of us.
+    Mentions,
+    /// One account's folder.
+    Account {
+        /// The account.
+        id: AccountId,
+        /// Which of its folders.
+        folder: Folder,
+    },
+    /// The chats carrying one label.
+    Label(LabelKey),
+}
+
+/// What the store knows of one account.
+#[derive(Clone, Debug)]
+pub struct AccountState {
+    /// The link to the phone.
+    pub link: LinkStatus,
+    /// Our own id, once linked.
+    pub me: Option<String>,
+    /// When the phone was last heard from, in Unix seconds.
+    pub phone_seen: Option<i64>,
+    /// The account's chats by id.
+    pub chats: HashMap<ChatId, Chat>,
+    /// The account's labels, in the phone's order.
+    pub labels: Vec<Label>,
+}
+
+impl Default for AccountState {
+    fn default() -> Self {
+        Self {
+            link: LinkStatus::Starting,
+            me: None,
+            phone_seen: None,
+            chats: HashMap::new(),
+            labels: Vec::new(),
+        }
+    }
+}
+
+/// How long the phone has been away, for the unlink warning.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PhoneAway {
+    /// Heard from within [`PHONE_WARNING_DAYS`], or never yet.
+    Fine,
+    /// Away this many whole days, at least [`PHONE_WARNING_DAYS`]; WhatsApp
+    /// unlinks at [`PHONE_UNLINK_DAYS`].
+    Days(i64),
+}
+
+/// Every account's chats, link status and phone, in the accounts' order.
+#[derive(Clone, Debug, Default)]
+pub struct Store {
+    accounts: IndexMap<AccountId, AccountState>,
+}
+
+impl Store {
+    /// An empty store.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds `account` at the end, or leaves it where it is.
+    pub fn add_account(&mut self, account: AccountId) {
+        self.accounts.entry(account).or_default();
+    }
+
+    /// Forgets `account` and its chats.
+    pub fn remove_account(&mut self, account: &AccountId) {
+        self.accounts.shift_remove(account);
+    }
+
+    /// Puts the accounts in `order`; accounts it leaves out keep their
+    /// relative order after the ones it names.
+    pub fn reorder(&mut self, order: &[AccountId]) {
+        let rank = |id: &AccountId| {
+            order
+                .iter()
+                .position(|each| each == id)
+                .unwrap_or(usize::MAX)
+        };
+        self.accounts.sort_by(|a, _, b, _| rank(a).cmp(&rank(b)));
+    }
+
+    /// The accounts, in order.
+    pub fn accounts(&self) -> impl Iterator<Item = (&AccountId, &AccountState)> {
+        self.accounts.iter()
+    }
+
+    /// What the store knows of `account`.
+    pub fn account(&self, account: &AccountId) -> Option<&AccountState> {
+        self.accounts.get(account)
+    }
+
+    /// Applies one of `account`'s events; answers whether a chat list or an
+    /// account's status may have changed. Events of an account the store
+    /// does not hold are ignored.
+    pub fn apply(&mut self, account: &AccountId, event: &Event) -> bool {
+        let Some(state) = self.accounts.get_mut(account) else {
+            return false;
+        };
+        match event {
+            Event::Link(link) => state.link = link.clone(),
+            Event::Me { id, .. } => state.me = Some(id.clone()),
+            Event::Chats(chats) => {
+                state.chats = chats
+                    .iter()
+                    .map(|chat| (chat.id.clone(), chat.clone()))
+                    .collect();
+            }
+            Event::ChatUpdated(chat) => {
+                state.chats.insert(chat.id.clone(), (**chat).clone());
+            }
+            Event::ChatRemoved { chat } => {
+                state.chats.remove(chat);
+            }
+            Event::Labels(labels) => state.labels = labels.clone(),
+            Event::PhoneSeen { at } => {
+                state.phone_seen = Some(state.phone_seen.map_or(*at, |seen| seen.max(*at)));
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// A chat, by key.
+    pub fn chat(&self, key: &ChatKey) -> Option<&Chat> {
+        self.accounts.get(&key.account)?.chats.get(&key.chat)
+    }
+
+    /// The account a reply in `key` must go out from: the chat's own, while
+    /// it is still linked here. `None` when the account is gone.
+    pub fn reply_owner(&self, key: &ChatKey) -> Option<&AccountId> {
+        self.accounts.get_key_value(&key.account).map(|(id, _)| id)
+    }
+
+    /// The chats `selection` shows, in the order a list shows them.
+    ///
+    /// One account's folder puts pinned chats first (latest pin first), then
+    /// the rest by latest activity, as the phone does. The inbox, mentions
+    /// and labels mix accounts and order by latest activity alone, newest
+    /// first; ties go to the earlier account, then the chat id, so the order
+    /// is stable. Locked chats are never listed.
+    pub fn chats(&self, selection: &Selection) -> Vec<ChatKey> {
+        let mut found: Vec<(&AccountId, &Chat)> = match selection {
+            Selection::Inbox => self.every(|chat| !chat.archived),
+            Selection::Mentions => self.every(|chat| chat.unread_mention.is_some()),
+            Selection::Label(label) => self
+                .accounts
+                .get_key_value(&label.account)
+                .into_iter()
+                .flat_map(|(id, state)| state.chats.values().map(move |chat| (id, chat)))
+                .filter(|(_, chat)| !chat.locked && chat.labels.contains(&label.id))
+                .collect(),
+            Selection::Account { id, folder } => self
+                .accounts
+                .get_key_value(id)
+                .into_iter()
+                .flat_map(|(id, state)| state.chats.values().map(move |chat| (id, chat)))
+                .filter(|(_, chat)| !chat.locked && in_folder(chat, *folder))
+                .collect(),
+        };
+        let position = |id: &AccountId| self.accounts.get_index_of(id).unwrap_or(usize::MAX);
+        let pinned_first = matches!(selection, Selection::Account { .. });
+        found.sort_by(|(a_id, a), (b_id, b)| {
+            let pins = if pinned_first {
+                (b.pinned, b.pinned_at).cmp(&(a.pinned, a.pinned_at))
+            } else {
+                std::cmp::Ordering::Equal
+            };
+            pins.then(b.last_activity.cmp(&a.last_activity))
+                .then(position(a_id).cmp(&position(b_id)))
+                .then(a.id.cmp(&b.id))
+        });
+        found
+            .into_iter()
+            .map(|(account, chat)| ChatKey::new(account.clone(), chat.id.clone()))
+            .collect()
+    }
+
+    fn every(&self, keep: impl Fn(&Chat) -> bool) -> Vec<(&AccountId, &Chat)> {
+        self.accounts
+            .iter()
+            .flat_map(|(id, state)| state.chats.values().map(move |chat| (id, chat)))
+            .filter(|(_, chat)| !chat.locked && keep(chat))
+            .collect()
+    }
+
+    /// How many of `account`'s visible chats are unread.
+    pub fn unread_chats(&self, account: &AccountId) -> usize {
+        self.accounts.get(account).map_or(0, |state| {
+            state
+                .chats
+                .values()
+                .filter(|chat| !chat.locked && is_unread(chat))
+                .count()
+        })
+    }
+
+    /// How many visible chats are unread across every account.
+    pub fn unread_everywhere(&self) -> usize {
+        self.accounts.keys().map(|id| self.unread_chats(id)).sum()
+    }
+
+    /// How many visible chats hold an unread mention of us, everywhere.
+    pub fn mentions_everywhere(&self) -> usize {
+        self.every(|chat| chat.unread_mention.is_some()).len()
+    }
+
+    /// How long `account`'s phone has been away at `now` (Unix seconds).
+    pub fn phone_away(&self, account: &AccountId, now: i64) -> PhoneAway {
+        let Some(seen) = self
+            .accounts
+            .get(account)
+            .and_then(|state| state.phone_seen)
+        else {
+            return PhoneAway::Fine;
+        };
+        let days = (now - seen).max(0) / 86_400;
+        if days >= PHONE_WARNING_DAYS {
+            PhoneAway::Days(days)
+        } else {
+            PhoneAway::Fine
+        }
+    }
+}
+
+/// Whether a chat counts as unread: unread messages, or marked unread.
+pub fn is_unread(chat: &Chat) -> bool {
+    chat.unread > 0 || chat.marked_unread
+}
+
+fn in_folder(chat: &Chat, folder: Folder) -> bool {
+    match folder {
+        Folder::Chats => !chat.archived,
+        Folder::Groups => !chat.archived && chat.kind == ChatKind::Group,
+        Folder::Archived => chat.archived,
+        Folder::Starred => chat.favorite,
+    }
+}

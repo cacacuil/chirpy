@@ -2287,20 +2287,8 @@ impl App {
         let removed = self.accounts[index].id.clone();
         self.forget_call_of(&removed);
         let dirs = self.accounts[index].dirs.clone();
-        // The key outlives the archive only by mistake: forget it once the
-        // archive is gone, never before.
-        let key = crate::archive::archive_key_identity(&dirs.archive_db()).ok();
-        let state_error = std::fs::remove_dir_all(&dirs.state).err();
-        let cache_error = std::fs::remove_dir_all(&dirs.cache)
-            .err()
-            .filter(|error| error.kind() != std::io::ErrorKind::NotFound);
-        if let Some(identity) = key
-            && !dirs.archive_db().exists()
-            && cfg!(not(test))
-            && let Err(error) = crate::archive::forget_archive_key(&identity)
-        {
-            log::warn!("could not delete a removed account's archive key: {error:#}");
-        }
+        // Tests never touch the keyring.
+        let removal = chirpy_core::accounts::delete_account_files(&dirs, cfg!(not(test)));
         self.accounts.remove(index);
         if !self.offers_all_unread_now() {
             // One number left: the rail offers that list no more.
@@ -2320,7 +2308,7 @@ impl App {
         }
         self.save_roster();
         self.report_presence();
-        if let Some(error) = state_error.or(cache_error) {
+        if let Err(error) = removal {
             let message =
                 crate::i18n::gettext(self.locale, "Could not delete the removed account's files");
             self.toast_error(format!("{message}: {error}"));
