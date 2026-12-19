@@ -448,6 +448,8 @@ close-window-c8b458e9 = Close Window
 
 closing-the-window-keeps-a0bb1d8d = Closing the window keeps Chirpy in the Dock. Quit with Ctrl+Q.
 
+code-795db914 = Code
+
 collapse-or-expand-the-2459249c = Collapse or expand the chat list
 
 color-e5b43cf8 = Color
@@ -999,6 +1001,8 @@ enter-the-whatsapp-phone-6a1959cf = Enter the WhatsApp phone number with its cou
 enter-the-whole-number-7bfeaa20 = Enter the whole number, starting with the country code
 
 enter-this-code-on-6fb934f0 = Enter this code on your phone
+
+enter-your-code-to-c001c884 = Enter your code to see locked chats.
 
 enter-your-local-chirpy-e6325153 = Enter your local Chirpy code. Leaving the Locked tab or closing the window locks it again.
 
@@ -2212,6 +2216,8 @@ rename-c80631f3 = Rename
 
 rename-or-recolour-721cbad1 = Rename or recolour
 
+repeat-the-code-8cd6e02e = Repeat the code
+
 repeat-the-password-73766b36 = Repeat the password
 
 replied-message-not-found-37601c48 = Replied message not found
@@ -2413,6 +2419,8 @@ sent-6261af7f = sent
 september-44f862ea = September
 
 september-c212b600 = September
+
+set-a-code-to-15d7abd5 = Set a code to open locked chats on this computer. It is separate from your phone's secret code and from the app lock.
 
 set-a-password-c52cc3b1 = Set a password
 
@@ -2617,6 +2625,8 @@ the-call-link-could-fc7ea78c = The call link could not be joined: { $error }
 the-camera-could-not-85aad50d = The camera could not open
 
 the-clip-has-not-5d6e85f6 = The clip has not arrived
+
+the-codes-differ-a0b69294 = The codes differ.
 
 the-current-link-will-b423a5dd = The current link will stop working, and nobody can join with it any more. A new link replaces it.
 
@@ -3119,6 +3129,8 @@ without-the-password-the-5ac78e7e = Without the password, the only way back in i
 write-a-message-aec5c1bc = Write a message
 
 write-in-the-group-7bc2e267 = Write in the group.
+
+wrong-code-22b07613 = Wrong code.
 
 wrong-password-30db69d3 = Wrong password.
 

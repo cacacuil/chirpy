@@ -64,6 +64,9 @@ pub enum Folder {
     Archived,
     /// Favourite chats (WhatsApp's Favorites).
     Starred,
+    /// Locked chats, which no other list shows. The window lists them only
+    /// once the person has given their code.
+    Locked,
 }
 
 /// What a chat list shows.
@@ -285,7 +288,7 @@ impl Store {
     /// the rest by latest activity, as the phone does. The inbox, mentions
     /// and labels mix accounts and order by latest activity alone, newest
     /// first; ties go to the earlier account, then the chat id, so the order
-    /// is stable. Locked chats are never listed.
+    /// is stable. Locked chats are listed only in their own folder.
     pub fn chats(&self, selection: &Selection) -> Vec<ChatKey> {
         let found: Vec<(&AccountId, &Chat)> = match selection {
             Selection::Inbox => self.every(|chat| !chat.archived),
@@ -302,7 +305,7 @@ impl Store {
                 .get_key_value(id)
                 .into_iter()
                 .flat_map(|(id, state)| state.chats.values().map(move |chat| (id, chat)))
-                .filter(|(_, chat)| !chat.locked && in_folder(chat, *folder))
+                .filter(|(_, chat)| in_folder(chat, *folder))
                 .collect(),
         };
         self.ordered(found, matches!(selection, Selection::Account { .. }))
@@ -439,11 +442,15 @@ pub fn is_unread(chat: &Chat) -> bool {
 }
 
 fn in_folder(chat: &Chat, folder: Folder) -> bool {
+    if chat.locked {
+        return folder == Folder::Locked;
+    }
     match folder {
         Folder::Chats => !chat.archived,
         Folder::Groups => !chat.archived && chat.kind == ChatKind::Group,
         Folder::Archived => chat.archived,
         Folder::Starred => chat.favorite,
+        Folder::Locked => false,
     }
 }
 

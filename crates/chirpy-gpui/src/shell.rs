@@ -49,6 +49,7 @@ enum ChatChange {
     Unread,
     /// The labels the chat wears from now on.
     Labels(Vec<String>),
+    Lock(bool),
 }
 
 impl ChatChange {
@@ -64,6 +65,7 @@ impl ChatChange {
             },
             Self::Unread => Command::MarkUnread(chat),
             Self::Labels(labels) => Command::SetChatLabels { chat, labels },
+            Self::Lock(locked) => Command::SetLocked(chat, locked),
         }
     }
 }
@@ -187,6 +189,8 @@ pub enum Overlay {
     Poll,
     /// Picking the chats a message is forwarded to.
     Forward,
+    /// The code that opens locked chats.
+    ChatCode,
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -225,6 +229,8 @@ pub struct Shell {
     pub(crate) storage: crate::storage::Storage,
     /// The message being forwarded, while its picker is open.
     pub(crate) forwarding: Option<crate::forward::Forwarding>,
+    /// The Locked folders, and whether their code was given.
+    pub(crate) locked: crate::locked::LockedChats,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -340,6 +346,7 @@ impl Shell {
             toasts: Vec::new(),
             storage: Default::default(),
             forwarding: None,
+            locked: Default::default(),
             focused: window.is_window_active(),
             lock: None,
             lock_form: None,
@@ -376,6 +383,7 @@ impl Shell {
             }
             self.follow_linking(cx);
             self.forget_gone(cx);
+            self.follow_locked(cx);
             self.reveal_pending(cx);
             cx.notify();
         }
@@ -418,6 +426,10 @@ impl Shell {
     }
 
     pub(crate) fn select(&mut self, selection: Selection, cx: &mut Context<Self>) {
+        if !self.pass_locked(&selection) {
+            cx.notify();
+            return;
+        }
         if self.selection != selection {
             self.selection = selection;
             self.close_chat(cx);
@@ -520,6 +532,7 @@ impl Render for Shell {
             self.prepare_settings(window, cx);
         }
         self.measure_storage();
+        self.prepare_chat_code(window, cx);
         // A closed overlay can take the focused field with it, and its
         // handle can outlive it: the keys then reach nothing until the
         // shell holds focus again.
@@ -708,6 +721,24 @@ impl Shell {
                         unread,
                         self.selection == selection,
                         selection,
+                        tokens,
+                        cx,
+                    )));
+                }
+                // Shown while there are locked chats; no count, which
+                // would say what they hide.
+                let locked = Selection::Account {
+                    id: profile.id.clone(),
+                    folder: Folder::Locked,
+                };
+                if !store.chats(&locked).is_empty() {
+                    column = column.child(div().pl(px(16.)).child(self.nav_row(
+                        SharedString::from(format!("folder-{}-locked", profile.id.as_str())),
+                        IconName::Lock,
+                        translated(self.locale, "Locked"),
+                        0,
+                        self.selection == locked,
+                        locked,
                         tokens,
                         cx,
                     )));
@@ -1068,6 +1099,7 @@ impl Shell {
                     Folder::Groups => translated(self.locale, "Groups"),
                     Folder::Archived => translated(self.locale, "Archived"),
                     Folder::Starred => translated(self.locale, "Starred"),
+                    Folder::Locked => translated(self.locale, "Locked"),
                 };
                 format!("{account} · {folder}").into()
             }
@@ -1321,6 +1353,14 @@ impl Shell {
                 ChatChange::Archive(true),
             )
         });
+        choices.push(if chat.locked {
+            (
+                translated(self.locale, "Unlock chat"),
+                ChatChange::Lock(false),
+            )
+        } else {
+            (translated(self.locale, "Lock chat"), ChatChange::Lock(true))
+        });
         choices.push(if is_unread(chat) {
             (translated(self.locale, "Mark as read"), ChatChange::Read)
         } else {
@@ -1403,6 +1443,7 @@ impl Shell {
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Forward => self.forward_panel(tokens, cx),
+            Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
             Overlay::Viewer(path, size) => {
                 let room = window.viewport_size();
@@ -1421,6 +1462,7 @@ impl Shell {
             | Overlay::Poll
             | Overlay::Forward
             | Overlay::Choose { .. } => px(520.),
+            Overlay::ChatCode => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
         let panel = div()

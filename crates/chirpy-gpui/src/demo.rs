@@ -364,6 +364,9 @@ impl WaClient for DemoClient {
             Command::SetArchived(chat, archived) => {
                 self.change_chat(&chat, &mut pending, |chat| chat.archived = archived)
             }
+            Command::SetLocked(chat, locked) => {
+                self.change_chat(&chat, &mut pending, |chat| chat.locked = locked)
+            }
             Command::React {
                 chat,
                 message,

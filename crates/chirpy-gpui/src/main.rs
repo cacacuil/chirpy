@@ -14,6 +14,7 @@ mod forward;
 mod inbox;
 mod link;
 mod lock;
+mod locked;
 mod markup;
 mod media;
 mod notify;

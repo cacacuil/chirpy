@@ -197,6 +197,13 @@ fn an_account_folder_puts_pins_first() {
         folder: Folder::Groups,
     });
     assert_eq!(groups, [ChatKey::new(id("2"), "200-1@g.us")]);
+    // The locked chat is listed in its own folder and nowhere else.
+    let locked = manager.store().chats(&Selection::Account {
+        id: id("1"),
+        folder: Folder::Locked,
+    });
+    assert_eq!(locked, [ChatKey::new(id("1"), "103@s.whatsapp.net")]);
+    assert!(!personal.contains(&locked[0]) && !archived.contains(&locked[0]));
 }
 
 #[test]

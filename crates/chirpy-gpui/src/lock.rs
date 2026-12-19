@@ -53,7 +53,7 @@ pub(crate) struct LockForm {
     _subscriptions: [Subscription; 2],
 }
 
-fn password_field(
+pub(crate) fn password_field(
     placeholder: gpui::SharedString,
     window: &mut Window,
     cx: &mut gpui::App,
@@ -101,6 +101,7 @@ impl Shell {
             return;
         }
         self.close_chat(cx);
+        self.hide_locked(cx);
         self.overlay = None;
         self.palette = None;
         let field = password_field(translated(self.locale, "Password"), window, cx);

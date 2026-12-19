@@ -40,6 +40,9 @@ pub struct Prefs {
     /// The app lock's password verifier (`chirpy_core::app_lock`); `None`
     /// leaves the lock off. Never the password.
     pub app_lock: Option<String>,
+    /// The verifier of the code that opens locked chats; `None` until one
+    /// is set. Never the code.
+    pub chat_lock: Option<String>,
 }
 
 impl Default for Prefs {
@@ -52,6 +55,7 @@ impl Default for Prefs {
             info_width: f32::from(crate::theme::size::INFO),
             notification_content: true,
             app_lock: None,
+            chat_lock: None,
         }
     }
 }
@@ -95,6 +99,7 @@ mod tests {
             info_width: 400.,
             notification_content: false,
             app_lock: Some("pbkdf2-sha256$1$00$00".into()),
+            chat_lock: Some("pbkdf2-sha256$1$01$01".into()),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);
