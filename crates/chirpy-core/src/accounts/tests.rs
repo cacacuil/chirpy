@@ -543,3 +543,32 @@ fn recency_follows_local_days() {
     assert_eq!(recency(start, now), Recency::Yesterday);
     assert_eq!(recency(start - 1, now), Recency::Earlier);
 }
+
+/// The badge counts unread chats across numbers, leaving out archived, muted
+/// and locked ones, as the phone's own count does.
+#[test]
+fn the_badge_counts_unread_chats_that_are_not_set_aside() {
+    let manager = two_accounts();
+    let base = manager.store().badge_count(0);
+    // The fixture's unread archived chat is in the list's count, not here.
+    assert_eq!(base + 1, manager.store().unread_everywhere());
+    let account = manager.store().accounts().next().unwrap().0.clone();
+    let mut store = manager.store().clone();
+    for (index, set_aside) in [
+        |chat: &mut Chat| chat.archived = true,
+        |chat: &mut Chat| chat.muted_until = Some(i64::MAX),
+        |chat: &mut Chat| chat.locked = true,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut extra = chat(&format!("90{index}@s.whatsapp.net"), 5);
+        extra.unread = 1;
+        let mut aside = extra.clone();
+        aside.id = format!("80{index}@s.whatsapp.net");
+        set_aside(&mut aside);
+        store.apply(&account, &Event::ChatUpdated(Box::new(extra)));
+        store.apply(&account, &Event::ChatUpdated(Box::new(aside)));
+        assert_eq!(store.badge_count(0), base + index + 1);
+    }
+}

@@ -1086,6 +1086,7 @@ dependencies = [
  "qrcode",
  "rand 0.10.3",
  "reqwest",
+ "resvg 0.45.1",
  "ring",
  "rodio 0.22.2",
  "rtrb",

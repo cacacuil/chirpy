@@ -20,7 +20,7 @@ pub mod action;
 pub mod animation;
 pub mod announcer;
 pub mod app;
-pub mod app_icon;
+pub use chirpy_core::app_icon;
 pub mod app_lock;
 #[cfg(target_os = "linux")]
 pub mod appearance;

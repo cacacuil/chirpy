@@ -17,6 +17,8 @@ anyhow = "1"
 sha2 = "0.11"
 # Already in the tree through rustls; verifies lock codes.
 ring = "0.17"
+# Draws the app's mark for the window, tray and Dock icons.
+resvg = { version = "0.45", default-features = false }
 # Decrypts Signal sticker packs. All four crates are already included through
 # wacore at these versions.
 aes = "0.9"

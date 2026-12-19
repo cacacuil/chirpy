@@ -9,6 +9,8 @@
 #![warn(missing_docs)]
 
 pub mod accounts;
+pub mod app_icon;
+pub mod app_lock;
 pub mod archive;
 pub mod audio;
 pub mod backend;

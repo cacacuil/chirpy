@@ -402,6 +402,14 @@ impl Store {
         self.accounts.keys().map(|id| self.unread_chats(id)).sum()
     }
 
+    /// The count on the Dock, launcher and tray: unread chats that are
+    /// neither archived, muted nor locked, across every account. WhatsApp
+    /// counts chats here, not the messages inside them.
+    pub fn badge_count(&self, now: i64) -> usize {
+        self.every(|chat| !chat.archived && !chat.muted(now) && is_unread(chat))
+            .len()
+    }
+
     /// How many visible chats hold an unread mention of us, everywhere.
     pub fn mentions_everywhere(&self) -> usize {
         self.every(|chat| chat.unread_mention.is_some()).len()
