@@ -33,7 +33,7 @@ pub struct NotificationTarget {
 }
 
 /// The xdg-activation token a notification server sends with a click (GNOME
-/// and KDE do), for the window raised in answer. GNOME shows ZapFast as
+/// and KDE do), for the window raised in answer. GNOME shows Chirpy as
 /// starting until a window is activated with it (#1072). Each is single use.
 /// It is never logged: `Debug` leaves it out.
 #[derive(Clone, PartialEq, Eq)]
@@ -86,9 +86,9 @@ impl From<NotificationTarget> for Click {
 #[cfg(target_os = "linux")]
 pub fn hand_to_next_window(token: ActivationToken) {
     // SAFETY: not provably sound. Writing the environment races with any
-    // other thread reading it at the same moment, and ZapFast's runtimes,
+    // other thread reading it at the same moment, and Chirpy's runtimes,
     // audio and notification threads keep running while a window is made
-    // (none of ZapFast's own code reads or writes the environment there).
+    // (none of Chirpy's own code reads or writes the environment there).
     // This is called on the UI thread right before `eframe::run_native`, and
     // eframe itself removes this variable a moment later on the same thread
     // with the same threads running (egui-winit's call to winit's
@@ -383,14 +383,14 @@ impl Notifications {
 const RECEIVE: &[u8] = include_bytes!("../assets/sounds/receive.wav");
 const ALERT: &[u8] = include_bytes!("../assets/sounds/alert.wav");
 
-/// Whether the notification itself plays the sound, instead of ZapFast. On
+/// Whether the notification itself plays the sound, instead of Chirpy. On
 /// macOS a sound the notification plays is silenced along with the banner by
 /// Do Not Disturb, Focus, and the app's notification settings, so Pidgin's
 /// sounds go with it when the application bundle carries them.
 fn sound_file(sound: &NotificationSound) -> Option<&'static str> {
     match sound {
-        NotificationSound::Receive => Some("zapfast-receive.wav"),
-        NotificationSound::Alert => Some("zapfast-alert.wav"),
+        NotificationSound::Receive => Some("chirpy-receive.wav"),
+        NotificationSound::Alert => Some("chirpy-alert.wav"),
         _ => None,
     }
 }
@@ -463,7 +463,7 @@ impl<T: std::io::Read + std::io::Seek + Send + Sync> ReadSeek for T {}
 /// ("Type a message").
 pub fn locked_lines(locale: crate::i18n::Locale) -> (String, String) {
     (
-        "ZapFast".to_owned(),
+        "Chirpy".to_owned(),
         // Translators: the body of a notification that hides who wrote and
         // what: a message has arrived.
         crate::i18n::pgettext(locale, "notification", "New message").into_owned(),
@@ -499,24 +499,17 @@ pub fn lines(
     (title, body)
 }
 
-/// The bundle identifier packaging/macos gives the app.
-const MACOS_BUNDLE_ID: &str = "me.paolino.fastsapp";
-
-/// The identity notifications are sent under. macOS refuses a client whose
-/// identity is not the running bundle's before it asks for permission, so a
-/// mismatch leaves the app out of Notification Center: no banners, no sound,
-/// and no Dock badge. Elsewhere it is the app id the desktop entry and the
-/// Windows shortcuts use.
+/// The identity notifications are sent under: the bundle identifier
+/// packaging/macos gives the app, and the app id the desktop entry and the
+/// Windows shortcuts use. macOS refuses a client whose identity is not the
+/// running bundle's before it asks for permission, so a mismatch leaves the
+/// app out of Notification Center: no banners, no sound, and no Dock badge.
 fn notification_app_id() -> &'static str {
-    if cfg!(target_os = "macos") {
-        MACOS_BUNDLE_ID
-    } else {
-        "me.paolino.zapfast"
-    }
+    "io.github.cacacuil.chirpy"
 }
 
 /// Fastframe owns the platform adapters and one bounded native worker. This
-/// thread only keeps ZapFast's account-scoped cancellation and click routing.
+/// thread only keeps Chirpy's account-scoped cancellation and click routing.
 #[expect(clippy::too_many_arguments)]
 fn deliver(
     locale: crate::i18n::Locale,
@@ -538,10 +531,10 @@ fn deliver(
     };
     let client = match CLIENT.get_or_init(|| {
         Client::new(
-            App::new(notification_app_id(), "ZapFast")
-                .desktop_entry("zapfast")
-                .icon("zapfast")
-                // ZapFast's green, the theme's accent, behind the logo on
+            App::new(notification_app_id(), "Chirpy")
+                .desktop_entry("chirpy")
+                .icon("chirpy")
+                // Chirpy's green, the theme's accent, behind the logo on
                 // Windows toasts, so Windows 11's dark theme leaves it as drawn.
                 .logo(
                     include_bytes!("../packaging/macos/icon-1024.png"),
@@ -622,9 +615,7 @@ mod tests {
             .strip_prefix("<string>")
             .and_then(|rest| rest.split_once("</string>"))
             .map(|(value, _)| value);
-        assert_eq!(value, Some(super::MACOS_BUNDLE_ID));
-        #[cfg(target_os = "macos")]
-        assert_eq!(super::notification_app_id(), super::MACOS_BUNDLE_ID);
+        assert_eq!(value, Some(super::notification_app_id()));
     }
 
     #[test]
@@ -672,17 +663,14 @@ mod tests {
 
     #[test]
     fn the_windows_shortcut_uses_the_notification_identity() {
-        let installer = include_str!("../packaging/windows/zapfast.iss");
-        let shortcuts: Vec<_> = installer
+        let installer = include_str!("../packaging/windows/chirpy.wxs");
+        let identities: Vec<_> = installer
             .lines()
-            .filter(|line| {
-                line.starts_with("Name: \"{autoprograms}")
-                    || line.starts_with("Name: \"{autodesktop}")
-            })
+            .filter(|line| line.contains("System.AppUserModel.ID"))
             .collect();
-        assert_eq!(shortcuts.len(), 2);
-        for shortcut in shortcuts {
-            assert!(shortcut.contains("AppUserModelID: \"me.paolino.zapfast\""));
+        assert_eq!(identities.len(), 2);
+        for identity in identities {
+            assert!(identity.contains("Value=\"io.github.cacacuil.chirpy\""));
         }
     }
 
@@ -881,7 +869,7 @@ mod tests {
         notifications.show(
             crate::i18n::Locale::default(),
             "Ada Lovelace".into(),
-            "A test from ZapFast, with a picture".into(),
+            "A test from Chirpy, with a picture".into(),
             picture,
             NotificationSound::System,
             NotificationTarget {
@@ -903,11 +891,11 @@ mod tests {
             chat: "1@s.whatsapp.net".into(),
             message: Some("m1".into()),
         };
-        let click = Click::new(target.clone(), Some("gnome-shell/ZapFast/42".into()));
+        let click = Click::new(target.clone(), Some("gnome-shell/Chirpy/42".into()));
         assert_eq!(click.target, target);
         assert_eq!(
             click.activation,
-            Some(ActivationToken::new("gnome-shell/ZapFast/42".into()))
+            Some(ActivationToken::new("gnome-shell/Chirpy/42".into()))
         );
         assert!(
             !format!("{click:?}").contains("gnome-shell"),

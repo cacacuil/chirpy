@@ -1,8 +1,15 @@
 # Third-party notices
 
+## ZapFast
+
+Chirpy is derived from ZapFast (<https://github.com/crmne/zapfast>), tag
+v0.22.1, commit 88786e7fb1038f4ac7b9286ac9850611cefb83ff, by Carmine
+Paolino, under the MIT License. Its copyright notice is kept in `LICENSE`.
+The sections below come from ZapFast's own notices and apply to Chirpy.
+
 ## Pidgin notification sounds
 
-`assets/sounds/receive.wav` and `assets/sounds/alert.wav`, built into ZapFast,
+`assets/sounds/receive.wav` and `assets/sounds/alert.wav`, built into Chirpy,
 are Pidgin's message sounds from the Pidgin 2.14.14 source release
 (<https://pidgin.im>), unmodified, distributed under the GNU General Public
 License, version 2:
@@ -351,7 +358,7 @@ Public License instead of this License.
 
 ## Unicode CLDR emoji keywords
 
-`assets/emoji/keywords-en.tsv`, built into ZapFast for emoji search, is derived
+`assets/emoji/keywords-en.tsv`, built into Chirpy for emoji search, is derived
 from the English annotations of Unicode CLDR 49
 (<https://cldr.unicode.org>): the keywords in lower case, without the names
 and skin tone variants (see `assets/emoji/README.md`). CLDR is distributed

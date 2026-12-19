@@ -1,4 +1,4 @@
-//! Where ZapFast keeps its files.
+//! Where Chirpy keeps its files.
 //!
 //! Configuration, session state, and caches use separate standard platform
 //! directories. Clearing a cache does not remove device keys.
@@ -20,15 +20,15 @@ pub struct AppDirs {
 
 impl AppDirs {
     pub fn discover() -> Self {
-        match Self::of("zapfast") {
+        match Self::of("chirpy") {
             Some(dirs) => dirs,
             None => {
                 let fallback = std::env::current_dir().unwrap_or_default();
                 Self {
-                    config: fallback.join("zapfast-config"),
-                    state: fallback.join("zapfast-state"),
-                    cache: fallback.join("zapfast-cache"),
-                    runtime: fallback.join("zapfast-run"),
+                    config: fallback.join("chirpy-config"),
+                    state: fallback.join("chirpy-state"),
+                    cache: fallback.join("chirpy-cache"),
+                    runtime: fallback.join("chirpy-run"),
                 }
             }
         }
@@ -36,7 +36,7 @@ impl AppDirs {
 
     /// Standard platform directories for the app.
     fn of(name: &str) -> Option<Self> {
-        let project = ProjectDirs::from("me", "paolino", name)?;
+        let project = ProjectDirs::from("io.github", "cacacuil", name)?;
         let state = project
             .state_dir()
             .map(|path| path.to_path_buf())
@@ -47,33 +47,6 @@ impl AppDirs {
             state,
             cache: project.cache_dir().to_path_buf(),
         })
-    }
-
-    /// Adopts earlier names, newest first, without replacing existing data.
-    /// Call only after acquiring the instance guard, and never for demo runs.
-    pub fn adopt_previous_names(&self) -> std::io::Result<()> {
-        for name in ["fastsapp", "fastwhatsapp"] {
-            if let Some(old) = Self::of(name) {
-                self.adopt(&old)?;
-            }
-            if let (Some(from), Some(to)) =
-                (eframe::storage_dir(name), eframe::storage_dir("zapfast"))
-            {
-                adopt_directory(&from, &to)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn adopt(&self, old: &Self) -> std::io::Result<()> {
-        for (from, to) in [
-            (&old.config, &self.config),
-            (&old.state, &self.state),
-            (&old.cache, &self.cache),
-        ] {
-            adopt_directory(from, to)?;
-        }
-        Ok(())
     }
 
     /// Places all data under one directory for tests and temporary runs.
@@ -162,7 +135,7 @@ impl AppDirs {
         if !pending.is_empty() && dest.session_db().exists() {
             log::warn!(
                 "single-account files beside a linked account folder are left alone: an older \
-                 ZapFast may still be installed"
+                 Chirpy may still be installed"
             );
             return Ok(());
         }
@@ -204,7 +177,7 @@ impl AppDirs {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::AlreadyExists,
                 format!(
-                    "{} holds a single-account setup, but {} already exists. Nothing was moved; move one of them away and start ZapFast again",
+                    "{} holds a single-account setup, but {} already exists. Nothing was moved; move one of them away and start Chirpy again",
                     self.state.display(),
                     blocked[0].display()
                 ),
@@ -242,7 +215,7 @@ impl AppDirs {
 
     /// Current-run log, replaced at startup.
     pub fn log_file(&self) -> PathBuf {
-        self.state.join("zapfast.log")
+        self.state.join("chirpy.log")
     }
 
     /// Panic log written before process exit.
@@ -270,7 +243,7 @@ impl AppDirs {
         self.state.join("stickers")
     }
 
-    /// ZapFast's copy of the chosen chat wallpaper image. User data, so it
+    /// Chirpy's copy of the chosen chat wallpaper image. User data, so it
     /// sits beside saved stickers rather than in the cache.
     pub fn wallpaper_file(&self, extension: &str) -> PathBuf {
         self.state.join(format!("wallpaper.{extension}"))
@@ -356,7 +329,7 @@ impl AccountDirs {
         self.state.join("stickers")
     }
 
-    /// ZapFast's copy of the chosen chat wallpaper image for this account.
+    /// Chirpy's copy of the chosen chat wallpaper image for this account.
     pub fn wallpaper_file(&self, extension: &str) -> PathBuf {
         self.state.join(format!("wallpaper.{extension}"))
     }
@@ -395,8 +368,7 @@ fn restrict_directory(_path: &Path) -> std::io::Result<()> {
 
 /// Private directory for the instance lock and control channel. Uses
 /// `$XDG_RUNTIME_DIR` where there is one. Elsewhere the directory sits
-/// beside the state directory rather than inside it, because the state
-/// directory must not exist before an earlier name's data is adopted.
+/// beside the state directory rather than inside it.
 fn runtime_dir(project: &ProjectDirs, state: &Path) -> PathBuf {
     // Flatpak gives each sandbox a private runtime directory and shares only
     // this one between instances of the app.
@@ -432,8 +404,7 @@ mod tests {
     use super::*;
 
     fn root(name: &str) -> PathBuf {
-        let root =
-            std::env::temp_dir().join(format!("zapfast-paths-{name}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("chirpy-paths-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         root
@@ -487,111 +458,6 @@ mod tests {
         assert!(dirs.ensure().is_err());
         assert!(!dirs.cache.exists());
         assert_eq!(std::fs::read(&dirs.state).unwrap(), b"existing file");
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn rename_preserves_session_archive_settings_and_cached_files() {
-        for name in ["fastsapp", "fastwhatsapp"] {
-            let root = root(name);
-            let old = AppDirs::under(&root.join(name));
-            let new = AppDirs::under(&root.join("zapfast"));
-            old.ensure().unwrap();
-            for path in [
-                old.settings_file(),
-                old.session_db(),
-                old.state.join("session.db-wal"),
-                old.archive_db(),
-                old.state.join("archive.db-wal"),
-                old.saved_sticker_dir().join("pack/sticker.webp"),
-                old.media_cache_dir().join("photo.jpg"),
-            ] {
-                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, b"preserved").unwrap();
-            }
-            new.adopt(&old).unwrap();
-            new.adopt(&old).unwrap(); // A second launch is a no-op.
-            for path in [
-                new.settings_file(),
-                new.session_db(),
-                new.state.join("session.db-wal"),
-                new.archive_db(),
-                new.state.join("archive.db-wal"),
-                new.saved_sticker_dir().join("pack/sticker.webp"),
-                new.media_cache_dir().join("photo.jpg"),
-            ] {
-                assert_eq!(std::fs::read(path).unwrap(), b"preserved");
-            }
-            assert!(!old.config.exists());
-            assert!(!old.state.exists());
-            assert!(!old.cache.exists());
-            std::fs::remove_dir_all(root).unwrap();
-        }
-    }
-
-    #[test]
-    fn newest_data_wins_without_merging_archives() {
-        let root = root("precedence");
-        let new = AppDirs::under(&root.join("zapfast"));
-        let recent = AppDirs::under(&root.join("fastsapp"));
-        let oldest = AppDirs::under(&root.join("fastwhatsapp"));
-        recent.ensure().unwrap();
-        oldest.ensure().unwrap();
-        std::fs::create_dir_all(&new.config).unwrap();
-        std::fs::write(new.settings_file(), b"new settings").unwrap();
-        std::fs::write(recent.settings_file(), b"old settings").unwrap();
-        std::fs::write(recent.archive_db(), b"recent archive").unwrap();
-        std::fs::write(oldest.archive_db(), b"oldest archive").unwrap();
-        new.adopt(&recent).unwrap();
-        new.adopt(&oldest).unwrap();
-        assert_eq!(std::fs::read(new.settings_file()).unwrap(), b"new settings");
-        assert_eq!(
-            std::fs::read(recent.settings_file()).unwrap(),
-            b"old settings"
-        );
-        assert_eq!(std::fs::read(new.archive_db()).unwrap(), b"recent archive");
-        assert_eq!(
-            std::fs::read(oldest.archive_db()).unwrap(),
-            b"oldest archive"
-        );
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn shared_config_and_state_directory_moves_once() {
-        let root = root("shared");
-        let old = AppDirs {
-            config: root.join("old/data"),
-            state: root.join("old/data"),
-            cache: root.join("old/cache"),
-            runtime: root.join("old/run"),
-        };
-        let new = AppDirs {
-            config: root.join("new/data"),
-            state: root.join("new/data"),
-            cache: root.join("new/cache"),
-            runtime: root.join("new/run"),
-        };
-        old.ensure().unwrap();
-        std::fs::write(old.session_db(), b"session").unwrap();
-        new.adopt(&old).unwrap();
-        assert_eq!(std::fs::read(new.session_db()).unwrap(), b"session");
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn failed_migration_leaves_source_available_for_retry() {
-        let root = root("failure");
-        let old = AppDirs::under(&root.join("old"));
-        let new = AppDirs::under(&root.join("blocked/new"));
-        old.ensure().unwrap();
-        std::fs::write(old.session_db(), b"session").unwrap();
-        std::fs::write(root.join("blocked"), b"not a directory").unwrap();
-        assert!(new.adopt(&old).is_err());
-        assert_eq!(std::fs::read(old.session_db()).unwrap(), b"session");
-        std::fs::remove_file(root.join("blocked")).unwrap();
-        new.adopt(&old).unwrap();
-        assert_eq!(std::fs::read(new.session_db()).unwrap(), b"session");
         std::fs::remove_dir_all(root).unwrap();
     }
 
