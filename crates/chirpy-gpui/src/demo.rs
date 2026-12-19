@@ -55,6 +55,7 @@ impl DemoClient {
         content: Content,
         text: String,
         quoting: Option<chirpy_core::model::ReplyTarget>,
+        forwarded: bool,
         pending: &mut Vec<Event>,
     ) {
         let number = self.sent.get() + 1;
@@ -70,6 +71,7 @@ impl DemoClient {
         message.sender = String::new();
         message.status = Delivery::Sent;
         message.content = content;
+        message.forwarded = forwarded;
         message.quoted = quoting.and_then(|target| {
             let history = self.history.borrow();
             let quoted = history.get(&chat)?.iter().find(|m| m.id == target.id)?;
@@ -417,7 +419,7 @@ impl WaClient for DemoClient {
                     text: text.clone(),
                     preview: None,
                 };
-                self.send_own(chat, content, text, quoting, &mut pending);
+                self.send_own(chat, content, text, quoting, false, &mut pending);
             }
             Command::SendVoice {
                 chat,
@@ -445,7 +447,7 @@ impl WaClient for DemoClient {
                     waveform: chirpy_core::voice::waveform(&samples),
                 };
                 let summary = content.summary();
-                self.send_own(chat, content, summary, quoting, &mut pending);
+                self.send_own(chat, content, summary, quoting, false, &mut pending);
             }
             // The worker sends the button's or the option's title as a reply.
             Command::ReplyInteractive {
@@ -475,7 +477,7 @@ impl WaClient for DemoClient {
                         text: label.clone(),
                         preview: None,
                     };
-                    self.send_own(chat, content, label, None, &mut pending);
+                    self.send_own(chat, content, label, None, false, &mut pending);
                 }
             }
             Command::CreatePoll { chat, draft } => {
@@ -492,7 +494,7 @@ impl WaClient for DemoClient {
                     },
                 };
                 let summary = content.summary();
-                self.send_own(chat, content, summary, None, &mut pending);
+                self.send_own(chat, content, summary, None, false, &mut pending);
             }
             // The worker uploads each file; the demo files it as sent.
             Command::SendFiles {
@@ -508,7 +510,53 @@ impl WaClient for DemoClient {
                 for path in paths {
                     let content = sent_file(&path, documents, caption.take());
                     let summary = content.summary();
-                    self.send_own(chat.clone(), content, summary, quoting.take(), &mut pending);
+                    self.send_own(
+                        chat.clone(),
+                        content,
+                        summary,
+                        quoting.take(),
+                        false,
+                        &mut pending,
+                    );
+                }
+            }
+            Command::ForwardLimit {
+                from_chat,
+                messages,
+            } => pending.push(Event::ForwardLimit {
+                from_chat,
+                messages,
+                limit: chirpy_core::model::FORWARD_LIMIT,
+            }),
+            Command::Forward {
+                from_chat,
+                messages,
+                to_chats,
+            } => {
+                let found: Vec<Message> = self
+                    .history
+                    .borrow()
+                    .get(&from_chat)
+                    .map(|history| {
+                        history
+                            .iter()
+                            .filter(|message| messages.contains(&message.id))
+                            .cloned()
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                for chat in to_chats {
+                    for message in &found {
+                        let summary = message.content.summary();
+                        self.send_own(
+                            chat.clone(),
+                            message.content.clone(),
+                            summary,
+                            None,
+                            true,
+                            &mut pending,
+                        );
+                    }
                 }
             }
             Command::LoadStorageStats { token } => pending.push(Event::StorageStats {

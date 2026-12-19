@@ -300,6 +300,7 @@ impl Shell {
     + 'static {
         let now = chirpy_core::util::now();
         let revoked = matches!(message.content, Content::Revoked);
+        let forwardable = message.content.can_forward();
         let editable = can_edit(message, now);
         let revocable = can_revoke(message, now);
         let starred = self
@@ -343,6 +344,12 @@ impl Shell {
                     translated(locale, "Star")
                 };
                 menu = menu.item(PopupMenuItem::new(label).on_click(act(Shell::toggle_star)));
+            }
+            if forwardable {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Forward…"))
+                        .on_click(act(Shell::start_forward)),
+                );
             }
             if editable {
                 menu = menu.item(

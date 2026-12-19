@@ -1126,6 +1126,8 @@ forward-message-b328e70d = Forward message
 
 forward-the-message-in-b4f54066 = Forward the message (in the message list)
 
+forward-to-27f6e56d = Forward to…
+
 forward-to-these-chats-f6fbf3b4 = Forward to these chats?
 
 forwarded-588604ab = forwarded
@@ -1997,6 +1999,8 @@ photos-and-videos-shared-91f098ac = Photos and videos shared in this chat will s
 photos-videos-stickers-and-9e3bf3e0 = Photos, videos, stickers and files { $account } downloaded to this computer. Clearing them keeps your messages; attachments download again when you open them.
 
 photos-videos-stickers-and-fb6fab73 = Photos, videos, stickers and files each number downloaded to this computer. Clearing them keeps your messages; attachments download again when you open them.
+
+picked-of-limit-chats-5dafd97e = { $picked } of { $limit } chats
 
 pictures-0d70feae = Pictures
 

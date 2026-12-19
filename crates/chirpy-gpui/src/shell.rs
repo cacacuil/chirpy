@@ -185,6 +185,8 @@ pub enum Overlay {
     Viewer(PathBuf, Option<(Option<u32>, Option<u32>)>),
     /// Writing a poll.
     Poll,
+    /// Picking the chats a message is forwarded to.
+    Forward,
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -221,6 +223,8 @@ pub struct Shell {
     pub(crate) toasts: Vec<SharedString>,
     /// What Settings knows of every number's media cache.
     pub(crate) storage: crate::storage::Storage,
+    /// The message being forwarded, while its picker is open.
+    pub(crate) forwarding: Option<crate::forward::Forwarding>,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -335,6 +339,7 @@ impl Shell {
             ticking: false,
             toasts: Vec::new(),
             storage: Default::default(),
+            forwarding: None,
             focused: window.is_window_active(),
             lock: None,
             lock_form: None,
@@ -365,6 +370,7 @@ impl Shell {
                 self.follow_activity(&account, &event);
                 self.follow_alerts(&account, &event, cx);
                 self.follow_storage(&account, &event);
+                self.follow_forwarding(&account, &event);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
@@ -1396,6 +1402,7 @@ impl Shell {
             Overlay::Link => self.link_panel(tokens, cx),
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
+            Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
             Overlay::Viewer(path, size) => {
                 let room = window.viewport_size();
@@ -1409,9 +1416,11 @@ impl Shell {
         let width = match overlay {
             Overlay::Settings => px(680.),
             Overlay::Link => px(600.),
-            Overlay::Palette | Overlay::Unlink(_) | Overlay::Poll | Overlay::Choose { .. } => {
-                px(520.)
-            }
+            Overlay::Palette
+            | Overlay::Unlink(_)
+            | Overlay::Poll
+            | Overlay::Forward
+            | Overlay::Choose { .. } => px(520.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
         let panel = div()

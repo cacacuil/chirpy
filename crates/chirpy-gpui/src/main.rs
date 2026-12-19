@@ -10,6 +10,7 @@ mod bubble;
 mod compose;
 mod conversation;
 mod demo;
+mod forward;
 mod inbox;
 mod link;
 mod lock;

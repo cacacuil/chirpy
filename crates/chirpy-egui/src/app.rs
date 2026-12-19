@@ -317,16 +317,7 @@ pub(crate) struct Sweep {
 
 /// Whether a message can join a selection, matching `Worker::forward_job`.
 pub(crate) fn can_select(content: &Content) -> bool {
-    !matches!(
-        content,
-        Content::Revoked
-            | Content::PhoneOnly { .. }
-            | Content::Unsupported { .. }
-            | Content::Poll { .. }
-            | Content::Interactive { .. }
-            | Content::Call { .. }
-            | Content::DisappearingTimer { .. }
-    )
+    content.can_forward()
 }
 
 /// Adds the messages from `anchor` to `to` to a selection, in either

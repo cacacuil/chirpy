@@ -1842,6 +1842,22 @@ impl Content {
         matches!(self, Self::Unsupported { .. } | Self::PhoneOnly { .. })
     }
 
+    /// Whether this can be selected and forwarded: not a deletion, a
+    /// notice, a call, a poll, a business card or anything only the phone
+    /// shows.
+    pub fn can_forward(&self) -> bool {
+        !matches!(
+            self,
+            Self::Revoked
+                | Self::PhoneOnly { .. }
+                | Self::Unsupported { .. }
+                | Self::Poll { .. }
+                | Self::Interactive { .. }
+                | Self::Call { .. }
+                | Self::DisappearingTimer { .. }
+        )
+    }
+
     /// The attachment of this content, if it has one (including a card's image).
     pub fn media(&self) -> Option<&Media> {
         match self {
