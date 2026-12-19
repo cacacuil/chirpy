@@ -85,6 +85,60 @@ a second target); it can only be faster.
 
 ## Memory at idle
 
-**Target:** at most 250 MB with one linked number and at most 400 MB with three, measured as
-PSS (Phase 7). Not measured yet: it needs linked burner numbers and the
-real conversation view.
+**Target:** at most 250 MB with one linked number and at most 400 MB with
+three, measured as PSS (Phase 7).
+
+**Method.** Build a release binary. Start it with fresh config and cache
+folders, wait six seconds, open a chat through the palette (demo runs only),
+leave it idle for 60 seconds, then read `Pss`, `Pss_Anon` and `Rss` from
+`/proc/<pid>/smaps_rollup`. PSS counts each shared page once, split among
+the processes that map it, so shared libraries are not counted in full.
+Three runs each. The script used:
+
+```sh
+# measure.sh LABEL ARGS...
+BIN=target/gpui/release/chirpy-gpui
+XDG_CONFIG_HOME=$cfg XDG_CACHE_HOME=$cache $BIN "$@" &
+pid=$!
+sleep 6
+xdotool key ctrl+k; xdotool type Mara; xdotool key Return; sleep 2; xdotool key Escape  # demo runs
+sleep 60
+grep -E '^(Pss|Pss_Anon|Rss):' /proc/$pid/smaps_rollup
+kill $pid
+```
+
+Two kinds of run:
+
+- **Demo** (`--demo`, and `--demo-numbers 1` for one number): the window,
+  the store and the demo's synthetic chats, with no engine. It shows what
+  the window costs.
+- **Live, not linked.** A roster of one or three numbers that were never
+  linked (`config/roster.json` seeded by hand). Each starts its real
+  engine: the SQLCipher archive opened with a key from the OS keyring (a
+  password-less test keyring from gnome-keyring, inside `dbus-run-session`)
+  and whatsapp-rust trying to connect. This container's network refuses
+  WhatsApp's servers, so the engines retry and never link. It shows what an
+  engine costs before any history arrives.
+
+| Date | Machine | Renderer | Run | PSS (3 runs) | Of which anonymous | RSS | Threads |
+|---|---|---|---|---|---|---|---|
+| 2026-12-19 | Cloud container, 4 vCPU Xeon @ 2.3 GHz, no GPU | llvmpipe under Xvfb, 1280×800 | Demo, 1 number | **218.8, 218.8, 219.2 MB** | 68.6 MB | 222 MB | 36 |
+| 2026-12-19 | same | same | Demo, 3 numbers | **224.5, 222.2, 223.8 MB** | 72.3 MB | 227 MB | 36 |
+| 2026-12-19 | same | same | Live, 1 number, not linked | **226.0, 226.6, 225.9 MB** | 65.7 MB | 230 MB | 45 |
+| 2026-12-19 | same | same | Live, 3 numbers, not linked | **232.1, 233.4, 232.6 MB** | 71.5 MB | 236 MB | 51 |
+
+Where the demo's 3-number PSS goes, from `/proc/<pid>/smaps` grouped by
+mapping: libLLVM 54.5 MB, the Chirpy binary 44.2 MB, the heap 36.7 MB,
+GPU-shared memory (`memfd`) 13.9 MB, Mesa's gallium 9.0 MB and lavapipe
+7.3 MB, and about 12 MB more of Vulkan drivers for hardware this machine
+does not have. **About 80 MB of the total is the software renderer.** A
+machine with a GPU maps its own driver instead, which may cost more or less;
+that has not been measured.
+
+**What this does and does not show.** Every run stays under both targets,
+and each engine adds only about 3 MB before it has history. But no run had
+a linked number with a real archive: a linked number keeps its chat list,
+avatars and the open chat's pictures in memory and syncs history after
+linking. **The AC itself is therefore not yet measured.** That needs burner
+numbers linked on a machine that can reach WhatsApp; the method above
+applies unchanged, without the palette step if no chat named Mara exists.

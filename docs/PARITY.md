@@ -1,0 +1,171 @@
+# Parity: the GPUI window against ZapFast
+
+Chirpy started as ZapFast v0.22.1's egui window (`crates/chirpy-egui`). The
+GPUI window (`crates/chirpy-gpui`) replaces it, and the egui crate goes only
+once every relevant row here is ✅. This page is the checklist; it says what
+the GPUI window does today, measured against what the egui window does.
+
+- ✅ done in GPUI
+- 🟡 partly done: the note says what is missing
+- ❌ not yet in GPUI (the egui window still has it)
+- ➖ left out on purpose, with the reason
+
+Last checked: 2026-12-19, at the commit that adds this page. The engine
+behind both windows is the same `chirpy-core`, so a ❌ is window work, not
+protocol work: the command or event it needs already exists.
+
+**Verdict: the egui crate stays.** About 30 of the roughly 130 commands the
+egui window sends have a GPUI view so far. Calls (Phase 8), groups and
+communities, statuses, profile and privacy settings, and several everyday
+message tools are still egui only. Deleting it now would take working
+features away from people.
+
+## Numbers and linking
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Link a number by QR code | ✅ | `link.rs` |
+| Link a number by pairing code | ✅ | |
+| Several numbers in one window | ✅ | Unified inbox, a filter per number |
+| Label, colour and order per number | ✅ | Settings, drag to reorder |
+| Notifications and read receipts per number | ✅ | Settings |
+| Unlink a number, deleting its local data | ✅ | After a confirmation |
+| Phone-away warning before WhatsApp unlinks | ✅ | |
+| Reply from the number that owns the chat; explicit, visible switch | ✅ | "Reply as", warning line, setting to lock it |
+| Our own profile: name, about, picture | ❌ | `SetProfile`, `PickProfilePicture` |
+| Account privacy (last seen, read receipts, groups) | ❌ | `FetchAccountPrivacy`, `SetAccountPrivacy` |
+| Blocked contacts | ❌ | `FetchBlocklist`, `SetBlocked` |
+| Proxy | ❌ | `SetProxy` |
+
+## Chat list
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Inbox across numbers, Unread and Mentions tabs | ✅ | |
+| Per-number folders: Chats, Archived, Starred | ✅ | |
+| Pin, archive, mute, mark unread | ✅ | Chat menu |
+| Labels: filter and assign | ✅ | |
+| Labels: create, rename, delete | ❌ | `CreateLabel`, `UpdateLabel`, `DeleteLabel` |
+| Favourites | 🟡 | Listed in the Starred folder; adding or removing one is not there yet (`SetFavorite`) |
+| Search chats, people and messages | ✅ | Palette (⌘K) and archive search |
+| Start a new chat from a contact | ✅ | Palette |
+| Start a chat with a number not in contacts | ❌ | `EnsureChat` |
+| Delete or clear a chat | ❌ | `DeleteChat`, `ClearChat` |
+| Export a chat | ❌ | `ExportChat` |
+| Locked chats | ✅ | Lock and unlock from the chat menu; a Locked folder per number, opened with a local code kept as a verifier; hidden again on leaving it or locking the window |
+| Communities | ❌ | `RefreshCommunities`, `JoinCommunitySubgroup` |
+
+## Conversation
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Paging through the archive, then the phone | ✅ | |
+| Unread marker, read receipts sent while focused | ✅ | Never while locked or unfocused |
+| Typing and presence | ✅ | |
+| Text markup, links, mentions shown | ✅ | |
+| Reply, edit, delete for me, delete for everyone | ✅ | |
+| React | ✅ | |
+| Star | ✅ | |
+| Forward | ✅ | Within the message's own number, up to the worker's limit |
+| Select several messages | ❌ | Forward and delete one at a time for now |
+| Pin a message | ❌ | `SetMessagePinned`, `LoadPins` |
+| Message info (who read it) | ❌ | `WatchReceipts` |
+| Drafts kept per chat | ✅ | |
+| @-mention completion while typing | ❌ | Mentions arrive and show; the composer sends none |
+| Link previews while typing | ❌ | `FetchLinkPreview` |
+| Emoji picker | ❌ | Emoji typed or pasted send and show |
+| Disappearing messages timer | ❌ | `SetDisappearingTimer` |
+| Search inside one chat | ❌ | `SearchChatMessages` |
+| Copy with the phone's transcript format | ❌ | Copy text of one message only |
+
+## Media
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Images inline, full-window viewer | ✅ | |
+| Documents as cards, open with the system | ✅ | |
+| Videos | 🟡 | A card with duration that opens in the system player. In-window H.264 playback (core's `mp4_video`) is not drawn yet |
+| GIFs | 🟡 | Shown as a video card, played by the system player |
+| Stickers | 🟡 | Still pictures; animated WebP and Lottie stickers show their first frame |
+| Voice notes: waveform, seek, playback speed | ✅ | |
+| Record and send a voice note | ✅ | Live level bars, cancel, quote kept |
+| View-once | ✅ | "Open on your phone" notice, never shown here |
+| Automatic download limit; click to download larger files | ✅ | The core's 64 MiB limit |
+| Send files and photos: picker, drag and drop, caption | ✅ | As media, or as documents in original quality |
+| Paste an image from the clipboard | ❌ | `SendImage` |
+| Send stickers and GIFs; sticker packs | ❌ | `SendSticker`, `SendGif`, `SearchGifs` |
+| Edit a picture before sending | ❌ | `ApplyPictureEdit` |
+| Save an attachment elsewhere, show in folder | ❌ | `SaveAttachmentAs`, `ShowFileInFolder` |
+| Media cache: size per number and clearing it | ✅ | Settings, Storage |
+| Chosen download folder | ❌ | `SetDownloadFolder` |
+| Shared media of a chat | ❌ | `LoadChatMedia` |
+
+## Business messages, polls, locations, contacts
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Reply buttons | ✅ | Sent by index; the worker re-reads what to send |
+| Lists | ✅ | Sections and options in a panel |
+| Links and copy-code buttons | ✅ | Local only |
+| Unsupported actions | ✅ | Shown disabled with "use your phone"; nothing is guessed |
+| Polls: vote and see the counts | ✅ | |
+| Polls: create | ✅ | Checked by core's `PollDraft` |
+| Polls: who voted for what | ❌ | The results dialog |
+| Locations (static) | ✅ | A card that opens OpenStreetMap in the browser |
+| Send a location | ❌ | `SendLocation` |
+| Contact cards | ✅ | |
+| Save a shared contact | ❌ | `SaveContact` |
+
+## Notifications, tray and lock
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Native notifications, number name in the title | ✅ | Muted chats and numbers with notifications off stay silent |
+| Click a notification to open the message | ✅ | Waits for the unlock when locked |
+| Hide the content of notifications | ✅ | Settings, Privacy |
+| Switch to the number a message arrived on | ✅ | Behaviour setting |
+| Tray or menu-bar icon with the unread count | ✅ | fastframe-tray |
+| Dock and taskbar badge | ✅ | fastframe-dock |
+| App lock: password, idle lock, lock now | ✅ | Same PBKDF2 verifier as egui |
+| Keep running in the tray when the window closes | ❌ | Closing the window quits for now |
+| Notification and chat sounds | ❌ | `PickNotificationSound`, `SetChatSound` |
+
+## Groups
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Group messages with sender names | ✅ | One colour for every sender; egui gives each a colour of their own |
+| Group info: members | 🟡 | Info panel shows the chat; member list and admin tools are not there |
+| Create a group | ❌ | `CreateGroup` |
+| Rename, photo, description, permissions | ❌ | `SetGroupName`, `SetGroupPicture`, `SetGroupPermission` |
+| Add, remove, promote members; invite link | ❌ | `AddGroupMembers`, `ChangeGroupMember`, `GroupInviteLink` |
+| Join by invite; leave | ❌ | `JoinInvite`, `LeaveGroup` |
+
+## Calls and updates
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Voice and video calls, call history | ❌ | Phase 8 |
+| Status updates: view and post | ❌ | `LoadStatuses`, `SendStatusText`, `SendStatusImage` |
+
+## The app
+
+| Feature | GPUI | Notes |
+|---|---|---|
+| Light, dark, follow the system | ✅ | |
+| Custom themes and Omarchy | ❌ | fastframe-theme catalog |
+| Wallpapers | ❌ | |
+| Translations | ✅ | Same catalogs; new strings in English first |
+| One instance; a second launch shows the first | ❌ | fastframe-instance |
+| Open a chat from a `chirpy <number>` or `wa.me` link | ❌ | |
+| Opt-in update check | ❌ | Phase 9 |
+| Keyboard: palette, numbers, next unread, sidebar, info | ✅ | |
+| Screen readers | ❌ | Not checked in GPUI yet |
+| Open the log | ❌ | `OpenLog` |
+
+## Left out on purpose
+
+| Feature | Why |
+|---|---|
+| The egui window's custom title bar setting | GPUI draws its own title bar on Linux and Windows and uses the native one on macOS; no setting needed |
+| Anything automated: bots, scripting, scheduled or bulk sends | Never, in either window (AGENTS.md) |

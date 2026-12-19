@@ -25,7 +25,7 @@ The prompt's AC has two parts:
 | ⌘1–⌘9 jump | **Done** | ⌘ on macOS, Ctrl elsewhere (was ⌃ on every platform). Opens the number's Chats |
 | ⌥↑ / ⌥↓ next unread | **Done** | Alt elsewhere. Falls back to the whole inbox when the list on screen has no unread chat left |
 | Mentions view across numbers | **Done** | The sidebar's Mentions and the inbox's Mentions tab are the same view |
-| Local labels: several per chat, colours, sidebar counts | **Done** | Toggled from a chat's menu, with a check on each label it wears. Made, renamed and recoloured in Settings (Phase 4). The sidebar counts the chats wearing each label |
+| Local labels: several per chat, colours, sidebar counts | **Partly done** | Toggled from a chat's menu, with a check on each label it wears. The sidebar counts the chats wearing each label. Labels come from the phone (or the egui window): the GPUI window cannot make, rename or delete one yet. *Corrected in Phase 7: this row first said they were made in Settings, which confused labels with the numbers' own names* |
 | Full-text search, per number or global | **Done** | FTS5 trigram index in each archive. The palette searches every number, or the one picked |
 | Palette scopes All / Chats / Contacts / Messages / Commands / Numbers | **Done** | Chips, or Tab and Shift+Tab |
 | Number chips on every result | **Done** | With more than one number linked |

@@ -5,6 +5,52 @@ each section.
 
 ## Taken
 
+### Phase 7: media, notifications, the tray and the locks (2026-12-19)
+
+- **The egui crate stays.** The prompt deletes it once PARITY.md is all ✅
+  for what matters. It is not: calls, groups, statuses, profile and privacy
+  settings and several message tools have no GPUI view yet. Deleting it now
+  would take features away, so it stays until PARITY.md says otherwise.
+- **Media draws from the archive's own state.** A bubble shows what
+  `Media::path` and `MediaState` say; pictures and voice notes under the
+  automatic limit download when shown, larger files on a click. Videos,
+  GIFs and documents open in the system's player or viewer; in-window
+  H.264 is left for later (PARITY.md).
+- **Business replies send indices, never labels.** A reply button or a
+  list option sends `ReplyInteractive` with the archived message id and the
+  button and option numbers; the worker re-reads what to send from the raw
+  message. Anything else shows disabled with "use your phone".
+- **Notifications come from GPUI.** `show_system_notification` with a tag
+  per message (`chirpy|account|chat|message`), so a click opens that
+  message and reading a chat takes its notifications back. The app's name
+  in them comes from `set_app_identity`, with the same id as the bundle.
+  Hidden content, the app lock and locked chats all reduce a notification
+  to the number's name and "New message".
+- **The app lock shares egui's verifier.** `chirpy_core::app_lock` (moved
+  from egui) makes and checks the PBKDF2 verifier off the interface thread,
+  so either window opens with the same password. The lock is a screen
+  lock, not encryption.
+- **Locked chats get a store folder of their own.** `Folder::Locked` is the
+  only list a locked chat appears in. Its code is separate from the app
+  lock's password and from the phone's secret code, is stored only as a
+  verifier, and opens the folder until the person leaves it or the window
+  locks. The sidebar shows the folder without a count.
+- **The tray and the badge are fastframe's.** fastframe-tray and
+  fastframe-dock, as egui used them, so the platforms behave as before.
+  The window still quits when closed; staying in the tray needs
+  fastframe-shell's resident loop around GPUI's own, which is Phase 9's.
+- **Files go through GPUI's picker and drop.** `prompt_for_paths` and
+  `ExternalPaths` instead of the worker's `PickFiles`, so the picker is the
+  platform's (a portal on Linux). They become one `SendFiles` with the
+  composer's text as the caption.
+- **Forwarding stays within the message's number.** A message lives in one
+  number's archive, so the picker lists that number's writable chats
+  (`Chat::can_send`, not locked). The limit comes from the worker
+  (`ForwardLimit`) and is checked again when it sends.
+- **Memory is measured without linked numbers.** BENCHMARKS.md records the
+  demo and live engines that never linked, under both targets; a linked
+  number's cost waits for burner numbers.
+
 ### Phase 6: the unified inbox, labels, search and the palette (2026-12-19)
 
 - **The inbox's tabs are the store's answer.** `Store::inbox(tab, number,
@@ -26,8 +72,10 @@ each section.
   pressing again reaches the next. ⌘1 to ⌘9 (Ctrl off macOS) show a
   number's chats, matching the platform's other shortcuts instead of ⌃.
 - **Labels are toggled from a chat's menu.** A chat wears any of its
-  number's labels (`Command::SetChatLabels` with the whole new set); labels
-  are made and recoloured in Settings as in Phase 4. The sidebar counts the
+  number's labels (`Command::SetChatLabels` with the whole new set). Labels
+  come from the phone; the GPUI window cannot make or rename one yet
+  (corrected in Phase 7: this said Settings did, as in Phase 4, but Phase 4
+  renamed numbers, not labels). The sidebar counts the
   chats wearing each label, read or not: an unread count vanished as soon
   as the chats were read, and told nothing about the label.
 - **Message search reads an index, not every row.** The archive keeps an

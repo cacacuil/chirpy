@@ -92,7 +92,8 @@ warning survives a restart.
 `crates/chirpy-gpui/src/`:
 
 - `main.rs` builds an `AccountManager` (live, or `--demo`'s made-up
-  accounts; `--demo-long` adds a 10,000-message chat) and opens the window;
+  accounts; `--demo-long` adds a 10,000-message chat, `--demo-numbers N`
+  keeps the first N numbers) and opens the window;
   `--startup-time` prints the time to the first presented frame and quits,
   and `--frame-times` (`probe.rs`) prints the gaps between frames on quit.
 - `shell.rs` is the root view. It reads the `Store` every frame: lists come
@@ -115,10 +116,26 @@ warning survives a restart.
   typing and presence, and the info panel. `bubble.rs` draws one message
   and holds what can be done to it (reply, react, edit, delete, star,
   copy); `markup.rs` turns the core's parsed markup into GPUI text.
+- `media.rs` draws attachments inside bubbles (pictures, voice notes with
+  waveform, seek and speed, documents, videos and GIFs as cards that open
+  in the system's player, stickers, locations, contacts, view-once, polls,
+  business buttons and lists) and the full-window picture viewer;
+  `showcase.rs` is the demo's chat that shows every kind.
+- `compose.rs` adds to the composer: recording a voice note, the poll
+  form, and files staged by the picker or dropped on the chat.
+  `forward.rs` is the forward picker.
+- `notify.rs` turns `Event::Incoming` into system notifications and opens
+  the message a click names; `tray.rs` is the tray or menu-bar icon and the
+  dock badge (fastframe-tray, fastframe-dock).
+- `lock.rs` is the app lock (password, idle lock, lock screen);
+  `locked.rs` the Locked folders and their code. Both keep only a
+  `chirpy_core::app_lock` verifier.
 - `settings.rs` is Settings: appearance, Linked numbers (drag to reorder,
   rename, recolour, notifications and read receipts, status, phone last
-  seen, archive size, the 7-day warning, unlink after a confirmation) and
-  the window's behaviour across numbers.
+  seen, archive size, the 7-day warning, unlink after a confirmation),
+  Privacy (notification content, app lock), Storage (`storage.rs`: each
+  number's media cache, measured and cleared) and the window's behaviour
+  across numbers.
 - `widgets.rs` holds the small pieces every view shares.
 - `theme.rs` holds every colour and size; `prefs.rs` the window's
   remembered choices (`config/window.json`); `demo.rs` the synthetic
