@@ -1,0 +1,1180 @@
+//! What a message holds besides text: pictures, videos, stickers, voice
+//! notes, files, places, contacts, polls, business buttons, and what only
+//! the phone can show.
+//!
+//! Attachments download through the number that owns the chat
+//! (`Command::Download`): pictures, stickers and voice notes on their own
+//! once they are on screen and within the automatic limit, anything else
+//! when clicked. A clicked attachment that is not here yet opens, plays or
+//! shows once its file arrives (`Event::Media`). Videos and files open in
+//! the system's own app; pictures open in the window's viewer.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, Image, ImageFormat,
+    InteractiveElement, IntoElement, ObjectFit, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img, px,
+};
+use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
+
+use chirpy_core::audio::State;
+use chirpy_core::backend::{Command, Event};
+use chirpy_core::model::{
+    AccountId, Content, InteractiveAction, InteractiveCard, MediaState, Message, PollState,
+};
+
+use crate::shell::{Overlay, Shell};
+use crate::theme::{Tokens, size};
+use crate::widgets::{icon_of, translated};
+
+/// The largest a picture is drawn in a bubble.
+const PICTURE_WIDTH: f32 = 280.;
+const PICTURE_HEIGHT: f32 = 320.;
+/// A sticker's side.
+const STICKER: f32 = 140.;
+/// How often a playing voice note's progress is redrawn.
+const PLAYBACK_TICK: Duration = Duration::from_millis(100);
+
+/// What to do with an attachment once its file arrives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Then {
+    /// Show it in the window's viewer.
+    View,
+    /// Open it in the system's app.
+    Open,
+    /// Play it as a voice note.
+    Play,
+}
+
+/// The open chat's attachments: what was asked for, how far downloads have
+/// got, decoded previews, and what waits for a file.
+#[derive(Default)]
+pub(crate) struct Media {
+    /// Messages whose automatic download was asked for, so it is asked once.
+    asked: RefCell<HashSet<String>>,
+    /// Decoded preview pictures by message.
+    previews: RefCell<HashMap<String, Arc<Image>>>,
+    /// How far each download has got, from 0 to 100.
+    progress: HashMap<String, u8>,
+    /// What each clicked attachment waits to do.
+    then: HashMap<String, Then>,
+}
+
+/// Whether `content` downloads on its own once seen.
+fn automatic(content: &Content) -> bool {
+    matches!(
+        content,
+        Content::Image { .. }
+            | Content::Sticker { .. }
+            | Content::Audio {
+                voice_note: true,
+                ..
+            }
+    )
+}
+
+/// Picture size for a bubble, fitting `width` × `height` inside the box.
+fn fitted(width: Option<u32>, height: Option<u32>, most: (f32, f32)) -> (f32, f32) {
+    match (width, height) {
+        (Some(width), Some(height)) if width > 0 && height > 0 => {
+            let (width, height) = (width as f32, height as f32);
+            let scale = (most.0 / width).min(most.1 / height).min(1.);
+            ((width * scale).max(80.), (height * scale).max(80.))
+        }
+        _ => (most.0 * 0.85, most.0 * 0.64),
+    }
+}
+
+/// `m:ss` for a voice note's clock.
+fn clock(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+impl Shell {
+    /// The body of a message that is not plain text.
+    pub(crate) fn content_body(
+        &self,
+        message: &Message,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        self.want(message);
+        let locale = self.locale;
+        match &message.content {
+            Content::Image { caption, media, .. } => {
+                let (width, height) =
+                    fitted(media.width, media.height, (PICTURE_WIDTH, PICTURE_HEIGHT));
+                let picture = self.picture(message, media.path.as_deref(), width, height, tokens);
+                captioned(
+                    self.clickable(message, Then::View, picture, cx),
+                    caption.as_deref(),
+                )
+            }
+            Content::Video {
+                caption,
+                media,
+                seconds,
+                gif,
+                note,
+            } => {
+                let side = if *note {
+                    (200., 200.)
+                } else {
+                    (PICTURE_WIDTH, PICTURE_HEIGHT)
+                };
+                let (width, height) = fitted(media.width, media.height, side);
+                let label = match (gif, seconds) {
+                    (true, _) => "GIF".to_string(),
+                    (false, Some(seconds)) => chirpy_core::util::duration(*seconds),
+                    (false, None) => String::new(),
+                };
+                let picture = div()
+                    .relative()
+                    .child(self.picture(message, None, width, height, tokens))
+                    .when(*note, |picture| picture.rounded_full().overflow_hidden())
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                div()
+                                    .size(px(44.))
+                                    .rounded_full()
+                                    .bg(gpui::black().opacity(0.55))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon_of(IconName::Play, gpui::white())),
+                            ),
+                    )
+                    .when(!label.is_empty(), |picture| {
+                        picture.child(
+                            div()
+                                .absolute()
+                                .bottom(px(6.))
+                                .left(px(6.))
+                                .px(px(6.))
+                                .rounded(px(4.))
+                                .bg(gpui::black().opacity(0.55))
+                                .text_color(gpui::white())
+                                .text_size(size::META)
+                                .child(label),
+                        )
+                    })
+                    .into_any_element();
+                let state = self.download_line(message, tokens);
+                captioned(
+                    v_flex()
+                        .gap(px(4.))
+                        .child(self.clickable(message, Then::Open, picture, cx))
+                        .when_some(state, |column, state| column.child(state))
+                        .into_any_element(),
+                    caption.as_deref(),
+                )
+            }
+            Content::Sticker { media, .. } => {
+                let picture =
+                    self.picture(message, media.path.as_deref(), STICKER, STICKER, tokens);
+                self.clickable(message, Then::View, picture, cx)
+            }
+            Content::Audio {
+                voice_note: true,
+                waveform,
+                seconds,
+                ..
+            } => self.voice_note(message, waveform, *seconds, tokens, cx),
+            Content::Audio { media, seconds, .. } => {
+                let name = media
+                    .path
+                    .as_deref()
+                    .and_then(Path::file_name)
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| translated(locale, "Audio").to_string());
+                let detail = [
+                    seconds.map(chirpy_core::util::duration),
+                    (media.size > 0).then(|| chirpy_core::util::bytes(media.size)),
+                ];
+                self.file_card(message, IconName::Music, name, &detail, tokens, cx)
+            }
+            Content::Document {
+                media,
+                file_name,
+                caption,
+                pages,
+            } => {
+                let kind = Path::new(file_name)
+                    .extension()
+                    .map(|extension| extension.to_string_lossy().to_uppercase());
+                let pages = pages.map(|pages| {
+                    chirpy_core::i18n::fill(
+                        &chirpy_core::i18n::ngettext(locale, "{n} page", "{n} pages", pages),
+                        &[("n", &pages.to_string())],
+                    )
+                });
+                let detail = [
+                    (media.size > 0).then(|| chirpy_core::util::bytes(media.size)),
+                    kind,
+                    pages,
+                ];
+                captioned(
+                    self.file_card(
+                        message,
+                        IconName::File,
+                        file_name.clone(),
+                        &detail,
+                        tokens,
+                        cx,
+                    ),
+                    caption.as_deref(),
+                )
+            }
+            Content::Location {
+                latitude,
+                longitude,
+                name,
+                address,
+            } => self.place(
+                message,
+                *latitude,
+                *longitude,
+                name.clone(),
+                address.clone(),
+                None,
+                tokens,
+                cx,
+            ),
+            Content::LiveLocation {
+                latitude,
+                longitude,
+                ended,
+                ..
+            } => self.place(
+                message,
+                *latitude,
+                *longitude,
+                Some(translated(locale, "Live location").to_string()),
+                None,
+                Some(if *ended {
+                    translated(locale, "Sharing ended")
+                } else {
+                    translated(locale, "Newer positions are on the phone")
+                }),
+                tokens,
+                cx,
+            ),
+            Content::Contact {
+                display_name,
+                vcard,
+            } => contact_card(display_name, vcard, tokens),
+            Content::Poll {
+                question,
+                options,
+                state,
+            } => self.poll(message, question, options, state, tokens, cx),
+            Content::Interactive { text, card } => match card {
+                Some(card) => self.interactive(message, card, tokens, cx),
+                None => crate::markup::Body::new(text, &[], tokens)
+                    .into_element(SharedString::from(format!("body-{}", message.id))),
+            },
+            Content::PhoneOnly { view_once, .. } => phone_only(
+                if *view_once {
+                    translated(locale, "View once. Open it on your phone.")
+                } else {
+                    translated(locale, "This message is only on your phone.")
+                },
+                tokens,
+            ),
+            other => div()
+                .italic()
+                .text_color(tokens.muted_foreground)
+                .child(other.summary_in(locale))
+                .into_any_element(),
+        }
+    }
+
+    /// Asks once for `message`'s attachment when it downloads on its own.
+    fn want(&self, message: &Message) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let Some(media) = message.content.media() else {
+            return;
+        };
+        if media.path.is_some()
+            || !automatic(&message.content)
+            || !media.is_within_download_limit()
+            || !matches!(media.state, MediaState::Idle)
+            || !thread.media.asked.borrow_mut().insert(message.id.clone())
+        {
+            return;
+        }
+        self.manager.send_in_chat(
+            &thread.key,
+            Command::Download {
+                manual: false,
+                card: None,
+                chat: thread.key.chat.clone(),
+                message: message.id.clone(),
+            },
+        );
+    }
+
+    /// A picture: the file when it is here, else the preview the message
+    /// carried, else a quiet box of the same size.
+    fn picture(
+        &self,
+        message: &Message,
+        path: Option<&Path>,
+        width: f32,
+        height: f32,
+        tokens: &Tokens,
+    ) -> AnyElement {
+        let frame = div()
+            .w(px(width))
+            .h(px(height))
+            .rounded(px(8.))
+            .overflow_hidden()
+            .bg(tokens.muted);
+        if let Some(path) = path {
+            return frame
+                .child(
+                    img(PathBuf::from(path))
+                        .size_full()
+                        .object_fit(ObjectFit::Cover),
+                )
+                .into_any_element();
+        }
+        let preview = self.thread.as_ref().and_then(|thread| {
+            let bytes = message.thumbnail.as_ref()?;
+            let mut previews = thread.media.previews.borrow_mut();
+            Some(
+                previews
+                    .entry(message.id.clone())
+                    .or_insert_with(|| {
+                        Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes.clone()))
+                    })
+                    .clone(),
+            )
+        });
+        frame
+            .when_some(preview, |frame, preview| {
+                frame.child(img(preview).size_full().object_fit(ObjectFit::Cover))
+            })
+            .into_any_element()
+    }
+
+    /// `child` made clickable: shown, opened or played now, or once here.
+    fn clickable(
+        &self,
+        message: &Message,
+        then: Then,
+        child: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = message.id.clone();
+        div()
+            .id(SharedString::from(format!("media-{}", message.id)))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                this.use_media(&id, then, window, cx)
+            }))
+            .child(child)
+            .into_any_element()
+    }
+
+    /// Does `then` with `id`'s attachment, downloading it first if needed.
+    pub(crate) fn use_media(
+        &mut self,
+        id: &str,
+        then: Then,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        let Some(message) = thread.messages.iter().find(|message| message.id == id) else {
+            return;
+        };
+        let path = message.content.media().and_then(|media| media.path.clone());
+        match path {
+            Some(path) => self.with_file(id, &path, then, cx),
+            None => {
+                thread.media.then.insert(id.to_owned(), then);
+                self.manager.send_in_chat(
+                    &thread.key,
+                    Command::Download {
+                        manual: true,
+                        card: None,
+                        chat: thread.key.chat.clone(),
+                        message: id.to_owned(),
+                    },
+                );
+            }
+        }
+        cx.notify();
+    }
+
+    fn with_file(&mut self, id: &str, path: &Path, then: Then, cx: &mut Context<Self>) {
+        match then {
+            Then::View => {
+                let size = self
+                    .thread
+                    .as_ref()
+                    .and_then(|thread| thread.messages.iter().find(|message| message.id == id))
+                    .and_then(|message| message.content.media())
+                    .map(|media| (media.width, media.height));
+                self.overlay = Some(Overlay::Viewer(path.to_owned(), size));
+            }
+            Then::Open => {
+                if let Err(error) = chirpy_core::opener::open_or_reveal(self.locale, path) {
+                    self.toast(error, cx);
+                }
+            }
+            Then::Play => self.play(id, path, cx),
+        }
+    }
+
+    /// Takes in what an event says about the open chat's attachments.
+    pub(crate) fn follow_media(
+        &mut self,
+        account: &AccountId,
+        event: &Event,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        if &thread.key.account != account {
+            return;
+        }
+        match event {
+            Event::DownloadProgress {
+                chat,
+                message,
+                percent,
+            } if *chat == thread.key.chat => {
+                thread.media.progress.insert(message.clone(), *percent);
+                if let Some(found) = thread.messages.iter_mut().find(|m| &m.id == message)
+                    && let Some(media) = found.content.media_mut()
+                {
+                    media.state = MediaState::Downloading;
+                }
+            }
+            Event::Media {
+                card,
+                chat,
+                message,
+                result,
+            } if *chat == thread.key.chat => {
+                thread.media.progress.remove(message);
+                if let Some(found) = thread.messages.iter_mut().find(|m| &m.id == message)
+                    && let Some(media) = found.content.media_at_mut(*card)
+                {
+                    match result {
+                        Ok(path) => {
+                            media.path = Some(path.clone());
+                            media.state = MediaState::Idle;
+                        }
+                        Err(error) => media.state = MediaState::Failed(error.clone()),
+                    }
+                }
+                let then = thread.media.then.remove(message);
+                if let (Some(then), Ok(path)) = (then, result) {
+                    let id = message.clone();
+                    self.with_file(&id, path, then, cx);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// "Downloading 40%", "Tap to download (12 MB)" or the failure, for
+    /// an attachment that is not here.
+    fn download_line(&self, message: &Message, tokens: &Tokens) -> Option<AnyElement> {
+        let media = message.content.media()?;
+        if media.path.is_some() {
+            return None;
+        }
+        let thread = self.thread.as_ref()?;
+        let text = match &media.state {
+            MediaState::Downloading => {
+                let percent = thread.media.progress.get(&message.id).copied().unwrap_or(0);
+                chirpy_core::i18n::fill(
+                    &translated(self.locale, "Downloading {percent}%"),
+                    &[("percent", &percent.to_string())],
+                )
+            }
+            MediaState::Failed(_) => {
+                translated(self.locale, "Download failed · click to retry").to_string()
+            }
+            MediaState::Idle if media.size > 0 => chirpy_core::i18n::fill(
+                &translated(self.locale, "Click to download ({size})"),
+                &[("size", &chirpy_core::util::bytes(media.size))],
+            ),
+            MediaState::Idle => translated(self.locale, "Click to download").to_string(),
+        };
+        let failed = matches!(media.state, MediaState::Failed(_));
+        Some(
+            div()
+                .text_size(size::META)
+                .text_color(if failed {
+                    tokens.warning
+                } else {
+                    tokens.muted_foreground
+                })
+                .child(text)
+                .into_any_element(),
+        )
+    }
+
+    /// A file's card: its icon, name and details, opened by a click.
+    fn file_card(
+        &self,
+        message: &Message,
+        icon: IconName,
+        name: String,
+        detail: &[Option<String>],
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let detail = detail
+            .iter()
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let state = self.download_line(message, tokens);
+        let card = h_flex()
+            .w(px(280.))
+            .gap(px(10.))
+            .p(px(10.))
+            .rounded(px(8.))
+            .bg(tokens.muted)
+            .child(
+                div()
+                    .size(px(36.))
+                    .flex_shrink_0()
+                    .rounded(px(6.))
+                    .bg(tokens.background)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon_of(icon, tokens.accent)),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
+                    .when(!detail.is_empty(), |column| {
+                        column.child(
+                            div()
+                                .text_size(size::META)
+                                .text_color(tokens.muted_foreground)
+                                .child(detail),
+                        )
+                    })
+                    .when_some(state, |column, state| column.child(state)),
+            )
+            .into_any_element();
+        self.clickable(message, Then::Open, card, cx)
+    }
+
+    /// A voice note: play, its waveform (clicking a bar seeks there), its
+    /// clock and, while it plays, the speed.
+    fn voice_note(
+        &self,
+        message: &Message,
+        waveform: &[u8],
+        seconds: Option<u32>,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let status = self.player.status(&message.id);
+        let total = if status.total.is_zero() {
+            Duration::from_secs(u64::from(seconds.unwrap_or(0)))
+        } else {
+            status.total
+        };
+        let played = if total.is_zero() {
+            0.
+        } else {
+            status.position.as_secs_f32() / total.as_secs_f32()
+        };
+        let playing = status.state == State::Playing;
+        let bars: Vec<u8> = self
+            .player
+            .bars(&message.id)
+            .map(<[u8]>::to_vec)
+            .filter(|bars| !bars.is_empty())
+            .or_else(|| (!waveform.is_empty()).then(|| waveform.to_vec()))
+            .unwrap_or_else(|| vec![30; chirpy_core::voice::BARS]);
+        let count = bars.len().max(1);
+        let id = message.id.clone();
+        let toggle = cx.listener(move |this, _: &ClickEvent, window, cx| {
+            this.use_media(&id, Then::Play, window, cx)
+        });
+        let shown_clock = if status.state == State::Idle {
+            clock(total)
+        } else {
+            clock(status.position)
+        };
+        let speed = chirpy_core::audio::speed_label(self.player.speed());
+        let mut wave = h_flex().h(px(28.)).gap(px(2.)).items_center();
+        for (index, level) in bars.into_iter().enumerate() {
+            let lit = (index as f32 + 0.5) / count as f32 <= played;
+            let height = 4. + f32::from(level.min(100)) * 0.24;
+            let id = message.id.clone();
+            let fraction = index as f32 / count as f32;
+            wave =
+                wave.child(
+                    div()
+                        .id(SharedString::from(format!("bar-{}-{index}", message.id)))
+                        .w(px(2.))
+                        .h(px(height))
+                        .rounded(px(1.))
+                        .bg(if lit {
+                            tokens.accent
+                        } else {
+                            tokens.muted_foreground.opacity(0.5)
+                        })
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.seek(&id, fraction, cx)
+                        })),
+                );
+        }
+        h_flex()
+            .gap(px(10.))
+            .w(px(280.))
+            .child(
+                div()
+                    .id(SharedString::from(format!("play-{}", message.id)))
+                    .size(px(34.))
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .bg(tokens.accent)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .on_click(toggle)
+                    .child(icon_of(
+                        if playing {
+                            IconName::Pause
+                        } else {
+                            IconName::Play
+                        },
+                        tokens.background,
+                    )),
+            )
+            .child(
+                v_flex().flex_1().gap(px(2.)).child(wave).child(
+                    h_flex()
+                        .gap(px(8.))
+                        .text_size(size::META)
+                        .text_color(tokens.muted_foreground)
+                        .child(shown_clock)
+                        .when(status.state != State::Idle, |row| {
+                            row.child(
+                                div()
+                                    .id(SharedString::from(format!("speed-{}", message.id)))
+                                    .px(px(6.))
+                                    .rounded_full()
+                                    .bg(tokens.muted)
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                        let next = chirpy_core::audio::next_cycled_speed(
+                                            this.player.speed(),
+                                        );
+                                        this.player.set_speed(next);
+                                        cx.notify();
+                                    }))
+                                    .child(speed),
+                            )
+                        })
+                        .when_some(self.download_line(message, tokens), |row, line| {
+                            row.child(line)
+                        }),
+                ),
+            )
+            .into_any_element()
+    }
+
+    /// Plays or pauses voice note `id` from `path`, sending its played
+    /// receipt the first time an incoming one plays.
+    fn play(&mut self, id: &str, path: &Path, cx: &mut Context<Self>) {
+        if let Err(error) = self.player.toggle(id, path) {
+            self.toast(error, cx);
+            return;
+        }
+        if let Some(thread) = &self.thread
+            && let Some(message) = thread.messages.iter().find(|message| message.id == id)
+            && !message.from_me
+        {
+            let receipts = self
+                .manager
+                .roster()
+                .profile(&thread.key.account)
+                .is_none_or(|profile| profile.read_receipts);
+            self.manager.send_in_chat(
+                &thread.key,
+                Command::MarkPlayed {
+                    chat: thread.key.chat.clone(),
+                    message: id.to_owned(),
+                    sender: message.sender.clone(),
+                    receipts,
+                },
+            );
+        }
+        self.tick_playback(cx);
+    }
+
+    fn seek(&mut self, id: &str, fraction: f32, cx: &mut Context<Self>) {
+        let path = self.thread.as_ref().and_then(|thread| {
+            let message = thread.messages.iter().find(|message| message.id == id)?;
+            message.content.media()?.path.clone()
+        });
+        if let Some(path) = path
+            && let Err(error) = self.player.seek(id, &path, fraction)
+        {
+            self.toast(error, cx);
+        }
+        self.tick_playback(cx);
+    }
+
+    /// Redraws a playing voice note's progress until it stops.
+    fn tick_playback(&mut self, cx: &mut Context<Self>) {
+        if self.ticking {
+            return;
+        }
+        self.ticking = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(PLAYBACK_TICK).await;
+                let going = this.update(cx, |shell, cx| {
+                    if let Err(error) = shell.player.poll() {
+                        shell.player.stop();
+                        shell.toast(error, cx);
+                    }
+                    shell.player.take_finished();
+                    cx.notify();
+                    let going = shell.player.is_playing()
+                        || shell
+                            .player
+                            .current()
+                            .is_some_and(|id| shell.player.status(id).state == State::Loading);
+                    shell.ticking = going;
+                    going
+                });
+                if !matches!(going, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// A place: its name and address, and a link to a map.
+    #[allow(clippy::too_many_arguments)]
+    fn place(
+        &self,
+        message: &Message,
+        latitude: f64,
+        longitude: f64,
+        name: Option<String>,
+        address: Option<String>,
+        note: Option<SharedString>,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let url = format!(
+            "https://www.openstreetmap.org/?mlat={latitude:.6}&mlon={longitude:.6}#map=16/{latitude:.6}/{longitude:.6}"
+        );
+        let coordinates = format!("{latitude:.5}, {longitude:.5}");
+        h_flex()
+            .id(SharedString::from(format!("place-{}", message.id)))
+            .w(px(280.))
+            .gap(px(10.))
+            .p(px(10.))
+            .rounded(px(8.))
+            .bg(tokens.muted)
+            .cursor_pointer()
+            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.open_url(&url)))
+            .child(icon_of(IconName::MapPin, tokens.accent))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(name.unwrap_or_else(|| coordinates.clone())),
+                    )
+                    .child(
+                        div()
+                            .text_size(size::META)
+                            .text_color(tokens.muted_foreground)
+                            .child(address.unwrap_or(coordinates)),
+                    )
+                    .when_some(note, |column, note| {
+                        column.child(
+                            div()
+                                .text_size(size::META)
+                                .text_color(tokens.muted_foreground)
+                                .child(note),
+                        )
+                    }),
+            )
+            .into_any_element()
+    }
+
+    /// A poll: each option with its votes, ours checked; a click votes.
+    fn poll(
+        &self,
+        message: &Message,
+        question: &str,
+        options: &[String],
+        state: &PollState,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let most = state.counts.iter().copied().max().unwrap_or(0).max(1);
+        let mut column = v_flex()
+            .w(px(280.))
+            .gap(px(6.))
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(question.to_owned()),
+            )
+            .child(
+                div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(if state.selectable == 1 {
+                        translated(self.locale, "Select one")
+                    } else {
+                        translated(self.locale, "Select one or more")
+                    }),
+            );
+        for (index, option) in options.iter().enumerate() {
+            let count = state.counts.get(index).copied().unwrap_or(0);
+            let chosen = state.selected.contains(&index);
+            let share = count as f32 / most as f32;
+            let id = message.id.clone();
+            let can_vote = state.can_vote;
+            column = column.child(
+                v_flex()
+                    .id(SharedString::from(format!("poll-{}-{index}", message.id)))
+                    .gap(px(3.))
+                    .when(can_vote, |row| row.cursor_pointer())
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if can_vote {
+                            this.vote(&id, index, cx)
+                        }
+                    }))
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .size(px(14.))
+                                    .rounded_full()
+                                    .border_1()
+                                    .border_color(tokens.accent)
+                                    .when(chosen, |mark| mark.bg(tokens.accent)),
+                            )
+                            .child(div().flex_1().child(option.clone()))
+                            .child(
+                                div()
+                                    .text_size(size::META)
+                                    .text_color(tokens.muted_foreground)
+                                    .child(count.to_string()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .h(px(4.))
+                            .w_full()
+                            .rounded_full()
+                            .bg(tokens.muted)
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(gpui::relative(share))
+                                    .rounded_full()
+                                    .bg(tokens.accent),
+                            ),
+                    ),
+            );
+        }
+        let voters = chirpy_core::i18n::fill(
+            &chirpy_core::i18n::ngettext(self.locale, "{n} vote", "{n} votes", state.voters as u32),
+            &[("n", &state.voters.to_string())],
+        );
+        column
+            .child(
+                div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(voters),
+            )
+            .into_any_element()
+    }
+
+    /// Picks or unpicks option `index` of poll `id`, within how many it allows.
+    fn vote(&mut self, id: &str, index: usize, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let Some(Content::Poll { state, .. }) = thread
+            .messages
+            .iter()
+            .find(|message| message.id == id)
+            .map(|message| &message.content)
+        else {
+            return;
+        };
+        let choices = toggled_choice(&state.selected, index, state.selectable);
+        self.manager.send_in_chat(
+            &thread.key,
+            Command::VotePoll {
+                chat: thread.key.chat.clone(),
+                message: id.to_owned(),
+                choices,
+            },
+        );
+        cx.notify();
+    }
+
+    /// A business message's card: its text and buttons. Only quick replies,
+    /// links and copy-code act here; the rest say to use the phone.
+    fn interactive(
+        &self,
+        message: &Message,
+        card: &InteractiveCard,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut column = v_flex().w(px(300.)).gap(px(6.));
+        if !card.body.is_empty() {
+            column = column.child(
+                crate::markup::Body::new(&card.body, &[], tokens)
+                    .into_element(SharedString::from(format!("body-{}", message.id))),
+            );
+        }
+        for (index, button) in card.buttons.iter().enumerate() {
+            let usable = button.url.is_some()
+                || matches!(
+                    button.action,
+                    InteractiveAction::Reply | InteractiveAction::Copy(_)
+                );
+            let id = message.id.clone();
+            let url = button.url.clone();
+            let action = button.action.clone();
+            column = column.child(
+                div()
+                    .id(SharedString::from(format!("button-{}-{index}", message.id)))
+                    .py(px(6.))
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(tokens.border)
+                    .text_center()
+                    .text_color(if usable {
+                        tokens.accent
+                    } else {
+                        tokens.muted_foreground
+                    })
+                    .when(usable, |button| {
+                        button.cursor_pointer().hover(|s| s.bg(tokens.muted))
+                    })
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if let Some(url) = &url {
+                            cx.open_url(url);
+                            return;
+                        }
+                        match &action {
+                            InteractiveAction::Reply => this.press_reply(&id, index, cx),
+                            InteractiveAction::Copy(code) => {
+                                cx.write_to_clipboard(ClipboardItem::new_string(code.clone()))
+                            }
+                            InteractiveAction::Unavailable | InteractiveAction::Select(_) => {}
+                        }
+                    }))
+                    .child(button.label.clone()),
+            );
+        }
+        if card.needs_phone
+            || card.buttons.iter().any(|button| {
+                button.url.is_none()
+                    && matches!(
+                        button.action,
+                        InteractiveAction::Unavailable | InteractiveAction::Select(_)
+                    )
+            })
+        {
+            column = column.child(phone_only(
+                translated(self.locale, "Some of this works only on your phone."),
+                tokens,
+            ));
+        }
+        column.into_any_element()
+    }
+
+    fn press_reply(&mut self, id: &str, button: usize, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        self.manager.send_in_chat(
+            &thread.key,
+            Command::ReplyInteractive {
+                chat: thread.key.chat.clone(),
+                message: id.to_owned(),
+                button,
+                choice: None,
+            },
+        );
+        cx.notify();
+    }
+
+    /// The picture viewer's body: the picture as large as the window allows.
+    /// The picture as large as `room` allows, never above its own size,
+    /// centred. `size` is the width and height its message gave, when known.
+    pub(crate) fn viewer(
+        &self,
+        path: &Path,
+        size: Option<(Option<u32>, Option<u32>)>,
+        room: gpui::Size<gpui::Pixels>,
+    ) -> AnyElement {
+        let room = (f32::from(room.width), f32::from(room.height));
+        let (width, height) = size.unwrap_or_default();
+        let (width, height) = fitted(width, height, room);
+        h_flex()
+            .w_full()
+            .justify_center()
+            .child(img(path.to_path_buf()).w(px(width)).h(px(height)))
+            .into_any_element()
+    }
+}
+
+/// `body` with its caption under it, when it has one.
+fn captioned(body: AnyElement, caption: Option<&str>) -> AnyElement {
+    match caption.filter(|caption| !caption.trim().is_empty()) {
+        Some(caption) => v_flex()
+            .gap(px(6.))
+            .child(body)
+            .child(div().max_w(px(PICTURE_WIDTH)).child(caption.to_owned()))
+            .into_any_element(),
+        None => body,
+    }
+}
+
+/// A contact card: the name and the first number its vCard holds.
+fn contact_card(name: &str, vcard: &str, tokens: &Tokens) -> AnyElement {
+    let number = vcard
+        .lines()
+        .find(|line| line.to_ascii_uppercase().starts_with("TEL"))
+        .and_then(|line| line.rsplit(':').next())
+        .map(str::trim)
+        .unwrap_or_default()
+        .to_owned();
+    h_flex()
+        .w(px(260.))
+        .gap(px(10.))
+        .p(px(10.))
+        .rounded(px(8.))
+        .bg(tokens.muted)
+        .child(icon_of(IconName::User, tokens.accent))
+        .child(
+            v_flex()
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(name.to_owned()),
+                )
+                .when(!number.is_empty(), |column| {
+                    column.child(
+                        div()
+                            .text_size(size::META)
+                            .text_color(tokens.muted_foreground)
+                            .child(number),
+                    )
+                }),
+        )
+        .into_any_element()
+}
+
+/// A muted note that something is on the phone only.
+fn phone_only(text: SharedString, tokens: &Tokens) -> AnyElement {
+    h_flex()
+        .gap(px(6.))
+        .text_size(size::META)
+        .text_color(tokens.muted_foreground)
+        .child(icon_of(IconName::Smartphone, tokens.muted_foreground))
+        .child(text)
+        .into_any_element()
+}
+
+/// The choices after clicking option `index`: a one-choice poll moves the
+/// vote there (or takes it back); otherwise the option is added or taken
+/// away, never past `most` choices.
+pub(crate) fn toggled_choice(selected: &[usize], index: usize, most: usize) -> Vec<usize> {
+    if selected.contains(&index) {
+        return selected.iter().copied().filter(|&at| at != index).collect();
+    }
+    if most <= 1 {
+        return vec![index];
+    }
+    if selected.len() >= most {
+        return selected.to_vec();
+    }
+    let mut choices = selected.to_vec();
+    choices.push(index);
+    choices.sort_unstable();
+    choices
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pictures_fit_their_box_and_keep_their_shape() {
+        assert_eq!(fitted(Some(1000), Some(500), (280., 320.)), (280., 140.));
+        assert_eq!(fitted(Some(500), Some(1000), (280., 320.)), (160., 320.));
+        // Small pictures are not blown up, but not drawn smaller than 80.
+        assert_eq!(fitted(Some(100), Some(50), (280., 320.)), (100., 80.));
+        assert_eq!(fitted(None, None, (280., 320.)), (238., 179.2));
+    }
+
+    #[test]
+    fn votes_move_add_and_stop_at_the_most() {
+        assert_eq!(toggled_choice(&[], 1, 1), vec![1]);
+        assert_eq!(toggled_choice(&[0], 1, 1), vec![1]);
+        assert_eq!(toggled_choice(&[1], 1, 1), Vec::<usize>::new());
+        assert_eq!(toggled_choice(&[2], 0, 3), vec![0, 2]);
+        assert_eq!(toggled_choice(&[0, 2], 1, 2), vec![0, 2]);
+    }
+
+    #[test]
+    fn the_clock_shows_minutes_and_seconds() {
+        assert_eq!(clock(Duration::from_secs(4)), "0:04");
+        assert_eq!(clock(Duration::from_secs(75)), "1:15");
+    }
+}

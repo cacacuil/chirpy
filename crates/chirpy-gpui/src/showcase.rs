@@ -1,0 +1,275 @@
+//! The demo's media: one chat holding each kind of message that is not
+//! plain text, and the files its "downloads" produce, made up here (BMP
+//! pictures drawn as gradients, a voice note encoded from a tone with the
+//! core's own Opus encoder). Nothing is fetched and no real file is read.
+
+use std::path::{Path, PathBuf};
+
+use chirpy_core::model::{
+    Chat, Content, Delivery, InteractiveAction, InteractiveButton, InteractiveCard, Media,
+    MediaState, Message, PollState,
+};
+
+/// The chat that holds the showcase.
+pub const CHAT_NAME: &str = "Priya Nair";
+
+/// Seconds of the made-up voice note.
+const VOICE_SECONDS: u32 = 5;
+
+fn media(mime: &str, size: u64, width: Option<u32>, height: Option<u32>) -> Media {
+    Media {
+        mime: mime.into(),
+        size,
+        width,
+        height,
+        album: None,
+        path: None,
+        state: MediaState::Idle,
+    }
+}
+
+/// The voice note's samples: a soft tone that rises and falls, at 48 kHz.
+fn tone() -> Vec<f32> {
+    let rate = chirpy_core::voice::RATE as f32;
+    let count = (rate * VOICE_SECONDS as f32) as usize;
+    (0..count)
+        .map(|n| {
+            let t = n as f32 / rate;
+            let swell = (t * 1.3).sin().abs() * 0.4 + 0.05;
+            (t * 2. * std::f32::consts::PI * 330.).sin() * swell
+        })
+        .collect()
+}
+
+/// Every kind of message the showcase holds, before the chat's own lines.
+pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
+    let contents = vec![
+        (
+            false,
+            Content::Image {
+                caption: Some("The view from the ridge".into()),
+                media: media("image/bmp", 240_000, Some(1200), Some(800)),
+                motion: None,
+            },
+        ),
+        (
+            false,
+            Content::Audio {
+                media: media("audio/ogg; codecs=opus", 9_000, None, None),
+                seconds: Some(VOICE_SECONDS),
+                voice_note: true,
+                waveform: chirpy_core::voice::waveform(&tone()),
+            },
+        ),
+        (
+            true,
+            Content::Document {
+                media: media("application/pdf", 1_240_000, None, None),
+                file_name: "Trail map.pdf".into(),
+                caption: None,
+                pages: Some(2),
+            },
+        ),
+        (
+            false,
+            Content::Location {
+                latitude: 38.7166,
+                longitude: -9.1308,
+                name: Some("Miradouro da Graça".into()),
+                address: Some("Lisbon".into()),
+            },
+        ),
+        (
+            false,
+            Content::Contact {
+                display_name: "Ana Costa".into(),
+                vcard: "BEGIN:VCARD\nVERSION:3.0\nFN:Ana Costa\nTEL;type=CELL:+1 555 0100 77\nEND:VCARD"
+                    .into(),
+            },
+        ),
+        (
+            true,
+            Content::Poll {
+                question: "Dinner on Friday?".into(),
+                options: vec!["Pizza".into(), "Sushi".into(), "Tacos".into()],
+                state: PollState {
+                    selectable: 1,
+                    counts: vec![2, 1, 0],
+                    selected: vec![0],
+                    voters: 3,
+                    can_vote: true,
+                    history_complete: true,
+                    ..PollState::default()
+                },
+            },
+        ),
+        (
+            false,
+            Content::Interactive {
+                text: "Your order #1042 is on its way".into(),
+                card: Some(Box::new(InteractiveCard {
+                    body: "Your order *#1042* is on its way".into(),
+                    buttons: vec![
+                        InteractiveButton {
+                            label: "Thanks!".into(),
+                            url: None,
+                            action: InteractiveAction::Reply,
+                        },
+                        InteractiveButton {
+                            label: "Copy tracking code".into(),
+                            url: None,
+                            action: InteractiveAction::Copy("TRACK-1042".into()),
+                        },
+                        InteractiveButton {
+                            label: "Track package".into(),
+                            url: Some("https://example.com/track".into()),
+                            action: InteractiveAction::Unavailable,
+                        },
+                        InteractiveButton {
+                            label: "Rate delivery".into(),
+                            url: None,
+                            action: InteractiveAction::Unavailable,
+                        },
+                    ],
+                    ..InteractiveCard::default()
+                })),
+            },
+        ),
+        (
+            false,
+            Content::Sticker {
+                media: media("image/bmp", 30_000, Some(128), Some(128)),
+                animated: false,
+                audio: None,
+            },
+        ),
+        (
+            true,
+            Content::Video {
+                caption: None,
+                media: media("video/mp4", 4_800_000, Some(1280), Some(720)),
+                seconds: Some(12),
+                gif: false,
+                note: false,
+            },
+        ),
+        (
+            false,
+            Content::PhoneOnly {
+                view_once: true,
+                live_location: false,
+                once: None,
+            },
+        ),
+    ];
+    let count = contents.len() as i64;
+    contents
+        .into_iter()
+        .enumerate()
+        .map(|(index, (from_me, content))| Message {
+            id: format!("show-{}-{index}", chat.id),
+            chat: chat.id.clone(),
+            sender: if from_me {
+                String::new()
+            } else {
+                chat.id.to_string()
+            },
+            sender_name: None,
+            from_me,
+            timestamp: before - (count - index as i64) * 600,
+            history_order: None,
+            content,
+            status: if from_me {
+                Delivery::Read
+            } else {
+                Delivery::None
+            },
+            delivered_at: None,
+            read_at: None,
+            quoted: None,
+            reactions: Vec::new(),
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail: None,
+        })
+        .collect()
+}
+
+/// Makes the file a showcase message's download would bring, in `dir`.
+pub fn fetch(message: &Message, dir: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    let (name, bytes) = match &message.content {
+        Content::Image { .. } => ("view.bmp", bmp(360, 240, [40, 110, 170], [230, 170, 90])),
+        Content::Sticker { .. } => ("sticker.bmp", bmp(128, 128, [250, 200, 60], [240, 90, 120])),
+        Content::Audio { .. } => ("voice.ogg", chirpy_core::voice::encode(&tone())?),
+        Content::Document { .. } => (
+            "trail-map.pdf",
+            b"%PDF-1.1\n% A made-up demo file, not a real map.\n".to_vec(),
+        ),
+        _ => return Err("The demo has no file for this message".into()),
+    };
+    let path = dir.join(format!("{}-{name}", message.id.replace(['@', '.'], "_")));
+    std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
+/// A 24-bit BMP of `width` × `height`, a diagonal gradient from `from` to `to`.
+fn bmp(width: u32, height: u32, from: [u8; 3], to: [u8; 3]) -> Vec<u8> {
+    let row = (width * 3).div_ceil(4) * 4;
+    let pixels = row * height;
+    let mut out = Vec::with_capacity(54 + pixels as usize);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&(54 + pixels).to_le_bytes());
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&width.to_le_bytes());
+    out.extend_from_slice(&height.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(&pixels.to_le_bytes());
+    out.extend_from_slice(&[0; 16]);
+    for y in 0..height {
+        for x in 0..width {
+            let t = (x + y) as f32 / (width + height) as f32;
+            let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t) as u8;
+            // BMP stores blue, green, red.
+            out.extend_from_slice(&[
+                mix(from[2], to[2]),
+                mix(from[1], to[1]),
+                mix(from[0], to[0]),
+            ]);
+        }
+        out.extend(std::iter::repeat_n(0, (row - width * 3) as usize));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bmp_is_the_size_its_header_says() {
+        let bytes = bmp(3, 2, [0, 0, 0], [255, 255, 255]);
+        // Rows of 9 bytes are padded to 12.
+        assert_eq!(bytes.len(), 54 + 12 * 2);
+        assert_eq!(&bytes[0..2], b"BM");
+        assert_eq!(u32::from_le_bytes(bytes[2..6].try_into().unwrap()), 78);
+    }
+
+    #[test]
+    fn the_showcase_holds_one_message_of_each_kind_in_order() {
+        let chat = Chat::new("15550100013@s.whatsapp.net".into(), CHAT_NAME.into());
+        let shown = messages(&chat, 10_000);
+        assert_eq!(shown.len(), 10);
+        assert!(
+            shown
+                .windows(2)
+                .all(|pair| pair[0].timestamp < pair[1].timestamp)
+        );
+        assert!(shown.last().unwrap().timestamp < 10_000);
+    }
+}

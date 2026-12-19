@@ -67,6 +67,8 @@ pub struct Thread {
     pub(crate) first_unread: Option<(usize, u32)>,
     /// When "typing…" last went out.
     composing_at: Option<Instant>,
+    /// The chat's attachments: what was asked for and what waits.
+    pub(crate) media: crate::media::Media,
     _subscription: Subscription,
 }
 
@@ -166,6 +168,7 @@ impl Shell {
             unread_at_open,
             first_unread: None,
             composing_at: None,
+            media: Default::default(),
             _subscription: subscription,
         });
         self.mark_read(&key);

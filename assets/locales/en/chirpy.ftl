@@ -406,6 +406,10 @@ clear-the-media-cache-81338bc0 = Clear the media cache?
 
 click-a-person-to-26f86dad = Click a person to see their status. Updates disappear after 24 hours.
 
+click-to-download-d60a434c = Click to download
+
+click-to-download-size-5cfb9876 = Click to download ({ $size })
+
 clipboard-image-data-is-0bd3e843 = Clipboard image data is invalid
 
 close-cd86acc3 = Close
@@ -882,6 +886,8 @@ download-card-image-fc403c4c = Download card image
 
 download-failed-81e8fbb6 = download failed
 
+download-failed-click-to-40857cd8 = Download failed · click to retry
+
 download-failed-click-to-9794d087 = Download failed. Click to retry.
 
 download-files-automatically-3352e6cb = Download files automatically
@@ -901,6 +907,8 @@ downloading-8d063a47 = Downloading
 downloading-aed5ecd1 = Downloading…
 
 downloading-card-image-fa20e912 = Downloading card image
+
+downloading-percent-643205a5 = Downloading { $percent }%
 
 downloading-the-pack-471fab6b = Downloading the pack…
 
@@ -1594,6 +1602,12 @@ n-number-ec30b494 =
        *[1] { $n } numbers
     }
 
+n-page-5d917e2a =
+    { $form ->
+        [0] { $n } page
+       *[1] { $n } pages
+    }
+
 n-reconnecting-2e21051e =
     { $form ->
         [0] { $n } reconnecting
@@ -1604,6 +1618,12 @@ n-unread-chat-9c8187ac =
     { $form ->
         [0] { $n } unread chat
        *[1] { $n } unread chats
+    }
+
+n-vote-8afe1569 =
+    { $form ->
+        [0] { $n } vote
+       *[1] { $n } votes
     }
 
 name-changed-the-disappearing-21247bf5 = { $name } changed the disappearing messages setting to { $duration }
@@ -1661,6 +1681,8 @@ new-pack-89ba6bce = New pack…
 new-password-at-least-12cecc8b = New password, at least { $count } characters
 
 new-status-3abaae75 = New status
+
+newer-positions-are-on-a456814e = Newer positions are on the phone
 
 newest-message-0c9ca288 = Newest message
 
@@ -2290,7 +2312,11 @@ select-message-from-sender-e356d716 = Select message from { $sender }, { $time }
 
 select-messages-d00a553f = Select messages
 
+select-one-5cfe3935 = Select one
+
 select-one-answer-50c16719 = Select one answer
+
+select-one-or-more-c02338ab = Select one or more
 
 send-as-document-42600baa = Send as document
 
@@ -2362,6 +2388,8 @@ settings-64d0d0b4 = Settings…
 
 settings-ctrl-94e56285 = Settings (Ctrl+,)
 
+sharing-ended-c7a872ef = Sharing ended
+
 short-links-only-open-178cd0d5 = Short links only open online. Paste the full map link or the coordinates.
 
 show-at-original-size-04929b49 = Show at original size
@@ -2401,6 +2429,8 @@ sky-blue-1b795ebe = Sky blue
 smaller-3dfa3cdb = Smaller
 
 smileys-emotion-81a45614 = Smileys & Emotion
+
+some-of-this-works-a22b5030 = Some of this works only on your phone.
 
 some-receipts-for-this-8f87b461 = Some receipts for this message were not recorded. Details are complete for messages sent from now on.
 
@@ -2692,6 +2722,8 @@ this-message-is-not-14d08629 = This message is not on this computer
 
 this-message-is-not-9d4fd832 = This message is not stored on this computer
 
+this-message-is-only-c25f07fe = This message is only on your phone.
+
 this-message-was-deleted-3d9f546a = This message was deleted
 
 this-moves-the-chat-ecab08ad = This moves the chat to the Locked tab, hiding it from the normal chat list, search, unread badges, and notifications. The lock status also syncs to your phone. Open Locked with a separate local Chirpy code to read it.
@@ -2919,6 +2951,8 @@ view-once-is-only-372eb2a8 = View once is only available for photos
 view-once-message-a38e6e32 = View once message
 
 view-once-message-for-cc1fa33e = View once message. For your privacy, it opens only on your phone.
+
+view-once-open-it-bc483c32 = View once. Open it on your phone.
 
 view-once-photo-c4baac45 = View once photo
 

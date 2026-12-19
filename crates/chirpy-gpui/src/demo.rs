@@ -41,6 +41,8 @@ pub struct DemoClient {
     chats: RefCell<HashMap<ChatId, Chat>>,
     history: RefCell<HashMap<ChatId, Vec<Message>>>,
     sent: Cell<u32>,
+    /// Where made-up downloads are written.
+    media: std::path::PathBuf,
 }
 
 impl DemoClient {
@@ -110,6 +112,68 @@ impl WaClient for DemoClient {
                 chat.marked_unread = false;
                 chat.unread_mention = None;
             }),
+            // Made-up files, halfway first so the progress shows.
+            Command::Download { chat, message, .. } => {
+                let found = self
+                    .history
+                    .borrow()
+                    .get(&chat)
+                    .and_then(|messages| messages.iter().find(|m| m.id == message).cloned());
+                if let Some(found) = found {
+                    pending.push(Event::DownloadProgress {
+                        chat: chat.clone(),
+                        message: message.clone(),
+                        percent: 50,
+                    });
+                    let result = crate::showcase::fetch(&found, &self.media);
+                    if let Ok(path) = &result
+                        && let Some(kept) = self
+                            .history
+                            .borrow_mut()
+                            .get_mut(&chat)
+                            .and_then(|messages| messages.iter_mut().find(|m| m.id == message))
+                            .and_then(|kept| kept.content.media_mut())
+                    {
+                        kept.path = Some(path.clone());
+                    }
+                    pending.push(Event::Media {
+                        card: None,
+                        chat,
+                        message,
+                        result,
+                    });
+                }
+            }
+            Command::VotePoll {
+                chat,
+                message,
+                choices,
+            } => {
+                let mut history = self.history.borrow_mut();
+                if let Some(found) = history
+                    .get_mut(&chat)
+                    .and_then(|messages| messages.iter_mut().find(|m| m.id == message))
+                    && let Content::Poll { state, .. } = &mut found.content
+                {
+                    for &old in &state.selected {
+                        if let Some(count) = state.counts.get_mut(old) {
+                            *count = count.saturating_sub(1);
+                        }
+                    }
+                    for &new in &choices {
+                        if let Some(count) = state.counts.get_mut(new) {
+                            *count += 1;
+                        }
+                    }
+                    if state.selected.is_empty() && !choices.is_empty() {
+                        state.voters += 1;
+                    } else if !state.selected.is_empty() && choices.is_empty() {
+                        state.voters = state.voters.saturating_sub(1);
+                    }
+                    state.selected = choices;
+                    pending.push(Event::MessageUpdated(Box::new(found.clone())));
+                }
+            }
             Command::SetChatLabels { chat, labels } => {
                 self.change_chat(&chat, &mut pending, |chat| chat.labels = labels)
             }
@@ -286,6 +350,8 @@ pub struct DemoFactory {
     pub long: bool,
     /// Wakes the window when a client has events.
     pub waker: Waker,
+    /// Where made-up downloads are written.
+    pub media: std::path::PathBuf,
 }
 
 impl ClientFactory for DemoFactory {
@@ -305,11 +371,19 @@ impl ClientFactory for DemoFactory {
         let history = chats
             .values()
             .map(|chat| {
-                let messages = if self.long && chat.name == LONG_CHAT {
+                let mut messages = if self.long && chat.name == LONG_CHAT {
                     long_history(chat, LONG_HISTORY)
                 } else {
                     history(chat)
                 };
+                if chat.name == crate::showcase::CHAT_NAME {
+                    let first = messages
+                        .first()
+                        .map_or(self.now, |message| message.timestamp);
+                    let mut shown = crate::showcase::messages(chat, first);
+                    shown.append(&mut messages);
+                    messages = shown;
+                }
                 (chat.id.clone(), messages)
             })
             .collect();
@@ -323,6 +397,7 @@ impl ClientFactory for DemoFactory {
             pending: RefCell::new(Vec::new()),
             script,
             links_at: Cell::new(None),
+            media: self.media.join(account.as_str()),
         })
     }
 
@@ -737,6 +812,7 @@ mod tests {
     fn a_new_demo_account_links_after_its_pairing_code() {
         let mut manager = AccountManager::new(
             DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test"),
                 now: 1,
                 long: false,
                 waker: Waker::default(),
@@ -779,6 +855,7 @@ mod tests {
     fn a_long_demo_chat_pages_back_to_its_start() {
         let mut manager = AccountManager::new(
             DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test"),
                 now: 1_800_000_000,
                 long: true,
                 waker: Waker::default(),
@@ -840,6 +917,7 @@ mod tests {
         let now = 1_800_000_000;
         let mut manager = AccountManager::new(
             DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test"),
                 now,
                 long: false,
                 waker: Waker::default(),

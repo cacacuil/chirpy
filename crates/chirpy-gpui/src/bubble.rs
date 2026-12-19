@@ -81,11 +81,7 @@ impl Shell {
         let body = match &message.content {
             Content::Text { text, .. } => Body::new(text, &mentions, tokens)
                 .into_element(SharedString::from(format!("body-{}", message.id))),
-            other => div()
-                .italic()
-                .text_color(tokens.muted_foreground)
-                .child(other.summary_in(self.locale))
-                .into_any_element(),
+            _ => self.content_body(message, tokens, cx),
         };
         let hue = chirpy_core::util::hue(&message.sender) / 360.;
         let name_color = gpui::hsla(hue, 0.55, if tokens.dark { 0.7 } else { 0.38 }, 1.);

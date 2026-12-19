@@ -12,11 +12,13 @@ mod demo;
 mod inbox;
 mod link;
 mod markup;
+mod media;
 mod palette;
 mod prefs;
 mod probe;
 mod settings;
 mod shell;
+mod showcase;
 mod theme;
 mod widgets;
 
@@ -41,10 +43,16 @@ fn main() {
     let dirs = AppDirs::discover();
     let (wake_tx, wakes) = async_channel::unbounded();
     let waker = Waker::new(ChannelWake(wake_tx));
+    let window_waker = waker.clone();
     let (clients, roster, saved) = if demo {
         let now = chirpy_core::util::now();
         (
-            Clients::Demo(demo::DemoFactory { now, long, waker }),
+            Clients::Demo(demo::DemoFactory {
+                now,
+                long,
+                waker,
+                media: dirs.cache.join("demo-media"),
+            }),
             demo::roster(),
             None,
         )
@@ -95,7 +103,7 @@ fn main() {
                 ..Default::default()
             };
             cx.open_window(options, move |window, cx| {
-                let view = shell::open(manager, wakes, prefs_file, window, cx);
+                let view = shell::open(manager, wakes, window_waker, prefs_file, window, cx);
                 if frame_times {
                     view.update(cx, |shell, _| shell.frames = Some(Default::default()));
                 }

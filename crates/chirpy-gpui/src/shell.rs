@@ -178,6 +178,9 @@ pub enum Overlay {
     Link,
     /// Asking before a number is unlinked.
     Unlink(AccountId),
+    /// A picture, as large as the window allows.
+    /// A picture, with the width and height its message gave.
+    Viewer(PathBuf, Option<(Option<u32>, Option<u32>)>),
 }
 
 /// The window's root view.
@@ -199,6 +202,12 @@ pub struct Shell {
     /// The message a search picked, to scroll to once it is loaded.
     pub(crate) pending_reveal: Option<String>,
     pub(crate) palette: Option<Palette>,
+    /// Plays voice notes, one at a time.
+    pub(crate) player: chirpy_core::audio::Player,
+    /// Whether a playing voice note's progress is being redrawn.
+    pub(crate) ticking: bool,
+    /// Short notices waiting for the next frame to show them.
+    pub(crate) toasts: Vec<SharedString>,
     pub(crate) thread: Option<Thread>,
     /// Unsent text of the chats not on screen.
     pub(crate) drafts: HashMap<ChatKey, String>,
@@ -222,6 +231,7 @@ impl Shell {
     pub fn new(
         manager: AccountManager<Clients>,
         prefs_file: PathBuf,
+        waker: chirpy_core::Waker,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -265,6 +275,9 @@ impl Shell {
             reveal_open: false,
             pending_reveal: None,
             palette: None,
+            player: chirpy_core::audio::Player::new(waker),
+            ticking: false,
+            toasts: Vec::new(),
             thread: None,
             drafts: HashMap::new(),
             typing: HashMap::new(),
@@ -288,6 +301,7 @@ impl Shell {
                     self.take_search_hits(&account, query, messages);
                 }
                 self.follow_activity(&account, &event);
+                self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
             self.follow_linking(cx);
@@ -412,10 +426,24 @@ impl Focusable for Shell {
     }
 }
 
+impl Shell {
+    /// Shows `text` briefly at the next frame.
+    pub(crate) fn toast(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.toasts.push(text.into());
+        cx.notify();
+    }
+}
+
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(frames) = &mut self.frames {
             frames.frame();
+        }
+        for toast in std::mem::take(&mut self.toasts) {
+            window.defer(cx, move |window, cx| {
+                use gpui_component::WindowExt as _;
+                window.push_notification(toast, cx);
+            });
         }
         if self.overlay == Some(Overlay::Settings) {
             self.prepare_settings(window, cx);
@@ -1282,11 +1310,20 @@ impl Shell {
             Overlay::Settings => self.settings_panel(tokens, cx),
             Overlay::Link => self.link_panel(tokens, cx),
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
+            Overlay::Viewer(path, size) => {
+                let room = window.viewport_size();
+                self.viewer(
+                    path,
+                    *size,
+                    gpui::size(room.width - px(160.), room.height - px(200.)),
+                )
+            }
         };
         let width = match overlay {
             Overlay::Settings => px(680.),
             Overlay::Link => px(600.),
             Overlay::Palette | Overlay::Unlink(_) => px(520.),
+            Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
         let panel = div()
             .id("overlay-panel")
@@ -1331,11 +1368,12 @@ impl chirpy_core::Notify for ChannelWake {
 pub fn open(
     manager: AccountManager<Clients>,
     wakes: async_channel::Receiver<()>,
+    waker: chirpy_core::Waker,
     prefs_file: PathBuf,
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<Shell> {
-    let shell = cx.new(|cx| Shell::new(manager, prefs_file, window, cx));
+    let shell = cx.new(|cx| Shell::new(manager, prefs_file, waker, window, cx));
     shell.update(cx, |shell, cx| {
         shell.manager.start();
         shell.pump(cx);
