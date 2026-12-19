@@ -97,10 +97,20 @@ warning survives a restart.
 - `shell.rs` is the root view. It reads the `Store` every frame: lists come
   from `Store::chats(&Selection)`, badges and status from its counts and
   link states, never kept twice. Actions: ⌘B/Ctrl+B sidebar, ⌃1 to ⌃9
-  accounts, ⌘K palette (stub), ⌘, settings, ⌘I/Ctrl+I info panel, Esc.
+  accounts, ⌘K palette (stub), ⌘, settings, ⌘I/Ctrl+I info panel, ⌘Q/Ctrl+Q
+  quit (stopping the accounts with a deadline), Esc.
+- `link.rs` is the "Link a number" flow: it adds an account, shows its QR
+  (`widgets::qr`) or pairing code, a label and a notifications switch, and
+  removes the account again if the flow is left before the phone links.
+- `settings.rs` is Settings: appearance, Linked numbers (drag to reorder,
+  rename, recolour, notifications and read receipts, status, phone last
+  seen, archive size, the 7-day warning, unlink after a confirmation) and
+  the window's behaviour across numbers.
+- `widgets.rs` holds the small pieces every view shares.
 - `theme.rs` holds every colour and size; `prefs.rs` the window's
   remembered choices (`config/window.json`); `demo.rs` the synthetic
-  accounts.
+  accounts. Per-number choices live in the account roster
+  (`config/roster.json`).
 
 ## Features of `chirpy-core`
 

@@ -5,6 +5,62 @@ each section.
 
 ## Taken
 
+### Phase 4: linking and the linked numbers (2026-12-19)
+
+- **Per-number choices live in the roster.** `Profile` gained
+  `notifications` and `read_receipts`, both on by default (as the phone
+  is), read as on from a roster written before they existed.
+  `AccountManager::edit` changes a profile and saves the roster; it cannot
+  change the id. `set_label` and `set_tint` go through it. The egui window's
+  per-account `settings.json` keeps its own copies until Phase 7 deletes it;
+  Chirpy does not read one from the other.
+- **Window-wide behaviour lives in `window.json`.** On a new message in a
+  number not on screen: notify only (default) or switch to that number.
+  "Always reply from the number that owns the chat" is on by default. Both
+  are stored now and take effect with notifications (Phase 7) and the
+  composer (Phase 5); until then the composer has no sender to switch.
+- **Opening the link flow adds the account.** WhatsApp only sends QR codes to
+  a running client, so "Link a number" calls `AccountManager::add` at once
+  and shows the account's `LinkStatus::Unlinked { qr, pair_code }`. Leaving
+  the flow before the phone links (Cancel, Escape, a click outside) removes
+  that account and its folders. The flow closes on `Connected` and shows the
+  new number's chats. An empty roster opens it at start.
+- **The QR is drawn, not an image.** `widgets::qr` encodes with the `qrcode`
+  crate (already in the root lock; no image features) and paints one quad
+  per dark module on a white plate with its quiet zone, in either theme.
+  Neither the QR nor the pairing code is ever logged.
+- **The refresh countdown is an estimate.** whatsapp-rust reports each QR's
+  timeout, but `LinkStatus` does not carry it, and changing it would touch
+  the egui window too. The shell assumes WhatsApp's usual 60 seconds for the
+  first code and 20 for each later one, and restarts the count whenever the
+  payload changes, so a wrong guess shows a count that resets early, never a
+  stale code.
+- **A failed link shows the worker's own reason.** `LinkStatus::Failed`
+  already carries a translated, person-facing message (a locked keyring
+  says so); the panel shows it rather than guessing at a cause.
+- **Unlinking removes.** Settings' "Unlink…" asks first, then runs
+  `AccountManager::remove`: WhatsApp logs the device out and the account's
+  chats, media and keys are deleted here. There is no "unlink but keep the
+  archive" choice: an archive with no link cannot be read into again, and
+  AGENTS.md asks for fewer settings.
+- **A worker waiting for a locked keyring can be removed.** It used to
+  ignore `RemoveAccount` until the keyring opened, so such a number could
+  not be removed at all. It now answers `AccountRemoved` at once, as the
+  worker's own removal does when it has no client to log out. This fixes
+  the egui window too.
+- **Reorder by dragging.** Rows in Settings › Linked numbers are dragged onto
+  one another (gpui's `on_drag`/`on_drop`); the order is the sidebar's and
+  the ⌃1–9 keys'. `AccountManager::shift` moves a number one place, for a
+  keyboard path later.
+- **Quitting waits three seconds at most.** `AccountManager::quit` asks every
+  account to stop at once, then waits for each until one shared deadline
+  (`WaClient::request_stop`/`wait_until`, `Backend::wait_for_shutdown`), as
+  the egui window does. Closing the last window quits; so do ⌘Q and Ctrl+Q.
+- **The demo walks the flow.** A number added under `--demo` shows a
+  made-up QR, answers a pairing-code request with a made-up code, and links
+  six seconds later. The demo client wakes the window as a real backend
+  does.
+
 ### Phase 3: the GPUI shell (2026-12-19)
 
 - **Pins.** `gpui` 0.3.0 and `gpui_platform` 0.3.0 (zed-industries/gpui,
