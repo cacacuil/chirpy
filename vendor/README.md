@@ -7,10 +7,8 @@ line (docs/ARCHITECTURE.md, docs/DECISIONS.md).
 
 | Here | Upstream |
 |---|---|
-| `ff-i18n` | `crates/fastframe-i18n` |
 | `ff-log` | `crates/fastframe-log` |
 | `ff-audio` | `crates/fastframe-audio` |
-| `ff-file` | `crates/fastframe-file` |
 | `ff-desktop` | `crates/fastframe-desktop` |
 | `ff-update` | `crates/fastframe-update` |
 | `ff-dirs` | `crates/fastframe-dirs` |
@@ -21,6 +19,8 @@ files were not copied are gone. Each crate keeps upstream's `LICENSE` and a
 header naming where it came from. `clippy.toml` is upstream's, so the copied
 tests keep their `unwrap`s.
 
-Phase 1b replaces some of them (`ff-log` with `tracing`, `ff-i18n` with
-Fluent in the interface). Fixes worth having upstream go to crmne/fastframe
-as well.
+Since Phase 1b only `ff-audio` is used by the core (docs/DECISIONS.md says
+why); `ff-log`, `ff-update`, `ff-desktop` and `ff-dirs` serve the egui window,
+and leave with it. `ff-i18n` was replaced by `crates/chirpy-l10n`, and
+`ff-file` by `chirpy_core::platform::fs`.
+Fixes worth having upstream go to crmne/fastframe as well.

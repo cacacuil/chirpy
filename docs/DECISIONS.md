@@ -5,6 +5,46 @@ each section.
 
 ## Taken
 
+### Phase 1b: full detachment (2026-12-19)
+
+- **Fluent, with gettext-style calls.** Catalogs moved to
+  `assets/locales/<language>/chirpy.ftl` in a new `chirpy-l10n` crate. The
+  code keeps `gettext(locale, "English source")`; the Fluent id is derived
+  from the source (four words and an FNV-1a hash), so 1,400 call sites stay
+  readable and unchanged. All 15 translations were converted, not only en,
+  id, jv and su. A comparison of every message, language and 130 plural
+  counts against the old compiled catalogs found no difference.
+- **Plural forms keep gettext numbering.** Fluent's CLDR categories disagree
+  with the forms the translators wrote for in Indonesian, Javanese, Sundanese
+  and Turkish (CLDR has one form for the first three; Turkish treats 0
+  differently), so plural messages select on `$form`, the language's gettext
+  form index, which `Locale::plural_form` computes.
+- **The core still sends translated text.** The prompt asks for typed keys
+  (`Notice::MessageDeleted { by }`). About 430 notices and errors in the core
+  flow into the egui window's state as strings; retyping them all now would
+  rewrite code that Phase 7 deletes. They become typed keys event by event as
+  the GPUI views that show them are written. The catalogs are already shared,
+  so nothing is translated twice.
+- **ff-audio stays vendored.** Exception to "no fastframe-derived crate used
+  by core", on the same grounds the prompt allows for power: it wraps a
+  forked cpal (git, carried for PipeWire) with device following, stream
+  roles, MMCSS and the clock the echo canceller aligns to. A rewrite could
+  not be tested without audio hardware.
+- **Power stays in the host.** The core needs only `Command::Resumed`; the
+  egui app gets sleep and wake from fastframe-power. The GPUI shell decides
+  in Phase 7 (its platform hooks or a vendored ff-power).
+- **Self-update is the app's.** It moved out of the account worker; four
+  commands and five events left the core's API.
+- **Dialogs are the host's.** The worker describes a file chooser and the
+  host shows it, from the worker's blocking task as before.
+- **API surface.** Modules no interface uses are `pub(crate)` (`call_diag`,
+  `redact`, `video_rate`); `call_audio` stays public for the AEC replay
+  example. Everything public is documented (`#![warn(missing_docs)]`). The
+  strict list in the prompt (`Backend, Command, Event, Notify, AccountDirs,
+  model::*`) is not reachable while the egui window uses the core's audio
+  players, camera, archive queries and helpers directly; the GPUI phases
+  narrow it as the window goes.
+
 ### Phase 1: extract chirpy-core (2026-12-19)
 
 - **Workspace.** `crates/chirpy-core` (no interface toolkit) and
