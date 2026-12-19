@@ -287,7 +287,7 @@ impl Store {
     /// first; ties go to the earlier account, then the chat id, so the order
     /// is stable. Locked chats are never listed.
     pub fn chats(&self, selection: &Selection) -> Vec<ChatKey> {
-        let mut found: Vec<(&AccountId, &Chat)> = match selection {
+        let found: Vec<(&AccountId, &Chat)> = match selection {
             Selection::Inbox => self.every(|chat| !chat.archived),
             Selection::Mentions => self.every(|chat| chat.unread_mention.is_some()),
             Selection::Label(label) => self
@@ -305,8 +305,13 @@ impl Store {
                 .filter(|(_, chat)| !chat.locked && in_folder(chat, *folder))
                 .collect(),
         };
+        self.ordered(found, matches!(selection, Selection::Account { .. }))
+    }
+
+    /// `found` as a list shows it: pins first when `pinned_first`, then by
+    /// latest activity, ties to the earlier account, then the chat id.
+    fn ordered(&self, mut found: Vec<(&AccountId, &Chat)>, pinned_first: bool) -> Vec<ChatKey> {
         let position = |id: &AccountId| self.accounts.get_index_of(id).unwrap_or(usize::MAX);
-        let pinned_first = matches!(selection, Selection::Account { .. });
         found.sort_by(|(a_id, a), (b_id, b)| {
             let pins = if pinned_first {
                 (b.pinned, b.pinned_at).cmp(&(a.pinned, a.pinned_at))
@@ -324,27 +329,29 @@ impl Store {
     }
 
     /// The inbox under `tab`, from every account or only `number`, newest
-    /// first. `open` stays in the unread tab once read, so opening a chat
-    /// does not pull it out from under the reader.
+    /// first. The unread and mentions tabs keep `open` listed once it is
+    /// read, so opening a chat does not pull it out from under the reader.
+    /// Mentions, like [`Selection::Mentions`], include archived chats.
     pub fn inbox(
         &self,
         tab: InboxTab,
         number: Option<&AccountId>,
         open: Option<&ChatKey>,
     ) -> Vec<ChatKey> {
-        let selection = match tab {
-            InboxTab::Mentions => Selection::Mentions,
-            InboxTab::Unread | InboxTab::All => Selection::Inbox,
+        let is_open = |account: &AccountId, chat: &Chat| {
+            open.is_some_and(|open| &open.account == account && open.chat == chat.id)
         };
-        self.chats(&selection)
+        let found = self
+            .every(|_| true)
             .into_iter()
-            .filter(|key| number.is_none_or(|number| &key.account == number))
-            .filter(|key| {
-                tab != InboxTab::Unread
-                    || open == Some(key)
-                    || self.chat(key).is_some_and(is_unread)
+            .filter(|(account, _)| number.is_none_or(|number| *account == number))
+            .filter(|(account, chat)| match tab {
+                InboxTab::All => !chat.archived,
+                InboxTab::Unread => !chat.archived && (is_unread(chat) || is_open(account, chat)),
+                InboxTab::Mentions => chat.unread_mention.is_some() || is_open(account, chat),
             })
-            .collect()
+            .collect();
+        self.ordered(found, false)
     }
 
     /// The next unread chat in `keys` after `from` (or from the start),

@@ -28,6 +28,9 @@ pub const DEMO_LINK_DELAY: Duration = if cfg!(test) {
 };
 
 /// A client that answers with a fixed account; a new one links when asked.
+/// How many hits a demo search returns, as the archive's search does.
+const SEARCH_LIMIT: usize = 50;
+
 pub struct DemoClient {
     account: AccountId,
     now: i64,
@@ -107,6 +110,27 @@ impl WaClient for DemoClient {
                 chat.marked_unread = false;
                 chat.unread_mention = None;
             }),
+            Command::SetChatLabels { chat, labels } => {
+                self.change_chat(&chat, &mut pending, |chat| chat.labels = labels)
+            }
+            // As the archive does: ignoring case and accents, newest first.
+            Command::SearchMessages { query } => {
+                let key = chirpy_core::util::search_key(query.trim());
+                let mut messages: Vec<Message> = self
+                    .history
+                    .borrow()
+                    .values()
+                    .flatten()
+                    .filter(|message| {
+                        !key.is_empty()
+                            && chirpy_core::util::search_key(&message.summary()).contains(&key)
+                    })
+                    .cloned()
+                    .collect();
+                messages.sort_by_key(|message| std::cmp::Reverse(message.timestamp));
+                messages.truncate(SEARCH_LIMIT);
+                pending.push(Event::SearchHits { query, messages });
+            }
             Command::MarkUnread(chat) => {
                 self.change_chat(&chat, &mut pending, |chat| chat.marked_unread = true)
             }

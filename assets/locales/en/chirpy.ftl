@@ -438,6 +438,8 @@ color-e5b43cf8 = Color
 
 colour-c630ee81 = Colour
 
+commands-971550f3 = Commands
+
 communities-f0874356 = Communities
 
 communities-you-participate-in-d7e421ee = Communities you participate in on WhatsApp appear here.
@@ -922,6 +924,8 @@ drop-to-send-to-488d6eff = Drop to send to { $name }
 
 each-answer-must-be-10cdb519 = Each answer must be different.
 
+earlier-c50cd8bb = Earlier
+
 earlier-votes-have-not-262e3198 = Earlier votes have not been loaded yet
 
 earlier-votes-may-still-63f77322 = Earlier votes may still be missing. Results update as they arrive.
@@ -985,6 +989,8 @@ error-click-to-retry-79d998b5 = { $error } · Click to retry.
 error-click-to-retry-fc9f4ca0 = { $error }. Click to retry.
 
 event-1cadbed3 = event
+
+every-number-b8a770dd = Every number
 
 everyone-82825b2c = Everyone
 
@@ -1456,6 +1462,8 @@ march-ae4489b6 = March
 
 march-c0846390 = March
 
+mark-all-as-read-5ee661ad = Mark all as read in { $number }
+
 mark-as-read-be7d3874 = Mark as read
 
 mark-as-unread-4b53dfe7 = Mark as unread
@@ -1590,6 +1598,12 @@ n-reconnecting-2e21051e =
     { $form ->
         [0] { $n } reconnecting
        *[1] { $n } reconnecting
+    }
+
+n-unread-chat-9c8187ac =
+    { $form ->
+        [0] { $n } unread chat
+       *[1] { $n } unread chats
     }
 
 name-changed-the-disappearing-21247bf5 = { $name } changed the disappearing messages setting to { $duration }
@@ -1764,6 +1778,8 @@ not-sent-view-once-6abf0f11 = Not sent: view-once mode is available for one phot
 
 nothing-archived-82278ca8 = Nothing archived
 
+nothing-found-4a09827a = Nothing found
+
 nothing-here-yet-right-555adfb3 = Nothing here yet. Right-click any sticker to add it to this pack.
 
 nothing-matches-da76133f = Nothing matches
@@ -1781,6 +1797,8 @@ notify-only-5b45eb4e = Notify only
 november-3ea53a3f = November
 
 november-ed7199e5 = November
+
+numbers-d63c77c9 = Numbers
 
 objects-0828760b = Objects
 
@@ -2458,6 +2476,8 @@ surname-f21001a6 = Surname
 
 switch-account-234242a6 = Switch account
 
+switch-to-number-a694d46d = Switch to { $number }
+
 switch-to-that-number-58aff034 = Switch to that number
 
 switch-to-the-next-d8d91708 = Switch to the next linked number
@@ -2471,6 +2491,10 @@ system-default-b331d989 = System default
 system-is-your-desktop-cc997a0f = System is your desktop's interface font. Inter looks the same on every computer.
 
 system-sound-52bae76b = System sound
+
+tab-changes-what-is-40f6b750 = Tab changes what is searched · Enter opens
+
+tab-changes-what-is-540921b1 = Tab changes what is searched · Enter runs
 
 take-photo-d520b6ea = Take photo
 
@@ -2515,8 +2539,6 @@ the-call-link-could-fc7ea78c = The call link could not be joined: { $error }
 the-camera-could-not-85aad50d = The camera could not open
 
 the-clip-has-not-5d6e85f6 = The clip has not arrived
-
-the-command-palette-is-aa827c30 = The command palette is not ready yet.
 
 the-current-link-will-b423a5dd = The current link will stop working, and nobody can join with it any more. A new link replaces it.
 
@@ -2713,6 +2735,8 @@ time-without-using-chirpy-6fb2ef50 = Time without using Chirpy, also counted whi
 today-e7c0775e = Today
 
 toggle-sidebar-1824bc01 = Toggle Sidebar
+
+toggle-sidebar-e77be061 = Toggle sidebar
 
 too-many-changes-at-22c73be2 = Too many changes at once. Try again later.
 

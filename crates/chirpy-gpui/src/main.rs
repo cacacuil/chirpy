@@ -9,8 +9,10 @@
 mod bubble;
 mod conversation;
 mod demo;
+mod inbox;
 mod link;
 mod markup;
+mod palette;
 mod prefs;
 mod probe;
 mod settings;
@@ -76,6 +78,7 @@ fn main() {
         .run(move |cx: &mut App| {
             gpui_component::init(cx);
             shell::bind_keys(cx);
+            palette::bind_keys(cx);
             // One window: closing it quits, which stops the accounts.
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {

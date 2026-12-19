@@ -473,7 +473,15 @@ fn inbox_tabs_filter_by_state_and_number() {
             pair("1", "101@s.whatsapp.net")
         ]
     );
-    // A read chat that is open stays in the unread tab.
+    // A read chat that is open stays in the unread and mentions tabs.
+    assert_eq!(
+        keys(
+            InboxTab::Mentions,
+            Some("1"),
+            Some(&ChatKey::new(id("1"), "100@s.whatsapp.net"))
+        ),
+        [pair("1", "100@s.whatsapp.net")]
+    );
     let open = ChatKey::new(id("1"), "101@s.whatsapp.net");
     assert_eq!(
         keys(InboxTab::Unread, Some("1"), Some(&open)),

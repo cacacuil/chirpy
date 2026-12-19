@@ -6,17 +6,15 @@
 //! remembered preferences.
 
 use std::collections::HashMap;
-use std::ops::Range;
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, Focusable,
-    FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Subscription, Window, actions, div, px,
-    uniform_list,
+    FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, ListAlignment, ListState,
+    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
+    actions, div, list, px,
 };
 use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_component::{TitleBar, h_flex, v_flex};
@@ -30,7 +28,9 @@ use chirpy_core::store::{ChatKey, Folder, LabelKey, PhoneAway, Selection, Store,
 
 use crate::conversation::{InfoEdge, Thread, Typist};
 use crate::demo::{DemoClient, DemoFactory};
+use crate::inbox::Entry;
 use crate::link::Linking;
+use crate::palette::Palette;
 use crate::prefs::Prefs;
 use crate::settings::LabelField;
 use crate::theme::{self, Appearance, Tokens, size};
@@ -40,13 +40,15 @@ use crate::widgets::{
 };
 
 /// A change a chat row's menu makes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 enum ChatChange {
     Pin(bool),
     Mute(Option<i64>),
     Archive(bool),
     Read,
     Unread,
+    /// The labels the chat wears from now on.
+    Labels(Vec<String>),
 }
 
 impl ChatChange {
@@ -61,6 +63,7 @@ impl ChatChange {
                 receipts: false,
             },
             Self::Unread => Command::MarkUnread(chat),
+            Self::Labels(labels) => Command::SetChatLabels { chat, labels },
         }
     }
 }
@@ -84,10 +87,15 @@ actions!(
         ToggleInfo,
         /// Quits Chirpy, stopping every account.
         Quit,
+        /// Opens the next unread chat down the list.
+        NextUnread,
+        /// Opens the next unread chat up the list.
+        PreviousUnread,
     ]
 );
 
-/// Shows one account's chats: the first nine accounts have ⌃1 to ⌃9.
+/// Shows one account's chats: the first nine accounts have ⌘1 to ⌘9
+/// (Ctrl+1 to Ctrl+9 off macOS).
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
 #[action(namespace = chirpy, no_json)]
 pub struct SwitchAccount(pub usize);
@@ -112,9 +120,19 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(primary!("i"), ToggleInfo, None),
         KeyBinding::new(primary!("q"), Quit, None),
         KeyBinding::new("escape", Dismiss, None),
+        KeyBinding::new("alt-down", NextUnread, None),
+        KeyBinding::new("alt-up", PreviousUnread, None),
     ];
     const KEYS: [&str; 9] = [
-        "ctrl-1", "ctrl-2", "ctrl-3", "ctrl-4", "ctrl-5", "ctrl-6", "ctrl-7", "ctrl-8", "ctrl-9",
+        primary!("1"),
+        primary!("2"),
+        primary!("3"),
+        primary!("4"),
+        primary!("5"),
+        primary!("6"),
+        primary!("7"),
+        primary!("8"),
+        primary!("9"),
     ];
     for (index, keys) in KEYS.into_iter().enumerate() {
         bindings.push(KeyBinding::new(keys, SwitchAccount(index + 1), None));
@@ -168,7 +186,19 @@ pub struct Shell {
     pub(crate) prefs: Prefs,
     prefs_file: PathBuf,
     pub(crate) locale: Locale,
-    selection: Selection,
+    pub(crate) selection: Selection,
+    /// Whether the inbox shows only unread chats.
+    pub(crate) inbox_unread: bool,
+    /// The one number the inbox shows, or every number.
+    pub(crate) inbox_number: Option<AccountId>,
+    /// The chat list's rows and their scroll.
+    pub(crate) rows: ListState,
+    pub(crate) entries: Vec<Entry>,
+    /// Scroll the list to the open chat at the next frame.
+    pub(crate) reveal_open: bool,
+    /// The message a search picked, to scroll to once it is loaded.
+    pub(crate) pending_reveal: Option<String>,
+    pub(crate) palette: Option<Palette>,
     pub(crate) thread: Option<Thread>,
     /// Unsent text of the chats not on screen.
     pub(crate) drafts: HashMap<ChatKey, String>,
@@ -228,6 +258,13 @@ impl Shell {
             prefs_file,
             locale: i18n::detect(),
             selection: Selection::Inbox,
+            inbox_unread: false,
+            inbox_number: None,
+            rows: ListState::new(0, ListAlignment::Top, px(200.)),
+            entries: Vec::new(),
+            reveal_open: false,
+            pending_reveal: None,
+            palette: None,
             thread: None,
             drafts: HashMap::new(),
             typing: HashMap::new(),
@@ -247,11 +284,15 @@ impl Shell {
         let events = self.manager.poll();
         if !events.is_empty() {
             for (account, event) in events {
+                if let chirpy_core::backend::Event::SearchHits { query, messages } = &event {
+                    self.take_search_hits(&account, query, messages);
+                }
                 self.follow_activity(&account, &event);
                 self.follow_thread(&account, event);
             }
             self.follow_linking(cx);
             self.forget_gone(cx);
+            self.reveal_pending(cx);
             cx.notify();
         }
     }
@@ -265,11 +306,16 @@ impl Shell {
             Selection::Label(label) => gone(&label.account),
             Selection::Inbox | Selection::Mentions => false,
         };
+        let number_gone = self.inbox_number.as_ref().is_some_and(gone);
         if self.open_key().is_some_and(|key| gone(&key.account)) {
             self.close_chat(cx);
         }
         if selection_gone {
             self.select(Selection::Inbox, cx);
+        }
+        if number_gone {
+            self.inbox_number = None;
+            self.restart_rows();
         }
     }
 
@@ -290,6 +336,7 @@ impl Shell {
         if self.selection != selection {
             self.selection = selection;
             self.close_chat(cx);
+            self.restart_rows();
         }
         self.overlay = None;
         cx.notify();
@@ -315,9 +362,14 @@ impl Shell {
         );
     }
 
-    fn open_palette(&mut self, _: &OpenPalette, _: &mut Window, cx: &mut Context<Self>) {
-        self.overlay = (self.overlay != Some(Overlay::Palette)).then_some(Overlay::Palette);
-        cx.notify();
+    fn open_palette(&mut self, _: &OpenPalette, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay == Some(Overlay::Palette) {
+            self.overlay = None;
+            self.palette = None;
+            cx.notify();
+        } else {
+            self.show_palette(window, cx);
+        }
     }
 
     fn open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
@@ -329,7 +381,10 @@ impl Shell {
         match self.overlay {
             Some(Overlay::Link) => self.cancel_linking(cx),
             Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
-            _ => self.overlay = None,
+            _ => {
+                self.overlay = None;
+                self.palette = None;
+            }
         }
         cx.notify();
     }
@@ -371,7 +426,12 @@ impl Render for Shell {
         if self.overlay.is_none() && !self.focus.contains_focused(window, cx) {
             window.focus(&self.focus, cx);
         }
+        self.sync_rows();
         let tokens = *theme::tokens(cx);
+        let overlay = self
+            .overlay
+            .clone()
+            .map(|overlay| self.overlay(overlay, &tokens, window, cx));
         v_flex()
             .id("shell")
             .key_context("Shell")
@@ -382,6 +442,8 @@ impl Render for Shell {
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::dismiss))
             .on_action(cx.listener(Self::toggle_info))
+            .on_action(cx.listener(Self::next_unread))
+            .on_action(cx.listener(Self::previous_unread))
             .size_full()
             .bg(tokens.background)
             .text_color(tokens.foreground)
@@ -402,9 +464,7 @@ impl Render for Shell {
             )
             .on_drag_move(cx.listener(Self::drag_info_edge))
             .on_drop(cx.listener(|this, _: &InfoEdge, _, _| this.save_prefs()))
-            .when_some(self.overlay.clone(), |shell, overlay| {
-                shell.child(self.overlay(overlay, &tokens, window, cx))
-            })
+            .when_some(overlay, |shell, overlay| shell.child(overlay))
     }
 }
 
@@ -571,11 +631,8 @@ impl Shell {
             column = column.child(section(translated(self.locale, "LABELS"), tokens));
             for (key, name, color) in labels {
                 let selection = Selection::Label(key.clone());
-                let count = store
-                    .chats(&selection)
-                    .iter()
-                    .filter(|chat| store.chat(chat).is_some_and(is_unread))
-                    .count();
+                // How many chats wear the label, read or not.
+                let count = store.chats(&selection).len();
                 let active = self.selection == selection;
                 column = column.child(
                     row_frame(
@@ -683,7 +740,7 @@ impl Shell {
                 div()
                     .text_size(size::META)
                     .text_color(tokens.muted_foreground)
-                    .child(format!("⌃{}", index + 1)),
+                    .child(shortcut(&(index + 1).to_string())),
             )
         })
     }
@@ -905,8 +962,7 @@ impl Shell {
     }
 
     fn chat_list(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let keys = Rc::new(self.store().chats(&self.selection));
-        let list: AnyElement = if keys.is_empty() {
+        let list: AnyElement = if self.entries.is_empty() {
             div()
                 .p(px(16.))
                 .text_color(tokens.muted_foreground)
@@ -914,22 +970,16 @@ impl Shell {
                 .into_any_element()
         } else {
             // Only the rows in view are laid out, however many chats there are.
-            let shown = keys.clone();
             let tokens = *tokens;
-            uniform_list(
-                "chat-list",
-                keys.len(),
-                cx.processor(move |this, range: Range<usize>, _, cx| {
-                    range
-                        .filter_map(|index| shown.get(index).cloned())
-                        .map(|key| this.chat_list_row(key, &tokens, cx))
-                        .collect::<Vec<_>>()
-                }),
+            list(
+                self.rows.clone(),
+                cx.processor(move |this, index, _, cx| this.chat_list_entry(index, &tokens, cx)),
             )
             .flex_1()
             .px(px(8.))
             .into_any_element()
         };
+        let controls = self.inbox_controls(tokens, cx);
         v_flex()
             .w(size::CHAT_LIST)
             .h_full()
@@ -957,16 +1007,23 @@ impl Shell {
                             .child(shortcut("K")),
                     ),
             )
+            .when_some(controls, |column, controls| column.child(controls))
             .child(list)
     }
 
     /// One row of the chat list, all of one height.
-    fn chat_list_row(&self, key: ChatKey, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn chat_list_row(
+        &self,
+        key: ChatKey,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let store = self.store();
         let Some(chat) = store.chat(&key) else {
             return div().h(size::ROW + px(2.)).into_any_element();
         };
-        let mixed = matches!(self.selection, Selection::Inbox | Selection::Mentions)
+        let mixed = self.inbox_tab().is_some()
+            && self.inbox_number.is_none()
             && store.accounts().count() > 1;
         let chip = mixed
             .then(|| {
@@ -1022,7 +1079,26 @@ impl Shell {
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 this.open_chat(key.clone(), window, cx)
             }))
-            .child(avatar(&chat.name, chat.kind, tokens))
+            .child(
+                div()
+                    .relative()
+                    .flex_shrink_0()
+                    .child(avatar(&chat.name, chat.kind, tokens))
+                    // Which number the chat is on, at a glance.
+                    .when_some(chip.as_ref().map(|(_, tint)| *tint), |avatar, tint| {
+                        avatar.child(
+                            div()
+                                .absolute()
+                                .bottom(px(-1.))
+                                .right(px(-1.))
+                                .size(px(14.))
+                                .rounded_full()
+                                .border_2()
+                                .border_color(tokens.panel)
+                                .bg(tint),
+                        )
+                    }),
+            )
             .child(
                 v_flex()
                     .flex_1()
@@ -1134,55 +1210,75 @@ impl Shell {
                 ChatChange::Unread,
             )
         });
+        // The number's labels, each a toggle; a chat wears several.
+        let labels: Vec<(SharedString, bool, ChatChange)> = self
+            .store()
+            .account(&key.account)
+            .map(|state| {
+                state
+                    .labels
+                    .iter()
+                    .map(|label| {
+                        let worn = chat.labels.contains(&label.id);
+                        let mut next: Vec<String> = chat
+                            .labels
+                            .iter()
+                            .filter(|id| **id != label.id)
+                            .cloned()
+                            .collect();
+                        if !worn {
+                            next.push(label.id.clone());
+                        }
+                        (label.name.clone().into(), worn, ChatChange::Labels(next))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let heading = translated(self.locale, "Labels");
         let shell = cx.entity().downgrade();
         let key = key.clone();
+        let send = move |shell: &gpui::WeakEntity<Shell>, key: &ChatKey, change: &ChatChange| {
+            let shell = shell.clone();
+            let key = key.clone();
+            let change = change.clone();
+            move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                let _ = shell.update(cx, |shell, cx| {
+                    shell
+                        .manager
+                        .send_in_chat(&key, change.clone().command(key.chat.clone()));
+                    cx.notify();
+                });
+            }
+        };
         move |menu, _, _| {
-            choices.iter().fold(menu, |menu, (label, change)| {
-                let shell = shell.clone();
-                let key = key.clone();
-                let change = *change;
-                menu.item(PopupMenuItem::new(label.clone()).on_click(move |_, _, cx| {
-                    let _ = shell.update(cx, |shell, cx| {
-                        shell
-                            .manager
-                            .send_in_chat(&key, change.command(key.chat.clone()));
-                        cx.notify();
-                    });
-                }))
-            })
+            let menu = choices.iter().fold(menu, |menu, (label, change)| {
+                menu.item(PopupMenuItem::new(label.clone()).on_click(send(&shell, &key, change)))
+            });
+            if labels.is_empty() {
+                return menu;
+            }
+            labels.iter().fold(
+                menu.separator().item(PopupMenuItem::label(heading.clone())),
+                |menu, (name, worn, change)| {
+                    menu.item(
+                        PopupMenuItem::new(name.clone())
+                            .checked(*worn)
+                            .on_click(send(&shell, &key, change)),
+                    )
+                },
+            )
         }
     }
 
     fn overlay(
-        &self,
+        &mut self,
         overlay: Overlay,
         tokens: &Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
         let body = match &overlay {
-            Overlay::Palette => v_flex()
-                .gap(px(12.))
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .text_color(tokens.muted_foreground)
-                        .child(icon_of(IconName::Search, tokens.muted_foreground))
-                        .child(translated(
-                            self.locale,
-                            "Search chats, messages and commands",
-                        )),
-                )
-                .child(
-                    div()
-                        .text_size(size::META)
-                        .text_color(tokens.muted_foreground)
-                        .child(translated(
-                            self.locale,
-                            "The command palette is not ready yet.",
-                        )),
-                )
-                .into_any_element(),
+            Overlay::Palette => self.palette_panel(cx),
             Overlay::Settings => self.settings_panel(tokens, cx),
             Overlay::Link => self.link_panel(tokens, cx),
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
@@ -1218,6 +1314,7 @@ impl Shell {
                 cx.listener(|this, _: &ClickEvent, window, cx| this.dismiss(&Dismiss, window, cx)),
             )
             .child(panel)
+            .into_any_element()
     }
 }
 
