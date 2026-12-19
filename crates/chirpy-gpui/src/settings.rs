@@ -1,0 +1,522 @@
+//! Settings: appearance, the linked numbers, and how the window behaves
+//! across them.
+//!
+//! Each number's row renames it, recolours it, turns its notifications and
+//! read receipts on or off, shows its link and its phone, and unlinks it
+//! after a confirmation. Rows are dragged to reorder the numbers, which is
+//! also their order in the sidebar and their Ctrl+1–9 keys.
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
+    IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled,
+    Subscription, Window, div, px,
+};
+use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::switch::Switch;
+use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
+
+use chirpy_core::accounts::{Profile, Tint};
+use chirpy_core::i18n;
+use chirpy_core::model::AccountId;
+use chirpy_core::store::PhoneAway;
+
+use crate::prefs::OnNewMessage;
+use crate::shell::{Overlay, Shell};
+use crate::theme::{Appearance, Tokens, size};
+use crate::widgets::{
+    Look, account_avatar, button, file_size, icon_of, link_status, row_frame, translated,
+};
+
+/// A number's label field in settings, kept while settings is open.
+pub struct LabelField {
+    account: AccountId,
+    input: Entity<InputState>,
+    _subscription: Subscription,
+}
+
+/// A number being dragged to a new place.
+#[derive(Clone)]
+pub struct DraggedNumber {
+    account: AccountId,
+    name: SharedString,
+    tokens: Tokens,
+}
+
+impl Render for DraggedNumber {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px(px(12.))
+            .py(px(6.))
+            .rounded(size::RADIUS)
+            .bg(self.tokens.panel)
+            .border_1()
+            .border_color(self.tokens.border)
+            .shadow_md()
+            .text_color(self.tokens.foreground)
+            .child(self.name.clone())
+    }
+}
+
+impl Shell {
+    /// Makes a label field for every number that lacks one, and drops the
+    /// fields of numbers that are gone.
+    pub(crate) fn prepare_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let order = self.manager.roster().order();
+        self.label_fields
+            .retain(|field| order.contains(&field.account));
+        for profile in self.manager.roster().accounts.clone() {
+            if self
+                .label_fields
+                .iter()
+                .any(|field| field.account == profile.id)
+            {
+                continue;
+            }
+            let label = profile.label.clone();
+            let input = cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(translated(self.locale, "Label"))
+                    .default_value(label)
+            });
+            let account = profile.id.clone();
+            let subscription = cx.subscribe_in(&input, window, move |this, state, event, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let value = state.read(cx).value();
+                    this.manager.set_label(&account, value.trim());
+                    cx.notify();
+                }
+            });
+            self.label_fields.push(LabelField {
+                account: profile.id,
+                input,
+                _subscription: subscription,
+            });
+        }
+    }
+
+    /// The settings panel.
+    pub(crate) fn settings_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        v_flex()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(translated(self.locale, "Settings")),
+            )
+            .child(heading(translated(self.locale, "Appearance"), tokens))
+            .child(self.appearance_choices(tokens, cx))
+            .child(
+                h_flex()
+                    .pt(px(8.))
+                    .child(div().flex_1().child(heading(
+                        translated(self.locale, "Linked numbers"),
+                        tokens,
+                    )))
+                    .child(
+                        button(
+                            "settings-link",
+                            translated(self.locale, "Link a number"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.start_linking(window, cx)
+                        })),
+                    ),
+            )
+            .children(
+                self.manager
+                    .roster()
+                    .accounts
+                    .iter()
+                    .map(|profile| self.number_row(profile, tokens, cx)),
+            )
+            .when(self.manager.roster().accounts.len() > 1, |panel| {
+                panel.child(
+                    div()
+                        .text_size(size::META)
+                        .text_color(tokens.muted_foreground)
+                        .child(translated(
+                            self.locale,
+                            "Drag a number to change its place in the sidebar.",
+                        )),
+                )
+            })
+            .child(div().pt(px(8.)).child(heading(
+                translated(self.locale, "Behaviour"),
+                tokens,
+            )))
+            .child(self.behaviour(tokens, cx))
+            .child(
+                div()
+                    .pt(px(8.))
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(
+                        self.locale,
+                        "Chirpy is an unofficial client for WhatsApp accounts. It is not affiliated with Meta.",
+                    )),
+            )
+            .into_any_element()
+    }
+
+    fn appearance_choices(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        h_flex().gap(px(8.)).children(
+            [
+                (
+                    Appearance::System,
+                    IconName::Monitor,
+                    translated(self.locale, "System"),
+                ),
+                (
+                    Appearance::Dark,
+                    IconName::Moon,
+                    translated(self.locale, "Dark"),
+                ),
+                (
+                    Appearance::Light,
+                    IconName::Sun,
+                    translated(self.locale, "Light"),
+                ),
+            ]
+            .map(|(appearance, icon, name)| {
+                let active = self.prefs.appearance == appearance;
+                row_frame(
+                    SharedString::from(format!("appearance-{appearance:?}")),
+                    active,
+                    tokens,
+                )
+                .border_1()
+                .border_color(tokens.border)
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.set_appearance(appearance, window, cx);
+                    cx.notify();
+                }))
+                .child(icon_of(icon, tokens.foreground))
+                .child(name)
+            }),
+        )
+    }
+
+    fn number_row(&self, profile: &Profile, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let store = self.manager.store();
+        let state = store.account(&profile.id);
+        let name = self.account_name(profile);
+        let account = profile.id.clone();
+        let number = state
+            .and_then(|state| state.me.as_deref())
+            .map(|me| chirpy_core::util::phone(me.split('@').next().unwrap_or_default()));
+        let mut facts = vec![link_status(self.locale, state.map(|state| &state.link)).to_string()];
+        if let Some(number) = number {
+            facts.insert(0, number);
+        }
+        if let Some(seen) = state.and_then(|state| state.phone_seen) {
+            facts.push(i18n::fill(
+                &translated(self.locale, "phone seen {when}"),
+                &[("when", &chirpy_core::util::chat_stamp(self.locale, seen))],
+            ));
+        }
+        if let Some(bytes) = self.manager.archive_size(&profile.id) {
+            facts.push(file_size(bytes));
+        }
+        let away = store.phone_away(&profile.id, chirpy_core::util::now());
+        let field = self
+            .label_fields
+            .iter()
+            .find(|field| field.account == profile.id);
+        let dragged = DraggedNumber {
+            account: account.clone(),
+            name: name.clone().into(),
+            tokens: *tokens,
+        };
+        let drop_on = account.clone();
+        let (for_notify, for_receipts, for_remove) =
+            (account.clone(), account.clone(), account.clone());
+
+        v_flex()
+            .id(SharedString::from(format!("number-{}", account.as_str())))
+            .gap(px(10.))
+            .p(px(12.))
+            .rounded(size::RADIUS)
+            .border_1()
+            .border_color(tokens.border)
+            .bg(tokens.background)
+            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .drag_over::<DraggedNumber>({
+                let accent = tokens.accent;
+                move |style, _, _, _| style.border_color(accent)
+            })
+            .on_drop(cx.listener(move |this, dragged: &DraggedNumber, _, cx| {
+                this.drop_number(&dragged.account, &drop_on, cx)
+            }))
+            .child(
+                h_flex()
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .cursor_grab()
+                            .child(icon_of(IconName::GripVertical, tokens.muted_foreground)),
+                    )
+                    .child(account_avatar(
+                        &name,
+                        tokens.tint(profile.tint),
+                        state.map(|state| &state.link),
+                        tokens,
+                    ))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.))
+                            .map(|column| match field {
+                                Some(field) => column.child(Input::new(&field.input)),
+                                None => column.child(name.clone()),
+                            })
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(size::META)
+                                    .text_color(tokens.muted_foreground)
+                                    .child(facts.join(" · ")),
+                            ),
+                    )
+                    .child(self.tint_choices(profile, tokens, cx)),
+            )
+            .when_some(warning(self.locale, away), |row, text| {
+                row.child(
+                    h_flex()
+                        .gap(px(8.))
+                        .text_size(size::META)
+                        .text_color(tokens.warning)
+                        .child(icon_of(IconName::TriangleAlert, tokens.warning))
+                        .child(div().flex_1().min_w_0().child(text)),
+                )
+            })
+            .child(
+                h_flex()
+                    .gap(px(16.))
+                    .child(
+                        Switch::new(SharedString::from(format!("notify-{}", account.as_str())))
+                            .checked(profile.notifications)
+                            .label(translated(self.locale, "Notifications"))
+                            .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                                let checked = *checked;
+                                this.manager
+                                    .edit(&for_notify, |profile| profile.notifications = checked);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Switch::new(SharedString::from(format!("receipts-{}", account.as_str())))
+                            .checked(profile.read_receipts)
+                            .label(translated(self.locale, "Read receipts"))
+                            .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                                let checked = *checked;
+                                this.manager
+                                    .edit(&for_receipts, |profile| profile.read_receipts = checked);
+                                cx.notify();
+                            })),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        button(
+                            SharedString::from(format!("unlink-{}", account.as_str())),
+                            translated(self.locale, "Unlink…"),
+                            Look::Danger,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, cx| {
+                                this.overlay = Some(Overlay::Unlink(for_remove.clone()));
+                                cx.notify();
+                            },
+                        )),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn tint_choices(
+        &self,
+        profile: &Profile,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        h_flex().gap(px(6.)).children(Tint::ALL.map(|tint| {
+            let account = profile.id.clone();
+            let chosen = profile.tint == tint;
+            div()
+                .id(SharedString::from(format!(
+                    "tint-{}-{tint:?}",
+                    profile.id.as_str()
+                )))
+                .size(px(20.))
+                .rounded_full()
+                .cursor_pointer()
+                .border_2()
+                .border_color(if chosen {
+                    tokens.foreground
+                } else {
+                    tokens.background
+                })
+                .bg(tokens.tint(tint))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.manager.set_tint(&account, tint);
+                    cx.notify();
+                }))
+        }))
+    }
+
+    fn drop_number(&mut self, dragged: &AccountId, onto: &AccountId, cx: &mut Context<Self>) {
+        let mut order = self.manager.roster().order();
+        let Some(from) = order.iter().position(|id| id == dragged) else {
+            return;
+        };
+        let Some(to) = order.iter().position(|id| id == onto) else {
+            return;
+        };
+        let moved = order.remove(from);
+        order.insert(to, moved);
+        self.manager.reorder(&order);
+        cx.notify();
+    }
+
+    fn behaviour(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let choices = h_flex().gap(px(8.)).children(
+            [
+                (
+                    OnNewMessage::NotifyOnly,
+                    translated(self.locale, "Notify only"),
+                ),
+                (
+                    OnNewMessage::SwitchToNumber,
+                    translated(self.locale, "Switch to that number"),
+                ),
+            ]
+            .map(|(choice, name)| {
+                row_frame(
+                    SharedString::from(format!("on-new-{choice:?}")),
+                    self.prefs.on_new_message == choice,
+                    tokens,
+                )
+                .border_1()
+                .border_color(tokens.border)
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.prefs.on_new_message = choice;
+                    this.save_prefs();
+                    cx.notify();
+                }))
+                .child(name)
+            }),
+        );
+        v_flex()
+            .gap(px(10.))
+            .child(div().text_color(tokens.muted_foreground).child(translated(
+                self.locale,
+                "When a message arrives in a number that is not on screen",
+            )))
+            .child(choices)
+            .child(
+                Switch::new("lock-replies")
+                    .checked(self.prefs.lock_replies)
+                    .label(translated(
+                        self.locale,
+                        "Always reply from the number that owns the chat",
+                    ))
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.prefs.lock_replies = *checked;
+                        this.save_prefs();
+                        cx.notify();
+                    })),
+            )
+    }
+
+    /// Asks before unlinking a number and deleting what it keeps here.
+    pub(crate) fn unlink_panel(
+        &self,
+        account: &AccountId,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let name = self
+            .manager
+            .roster()
+            .profile(account)
+            .map(|profile| self.account_name(profile))
+            .unwrap_or_default();
+        let title = i18n::fill(
+            &translated(self.locale, "Unlink {name}?"),
+            &[("name", &name)],
+        );
+        let account = account.clone();
+        v_flex()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .child(translated(
+                self.locale,
+                "Chirpy logs this number out of WhatsApp here and deletes its chats, media and keys from this computer. The phone and your other devices keep everything.",
+            ))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .justify_end()
+                    .child(
+                        button(
+                            "unlink-cancel",
+                            translated(self.locale, "Cancel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.overlay = Some(Overlay::Settings);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        button(
+                            "unlink-confirm",
+                            translated(self.locale, "Unlink"),
+                            Look::Danger,
+                            tokens,
+                        )
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.unlink(&account, cx)
+                        })),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+/// The unlink warning for a phone away this long, if it is worth one.
+fn warning(locale: i18n::Locale, away: PhoneAway) -> Option<String> {
+    let PhoneAway::Days(days) = away else {
+        return None;
+    };
+    let left = (chirpy_core::store::PHONE_UNLINK_DAYS - days).max(0);
+    Some(i18n::fill(
+        &i18n::ngettext(
+            locale,
+            "The phone has been away for {days} days. WhatsApp unlinks this number if it stays away {left} more day; open WhatsApp on the phone to keep it.",
+            "The phone has been away for {days} days. WhatsApp unlinks this number if it stays away {left} more days; open WhatsApp on the phone to keep it.",
+            left as u32,
+        ),
+        &[("days", &days.to_string()), ("left", &left.to_string())],
+    ))
+}
+
+fn heading(text: SharedString, tokens: &Tokens) -> impl IntoElement {
+    div()
+        .text_size(size::META)
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tokens.muted_foreground)
+        .child(text)
+}

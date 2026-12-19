@@ -371,3 +371,52 @@ fn the_roster_round_trips_and_adopts_the_egui_order() {
     assert_eq!(saved.order(), [id("3"), id("1"), id("4")]);
     assert_eq!(saved.profile(&id("4")).unwrap().label, "New");
 }
+
+#[test]
+fn switches_default_on_shift_moves_one_place_and_survive_a_restart() {
+    let root = tempfile::tempdir().unwrap();
+    let dirs = AppDirs::under(root.path());
+    // A roster written before the switches existed reads them as on.
+    std::fs::create_dir_all(&dirs.config).unwrap();
+    std::fs::write(
+        Roster::file(&dirs),
+        r#"{"next_id":3,"accounts":[{"id":"1","label":"A","tint":"zinc"},{"id":"2"}]}"#,
+    )
+    .unwrap();
+    let roster = Roster::load(&dirs).unwrap();
+    assert!(
+        roster
+            .accounts
+            .iter()
+            .all(|p| p.notifications && p.read_receipts)
+    );
+
+    let mut manager = AccountManager::new(Mocks::default(), roster, Some(dirs.clone())).unwrap();
+    manager.edit(&id("2"), |profile| {
+        profile.notifications = false;
+        profile.read_receipts = false;
+        profile.id = id("9");
+    });
+    manager.shift(&id("2"), -1);
+    manager.shift(&id("2"), -1);
+    assert_eq!(manager.roster().order(), [id("2"), id("1")]);
+    manager.shift(&id("2"), 5);
+    assert_eq!(manager.roster().order(), [id("1"), id("2")]);
+
+    let saved = Roster::load(&dirs).unwrap();
+    let work = saved
+        .profile(&id("2"))
+        .expect("an edit cannot change the id");
+    assert!(!work.notifications && !work.read_receipts);
+    assert_eq!(saved.order(), [id("1"), id("2")]);
+    assert_eq!(manager.archive_size(&id("1")), None);
+}
+
+#[test]
+fn quitting_asks_every_account_before_waiting_for_any() {
+    let mut manager = two_accounts();
+    let busy = manager.quit(Instant::now());
+    assert_eq!(busy, 0);
+    assert!(line(&manager, "1").borrow().stopped);
+    assert!(line(&manager, "2").borrow().stopped);
+}

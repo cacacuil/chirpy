@@ -1,5 +1,7 @@
-//! What the window remembers between runs: the sidebar's width and the
-//! palette. Kept apart from the egui window's settings, which go with it.
+//! What the window remembers between runs: the sidebar's width, the
+//! palette and how it behaves across numbers. Kept apart from the egui
+//! window's settings, which go with it. Per-number choices (label, colour,
+//! notifications, read receipts) live in the account roster instead.
 
 use std::path::{Path, PathBuf};
 
@@ -7,14 +9,41 @@ use serde::{Deserialize, Serialize};
 
 use crate::theme::Appearance;
 
+/// What a new message in a number not on screen does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OnNewMessage {
+    /// Notify, and leave the window where it is.
+    #[default]
+    NotifyOnly,
+    /// Notify, and show that number's chats.
+    SwitchToNumber,
+}
+
 /// The window's remembered choices.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
     /// The sidebar is the narrow rail.
     pub sidebar_collapsed: bool,
     /// The palette.
     pub appearance: Appearance,
+    /// What a new message in another number does.
+    pub on_new_message: OnNewMessage,
+    /// A reply always goes out from the number that owns the chat; off, the
+    /// composer offers another number, named on the send button.
+    pub lock_replies: bool,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            sidebar_collapsed: false,
+            appearance: Appearance::default(),
+            on_new_message: OnNewMessage::default(),
+            lock_replies: true,
+        }
+    }
 }
 
 impl Prefs {
@@ -51,6 +80,8 @@ mod tests {
         let prefs = Prefs {
             sidebar_collapsed: true,
             appearance: Appearance::Light,
+            on_new_message: OnNewMessage::SwitchToNumber,
+            lock_replies: false,
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);
@@ -63,6 +94,10 @@ mod tests {
         std::fs::write(&path, "{ not json").unwrap();
         assert_eq!(Prefs::load(&path), Prefs::default());
         std::fs::write(&path, r#"{"sidebar_collapsed": true}"#).unwrap();
-        assert!(Prefs::load(&path).sidebar_collapsed);
+        let older = Prefs::load(&path);
+        assert!(older.sidebar_collapsed);
+        // A file from before the behaviour settings keeps replies locked.
+        assert!(older.lock_replies);
+        assert_eq!(older.on_new_message, OnNewMessage::NotifyOnly);
     }
 }

@@ -5,9 +5,12 @@
 //! frame took and quits, for BENCHMARKS.md.
 
 mod demo;
+mod link;
 mod prefs;
+mod settings;
 mod shell;
 mod theme;
+mod widgets;
 
 use std::time::Instant;
 
@@ -31,7 +34,7 @@ fn main() {
     let (clients, roster, saved) = if demo {
         let now = chirpy_core::util::now();
         (
-            Clients::Demo(demo::DemoFactory { now }),
+            Clients::Demo(demo::DemoFactory { now, waker }),
             demo::roster(),
             None,
         )
@@ -65,6 +68,13 @@ fn main() {
         .run(move |cx: &mut App| {
             gpui_component::init(cx);
             shell::bind_keys(cx);
+            // One window: closing it quits, which stops the accounts.
+            cx.on_window_closed(|cx, _| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
             let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),

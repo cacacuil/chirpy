@@ -1,23 +1,75 @@
 //! Made-up accounts for `--demo`: what the design's expanded sidebar shows,
 //! with no network, keyring or archive. Every name and number is invented;
 //! the numbers are in the 555-01xx range set aside for fiction.
+//!
+//! An account added in the demo walks the linking flow: a made-up QR, a
+//! made-up pairing code once one is asked for, and a link
+//! [`DEMO_LINK_DELAY`] after that, as if the code were typed on a phone.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::time::{Duration, Instant};
 
+use chirpy_core::Waker;
 use chirpy_core::accounts::{ClientFactory, Profile, Roster, Tint, WaClient};
 use chirpy_core::backend::{Command, Event, LinkStatus};
 use chirpy_core::model::{AccountId, Chat, Delivery, Label, LastMessage};
 
-/// A client that answers with a fixed account and ignores commands.
+/// How long after its pairing code a demo account links (at once in tests).
+pub const DEMO_LINK_DELAY: Duration = if cfg!(test) {
+    Duration::ZERO
+} else {
+    Duration::from_secs(6)
+};
+
+/// A client that answers with a fixed account; a new one links when asked.
 pub struct DemoClient {
+    account: AccountId,
+    now: i64,
+    waker: Waker,
     pending: RefCell<Vec<Event>>,
     script: Vec<Event>,
+    links_at: Cell<Option<Instant>>,
 }
 
 impl WaClient for DemoClient {
-    fn send(&self, _command: Command) {}
+    fn send(&self, command: Command) {
+        let mut pending = self.pending.borrow_mut();
+        match command {
+            Command::PairWithPhone(phone) => {
+                pending.push(Event::Link(LinkStatus::Unlinked {
+                    qr: Some(demo_qr(&self.account)),
+                    pair_code: Some("CHRP-D3M0".into()),
+                    pairing_phone: Some(phone),
+                }));
+                self.links_at.set(Some(Instant::now() + DEMO_LINK_DELAY));
+            }
+            Command::Unlink => pending.push(Event::Link(LinkStatus::LoggedOut)),
+            Command::RemoveAccount => pending.push(Event::AccountRemoved),
+            _ => return,
+        }
+        // As the real backend does: every event wakes the window.
+        self.waker.wake();
+    }
 
     fn poll(&mut self) -> Vec<Event> {
+        // The link comes on a poll of its own, after the code was shown.
+        let due = self.links_at.get().is_some_and(|at| Instant::now() >= at);
+        if due && self.pending.get_mut().is_empty() {
+            self.links_at.set(None);
+            let number = format!(
+                "1555010{:04}",
+                self.account.as_str().parse::<u32>().unwrap_or(0)
+            );
+            let pending = self.pending.get_mut();
+            pending.push(Event::Link(LinkStatus::Connected));
+            pending.push(Event::Me {
+                id: format!("{number}@s.whatsapp.net"),
+                lid: None,
+                name: None,
+                about: None,
+            });
+            pending.push(Event::PhoneSeen { at: self.now });
+        }
         std::mem::take(self.pending.get_mut())
     }
 
@@ -32,6 +84,8 @@ impl WaClient for DemoClient {
 pub struct DemoFactory {
     /// Unix seconds the demo's times are counted back from.
     pub now: i64,
+    /// Wakes the window when a client has events.
+    pub waker: Waker,
 }
 
 impl ClientFactory for DemoFactory {
@@ -39,8 +93,12 @@ impl ClientFactory for DemoFactory {
 
     fn spawn(&mut self, account: &AccountId) -> std::io::Result<DemoClient> {
         Ok(DemoClient {
+            account: account.clone(),
+            now: self.now,
+            waker: self.waker.clone(),
             pending: RefCell::new(Vec::new()),
             script: script(account.as_str(), self.now),
+            links_at: Cell::new(None),
         })
     }
 
@@ -49,11 +107,7 @@ impl ClientFactory for DemoFactory {
 
 /// The demo's three accounts.
 pub fn roster() -> Roster {
-    let profile = |id: &str, label: &str, tint| Profile {
-        id: AccountId(id.into()),
-        label: label.into(),
-        tint,
-    };
+    let profile = |id: &str, label: &str, tint| Profile::new(AccountId(id.into()), label, tint);
     Roster {
         next_id: 4,
         accounts: vec![
@@ -105,7 +159,22 @@ fn label(id: &str, name: &str, color: &str) -> Label {
     }
 }
 
+/// A made-up pairing payload, shaped like WhatsApp's.
+fn demo_qr(account: &AccountId) -> String {
+    format!(
+        "2@chirpy-demo-{},bm90LWEta2V5,bm90LWFuLWlkZW50aXR5,bm90LWFkdg==",
+        account.as_str()
+    )
+}
+
 fn script(account: &str, now: i64) -> Vec<Event> {
+    if !matches!(account, "1" | "2" | "3") {
+        return vec![Event::Link(LinkStatus::Unlinked {
+            qr: Some(demo_qr(&AccountId(account.into()))),
+            pair_code: None,
+            pairing_phone: None,
+        })];
+    }
     let (number, name, rows, labels, phone_ago, link): (_, _, Vec<Row>, Vec<Label>, i64, _) =
         match account {
             "1" => (
@@ -241,9 +310,58 @@ mod tests {
     use chirpy_core::store::{PhoneAway, Selection};
 
     #[test]
+    fn a_new_demo_account_links_after_its_pairing_code() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                now: 1,
+                waker: Waker::default(),
+            },
+            roster(),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        let added = manager.add("").unwrap();
+        manager.poll();
+        let link = |manager: &AccountManager<DemoFactory>| {
+            manager.store().account(&added).unwrap().link.clone()
+        };
+        assert!(matches!(
+            link(&manager),
+            LinkStatus::Unlinked {
+                qr: Some(_),
+                pair_code: None,
+                ..
+            }
+        ));
+        manager.send(&added, Command::PairWithPhone("15550100099".into()));
+        manager.poll();
+        assert!(matches!(
+            link(&manager),
+            LinkStatus::Unlinked {
+                pair_code: Some(_),
+                ..
+            }
+        ));
+        manager.poll();
+        assert_eq!(link(&manager), LinkStatus::Connected);
+        manager.remove(&added);
+        manager.poll();
+        assert!(manager.roster().profile(&added).is_none());
+    }
+
+    #[test]
     fn the_demo_fills_three_accounts_with_unread_chats_and_a_mention() {
         let now = 1_800_000_000;
-        let mut manager = AccountManager::new(DemoFactory { now }, roster(), None).unwrap();
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                now,
+                waker: Waker::default(),
+            },
+            roster(),
+            None,
+        )
+        .unwrap();
         manager.start();
         manager.poll();
         let store = manager.store();

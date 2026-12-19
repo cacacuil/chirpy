@@ -1,0 +1,324 @@
+//! Small pieces every view shares: rows, badges, avatars, buttons, the QR.
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, SharedString, Styled, div, px,
+};
+use gpui_component::{Icon, h_flex};
+use gpui_kit_assets::IconName;
+
+use chirpy_core::backend::LinkStatus;
+use chirpy_core::i18n::{self, Locale};
+use chirpy_core::model::ChatKind;
+
+use crate::theme::{Tokens, size};
+
+/// `source` in the interface language. Named as the egui window's helper
+/// is, so `scripts/l10n.py` finds every literal passed to it.
+pub fn translated(locale: Locale, source: &'static str) -> SharedString {
+    i18n::gettext(locale, source).into_owned().into()
+}
+
+pub fn row_frame(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Stateful<gpui::Div> {
+    h_flex()
+        .id(id)
+        .min_h(size::NAV_ROW)
+        .px(px(8.))
+        .gap(px(10.))
+        .rounded(size::RADIUS)
+        .cursor_pointer()
+        .when(active, |row| row.bg(tokens.selected))
+        .when(!active, |row| row.hover(|style| style.bg(tokens.muted)))
+}
+
+pub fn section(text: SharedString, tokens: &Tokens) -> impl IntoElement {
+    div()
+        .pt(px(12.))
+        .pb(px(4.))
+        .px(px(8.))
+        .text_size(px(11.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(tokens.muted_foreground)
+        .child(text)
+}
+
+pub fn icon_of(name: IconName, color: Hsla) -> Icon {
+    Icon::empty()
+        .path(name.path())
+        .text_color(color)
+        .size(px(16.))
+}
+
+pub fn count_text(count: usize, tokens: &Tokens) -> impl IntoElement {
+    div()
+        .text_size(size::META)
+        .text_color(tokens.muted_foreground)
+        .child(count.to_string())
+}
+
+pub fn badge(count: usize, tokens: &Tokens) -> impl IntoElement {
+    div()
+        .flex_shrink_0()
+        .min_w(px(18.))
+        .h(px(18.))
+        .px(px(5.))
+        .rounded_full()
+        .bg(tokens.accent)
+        .text_color(tokens.accent_foreground)
+        .text_size(px(11.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(if count > 99 {
+            "99+".to_string()
+        } else {
+            count.to_string()
+        })
+}
+
+pub fn dot(color: Hsla) -> impl IntoElement {
+    div()
+        .absolute()
+        .top(px(2.))
+        .right(px(2.))
+        .size(px(8.))
+        .rounded_full()
+        .bg(color)
+}
+
+pub fn shortcut(key: &str) -> String {
+    if cfg!(target_os = "macos") {
+        format!("⌘{key}")
+    } else {
+        format!("Ctrl+{key}")
+    }
+}
+
+pub fn avatar(name: &str, kind: ChatKind, tokens: &Tokens) -> impl IntoElement {
+    // The core gives degrees; gpui wants a turn.
+    let hue = chirpy_core::util::hue(name) / 360.;
+    let background = gpui::hsla(hue, 0.35, if tokens.dark { 0.28 } else { 0.86 }, 1.);
+    div()
+        .size(px(40.))
+        .flex_shrink_0()
+        .rounded_full()
+        .bg(background)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(size::META)
+        .font_weight(FontWeight::SEMIBOLD)
+        .map(|avatar| match kind {
+            ChatKind::Group => avatar.child(icon_of(IconName::Users, tokens.foreground)),
+            _ => avatar.child(chirpy_core::util::initials(name)),
+        })
+}
+
+pub fn account_avatar(
+    name: &str,
+    tint: Hsla,
+    status: Option<&LinkStatus>,
+    tokens: &Tokens,
+) -> impl IntoElement {
+    let status_color = match status {
+        Some(LinkStatus::Connected) => Some(tokens.accent),
+        Some(LinkStatus::Connecting | LinkStatus::Disconnected { .. } | LinkStatus::Starting) => {
+            Some(tokens.warning)
+        }
+        _ => None,
+    };
+    div()
+        .relative()
+        .size(px(32.))
+        .flex_shrink_0()
+        .rounded_full()
+        .border_2()
+        .border_color(tint)
+        .bg(tokens.muted)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(11.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(chirpy_core::util::initials(name))
+        .when_some(status_color, |avatar, color| {
+            avatar.child(
+                div()
+                    .absolute()
+                    .bottom(px(-2.))
+                    .right(px(-2.))
+                    .size(px(10.))
+                    .rounded_full()
+                    .border_2()
+                    .border_color(tokens.panel)
+                    .bg(color),
+            )
+        })
+}
+
+pub fn account_chip(name: String, tint: Hsla, tokens: &Tokens) -> impl IntoElement {
+    h_flex()
+        .flex_shrink_0()
+        .gap(px(4.))
+        .px(px(6.))
+        .h(px(18.))
+        .rounded_full()
+        .border_1()
+        .border_color(tokens.border)
+        .text_size(px(11.))
+        .text_color(tokens.muted_foreground)
+        .child(div().size(px(6.)).rounded_full().bg(tint))
+        .child(name)
+}
+
+/// `#rrggbb` as a colour.
+pub fn hex(value: &str) -> Option<Hsla> {
+    let digits = value.strip_prefix('#')?;
+    let number = u32::from_str_radix(digits, 16).ok()?;
+    (digits.len() == 6).then(|| gpui::rgb(number).into())
+}
+
+/// How a [`button`] looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// Filled with the primary colour: the step forward.
+    Primary,
+    /// Outlined: everything else.
+    Plain,
+    /// Outlined, in the warning colour: undoes something for good.
+    Danger,
+}
+
+/// A text button.
+pub fn button(
+    id: impl Into<SharedString>,
+    label: SharedString,
+    look: Look,
+    tokens: &Tokens,
+) -> gpui::Stateful<gpui::Div> {
+    let (background, text, border) = match look {
+        Look::Primary => (tokens.primary, tokens.primary_foreground, tokens.primary),
+        Look::Plain => (tokens.panel, tokens.foreground, tokens.border),
+        Look::Danger => (tokens.panel, tokens.warning, tokens.border),
+    };
+    let hover = tokens.muted;
+    h_flex()
+        .id(id.into())
+        .h(px(32.))
+        .px(px(12.))
+        .flex_shrink_0()
+        .justify_center()
+        .rounded(size::RADIUS)
+        .border_1()
+        .border_color(border)
+        .bg(background)
+        .text_color(text)
+        .font_weight(FontWeight::MEDIUM)
+        .cursor_pointer()
+        .when(look != Look::Primary, |button| {
+            button.hover(move |style| style.bg(hover))
+        })
+        .when(look == Look::Primary, |button| {
+            button.hover(|style| style.opacity(0.9))
+        })
+        .child(label)
+}
+
+/// A QR code, drawn module by module on a white plate with its quiet zone,
+/// whatever the theme: phones read dark modules on light. `None` when the
+/// payload does not fit a QR code. The payload is never logged.
+pub fn qr(payload: &str, side: gpui::Pixels) -> Option<impl IntoElement> {
+    let code = qrcode::QrCode::new(payload.as_bytes()).ok()?;
+    let width = code.width();
+    let dark: Vec<bool> = code
+        .to_colors()
+        .into_iter()
+        .map(|color| color == qrcode::Color::Dark)
+        .collect();
+    let quiet = 4;
+    let modules = width + 2 * quiet;
+    Some(
+        gpui::canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| {
+                let unit = bounds.size.width.min(bounds.size.height) / modules as f32;
+                window.paint_quad(gpui::fill(bounds, gpui::white()));
+                for (index, _) in dark.iter().enumerate().filter(|(_, dark)| **dark) {
+                    let (x, y) = (index % width + quiet, index / width + quiet);
+                    let origin = bounds.origin + gpui::point(unit * x as f32, unit * y as f32);
+                    // A hair over one unit, so neighbours leave no seam.
+                    let module = gpui::size(unit + px(0.5), unit + px(0.5));
+                    window.paint_quad(gpui::fill(gpui::Bounds::new(origin, module), gpui::black()));
+                }
+            },
+        )
+        .size(side)
+        .flex_shrink_0(),
+    )
+}
+
+/// `bytes` for people: "3.2 MB".
+pub fn file_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
+    if bytes < 1024 {
+        return format!("{bytes} B");
+    }
+    let mut value = bytes as f64 / 1024.;
+    let mut unit = 0;
+    while value >= 1024. && unit + 1 < UNITS.len() {
+        value /= 1024.;
+        unit += 1;
+    }
+    if value < 10. {
+        format!("{value:.1} {}", UNITS[unit])
+    } else {
+        format!("{value:.0} {}", UNITS[unit])
+    }
+}
+
+/// A link status in a few words.
+pub fn link_status(locale: Locale, status: Option<&LinkStatus>) -> SharedString {
+    match status {
+        Some(LinkStatus::Connected) => translated(locale, "Connected"),
+        Some(LinkStatus::Connecting) | Some(LinkStatus::Starting) | None => {
+            translated(locale, "Connecting…")
+        }
+        Some(LinkStatus::Disconnected { .. }) => translated(locale, "Reconnecting…"),
+        Some(LinkStatus::Unlinked { .. }) => translated(locale, "Waiting to be linked"),
+        Some(LinkStatus::LoggedOut) => translated(locale, "Unlinked by the phone"),
+        Some(LinkStatus::Failed(_)) => translated(locale, "Could not connect"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_read_as_people_write_them() {
+        assert_eq!(file_size(512), "512 B");
+        assert_eq!(file_size(3 * 1024 * 1024 + 300 * 1024), "3.3 MB");
+        assert_eq!(file_size(250 * 1024 * 1024), "250 MB");
+    }
+
+    #[test]
+    fn a_pairing_payload_makes_a_qr_and_an_oversized_one_does_not() {
+        assert!(
+            qr(
+                "2@made-up-ref,made-up-key,made-up-identity,made-up-adv",
+                px(200.)
+            )
+            .is_some()
+        );
+        assert!(qr(&"x".repeat(8000), px(200.)).is_none());
+    }
+
+    #[test]
+    fn label_colours_parse_and_bad_ones_do_not() {
+        assert!(hex("#22c55e").is_some());
+        assert!(hex("22c55e").is_none());
+        assert!(hex("#22c").is_none());
+        assert!(hex("#zzzzzz").is_none());
+    }
+}

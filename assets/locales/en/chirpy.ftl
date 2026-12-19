@@ -18,6 +18,12 @@ a-native-whatsapp-client-98da222e = A native WhatsApp client written in Rust wit
 
 a-native-whatsapp-client-d6897228 = A native WhatsApp client.
 
+a-new-code-in-9fa04cb2 =
+    { $form ->
+        [0] A new code in { $n } second
+       *[1] A new code in { $n } seconds
+    }
+
 a-pack-needs-a-4c619f32 = A pack needs a name
 
 a-selected-chat-is-b10aa361 = A selected chat is no longer writable
@@ -124,6 +130,8 @@ also-save-to-your-8dcdc5f6 = Also save to your phone's contacts
 
 always-ad4bbd04 = Always
 
+always-reply-from-the-b9d1747d = Always reply from the number that owns the chat
+
 an-admin-must-approve-fed3461f = An admin must approve your request before you join.
 
 an-archived-message-could-ea0e5e88 = An archived message could not be read
@@ -209,6 +217,8 @@ back-to-settings-a03abd2c = Back to settings
 back-to-the-calls-5c4579c9 = Back to the calls
 
 back-to-the-message-6dbb6bb7 = Back to the message (Esc)
+
+behaviour-3856d9b4 = Behaviour
 
 block-bd074002 = Block
 
@@ -334,6 +344,8 @@ chirpy-help-f8df5c79 = Chirpy Help
 
 chirpy-is-an-unofficial-4dabf5f9 = Chirpy is an unofficial client for WhatsApp accounts. It is not affiliated with Meta.
 
+chirpy-is-an-unofficial-7cd0aa70 = Chirpy is an unofficial client for WhatsApp accounts, not affiliated with Meta. WhatsApp may restrict numbers that use unofficial clients, so link a number you can afford to lose first.
+
 chirpy-is-available-d12d9ad9 = Chirpy { $arg } is available
 
 chirpy-is-locked-b3f124e0 = Chirpy is locked
@@ -341,6 +353,8 @@ chirpy-is-locked-b3f124e0 = Chirpy is locked
 chirpy-is-not-connected-054382d9 = Chirpy is not connected to WhatsApp
 
 chirpy-keeps-your-unreadable-a8f775c1 = Chirpy keeps your unreadable archive as a separate file, creates a new one, and asks you to link again. Linking again brings back recent history from your phone. Afterwards, remove the old Chirpy entry under Linked devices on your phone.
+
+chirpy-logs-this-number-79e8e3c7 = Chirpy logs this number out of WhatsApp here and deletes its chats, media and keys from this computer. The phone and your other devices keep everything.
 
 chirpy-version-is-available-47b57aa7 = Chirpy { $version } is available
 
@@ -471,6 +485,8 @@ connect-to-whatsapp-to-ce275b73 = Connect to WhatsApp to open this sticker pack
 connect-to-whatsapp-to-df33ddf1 = Connect to WhatsApp to change your account privacy.
 
 connect-to-whatsapp-to-f7a56579 = Connect to WhatsApp to archive this chat
+
+connected-7bf69370 = Connected
 
 connecting-30e84ec7 = Connecting
 
@@ -894,6 +910,8 @@ downloads-539307de = Downloads
 
 draft-33a305a2 = Draft:
 
+drag-a-number-to-c38e8151 = Drag a number to change its place in the sidebar.
+
 draw-chirpy-s-own-164cfe67 = Draw Chirpy's own title bar and window buttons instead of the desktop's.
 
 drop-to-send-to-488d6eff = Drop to send to { $name }
@@ -1106,6 +1124,8 @@ giphy-request-failed-error-3a8430e0 = GIPHY request failed: { $error }
 
 go-to-replied-message-4a55bf2e = Go to replied message
 
+go-to-settings-then-a10b14ea = Go to Settings, then Linked devices, then Link a device.
+
 go-to-the-message-4d4a90e0 = Go to the message list
 
 go-to-the-replied-03de0f29 = Go to the replied message (in the message list)
@@ -1270,6 +1290,8 @@ keyboard-shortcuts-ba51bd57 = Keyboard Shortcuts
 
 keyboard-shortcuts-when-not-f2c3853f = Keyboard shortcuts (? when not typing)
 
+label-9eccf29d = Label
+
 labels-09c8638a = LABELS
 
 labels-eaa26caa = Labels
@@ -1308,6 +1330,8 @@ light-8ad2f8cf = Light
 
 limit-repeat-notifications-11433503 = Limit repeat notifications
 
+link-a-number-cd1d67a7 = Link a number
+
 link-this-computer-7e89b974 = Link this computer
 
 link-with-a-phone-c043b25d = Link with a phone number
@@ -1315,6 +1339,8 @@ link-with-a-phone-c043b25d = Link with a phone number
 link-with-phone-number-d81619ee = Link with phone number instead
 
 linked-device-a0d527ea = Linked device
+
+linked-numbers-39625a46 = Linked numbers
 
 linked-waiting-for-your-1d1dbc32 = Linked. Waiting for your chats…
 
@@ -1385,6 +1411,8 @@ locked-chats-code-6ea82811 = Locked chats code
 log-a1dd7bf1 = Log
 
 looking-up-the-group-84f08e95 = Looking up the group…
+
+m-1-555-0100-362a777b = +1 555 0100
 
 m-1-update-75abfc55 = 1 update
 
@@ -1734,6 +1762,10 @@ notifications-381d190f = Notifications
 
 notifications-muted-22a34fa8 = notifications muted
 
+notify-me-of-new-269220f3 = Notify me of new messages
+
+notify-only-5b45eb4e = Notify only
+
 november-3ea53a3f = November
 
 november-ed7199e5 = November
@@ -1808,6 +1840,8 @@ open-whatsapp-on-your-257d94c1 = Open WhatsApp on your phone
 
 open-whatsapp-on-your-4266817a = Open WhatsApp on your phone to follow it.
 
+open-whatsapp-on-your-f3b1743d = Open WhatsApp on your phone.
+
 opening-the-camera-c22c2cbd = Opening the camera…
 
 opens-the-locked-tab-870ac773 = Opens the Locked tab on this computer. It hides chats, it does not encrypt them.
@@ -1858,11 +1892,17 @@ payment-bf97c0ed = payment
 
 people-body-4e0bef68 = People & Body
 
+personal-work-30ef1cd0 = Personal, Work…
+
 phone-not-heard-from-85cc94a7 =
     { $form ->
         [0] Phone not heard from for { $n } day
        *[1] Phone not heard from for { $n } days
     }
+
+phone-number-3ade6bf8 = Phone number
+
+phone-seen-when-f1e0cdc2 = phone seen { $when }
 
 photo-276bd261 = Photo { $arg }
 
@@ -1914,6 +1954,8 @@ played-4299e5a2 = played
 
 played-by-777410cf = Played by
 
+point-your-phone-at-1dfe8002 = Point your phone at this code.
+
 poll-creation-in-disappearing-400a0fd7 = Poll creation in disappearing-message chats is not supported yet.
 
 poll-d6b61f58 = Poll
@@ -1960,6 +2002,8 @@ purple-9c4858db = Purple
 
 purple-b682ba1f = Purple
 
+qr-code-ba6c61c3 = QR code
+
 question-00a70065 = Question
 
 quit-c7b3d356 = Quit
@@ -1988,6 +2032,8 @@ read-cedfa3c5 = read
 
 read-more-e82849aa = Read more
 
+read-receipts-68b19886 = Read receipts
+
 read-receipts-db1f79ba = Read receipts
 
 reading-this-account-s-a11bdeea = Reading this account's status updates.
@@ -2005,6 +2051,8 @@ receiving-history-from-your-aa9b32c8 = Receiving history from your phone.
 recent-50e888fe = Recent
 
 reconnect-to-vote-1af502b5 = Reconnect to vote
+
+reconnecting-cbdbf3ca = Reconnecting…
 
 record-a-voice-message-df0a2aca = Record a voice message
 
@@ -2392,6 +2440,8 @@ surname-f21001a6 = Surname
 
 switch-account-234242a6 = Switch account
 
+switch-to-that-number-58aff034 = Switch to that number
+
 switch-to-the-next-d8d91708 = Switch to the next linked number
 
 symbols-e9c4c6a6 = Symbols
@@ -2411,6 +2461,8 @@ take-photo-enter-edccef47 = Take photo (Enter)
 tap-link-a-device-c69dfd07 = Tap Link a device and point the phone at this code
 
 tap-link-a-device-f0b33a79 = Tap Link a device, then Link with phone number instead
+
+tap-link-with-phone-4a90e86f = Tap Link with phone number instead, and type this code.
 
 tap-menu-or-settings-6e47c8a2 = Tap Menu or Settings, then Linked devices
 
@@ -2483,6 +2535,14 @@ the-phone-cleared-this-4f141b38 = The phone cleared this chat, but Chirpy could 
 the-phone-did-not-0265e175 = The phone did not clear this chat. Try again when connected
 
 the-phone-did-not-4f924ae7 = The phone did not delete this chat. Try again when connected
+
+the-phone-has-been-6c7d1f7c =
+    { $form ->
+        [0] The phone has been away for { $days } days. WhatsApp unlinks this number if it stays away { $left } more day; open WhatsApp on the phone to keep it.
+       *[1] The phone has been away for { $days } days. WhatsApp unlinks this number if it stays away { $left } more days; open WhatsApp on the phone to keep it.
+    }
+
+the-phone-refused-the-2b93d8e3 = The phone refused the link. Close this and try again.
 
 the-poll-was-sent-d98c7c9d = The poll was sent, but its voting key could not be saved.
 
@@ -2700,9 +2760,15 @@ unknown-cc200e59 = Unknown
 
 unlink-a3742172 = Unlink
 
+unlink-c29fc302 = Unlink…
+
+unlink-name-0e92e75c = Unlink { $name }?
+
 unlink-this-computer-0bafef38 = Unlink this computer?
 
 unlink-this-computer-2d30b6d7 = Unlink this computer
+
+unlinked-by-the-phone-4064e423 = Unlinked by the phone
 
 unlinking-this-computer-995b492d = Unlinking this computer…
 
@@ -2854,11 +2920,15 @@ voter-61488d3f =
 
 voting-key-unavailable-use-0bdea1a0 = Voting key unavailable · use your phone
 
+waiting-for-a-code-0aaa1b77 = Waiting for a code…
+
 waiting-for-a-code-480de6d9 = Waiting for a code from WhatsApp…
 
 waiting-for-this-message-7ff08cc6 = Waiting for this message. Open WhatsApp on your phone
 
 waiting-for-your-phone-82b87da2 = Waiting for your phone · earlier votes may be missing
+
+waiting-to-be-linked-742ea87f = Waiting to be linked
 
 walk-the-open-chat-8070dcb3 = Walk the open chat's search results and jump to one
 
@@ -2895,6 +2965,8 @@ whatsapp-rejected-this-version-ff9eeaa2 = WhatsApp rejected this version of Chir
 whatsapp-updated-this-chat-93ed7cfe = WhatsApp updated this chat, but Chirpy could not save the change
 
 when-a-group-mentions-54b6db78 = When a group mentions you or replies to you.
+
+when-a-message-arrives-734551ed = When a message arrives in a number that is not on screen
 
 when-off-a-new-d19ac16b = When off, a new message brings an archived chat back to the list.
 
@@ -2953,6 +3025,8 @@ you-will-not-receive-856e659c = You will not receive new messages. The local his
 your-chats-appear-on-3f236015 = Your chats appear on the left as they load.
 
 your-name-3a0663bd = Your name
+
+your-number-with-its-93d80a66 = Your number with its country code
 
 your-phone-did-not-5b653cad = Your phone did not send older messages. Check that it is online
 

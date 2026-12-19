@@ -6,25 +6,36 @@
 //! remembered preferences.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, Focusable,
     FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render,
-    SharedString, StatefulInteractiveElement, Styled, Window, actions, div, px,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, Window, actions, div, px,
 };
-use gpui_component::{Icon, TitleBar, h_flex, v_flex};
+use gpui_component::{TitleBar, h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
 use chirpy_core::accounts::{AccountManager, BackendFactory, ClientFactory, Profile, WaClient};
 use chirpy_core::backend::LinkStatus;
 use chirpy_core::i18n::{self, Locale};
-use chirpy_core::model::{AccountId, Chat, ChatKind};
+use chirpy_core::model::{AccountId, Chat};
 use chirpy_core::store::{ChatKey, Folder, LabelKey, PhoneAway, Selection, Store, is_unread};
 
 use crate::demo::{DemoClient, DemoFactory};
+use crate::link::Linking;
 use crate::prefs::Prefs;
+use crate::settings::LabelField;
 use crate::theme::{self, Appearance, Tokens, size};
+use crate::widgets::{
+    account_avatar, account_chip, avatar, badge, count_text, dot, hex, icon_of, row_frame, section,
+    shortcut, translated,
+};
+
+/// How long quitting waits for the accounts to stop before leaving the
+/// rest to end with the process.
+const QUIT_WAIT: Duration = Duration::from_secs(3);
 
 actions!(
     chirpy,
@@ -39,6 +50,8 @@ actions!(
         Dismiss,
         /// Shows or hides the chat's info panel.
         ToggleInfo,
+        /// Quits Chirpy, stopping every account.
+        Quit,
     ]
 );
 
@@ -65,6 +78,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(primary!("k"), OpenPalette, None),
         KeyBinding::new(primary!(","), OpenSettings, None),
         KeyBinding::new(primary!("i"), ToggleInfo, None),
+        KeyBinding::new(primary!("q"), Quit, None),
         KeyBinding::new("escape", Dismiss, None),
     ];
     const KEYS: [&str; 9] = [
@@ -74,6 +88,7 @@ pub fn bind_keys(cx: &mut App) {
         bindings.push(KeyBinding::new(keys, SwitchAccount(index + 1), None));
     }
     cx.bind_keys(bindings);
+    cx.on_action(|_: &Quit, cx| cx.quit());
 }
 
 /// Where the shell's accounts come from.
@@ -103,23 +118,32 @@ impl ClientFactory for Clients {
 }
 
 /// Which overlay is open, if any.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Overlay {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Overlay {
+    /// The command palette.
     Palette,
+    /// Settings.
     Settings,
+    /// Linking a number.
+    Link,
+    /// Asking before a number is unlinked.
+    Unlink(AccountId),
 }
 
 /// The window's root view.
 pub struct Shell {
-    manager: AccountManager<Clients>,
-    prefs: Prefs,
+    pub(crate) manager: AccountManager<Clients>,
+    pub(crate) prefs: Prefs,
     prefs_file: PathBuf,
-    locale: Locale,
+    pub(crate) locale: Locale,
     selection: Selection,
     chat: Option<ChatKey>,
     info_open: bool,
-    overlay: Option<Overlay>,
+    pub(crate) overlay: Option<Overlay>,
+    pub(crate) linking: Option<Linking>,
+    pub(crate) label_fields: Vec<LabelField>,
     focus: FocusHandle,
+    _quit: Subscription,
 }
 
 impl Shell {
@@ -139,6 +163,14 @@ impl Shell {
         .detach();
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        let quit = cx.on_app_quit(|shell, _| {
+            let busy = shell.manager.quit(Instant::now() + QUIT_WAIT);
+            log::info!("accounts stopped, {busy} still busy");
+            if busy > 0 {
+                log::warn!("{busy} account(s) were still busy when Chirpy quit");
+            }
+            async {}
+        });
         Self {
             manager,
             prefs,
@@ -148,24 +180,54 @@ impl Shell {
             chat: None,
             info_open: false,
             overlay: None,
+            linking: None,
+            label_fields: Vec::new(),
             focus,
+            _quit: quit,
         }
     }
 
     /// Takes every account's queued events into the store.
     pub fn pump(&mut self, cx: &mut Context<Self>) {
         if !self.manager.poll().is_empty() {
+            self.follow_linking(cx);
+            self.forget_gone(cx);
             cx.notify();
         }
     }
 
-    fn save_prefs(&self) {
+    /// Lets go of a selection or chat whose account was removed.
+    fn forget_gone(&mut self, cx: &mut Context<Self>) {
+        let store = self.manager.store();
+        let gone = |id: &AccountId| store.account(id).is_none();
+        let selection_gone = match &self.selection {
+            Selection::Account { id, .. } => gone(id),
+            Selection::Label(label) => gone(&label.account),
+            Selection::Inbox | Selection::Mentions => false,
+        };
+        if self.chat.as_ref().is_some_and(|key| gone(&key.account)) {
+            self.chat = None;
+            self.info_open = false;
+        }
+        if selection_gone {
+            self.select(Selection::Inbox, cx);
+        }
+    }
+
+    /// Unlinks `account` and deletes what it keeps here, once confirmed.
+    pub(crate) fn unlink(&mut self, account: &AccountId, cx: &mut Context<Self>) {
+        self.manager.remove(account);
+        self.overlay = Some(Overlay::Settings);
+        cx.notify();
+    }
+
+    pub(crate) fn save_prefs(&self) {
         if let Err(error) = self.prefs.save(&self.prefs_file) {
             log::warn!("could not save the window's preferences: {error}");
         }
     }
 
-    fn select(&mut self, selection: Selection, cx: &mut Context<Self>) {
+    pub(crate) fn select(&mut self, selection: Selection, cx: &mut Context<Self>) {
         if self.selection != selection {
             self.selection = selection;
             self.chat = None;
@@ -205,7 +267,11 @@ impl Shell {
     }
 
     fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
-        self.overlay = None;
+        match self.overlay {
+            Some(Overlay::Link) => self.cancel_linking(cx),
+            Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
+            _ => self.overlay = None,
+        }
         cx.notify();
     }
 
@@ -214,7 +280,12 @@ impl Shell {
         cx.notify();
     }
 
-    fn set_appearance(&mut self, appearance: Appearance, window: &mut Window, cx: &mut App) {
+    pub(crate) fn set_appearance(
+        &mut self,
+        appearance: Appearance,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         self.prefs.appearance = appearance;
         self.save_prefs();
         theme::apply(appearance, window, cx);
@@ -229,6 +300,15 @@ impl Focusable for Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.overlay == Some(Overlay::Settings) {
+            self.prepare_settings(window, cx);
+        }
+        // A closed overlay can take the focused field with it, and its
+        // handle can outlive it: the keys then reach nothing until the
+        // shell holds focus again.
+        if self.overlay.is_none() && !self.focus.contains_focused(window, cx) {
+            window.focus(&self.focus, cx);
+        }
         let tokens = *theme::tokens(cx);
         v_flex()
             .id("shell")
@@ -258,7 +338,7 @@ impl Render for Shell {
                     .child(self.conversation(&tokens, cx))
                     .when(self.info_open, |row| row.child(self.info(&tokens))),
             )
-            .when_some(self.overlay, |shell, overlay| {
+            .when_some(self.overlay.clone(), |shell, overlay| {
                 shell.child(self.overlay(overlay, &tokens, window, cx))
             })
     }
@@ -392,6 +472,19 @@ impl Shell {
             }
             let _ = state;
         }
+        column = column.child(
+            row_frame("link-number".into(), false, tokens)
+                .on_click(
+                    cx.listener(|this, _: &ClickEvent, window, cx| this.start_linking(window, cx)),
+                )
+                .child(icon_of(IconName::Plus, tokens.muted_foreground))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_color(tokens.muted_foreground)
+                        .child(translated(self.locale, "Link a number")),
+                ),
+        );
 
         let labels: Vec<(LabelKey, String, Option<Hsla>)> = self
             .profiles()
@@ -531,7 +624,7 @@ impl Shell {
         })
     }
 
-    fn account_name(&self, profile: &Profile) -> String {
+    pub(crate) fn account_name(&self, profile: &Profile) -> String {
         if !profile.label.is_empty() {
             return profile.label.clone();
         }
@@ -547,7 +640,13 @@ impl Shell {
         let total = store.accounts().count();
         let behind = store
             .accounts()
-            .filter(|(_, state)| state.link != LinkStatus::Connected)
+            // A number still waiting to be linked is not behind, only new.
+            .filter(|(_, state)| {
+                !matches!(
+                    state.link,
+                    LinkStatus::Connected | LinkStatus::Unlinked { .. }
+                )
+            })
             .count();
         let numbers = i18n::fill(
             &i18n::ngettext(self.locale, "{n} number", "{n} numbers", total as u32),
@@ -659,6 +758,18 @@ impl Shell {
             );
         }
         column
+            .child(
+                div()
+                    .id("rail-link")
+                    .p(px(8.))
+                    .rounded(size::RADIUS)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.start_linking(window, cx)
+                    }))
+                    .child(icon_of(IconName::Plus, tokens.muted_foreground)),
+            )
             .child(div().flex_1())
             .child(
                 div()
@@ -975,22 +1086,12 @@ impl Shell {
         &self,
         overlay: Overlay,
         tokens: &Tokens,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let panel = v_flex()
-            .id("overlay-panel")
-            .w(px(520.))
-            .p(px(16.))
-            .gap(px(12.))
-            .bg(tokens.panel)
-            .border_1()
-            .border_color(tokens.border)
-            .rounded(px(12.))
-            .shadow_lg()
-            .on_click(|_, _, cx| cx.stop_propagation());
-        let panel = match overlay {
-            Overlay::Palette => panel
+        let body = match &overlay {
+            Overlay::Palette => v_flex()
+                .gap(px(12.))
                 .child(
                     h_flex()
                         .gap(px(8.))
@@ -1009,67 +1110,30 @@ impl Shell {
                             self.locale,
                             "The command palette is not ready yet.",
                         )),
-                ),
-            Overlay::Settings => {
-                let mut choices = h_flex().gap(px(8.));
-                for (appearance, icon, name) in [
-                    (
-                        Appearance::System,
-                        IconName::Monitor,
-                        translated(self.locale, "System"),
-                    ),
-                    (
-                        Appearance::Dark,
-                        IconName::Moon,
-                        translated(self.locale, "Dark"),
-                    ),
-                    (
-                        Appearance::Light,
-                        IconName::Sun,
-                        translated(self.locale, "Light"),
-                    ),
-                ] {
-                    let active = self.prefs.appearance == appearance;
-                    choices = choices.child(
-                        row_frame(
-                            SharedString::from(format!("appearance-{appearance:?}")),
-                            active,
-                            tokens,
-                        )
-                        .border_1()
-                        .border_color(tokens.border)
-                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                            this.set_appearance(appearance, window, cx);
-                            cx.notify();
-                        }))
-                        .child(icon_of(icon, tokens.foreground))
-                        .child(name),
-                    );
-                }
-                panel
-                    .child(
-                        div()
-                            .text_size(size::TITLE)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(translated(self.locale, "Settings")),
-                    )
-                    .child(
-                        div()
-                            .text_color(tokens.muted_foreground)
-                            .child(translated(self.locale, "Appearance")),
-                    )
-                    .child(choices)
-                    .child(
-                        div()
-                            .text_size(size::META)
-                            .text_color(tokens.muted_foreground)
-                            .child(translated(
-                                self.locale,
-                                "Chirpy is an unofficial client for WhatsApp accounts. It is not affiliated with Meta.",
-                            )),
-                    )
-            }
+                )
+                .into_any_element(),
+            Overlay::Settings => self.settings_panel(tokens, cx),
+            Overlay::Link => self.link_panel(tokens, cx),
+            Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
         };
+        let width = match overlay {
+            Overlay::Settings => px(680.),
+            Overlay::Link => px(600.),
+            Overlay::Palette | Overlay::Unlink(_) => px(520.),
+        };
+        let panel = div()
+            .id("overlay-panel")
+            .w(width)
+            .max_h(window.viewport_size().height - px(96.))
+            .overflow_y_scroll()
+            .p(px(20.))
+            .bg(tokens.panel)
+            .border_1()
+            .border_color(tokens.border)
+            .rounded(px(12.))
+            .shadow_lg()
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .child(body);
         div()
             .id("overlay")
             .absolute()
@@ -1077,181 +1141,13 @@ impl Shell {
             .flex()
             .justify_center()
             .items_start()
-            .pt(px(96.))
+            .pt(px(48.))
             .bg(gpui::black().opacity(0.4))
             .on_click(
                 cx.listener(|this, _: &ClickEvent, window, cx| this.dismiss(&Dismiss, window, cx)),
             )
             .child(panel)
     }
-}
-
-// Small shared pieces.
-
-/// `source` in the interface language. Named as the egui window's helper
-/// is, so `scripts/l10n.py` finds every literal passed to it.
-fn translated(locale: Locale, source: &'static str) -> SharedString {
-    i18n::gettext(locale, source).into_owned().into()
-}
-
-fn row_frame(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Stateful<gpui::Div> {
-    h_flex()
-        .id(id)
-        .min_h(size::NAV_ROW)
-        .px(px(8.))
-        .gap(px(10.))
-        .rounded(size::RADIUS)
-        .cursor_pointer()
-        .when(active, |row| row.bg(tokens.selected))
-        .when(!active, |row| row.hover(|style| style.bg(tokens.muted)))
-}
-
-fn section(text: SharedString, tokens: &Tokens) -> impl IntoElement {
-    div()
-        .pt(px(12.))
-        .pb(px(4.))
-        .px(px(8.))
-        .text_size(px(11.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(tokens.muted_foreground)
-        .child(text)
-}
-
-fn icon_of(name: IconName, color: Hsla) -> Icon {
-    Icon::empty()
-        .path(name.path())
-        .text_color(color)
-        .size(px(16.))
-}
-
-fn count_text(count: usize, tokens: &Tokens) -> impl IntoElement {
-    div()
-        .text_size(size::META)
-        .text_color(tokens.muted_foreground)
-        .child(count.to_string())
-}
-
-fn badge(count: usize, tokens: &Tokens) -> impl IntoElement {
-    div()
-        .flex_shrink_0()
-        .min_w(px(18.))
-        .h(px(18.))
-        .px(px(5.))
-        .rounded_full()
-        .bg(tokens.accent)
-        .text_color(tokens.accent_foreground)
-        .text_size(px(11.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(if count > 99 {
-            "99+".to_string()
-        } else {
-            count.to_string()
-        })
-}
-
-fn dot(color: Hsla) -> impl IntoElement {
-    div()
-        .absolute()
-        .top(px(2.))
-        .right(px(2.))
-        .size(px(8.))
-        .rounded_full()
-        .bg(color)
-}
-
-fn shortcut(key: &str) -> String {
-    if cfg!(target_os = "macos") {
-        format!("⌘{key}")
-    } else {
-        format!("Ctrl+{key}")
-    }
-}
-
-fn avatar(name: &str, kind: ChatKind, tokens: &Tokens) -> impl IntoElement {
-    // The core gives degrees; gpui wants a turn.
-    let hue = chirpy_core::util::hue(name) / 360.;
-    let background = gpui::hsla(hue, 0.35, if tokens.dark { 0.28 } else { 0.86 }, 1.);
-    div()
-        .size(px(40.))
-        .flex_shrink_0()
-        .rounded_full()
-        .bg(background)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(size::META)
-        .font_weight(FontWeight::SEMIBOLD)
-        .map(|avatar| match kind {
-            ChatKind::Group => avatar.child(icon_of(IconName::Users, tokens.foreground)),
-            _ => avatar.child(chirpy_core::util::initials(name)),
-        })
-}
-
-fn account_avatar(
-    name: &str,
-    tint: Hsla,
-    status: Option<&LinkStatus>,
-    tokens: &Tokens,
-) -> impl IntoElement {
-    let status_color = match status {
-        Some(LinkStatus::Connected) => Some(tokens.accent),
-        Some(LinkStatus::Connecting | LinkStatus::Disconnected { .. } | LinkStatus::Starting) => {
-            Some(tokens.warning)
-        }
-        _ => None,
-    };
-    div()
-        .relative()
-        .size(px(32.))
-        .flex_shrink_0()
-        .rounded_full()
-        .border_2()
-        .border_color(tint)
-        .bg(tokens.muted)
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px(11.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(chirpy_core::util::initials(name))
-        .when_some(status_color, |avatar, color| {
-            avatar.child(
-                div()
-                    .absolute()
-                    .bottom(px(-2.))
-                    .right(px(-2.))
-                    .size(px(10.))
-                    .rounded_full()
-                    .border_2()
-                    .border_color(tokens.panel)
-                    .bg(color),
-            )
-        })
-}
-
-fn account_chip(name: String, tint: Hsla, tokens: &Tokens) -> impl IntoElement {
-    h_flex()
-        .flex_shrink_0()
-        .gap(px(4.))
-        .px(px(6.))
-        .h(px(18.))
-        .rounded_full()
-        .border_1()
-        .border_color(tokens.border)
-        .text_size(px(11.))
-        .text_color(tokens.muted_foreground)
-        .child(div().size(px(6.)).rounded_full().bg(tint))
-        .child(name)
-}
-
-/// `#rrggbb` as a colour.
-fn hex(value: &str) -> Option<Hsla> {
-    let digits = value.strip_prefix('#')?;
-    let number = u32::from_str_radix(digits, 16).ok()?;
-    (digits.len() == 6).then(|| gpui::rgb(number).into())
 }
 
 /// Wakes the window's task when any account has events.
@@ -1275,6 +1171,10 @@ pub fn open(
     shell.update(cx, |shell, cx| {
         shell.manager.start();
         shell.pump(cx);
+        // With no number yet there is nothing to show but the way to link one.
+        if shell.manager.roster().accounts.is_empty() {
+            shell.start_linking(window, cx);
+        }
         cx.spawn(async move |this, cx| {
             while wakes.recv().await.is_ok() {
                 if this.update(cx, |shell, cx| shell.pump(cx)).is_err() {
@@ -1285,17 +1185,4 @@ pub fn open(
         .detach();
     });
     shell
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn label_colours_parse_and_bad_ones_do_not() {
-        assert!(hex("#22c55e").is_some());
-        assert!(hex("22c55e").is_none());
-        assert!(hex("#22c").is_none());
-        assert!(hex("#zzzzzz").is_none());
-    }
 }

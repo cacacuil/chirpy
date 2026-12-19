@@ -13,6 +13,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,15 @@ pub trait WaClient {
     fn start(&mut self);
     /// Stops the account and waits for it.
     fn stop(&mut self);
+    /// Asks the account to stop, without waiting.
+    fn request_stop(&mut self) {}
+    /// Waits for an account asked to stop until `deadline`; false when it
+    /// was still busy, and is left to end with the process.
+    fn wait_until(&mut self, deadline: Instant) -> bool {
+        let _ = deadline;
+        self.stop();
+        true
+    }
 }
 
 impl<C: WaClient + ?Sized> WaClient for Box<C> {
@@ -51,6 +61,14 @@ impl<C: WaClient + ?Sized> WaClient for Box<C> {
 
     fn stop(&mut self) {
         (**self).stop();
+    }
+
+    fn request_stop(&mut self) {
+        (**self).request_stop();
+    }
+
+    fn wait_until(&mut self, deadline: Instant) -> bool {
+        (**self).wait_until(deadline)
     }
 }
 
@@ -74,6 +92,14 @@ impl WaClient for Backend {
 
     fn stop(&mut self) {
         self.shutdown();
+    }
+
+    fn request_stop(&mut self) {
+        self.request_shutdown();
+    }
+
+    fn wait_until(&mut self, deadline: Instant) -> bool {
+        self.wait_for_shutdown(deadline)
     }
 }
 
@@ -175,6 +201,30 @@ pub struct Profile {
     /// Its colour.
     #[serde(default)]
     pub tint: Tint,
+    /// Whether its new messages notify.
+    #[serde(default = "yes")]
+    pub notifications: bool,
+    /// Whether reading its chats sends read receipts.
+    #[serde(default = "yes")]
+    pub read_receipts: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Profile {
+    /// A new account's profile: notifying and sending read receipts, as
+    /// the phone does.
+    pub fn new(id: AccountId, label: impl Into<String>, tint: Tint) -> Self {
+        Self {
+            id,
+            label: label.into(),
+            tint,
+            notifications: true,
+            read_receipts: true,
+        }
+    }
 }
 
 /// The accounts on this computer, in the person's order.
@@ -235,11 +285,7 @@ impl Roster {
         let mut roster = Self::default();
         for id in legacy.order.iter().filter_map(|id| AccountId::parse(id)) {
             let tint = roster.next_tint();
-            roster.accounts.push(Profile {
-                id,
-                label: String::new(),
-                tint,
-            });
+            roster.accounts.push(Profile::new(id, String::new(), tint));
         }
         Ok(roster)
     }
@@ -273,11 +319,7 @@ impl Roster {
         let id = AccountId(self.next_id.to_string());
         self.next_id += 1;
         let tint = self.next_tint();
-        self.accounts.push(Profile {
-            id: id.clone(),
-            label: label.into(),
-            tint,
-        });
+        self.accounts.push(Profile::new(id.clone(), label, tint));
         id
     }
 
@@ -380,20 +422,46 @@ impl<F: ClientFactory> AccountManager<F> {
         }
     }
 
-    /// Renames `account` in the roster.
-    pub fn set_label(&mut self, account: &AccountId, label: impl Into<String>) {
+    /// Changes `account`'s profile (label, colour, switches) and saves the
+    /// roster. Its id stays whatever `change` does to it.
+    pub fn edit(&mut self, account: &AccountId, change: impl FnOnce(&mut Profile)) {
         if let Some(profile) = self.roster.profile_mut(account) {
-            profile.label = label.into();
+            change(profile);
+            profile.id = account.clone();
             self.save();
         }
     }
 
+    /// Renames `account` in the roster.
+    pub fn set_label(&mut self, account: &AccountId, label: impl Into<String>) {
+        let label = label.into();
+        self.edit(account, |profile| profile.label = label);
+    }
+
     /// Recolours `account` in the roster.
     pub fn set_tint(&mut self, account: &AccountId, tint: Tint) {
-        if let Some(profile) = self.roster.profile_mut(account) {
-            profile.tint = tint;
-            self.save();
-        }
+        self.edit(account, |profile| profile.tint = tint);
+    }
+
+    /// Moves `account` one place up (`-1`) or down (`1`) in the order.
+    pub fn shift(&mut self, account: &AccountId, by: isize) {
+        let mut order = self.roster.order();
+        let Some(from) = order.iter().position(|id| id == account) else {
+            return;
+        };
+        let to = from.saturating_add_signed(by).min(order.len() - 1);
+        let id = order.remove(from);
+        order.insert(to, id);
+        self.reorder(&order);
+    }
+
+    /// The size of `account`'s archive on disk, in bytes, when the manager
+    /// knows where accounts live.
+    pub fn archive_size(&self, account: &AccountId) -> Option<u64> {
+        let dirs = self.dirs.as_ref()?.account(account);
+        std::fs::metadata(dirs.archive_db())
+            .ok()
+            .map(|meta| meta.len())
     }
 
     /// Puts the accounts in `order`; ones it leaves out follow in their
@@ -474,6 +542,20 @@ impl<F: ClientFactory> AccountManager<F> {
         for client in self.clients.values_mut() {
             client.stop();
         }
+    }
+
+    /// Asks every account to stop at once, then waits for them until
+    /// `deadline`: quitting must not hang on one account's archive work.
+    /// Answers how many were still busy and are left to end with the
+    /// process (SQLite rolls their unfinished writes back).
+    pub fn quit(&mut self, deadline: Instant) -> usize {
+        for client in self.clients.values_mut() {
+            client.request_stop();
+        }
+        self.clients
+            .values_mut()
+            .filter_map(|client| (!client.wait_until(deadline)).then_some(()))
+            .count()
     }
 
     /// The chats, link status and phone of every account.
