@@ -8,7 +8,7 @@ use std::rc::Rc;
 use super::*;
 use crate::backend::LinkStatus;
 use crate::model::Chat;
-use crate::store::{Folder, PhoneAway, Selection};
+use crate::store::{Folder, InboxTab, PhoneAway, Selection};
 
 #[derive(Default)]
 struct Line {
@@ -439,4 +439,99 @@ fn another_number_answers_a_person_only_when_asked() {
     // Nor from a number that is not listed.
     assert!(!manager.send_from(&id("9"), &person, text("100@s.whatsapp.net")));
     assert_eq!(line(&manager, "1").borrow().sent.len(), 1);
+}
+
+#[test]
+fn inbox_tabs_filter_by_state_and_number() {
+    let manager = two_accounts();
+    let store = manager.store();
+    let keys = |tab, number: Option<&str>, open: Option<&ChatKey>| -> Vec<(String, String)> {
+        let number = number.map(id);
+        store
+            .inbox(tab, number.as_ref(), open)
+            .into_iter()
+            .map(|key| (key.account.as_str().to_owned(), key.chat.to_string()))
+            .collect()
+    };
+    let pair = |a: &str, c: &str| (a.to_owned(), c.to_owned());
+    assert_eq!(
+        keys(InboxTab::Unread, None, None),
+        [
+            pair("2", "100@s.whatsapp.net"),
+            pair("2", "200-1@g.us"),
+            pair("1", "100@s.whatsapp.net"),
+        ]
+    );
+    assert_eq!(
+        keys(InboxTab::Mentions, None, None),
+        [pair("2", "200-1@g.us")]
+    );
+    assert_eq!(
+        keys(InboxTab::All, Some("1"), None),
+        [
+            pair("1", "100@s.whatsapp.net"),
+            pair("1", "101@s.whatsapp.net")
+        ]
+    );
+    // A read chat that is open stays in the unread tab.
+    let open = ChatKey::new(id("1"), "101@s.whatsapp.net");
+    assert_eq!(
+        keys(InboxTab::Unread, Some("1"), Some(&open)),
+        [
+            pair("1", "100@s.whatsapp.net"),
+            pair("1", "101@s.whatsapp.net")
+        ]
+    );
+}
+
+/// Every unread chat in the inbox is reached by stepping to the next unread
+/// one, from anywhere, in either direction.
+#[test]
+fn the_next_unread_chat_wraps_both_ways() {
+    let manager = two_accounts();
+    let store = manager.store();
+    let inbox = store.inbox(InboxTab::All, None, None);
+    let unread: Vec<ChatKey> = inbox
+        .iter()
+        .filter(|key| store.chat(key).is_some_and(crate::store::is_unread))
+        .cloned()
+        .collect();
+    assert_eq!(unread.len(), 3);
+    for forward in [true, false] {
+        let mut seen = Vec::new();
+        let mut at: Option<ChatKey> = None;
+        for _ in 0..unread.len() {
+            at = store.next_unread(&inbox, at.as_ref(), forward);
+            seen.push(at.clone().expect("an unread chat"));
+        }
+        let mut sorted = seen.clone();
+        sorted.sort_by_key(|key| inbox.iter().position(|k| k == key));
+        sorted.dedup();
+        assert_eq!(sorted, unread, "forward {forward}: every unread chat once");
+    }
+    // From the last unread chat going down, it wraps to the first.
+    let last = unread.last().unwrap();
+    assert_eq!(
+        store.next_unread(&inbox, Some(last), true).as_ref(),
+        unread.first()
+    );
+    assert_eq!(
+        store
+            .next_unread(&inbox, Some(unread.first().unwrap()), false)
+            .as_ref(),
+        Some(last)
+    );
+    assert_eq!(store.next_unread(&[], None, true), None);
+}
+
+#[test]
+fn recency_follows_local_days() {
+    use crate::store::{Recency, recency};
+    let now = 1_766_000_000;
+    assert_eq!(recency(now, now), Recency::Today);
+    assert_eq!(recency(now - 2 * 86_400, now), Recency::Earlier);
+    let yesterday = crate::util::day_key(now - 86_400).unwrap();
+    let (start, _) = crate::util::day_bounds(yesterday).unwrap();
+    assert_eq!(recency(start, now), Recency::Yesterday);
+    assert_eq!(recency(start - 1, now), Recency::Earlier);
 }

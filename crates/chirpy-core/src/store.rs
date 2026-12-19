@@ -84,6 +84,46 @@ pub enum Selection {
     Label(LabelKey),
 }
 
+/// Which of the inbox's chats a tab shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InboxTab {
+    /// Chats with unread messages or marked unread.
+    Unread,
+    /// Chats with an unread mention of us.
+    Mentions,
+    /// Every chat in the inbox.
+    #[default]
+    All,
+}
+
+/// Which of the inbox's day groups a time falls in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recency {
+    /// The local calendar day of `now`.
+    Today,
+    /// The local day before it.
+    Yesterday,
+    /// Any day before that (or a time that has no local day).
+    Earlier,
+}
+
+/// The day group of `unix_seconds` as seen at `now`, by local calendar day.
+pub fn recency(unix_seconds: i64, now: i64) -> Recency {
+    let (Some(day), Some(today)) = (
+        crate::util::day_key(unix_seconds),
+        crate::util::day_key(now),
+    ) else {
+        return Recency::Earlier;
+    };
+    if day >= today {
+        Recency::Today
+    } else if today.yesterday().is_ok_and(|yesterday| day == yesterday) {
+        Recency::Yesterday
+    } else {
+        Recency::Earlier
+    }
+}
+
 /// What the store knows of one account.
 #[derive(Clone, Debug)]
 pub struct AccountState {
@@ -281,6 +321,54 @@ impl Store {
             .into_iter()
             .map(|(account, chat)| ChatKey::new(account.clone(), chat.id.clone()))
             .collect()
+    }
+
+    /// The inbox under `tab`, from every account or only `number`, newest
+    /// first. `open` stays in the unread tab once read, so opening a chat
+    /// does not pull it out from under the reader.
+    pub fn inbox(
+        &self,
+        tab: InboxTab,
+        number: Option<&AccountId>,
+        open: Option<&ChatKey>,
+    ) -> Vec<ChatKey> {
+        let selection = match tab {
+            InboxTab::Mentions => Selection::Mentions,
+            InboxTab::Unread | InboxTab::All => Selection::Inbox,
+        };
+        self.chats(&selection)
+            .into_iter()
+            .filter(|key| number.is_none_or(|number| &key.account == number))
+            .filter(|key| {
+                tab != InboxTab::Unread
+                    || open == Some(key)
+                    || self.chat(key).is_some_and(is_unread)
+            })
+            .collect()
+    }
+
+    /// The next unread chat in `keys` after `from` (or from the start),
+    /// going down when `forward` and up otherwise, wrapping around. `from`
+    /// itself is never the answer.
+    pub fn next_unread(
+        &self,
+        keys: &[ChatKey],
+        from: Option<&ChatKey>,
+        forward: bool,
+    ) -> Option<ChatKey> {
+        let count = keys.len();
+        let start = from.and_then(|from| keys.iter().position(|key| key == from));
+        let step = |offset: usize| match (start, forward) {
+            (Some(at), true) => (at + offset) % count,
+            (Some(at), false) => (at + count - offset % count) % count,
+            (None, true) => offset - 1,
+            (None, false) => count - offset,
+        };
+        (1..=count)
+            .map(step)
+            .map(|index| &keys[index])
+            .find(|key| Some(*key) != from && self.chat(key).is_some_and(is_unread))
+            .cloned()
     }
 
     fn every(&self, keep: impl Fn(&Chat) -> bool) -> Vec<(&AccountId, &Chat)> {
