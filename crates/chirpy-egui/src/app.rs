@@ -37,10 +37,7 @@ fn download_notice(locale: crate::i18n::Locale, error: String) -> String {
 pub use crate::model::{AttachmentId, ComposerMention, PAGE};
 /// Minimum delay between phone history requests.
 const PHONE_COOLDOWN: Duration = Duration::from_secs(6);
-/// WhatsApp message-edit window.
-pub const EDIT_WINDOW: Duration = Duration::from_secs(15 * 60);
-/// WhatsApp revoke-for-everyone window.
-pub const REVOKE_WINDOW: Duration = Duration::from_secs(2 * 24 * 60 * 60);
+pub use chirpy_core::messages::{EDIT_WINDOW, REVOKE_WINDOW};
 
 /// Pause, in seconds, after which a trackpad gesture ends and a new one
 /// picks its own pane, as fastframe-scroll ends one. Measured on the frame's
@@ -3984,16 +3981,12 @@ impl App {
 
     /// Whether an outgoing message is still editable.
     pub fn can_edit(&self, message: &Message) -> bool {
-        message.from_me
-            && matches!(message.content, Content::Text { .. })
-            && crate::util::now() - message.timestamp <= EDIT_WINDOW.as_secs() as i64
+        chirpy_core::messages::can_edit(message, crate::util::now())
     }
 
     /// Whether an outgoing message can still be revoked for everyone.
     pub fn can_revoke(&self, message: &Message) -> bool {
-        message.from_me
-            && !matches!(message.content, Content::Revoked)
-            && crate::util::now() - message.timestamp <= REVOKE_WINDOW.as_secs() as i64
+        chirpy_core::messages::can_revoke(message, crate::util::now())
     }
 
     /// Whether a closed chat has unsent text or attachments.

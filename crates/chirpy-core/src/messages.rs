@@ -8,8 +8,28 @@
 //! [`Event::Messages`]: crate::backend::Event::Messages
 
 use std::collections::HashMap;
+use std::time::Duration;
 
-use crate::model::Message;
+use crate::model::{Content, Message};
+
+/// How long WhatsApp lets the sender edit a text message.
+pub const EDIT_WINDOW: Duration = Duration::from_secs(15 * 60);
+/// How long WhatsApp lets the sender delete a message for everyone.
+pub const REVOKE_WINDOW: Duration = Duration::from_secs(2 * 24 * 60 * 60);
+
+/// Whether one of our text messages can still be edited at `now`.
+pub fn can_edit(message: &Message, now: i64) -> bool {
+    message.from_me
+        && matches!(message.content, Content::Text { .. })
+        && now - message.timestamp <= EDIT_WINDOW.as_secs() as i64
+}
+
+/// Whether one of our messages can still be deleted for everyone at `now`.
+pub fn can_revoke(message: &Message, now: i64) -> bool {
+    message.from_me
+        && !matches!(message.content, Content::Revoked)
+        && now - message.timestamp <= REVOKE_WINDOW.as_secs() as i64
+}
 
 /// Folds `incoming` into `messages`, oldest first.
 ///
