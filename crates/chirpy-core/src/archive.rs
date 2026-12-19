@@ -31,6 +31,7 @@ mod receipts;
 mod reconcile;
 #[cfg(test)]
 mod reconcile_tests;
+mod search_index;
 mod stars;
 mod stickers;
 pub use polls::PollVote;
@@ -517,6 +518,12 @@ const SEARCHED_TEXT: &str = "search_key(
     coalesce(json_extract(content, '$.name'), '')
 )";
 
+/// [`SEARCHED_TEXT`] read from another row than the current one, such as a
+/// trigger's `new.content`.
+fn searched_text_of(column: &str) -> String {
+    SEARCHED_TEXT.replace("json_extract(content,", &format!("json_extract({column},"))
+}
+
 /// The SQL function that folds text as [`crate::util::search_key`] does, so
 /// "voce" finds "Você" in the archive as it does in the chat list.
 const SEARCH_KEY: &str = "search_key";
@@ -541,17 +548,21 @@ fn register_search_key(connection: &Connection) -> Result<()> {
 /// A `LIKE` pattern that finds `needle` anywhere, folded as the searched
 /// text is and with its wildcards taken as text, or `None` for a blank
 /// needle.
-fn search_pattern(needle: &str) -> Option<String> {
+/// `needle` folded for comparison. A lone accent folds to nothing; kept as
+/// typed, it matches nothing rather than every message.
+fn search_key_of(needle: &str) -> String {
     let needle = needle.trim();
-    (!needle.is_empty()).then(|| {
-        // A lone accent folds to nothing; kept as typed, it matches nothing
-        // rather than every message.
-        let key = crate::util::search_key(needle);
-        let key = if key.is_empty() {
-            needle.to_owned()
-        } else {
-            key
-        };
+    let key = crate::util::search_key(needle);
+    if key.is_empty() {
+        needle.to_owned()
+    } else {
+        key
+    }
+}
+
+fn search_pattern(needle: &str) -> Option<String> {
+    (!needle.trim().is_empty()).then(|| {
+        let key = search_key_of(needle);
         format!(
             "%{}%",
             key.replace('\\', "\\\\")
@@ -736,6 +747,7 @@ impl Archive {
         }
         connection.execute_batch(broadcast_lists::INDEX)?;
         connection.execute_batch(UNREAD_MENTION_INDEXES)?;
+        search_index::prepare(&connection)?;
         favorites::adopt_local_marks(&connection)?;
         Self::prune_receipts(&connection)?;
         Ok(Self { connection })
@@ -2279,19 +2291,35 @@ impl Archive {
 
     /// Searches visible message text, filenames, polls, contacts, and places,
     /// ignoring case and accents as the chat list's search does.
+    ///
+    /// The trigram index ([`search_index`]) answers it from the same folded
+    /// text when the needle allows; otherwise every row is read.
     pub fn search_messages(&self, needle: &str, limit: usize) -> Result<Vec<Message>> {
+        let Some(pattern) = search_pattern(needle) else {
+            return Ok(Vec::new());
+        };
+        let (filter, pattern) = match search_index::pattern(&search_key_of(needle)) {
+            Some(indexed) => (
+                "rowid IN (SELECT rowid FROM message_search WHERE body LIKE ?1)",
+                indexed,
+            ),
+            None => (
+                "json_valid(content) AND {SEARCHED_TEXT} LIKE ?1 ESCAPE '\\'",
+                pattern,
+            ),
+        };
+        let filter = filter.replace("{SEARCHED_TEXT}", SEARCHED_TEXT);
+        // The newest hits are picked on their keys alone, then read: sorting
+        // whole rows carried every match's content through the sort.
+        let order = "ORDER BY timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC";
         let sql = format!(
             "SELECT {SEARCH_COLUMNS}
              FROM messages
-             WHERE json_valid(content) AND {SEARCHED_TEXT} LIKE ?1 ESCAPE '\\'
-             ORDER BY timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC
-             LIMIT ?2"
+             WHERE rowid IN (SELECT rowid FROM messages WHERE {filter} {order} LIMIT ?2)
+             {order}"
         );
         let mut statement = self.connection.prepare(&sql)?;
-        let rows = statement.query_map(
-            params![search_pattern(needle), limit as i64],
-            searched_message,
-        )?;
+        let rows = statement.query_map(params![pattern, limit as i64], searched_message)?;
         rows.collect()
     }
 

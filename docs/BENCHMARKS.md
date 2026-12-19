@@ -60,6 +60,29 @@ whole way and the measure cannot show more than 60 fps here. A shorter run
 (649 frames, scrolling 700 messages up and back) gave the same median and
 p95 with an 80.2 ms longest frame.
 
+## Searching the archive
+
+**Target:** under 100 ms on a 100,000-message archive (Phase 6).
+
+`archive::search_index::tests::search_index_bench` (ignored) fills an
+in-memory archive with 100,000 synthetic messages across 50 chats, eight
+common words each, and a rare word in five of them, then searches it as the
+inbox does (200 hits at most, newest first). The messages are generated
+text, never a real archive.
+
+```sh
+cargo test -p chirpy-core --lib search_index_bench -- --ignored --nocapture
+```
+
+| Date | Machine | Build | Rare word (5 hits) | Accented needle | Word in nearly every message (200 of ~100k) | Two letters (index scan) |
+|---|---|---|---|---|---|---|
+| 2026-12-19 | Cloud container, 4 vCPU Xeon @ 2.3 GHz | debug (SQLite unoptimised) | **0.6 ms** | 0.3 ms | **64 ms** | 39 ms |
+
+Before the index the same search read every row's JSON: 213 ms for the
+common word with the index used only to narrow, more without it. The
+release build was not measured here (the container's disk could not hold
+a second target); it can only be faster.
+
 ## Memory at idle
 
 **Target:** at most 250 MB with one linked number and at most 400 MB with three, measured as
