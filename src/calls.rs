@@ -3210,7 +3210,7 @@ impl Call {
                 millis(floor),
                 pipe.peer_jitter
                     .map_or_else(|| "none".to_owned(), |ticks| (ticks / 90).to_string()),
-                crate::settings::hex(&pipe.report_extension),
+                crate::util::hex(&pipe.report_extension),
                 counts.sent_frames,
                 counts.sent_keyframes,
                 counts.largest_keyframe / 1024,

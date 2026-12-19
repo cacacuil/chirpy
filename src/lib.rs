@@ -2,6 +2,7 @@
 
 pub mod a11y;
 pub mod account;
+pub mod action;
 pub mod animation;
 pub mod announcer;
 pub mod app;
@@ -43,6 +44,7 @@ pub mod media_pause;
 pub mod mentions;
 pub mod model;
 pub mod motion;
+pub mod mp4_video;
 pub mod nav;
 pub mod new_group;
 pub mod notify;
@@ -58,6 +60,7 @@ pub mod single_instance;
 pub mod sticker_meta;
 pub mod sticker_search;
 pub mod target;
+pub mod text_markup;
 pub mod theme;
 pub mod timestretch;
 pub mod transcript;
@@ -70,3 +73,4 @@ pub mod video_rate;
 pub mod voice;
 pub mod wake;
 pub mod wallpaper;
+pub mod wallpaper_file;

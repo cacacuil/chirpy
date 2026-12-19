@@ -382,6 +382,8 @@ harness = false
 [features]
 # Sample data, layout tests, and screenshots. Not used in release builds.
 demo = []
+# Hooks the interface's tests use to drive a worker without a link.
+test-support = []
 
 [profile.release]
 lto = "thin"

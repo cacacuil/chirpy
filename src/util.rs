@@ -625,6 +625,25 @@ pub fn now() -> i64 {
 /// time zone, and the clock format, fixed for the calling thread until the
 /// returned guard drops. Otherwise a sample built relative to now gains a day
 /// separator or wider times depending on when and where the test runs.
+/// Lowercase hexadecimal digits of `bytes`.
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// The bytes `value` spells in hexadecimal; `None` unless every pair is a byte.
+pub fn unhex(value: &str) -> Option<Vec<u8>> {
+    value
+        .len()
+        .is_multiple_of(2)
+        .then(|| {
+            (0..value.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(&value[at..at + 2], 16).ok())
+                .collect()
+        })
+        .flatten()
+}
+
 #[cfg(test)]
 pub mod fixed_clock {
     use std::cell::RefCell;

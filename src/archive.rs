@@ -1136,7 +1136,7 @@ impl Archive {
     pub fn set_notification_sound(
         &self,
         id: &str,
-        sound: Option<&crate::settings::NotificationSound>,
+        sound: Option<&crate::model::NotificationSound>,
     ) -> Result<()> {
         let sound = sound.map(|sound| serde_json::to_string(sound).unwrap_or_default());
         self.connection.execute(
@@ -6082,7 +6082,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_chat_keeps_its_own_notification_sound() {
-        use crate::settings::NotificationSound;
+        use crate::model::NotificationSound;
         let archive = Archive::in_memory().unwrap();
         let id = "1@s.whatsapp.net";
         archive.ensure_chat(id, "Ada").unwrap();

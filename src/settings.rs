@@ -5,26 +5,12 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::model::NotificationSound;
+pub(crate) use crate::util::{hex, unhex};
+
 /// Verifying the locked-chat code costs about 20 ms, paid once per distinct
 /// typed string. ponytail: fixed cost, revisit if it lags the search field.
 const CHAT_LOCK_ROUNDS: std::num::NonZeroU32 = std::num::NonZeroU32::new(200_000).unwrap();
-
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-pub(crate) fn unhex(value: &str) -> Option<Vec<u8>> {
-    value
-        .len()
-        .is_multiple_of(2)
-        .then(|| {
-            (0..value.len())
-                .step_by(2)
-                .map(|at| u8::from_str_radix(&value[at..at + 2], 16).ok())
-                .collect()
-        })
-        .flatten()
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -394,25 +380,6 @@ impl NotificationLimit {
             Self::Both => crate::i18n::gettext(locale, "Direct messages and groups"),
         }
     }
-}
-
-/// The sound a new-message notification makes.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum NotificationSound {
-    /// Pidgin's message sound, the default for new messages.
-    #[default]
-    #[serde(alias = "chime")]
-    Receive,
-    /// Pidgin's alert sound, the default for mentions and replies to us.
-    #[serde(alias = "ripple")]
-    Alert,
-    /// Whatever the operating system plays for notifications.
-    System,
-    /// No sound.
-    None,
-    /// An audio file Chirpy plays itself.
-    Custom(std::path::PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

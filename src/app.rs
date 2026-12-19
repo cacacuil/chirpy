@@ -34,8 +34,7 @@ fn download_notice(locale: crate::i18n::Locale, error: String) -> String {
     }
 }
 
-/// Initial and incremental message-page size.
-pub const PAGE: usize = 60;
+pub use crate::model::{AttachmentId, ComposerMention, PAGE};
 /// Minimum delay between phone history requests.
 const PHONE_COOLDOWN: Duration = Duration::from_secs(6);
 /// WhatsApp message-edit window.
@@ -1168,12 +1167,6 @@ pub enum Pending {
     Document(PathBuf),
 }
 
-/// What names a staged attachment. It is handed out when the attachment is
-/// staged and never changes afterwards, so work that finishes later can say
-/// which attachment it belongs to instead of which place in the strip it sat
-/// in when the work started.
-pub type AttachmentId = u64;
-
 /// One attachment in the strip, with the identity it keeps while it is staged.
 pub struct Staged {
     pub id: AttachmentId,
@@ -1273,13 +1266,6 @@ impl App {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-/// A display-name mention selected in the composer and captured with a send.
-pub struct ComposerMention {
-    id: String,
-    name: String,
-}
-
 impl Pending {
     /// Whether the composer can preview the file as an image.
     pub fn is_picture_file(path: &std::path::Path) -> bool {
@@ -1290,9 +1276,7 @@ impl Pending {
 
     /// Whether this file can be decoded and sent as a WhatsApp view-once photo.
     pub fn is_view_once_photo_file(path: &std::path::Path) -> bool {
-        mime_guess2::from_path(path)
-            .first_raw()
-            .is_some_and(|mime| matches!(mime, "image/jpeg" | "image/png" | "image/webp"))
+        crate::model::is_view_once_photo_file(path)
     }
 }
 
@@ -30286,5 +30270,64 @@ mod app_lock_tests {
         assert!(!actions.contains(&Action::FocusComposer));
         let mut app = app_with(settings(None));
         assert!(!press(&mut app).contains(&Action::LockApp));
+    }
+}
+
+#[cfg(test)]
+mod blocklist_lock_tests {
+    use super::*;
+
+    const PEER: &str = "15550002222@s.whatsapp.net";
+
+    /// The worker's events for a locked contact that learns its number,
+    /// applied one frame at a time, never show that contact unlocked.
+    #[test]
+    fn blocked_contact_mapping_never_exposes_a_locked_contact_between_events() {
+        for blocked in [false, true] {
+            let (blocklist, events) =
+                crate::backend::testing::locked_contact_mapping_events(blocked);
+            let lid = "200000000000001@lid";
+            let root = tempfile::tempdir().unwrap();
+            let (mut app, incoming) = App::headless(
+                crate::paths::AppDirs::under(root.path()),
+                Settings::default(),
+            );
+            crate::demo::populate(&mut app);
+            let mut chat = Chat::new(lid.into(), "Private fixture".into());
+            chat.locked = true;
+            app.chats = vec![chat];
+            app.blocklist = blocklist;
+            app.dialog = Some(Dialog::ConfirmBlock {
+                chat: lid.into(),
+                blocked: !blocked,
+                from_list: blocked,
+            });
+            let ctx = egui::Context::default();
+            app.attach(&ctx);
+            // A frame may consume just one event before the next one is queued.
+            for event in events {
+                incoming.send(event).unwrap();
+                let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    app.background_frame(ui.ctx());
+                    app.frame_ui(ui);
+                });
+                output.textures_delta.clear();
+                for id in app.blocklist.ids.iter().flatten() {
+                    assert!(
+                        app.chat(id).is_some_and(|chat| chat.locked),
+                        "lost lock for {id}"
+                    );
+                }
+                if let Some(Dialog::ConfirmBlock { chat, .. }) = &app.dialog {
+                    assert!(
+                        app.chat(chat).is_some_and(|chat| chat.locked),
+                        "lost confirmation lock"
+                    );
+                }
+            }
+            assert_eq!(app.blocklist.contains(PEER), blocked);
+            assert!(!app.blocklist.contains(lid));
+            assert!(matches!(app.dialog, Some(Dialog::ConfirmBlock { chat, .. }) if chat == PEER));
+        }
     }
 }

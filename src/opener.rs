@@ -77,7 +77,7 @@ pub fn open_or_reveal(locale: crate::i18n::Locale, path: &Path) -> Result<(), St
     first_success(&attempts(path)).map_err(|error| {
         // Filled in one pass: a path is put in as it is, even when a folder
         // of it reads like a placeholder.
-        crate::a11y::fill(
+        crate::i18n::fill(
             &crate::i18n::gettext(
                 locale,
                 "Could not open {path}: {error}. Open it from its folder instead.",

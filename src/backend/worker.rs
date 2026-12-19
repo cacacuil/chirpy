@@ -40,6 +40,8 @@ use whatsapp_rust::{MediaRetryResult, MediaReuploadRequest};
 
 mod archive_chats;
 mod blocking;
+#[cfg(any(test, feature = "test-support"))]
+pub use blocking::locked_contact_mapping_events;
 mod bot_names;
 mod bot_replies;
 mod calls;
@@ -74,8 +76,8 @@ use super::{
     Command, Event, GroupEdit, LinkStatus, MessageRemovalOutcome, Refusal, SendTurn, Unsent, Waker,
     read_sync::ReadSync,
 };
-use crate::app::PAGE;
 use crate::archive::Archive;
+use crate::model::PAGE;
 use crate::model::UploadGate;
 use crate::model::{
     ATTACHMENT_DOWNLOAD_LIMIT, Chat, ChatId, ChatKind, Contact, Content, Delivery, Gif, GifError,
@@ -4932,7 +4934,7 @@ impl Worker {
                         .as_ref()
                         .map(|message| format!(": {message}"))
                         .unwrap_or_default();
-                    self.emit(Event::Error(crate::a11y::fill(
+                    self.emit(Event::Error(crate::i18n::fill(
                         &crate::i18n::gettext(
                             self.locale,
                             "WhatsApp connection failed ({:?}){detail}",
@@ -8692,12 +8694,12 @@ impl Worker {
                     else {
                         return;
                     };
-                    let result = crate::wallpaper::import(&path, &dirs.state);
+                    let result = crate::wallpaper_file::import(&path, &dirs.state);
                     let _ = events.send(Event::WallpaperImagePicked(result));
                     waker.wake();
                 });
             }
-            Command::RemoveWallpaperImage => crate::wallpaper::remove(&self.dirs.state),
+            Command::RemoveWallpaperImage => crate::wallpaper_file::remove(&self.dirs.state),
             Command::SetProfile { name, about } => self.set_profile(name, about),
             Command::PickProfilePicture => {
                 let commands = self.commands.clone();
@@ -9017,7 +9019,7 @@ impl Worker {
                     let event = if failed.is_empty() {
                         Event::Info(saved_words)
                     } else {
-                        Event::Error(crate::a11y::fill(
+                        Event::Error(crate::i18n::fill(
                             &crate::i18n::gettext(
                                 locale,
                                 "{saved} saved; {failed} could not be saved: {names}",
@@ -12968,7 +12970,7 @@ impl Worker {
                 || paths.len() != 1
                 || !paths
                     .first()
-                    .is_some_and(|path| crate::app::Pending::is_view_once_photo_file(path)))
+                    .is_some_and(|path| crate::model::is_view_once_photo_file(path)))
         {
             self.refuse(
                 chat,
@@ -15307,7 +15309,7 @@ async fn prepare_media(
         // Reading a second of frames takes a moment, so off the runtime.
         let poster = {
             let bytes = bytes.clone();
-            tokio::task::spawn_blocking(move || crate::animation::poster(&bytes))
+            tokio::task::spawn_blocking(move || crate::mp4_video::poster(&bytes))
                 .await
                 .ok()
                 .flatten()
@@ -17396,9 +17398,9 @@ mod tests {
                 }],
                 "listed: {listed}"
             );
-            let named = crate::markup::plain(
+            let named = crate::text_markup::plain(
                 &quoted.summary,
-                &[crate::markup::Mention {
+                &[crate::text_markup::Mention {
                     user: quoted.mentions[0].user.clone(),
                     name: "Mira".into(),
                 }],
@@ -21288,6 +21290,159 @@ mod tests {
     }
 }
 
+/// A worker with no WhatsApp link behind it, for tests of the worker and of
+/// the interfaces it feeds.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) mod testing {
+    use super::*;
+
+    const ME: &str = "15550001111@s.whatsapp.net";
+
+    /// A worker over a fresh archive in its own folder, with no link: its
+    /// events, the commands it queued for itself and the protocol events it
+    /// would read.
+    pub(super) fn worker() -> (
+        Worker,
+        std::sync::mpsc::Receiver<Event>,
+        mpsc::UnboundedReceiver<Command>,
+        mpsc::UnboundedReceiver<RuntimeEvent>,
+    ) {
+        let (events, events_rx) = std::sync::mpsc::channel();
+        let (commands, inbox) = mpsc::unbounded_channel();
+        let (wa_sender, wa_events) = mpsc::unbounded_channel();
+        // Each worker gets its own directory: tests run in parallel, and one
+        // test's cached avatar or download must not answer another's lookup.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let root =
+            std::env::temp_dir().join(format!("chirpy-worker-test-{}-{n}", std::process::id()));
+        let worker = Worker {
+            cache_drops_after_commit: Default::default(),
+            locale: crate::i18n::Locale::default(),
+            privacy_ready: true,
+            privacy_confirmed: true,
+            privacy_snapshot: false,
+            privacy_reveal_at: None,
+            privacy_attempts: 0,
+            privacy_warned: false,
+            privacy_recovering: false,
+            privacy_generation: 0,
+            blocklist: Default::default(),
+            message_removals_in_flight: HashSet::new(),
+            contact_generation: 0,
+            privacy_retry: Instant::now(),
+            star_generation: HashMap::new(),
+            star_session: 0,
+            archive_requests: HashMap::new(),
+            archive_sequence: 0,
+            account_session: 0,
+            communities_refresh_generation: 0,
+            early_acks: HashMap::new(),
+            pin_generation: HashMap::new(),
+            withheld_pages: Vec::new(),
+            dirs: crate::paths::AppDirs::under(&root).as_account(),
+            events,
+            commands,
+            waker: Waker::default(),
+            archive: Archive::in_memory().expect("archive"),
+            client: None,
+            handle: None,
+            call: None,
+            phone_only_calls: Vec::new(),
+            call_devices: crate::calls::DeviceList::default(),
+            wa_sender,
+            me_pn: Some(ME.to_owned()),
+            me_lid: None,
+            me_name: None,
+            me_about: None,
+            lid_to_pn: HashMap::new(),
+            contacts: HashMap::new(),
+            status: LinkStatus::Connected,
+            pairing_phone: None,
+            pair_code: None,
+            qr: None,
+            syncing: false,
+            sync_deadline: None,
+            group_info_requested: HashSet::new(),
+            leave_generation: HashMap::new(),
+            subject_generation: HashMap::new(),
+            settings_generation: HashMap::new(),
+            group_pictures_sent: HashMap::new(),
+            description_generation: HashMap::new(),
+            group_info_generation: HashMap::new(),
+            edits: HashMap::new(),
+            edit_sequence: 0,
+            group_info_queue: std::collections::VecDeque::new(),
+            group_info_tries: HashMap::new(),
+            group_info_retry: Vec::new(),
+            presence_subscribed: HashSet::new(),
+            download_folder: None,
+            cleaned_download_folders: HashSet::new(),
+            keep_chats_archived: true,
+            phone_unarchive_chats: None,
+            phone_unarchive_unread: false,
+            link_previews_disabled: false,
+            link_previews_unknown: false,
+            link_previews_reading: false,
+            preview_fetch: None,
+            online_wanted: false,
+            online_changed: Instant::now(),
+            online_sent: None,
+            presence_in_flight: false,
+            presence_refresh_pending: false,
+            presence_generation: 0,
+            channel_list_generation: 0,
+            pending_older: HashMap::new(),
+            older_warned: HashSet::new(),
+            pending_avatars: HashMap::new(),
+            channel_pictures: Default::default(),
+            sticker_fetches: HashSet::new(),
+            sticker_downloads: HashSet::new(),
+            recent_hashes: HashMap::new(),
+            emoji_cache: HashMap::new(),
+            favorite_fetches: HashSet::new(),
+            sticker_pace: Default::default(),
+            sticker_failed: HashSet::new(),
+            sticker_download_failed: HashSet::new(),
+            sticker_resume: false,
+            sticker_clicked: HashSet::new(),
+            sticker_retried: HashSet::new(),
+            sticker_arrivals: 0,
+            favorites_pushing: false,
+            favorites_again: false,
+            favorites_recovered: true,
+            favorites_recovering: false,
+            first_names_recovered: true,
+            first_names_recovering: false,
+            bot_names_asked: HashSet::new(),
+            stars_recovered: true,
+            stars_recovering: false,
+            downloads: HashSet::new(),
+            status_downloads: HashSet::new(),
+            read_sync: ReadSync::default(),
+            favorite_chats: Default::default(),
+            poll_decrypting: 0,
+            poll_history: Default::default(),
+            poll_sending: HashSet::new(),
+            prefetch: prefetch::State::default(),
+            chat_export: chat_export::State::default(),
+            older_serial: 0,
+            late_older: VecDeque::new(),
+            older_ids_match: false,
+            interactive_sending: HashMap::new(),
+            awaiting_ack: HashMap::new(),
+            send_turns: HashMap::new(),
+            receipts_watch: None,
+            receipts_pruned: Instant::now(),
+            early: Default::default(),
+            link_watch: Default::default(),
+            forward_queue: None,
+        };
+        worker.archive.set_meta("me_pn", ME).unwrap();
+        (worker, events_rx, inbox, wa_events)
+    }
+}
+
 #[cfg(test)]
 mod receipt_tests {
     use super::*;
@@ -22693,146 +22848,7 @@ mod receipt_tests {
         assert!(worker.forward_queue.is_none());
     }
 
-    pub(super) fn worker() -> (
-        Worker,
-        std::sync::mpsc::Receiver<Event>,
-        mpsc::UnboundedReceiver<Command>,
-        mpsc::UnboundedReceiver<RuntimeEvent>,
-    ) {
-        let (events, events_rx) = std::sync::mpsc::channel();
-        let (commands, inbox) = mpsc::unbounded_channel();
-        let (wa_sender, wa_events) = mpsc::unbounded_channel();
-        // Each worker gets its own directory: tests run in parallel, and one
-        // test's cached avatar or download must not answer another's lookup.
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let root =
-            std::env::temp_dir().join(format!("chirpy-worker-test-{}-{n}", std::process::id()));
-        let worker = Worker {
-            cache_drops_after_commit: Default::default(),
-            locale: crate::i18n::Locale::default(),
-            privacy_ready: true,
-            privacy_confirmed: true,
-            privacy_snapshot: false,
-            privacy_reveal_at: None,
-            privacy_attempts: 0,
-            privacy_warned: false,
-            privacy_recovering: false,
-            privacy_generation: 0,
-            blocklist: Default::default(),
-            message_removals_in_flight: HashSet::new(),
-            contact_generation: 0,
-            privacy_retry: Instant::now(),
-            star_generation: HashMap::new(),
-            star_session: 0,
-            archive_requests: HashMap::new(),
-            archive_sequence: 0,
-            account_session: 0,
-            communities_refresh_generation: 0,
-            early_acks: HashMap::new(),
-            pin_generation: HashMap::new(),
-            withheld_pages: Vec::new(),
-            dirs: crate::paths::AppDirs::under(&root).as_account(),
-            events,
-            commands,
-            waker: Waker::default(),
-            archive: Archive::in_memory().expect("archive"),
-            client: None,
-            handle: None,
-            call: None,
-            phone_only_calls: Vec::new(),
-            call_devices: crate::calls::DeviceList::default(),
-            wa_sender,
-            me_pn: Some(ME.to_owned()),
-            me_lid: None,
-            me_name: None,
-            me_about: None,
-            lid_to_pn: HashMap::new(),
-            contacts: HashMap::new(),
-            status: LinkStatus::Connected,
-            pairing_phone: None,
-            pair_code: None,
-            qr: None,
-            syncing: false,
-            sync_deadline: None,
-            group_info_requested: HashSet::new(),
-            leave_generation: HashMap::new(),
-            subject_generation: HashMap::new(),
-            settings_generation: HashMap::new(),
-            group_pictures_sent: HashMap::new(),
-            description_generation: HashMap::new(),
-            group_info_generation: HashMap::new(),
-            edits: HashMap::new(),
-            edit_sequence: 0,
-            group_info_queue: std::collections::VecDeque::new(),
-            group_info_tries: HashMap::new(),
-            group_info_retry: Vec::new(),
-            presence_subscribed: HashSet::new(),
-            download_folder: None,
-            cleaned_download_folders: HashSet::new(),
-            keep_chats_archived: true,
-            phone_unarchive_chats: None,
-            phone_unarchive_unread: false,
-            link_previews_disabled: false,
-            link_previews_unknown: false,
-            link_previews_reading: false,
-            preview_fetch: None,
-            online_wanted: false,
-            online_changed: Instant::now(),
-            online_sent: None,
-            presence_in_flight: false,
-            presence_refresh_pending: false,
-            presence_generation: 0,
-            channel_list_generation: 0,
-            pending_older: HashMap::new(),
-            older_warned: HashSet::new(),
-            pending_avatars: HashMap::new(),
-            channel_pictures: Default::default(),
-            sticker_fetches: HashSet::new(),
-            sticker_downloads: HashSet::new(),
-            recent_hashes: HashMap::new(),
-            emoji_cache: HashMap::new(),
-            favorite_fetches: HashSet::new(),
-            sticker_pace: Default::default(),
-            sticker_failed: HashSet::new(),
-            sticker_download_failed: HashSet::new(),
-            sticker_resume: false,
-            sticker_clicked: HashSet::new(),
-            sticker_retried: HashSet::new(),
-            sticker_arrivals: 0,
-            favorites_pushing: false,
-            favorites_again: false,
-            favorites_recovered: true,
-            favorites_recovering: false,
-            first_names_recovered: true,
-            first_names_recovering: false,
-            bot_names_asked: HashSet::new(),
-            stars_recovered: true,
-            stars_recovering: false,
-            downloads: HashSet::new(),
-            status_downloads: HashSet::new(),
-            read_sync: ReadSync::default(),
-            favorite_chats: Default::default(),
-            poll_decrypting: 0,
-            poll_history: Default::default(),
-            poll_sending: HashSet::new(),
-            prefetch: prefetch::State::default(),
-            chat_export: chat_export::State::default(),
-            older_serial: 0,
-            late_older: VecDeque::new(),
-            older_ids_match: false,
-            interactive_sending: HashMap::new(),
-            awaiting_ack: HashMap::new(),
-            send_turns: HashMap::new(),
-            receipts_watch: None,
-            receipts_pruned: Instant::now(),
-            early: Default::default(),
-            link_watch: Default::default(),
-            forward_queue: None,
-        };
-        worker.archive.set_meta("me_pn", ME).unwrap();
-        (worker, events_rx, inbox, wa_events)
-    }
+    pub(super) use super::testing::worker;
 
     /// View-once photos filed as attachments before they were recognised
     /// become the placeholder; ordinary photos and any file already on disk
