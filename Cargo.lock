@@ -1087,6 +1087,7 @@ dependencies = [
  "opus",
  "phonenumber",
  "png 0.18.1",
+ "qrcode",
  "rand 0.10.3",
  "reqwest",
  "rfd",

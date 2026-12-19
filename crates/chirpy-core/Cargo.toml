@@ -190,6 +190,9 @@ nokhwa = { version = "0.10.11", default-features = false, features = ["input-msm
 env_logger = { version = "0.11", default-features = false }
 # Creates small APNGs in sticker-import tests. Already included through image.
 png = "0.18"
+# Draws the pairing QR in the terminal in examples/link_status.rs. Already in
+# the tree through the window, at this version.
+qrcode = { version = "0.14", default-features = false }
 
 [build-dependencies]
 ff-i18n = { path = "../../vendor/ff-i18n", features = ["build"] }
