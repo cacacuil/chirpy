@@ -28,7 +28,7 @@ impl Worker {
             return;
         };
         self.stars_recovering = true;
-        log::info!("reading starred messages from the phone");
+        tracing::info!("reading starred messages from the phone");
         let commands = self.commands.clone();
         tokio::spawn(async move {
             use whatsapp_rust::WAPatchName;
@@ -41,7 +41,7 @@ impl Worker {
             {
                 Ok(report) => report.synced.contains(&WAPatchName::RegularHigh),
                 Err(error) => {
-                    log::warn!("could not read starred messages from the phone: {error}");
+                    tracing::warn!("could not read starred messages from the phone: {error}");
                     false
                 }
             };
@@ -53,14 +53,14 @@ impl Worker {
     pub(super) fn stars_recovered(&mut self, complete: bool) {
         self.stars_recovering = false;
         if !complete {
-            log::warn!(
+            tracing::warn!(
                 "starred messages from the phone not read yet; retrying on the next connection"
             );
             return;
         }
         self.stars_recovered = true;
         if let Err(error) = self.archive.set_meta(STARS_RECOVERED, "complete") {
-            log::warn!("could not record the star replay: {error}");
+            tracing::warn!("could not record the star replay: {error}");
         }
         // Replayed stars were filed one by one; the list shows them all now.
         self.emit_starred();

@@ -72,7 +72,7 @@ pub fn remove(state: &Path) {
         match std::fs::remove_file(state.join(format!("wallpaper.{extension}"))) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => log::debug!("could not delete the wallpaper image: {error}"),
+            Err(error) => tracing::debug!("could not delete the wallpaper image: {error}"),
         }
     }
 }

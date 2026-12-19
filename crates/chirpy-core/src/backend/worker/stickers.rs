@@ -41,7 +41,7 @@ fn fetchable(action: &wa::sync_action_value::StickerAction) -> bool {
 
 /// A download error without the CDN paths and tokens it may quote.
 fn redacted(error: &str) -> String {
-    use ff_log::redact;
+    use crate::redact;
     redact::words(error, |word| {
         redact::is_link(word) || word.contains("/v/") || word.contains("oh=")
     })
@@ -352,7 +352,7 @@ impl Worker {
                     }
                 }
             }
-            Err(error) => log::warn!("could not list stickers: {error}"),
+            Err(error) => tracing::warn!("could not list stickers: {error}"),
         }
         list.sort_by_key(|(when, _, _)| std::cmp::Reverse(*when));
         self.recent_hashes = list
@@ -382,7 +382,7 @@ impl Worker {
                     .take(RECEIVED_SHELF)
                     .collect(),
                 Err(error) => {
-                    log::warn!("could not list received stickers: {error}");
+                    tracing::warn!("could not list received stickers: {error}");
                     Vec::new()
                 }
             }
@@ -438,7 +438,7 @@ impl Worker {
         };
         let now = crate::util::now();
         if let Err(error) = self.archive.remove_recent_sticker(&hash, now) {
-            log::warn!("could not remove a recent sticker: {error}");
+            tracing::warn!("could not remove a recent sticker: {error}");
         }
         self.emit_stickers();
         let (Some(client), Some(filehash)) = (self.client.clone(), filehash_of_hash(&hash)) else {
@@ -459,7 +459,7 @@ impl Worker {
                 .send_app_state_action(&schemas::REMOVE_RECENT_STICKER, &[&filehash], &value)
                 .await
             {
-                log::warn!("could not remove a recent sticker on the phone: {error}");
+                tracing::warn!("could not remove a recent sticker on the phone: {error}");
             }
         });
     }
@@ -503,7 +503,7 @@ impl Worker {
             .archive
             .set_favorite_sticker(&hash, favorite, now, None, false)
         {
-            log::warn!("could not record a favorite sticker: {error}");
+            tracing::warn!("could not record a favorite sticker: {error}");
         }
         self.emit_stickers();
         self.push_favorites();
@@ -545,7 +545,7 @@ impl Worker {
         let waiting = match self.archive.unpushed_favorite_stickers() {
             Ok(waiting) => waiting,
             Err(error) => {
-                log::warn!("could not list favorite stickers to sync: {error}");
+                tracing::warn!("could not list favorite stickers to sync: {error}");
                 return;
             }
         };
@@ -623,7 +623,7 @@ impl Worker {
                     .favorite_sticker_pushed(hash, updated_at, Some(&action));
             }
             // Left unpushed, so the next connection tries again.
-            Err(error) => log::warn!("could not sync a favorite sticker: {error}"),
+            Err(error) => tracing::warn!("could not sync a favorite sticker: {error}"),
         }
     }
 
@@ -648,14 +648,14 @@ impl Worker {
             "phone"
         };
         let Some(hash) = hash_of_filehash(&update.filehash) else {
-            log::warn!(
+            tracing::warn!(
                 "ignored a favorite sticker change from the {source}: unreadable file hash ({} characters)",
                 update.filehash.len()
             );
             return;
         };
         let Some(favorite) = update.action.is_favorite else {
-            log::warn!("ignored a favorite sticker change from the {source}: no favorite flag");
+            tracing::warn!("ignored a favorite sticker change from the {source}: no favorite flag");
             return;
         };
         // Syncd timestamps are milliseconds; a missing one reads as the epoch.
@@ -664,7 +664,9 @@ impl Worker {
             && !known.pushed
             && known.updated_at > stamped
         {
-            log::info!("kept a newer favorite sticker change made here over one from the {source}");
+            tracing::info!(
+                "kept a newer favorite sticker change made here over one from the {source}"
+            );
             return;
         }
         let at = if stamped > 0 { stamped } else { now_millis() };
@@ -674,9 +676,9 @@ impl Worker {
             self.archive
                 .set_favorite_sticker(&hash, favorite, at, action.as_deref(), true)
         {
-            log::warn!("could not record a favorite sticker: {error}");
+            tracing::warn!("could not record a favorite sticker: {error}");
         }
-        log::info!(
+        tracing::info!(
             "favorite sticker {} on the {source}",
             if favorite { "added" } else { "removed" }
         );
@@ -725,13 +727,13 @@ impl Worker {
             })
             .collect();
         if candidates.is_empty() {
-            log::warn!(
+            tracing::warn!(
                 "could not fetch a favorite sticker: no download references and no local copy"
             );
             return;
         }
         let Some(client) = self.client.clone() else {
-            log::info!("a favorite sticker will be fetched once connected");
+            tracing::info!("a favorite sticker will be fetched once connected");
             return;
         };
         self.favorite_fetches.insert(hash.clone());
@@ -758,12 +760,12 @@ impl Worker {
         };
         match super::super::sticker_store::save(&self.dirs.saved_sticker_dir(), &source) {
             Ok(_) => {
-                log::info!("favorite sticker copied from a local copy");
+                tracing::info!("favorite sticker copied from a local copy");
                 self.emit_stickers();
                 true
             }
             Err(error) => {
-                log::warn!("could not copy a favorite sticker: {error}");
+                tracing::warn!("could not copy a favorite sticker: {error}");
                 false
             }
         }
@@ -815,7 +817,7 @@ impl Worker {
                 .filter(|hash| !dir.join(format!("{hash}.webp")).exists())
                 .collect(),
             Err(error) => {
-                log::warn!("could not list favorite stickers to fetch: {error}");
+                tracing::warn!("could not list favorite stickers to fetch: {error}");
                 return;
             }
         };
@@ -828,7 +830,7 @@ impl Worker {
         }
         let missing = owed;
         if !missing.is_empty() {
-            log::info!(
+            tracing::info!(
                 "fetching {} favorite stickers from the phone, a few at a time",
                 missing.len()
             );
@@ -874,21 +876,21 @@ impl Worker {
                 let matches = std::fs::read(&path)
                     .is_ok_and(|bytes| super::super::sticker_store::content_hash(&bytes) == hash);
                 if matches {
-                    log::info!("favorite sticker fetched from the phone");
+                    tracing::info!("favorite sticker fetched from the phone");
                 } else {
-                    log::warn!("a favorite sticker did not match its hash");
+                    tracing::warn!("a favorite sticker did not match its hash");
                     let _ = std::fs::remove_file(&path);
                 }
                 self.emit_stickers();
             }
             Err(error) if super::sticker_pace::rate_limited(&error) => {
-                log::warn!("favorite sticker downloads paused: the server asked to slow down");
+                tracing::warn!("favorite sticker downloads paused: the server asked to slow down");
                 self.sticker_pace.limited(Instant::now());
                 self.sticker_pace.push(hash.to_owned());
             }
             // Gone from the servers: rest a week rather than ask each time.
             Err(error) if super::sticker_pace::gone(&error) => {
-                log::warn!(
+                tracing::warn!(
                     "a favorite sticker is no longer on WhatsApp's servers; asking again in a week"
                 );
                 let _ = self.archive.set_meta(
@@ -897,7 +899,7 @@ impl Worker {
                 );
             }
             // The phone's record stays, so the next connection tries again.
-            Err(error) => log::warn!(
+            Err(error) => tracing::warn!(
                 "could not fetch a favorite sticker; retrying on the next connection: {}",
                 redacted(&error)
             ),
@@ -919,7 +921,7 @@ impl Worker {
             return;
         };
         self.favorites_recovering = true;
-        log::info!("reading favorite stickers and chat settings from the phone");
+        tracing::info!("reading favorite stickers and chat settings from the phone");
         let commands = self.commands.clone();
         tokio::spawn(async move {
             use whatsapp_rust::WAPatchName;
@@ -932,7 +934,7 @@ impl Worker {
             {
                 Ok(report) => report.synced.contains(&WAPatchName::RegularLow),
                 Err(error) => {
-                    log::warn!(
+                    tracing::warn!(
                         "could not read favorite stickers and chat settings from the phone: {error}"
                     );
                     false
@@ -947,7 +949,7 @@ impl Worker {
     pub(super) fn favorites_recovered(&mut self, complete: bool) {
         self.favorites_recovering = false;
         if !complete {
-            log::warn!(
+            tracing::warn!(
                 "favorite stickers and chat settings from the phone not read yet; retrying on the next connection"
             );
             return;
@@ -955,7 +957,7 @@ impl Worker {
         self.favorites_recovered = true;
         for key in [FAVORITES_RECOVERED, UNARCHIVE_SETTING_RECOVERED] {
             if let Err(error) = self.archive.set_meta(key, "complete") {
-                log::warn!("could not record the chat settings replay: {error}");
+                tracing::warn!("could not record the chat settings replay: {error}");
             }
         }
     }
@@ -1157,7 +1159,7 @@ impl Worker {
             .map(seconds)
             .unwrap_or_else(|| update.timestamp.as_secs());
         if let Err(error) = self.archive.remove_recent_sticker(&hash, at) {
-            log::warn!("could not remove a recent sticker: {error}");
+            tracing::warn!("could not remove a recent sticker: {error}");
         }
         self.emit_stickers();
     }

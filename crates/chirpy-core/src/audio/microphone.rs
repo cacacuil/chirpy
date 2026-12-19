@@ -81,7 +81,7 @@ impl Microphone {
             error => format!("Could not open the microphone: {error}"),
         })?;
         let opened = (input.sample_rate(), input.channels());
-        log::info!(
+        tracing::info!(
             "{label}: recording from {} at {} Hz, {} channels",
             input.device_id(),
             opened.0,
@@ -132,10 +132,10 @@ impl Microphone {
         match self.input.maintain() {
             Maintained::Unchanged | Maintained::Released => {}
             Maintained::Reopened { device, reason, .. } => {
-                log::info!("{label}: the microphone reopened on {device} ({reason:?})");
+                tracing::info!("{label}: the microphone reopened on {device} ({reason:?})");
             }
             Maintained::Failed(error) => {
-                log::warn!("{label}: the microphone could not be opened again: {error}");
+                tracing::warn!("{label}: the microphone could not be opened again: {error}");
                 self.lost = true;
             }
         }
@@ -144,15 +144,15 @@ impl Microphone {
             u16::try_from(self.channels.load(Ordering::Acquire)).unwrap_or(0),
         );
         if now != self.opened {
-            log::info!("{label}: the microphone reopened in another format");
+            tracing::info!("{label}: the microphone reopened in another format");
             self.lost = true;
         }
         for error in self.input.take_errors() {
             if error.is_fatal() {
-                log::warn!("{label}: the microphone failed: {error}");
+                tracing::warn!("{label}: the microphone failed: {error}");
                 self.lost = true;
             } else {
-                log::debug!("{label}: the microphone reported: {error}");
+                tracing::debug!("{label}: the microphone reported: {error}");
             }
         }
     }

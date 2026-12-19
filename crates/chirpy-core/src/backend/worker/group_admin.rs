@@ -101,7 +101,7 @@ impl Worker {
             Ok(link) => link,
             Err(failure) => return self.group_managed(chat, GroupAnswer::Added(Err(failure))),
         };
-        log::info!("adding {} people to a group", jids.len());
+        tracing::info!("adding {} people to a group", jids.len());
         self.emit(Event::GroupSaving {
             chat: chat.clone(),
             saving: true,
@@ -152,7 +152,7 @@ impl Worker {
                 );
             }
         };
-        log::info!("changing a group permission ({})", permission.kind());
+        tracing::info!("changing a group permission ({})", permission.kind());
         self.emit(Event::GroupSaving {
             chat: chat.clone(),
             saving: true,
@@ -220,7 +220,7 @@ impl Worker {
                 );
             }
         };
-        log::info!("changing a group member ({})", change.kind());
+        tracing::info!("changing a group member ({})", change.kind());
         self.emit(Event::GroupSaving {
             chat: chat.clone(),
             saving: true,
@@ -265,7 +265,7 @@ impl Worker {
             GroupAnswer::Member { result, .. } => result.as_ref().err().copied(),
         };
         if let Some(failure) = refused {
-            log::warn!("a group change did not happen ({})", failure.kind());
+            tracing::warn!("a group change did not happen ({})", failure.kind());
             if failure == Failure::Refused {
                 // Our rights changed without our knowing: learn them, so the
                 // panel stops offering what WhatsApp refuses.
@@ -318,7 +318,7 @@ impl Worker {
                     Ok(()) => self.member_changed(&chat, &member, change),
                     // A refusal for the person, in an answer that came back.
                     Err(failure) if answered => {
-                        log::warn!("a member change was refused ({})", failure.kind());
+                        tracing::warn!("a member change was refused ({})", failure.kind());
                         if failure == Failure::Refused {
                             self.request_group_info(&chat, true);
                         }
@@ -346,7 +346,7 @@ impl Worker {
                 Some(code) => refused.push((answer.id, Refusal::from_code(code))),
             }
         }
-        log::info!(
+        tracing::info!(
             "added {} people to a group; {} were refused",
             added.len(),
             refused.len()

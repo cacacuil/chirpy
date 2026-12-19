@@ -249,7 +249,7 @@ pub fn microphones() -> Vec<(String, String)> {
                 .collect(),
         ),
         Err(error) => {
-            log::warn!("[CALL] the input device list could not be read: {error}");
+            tracing::warn!("[CALL] the input device list could not be read: {error}");
             Vec::new()
         }
     }
@@ -276,7 +276,7 @@ pub fn speakers() -> Vec<(String, String)> {
                 .collect(),
         ),
         Err(error) => {
-            log::warn!("[CALL] the output device list could not be read: {error}");
+            tracing::warn!("[CALL] the output device list could not be read: {error}");
             Vec::new()
         }
     }
@@ -651,10 +651,10 @@ async fn mic_pump(
                 reader
             }
             Err(error) => {
-                log::error!("[CALL] microphone stream failed: {error}");
+                tracing::error!("[CALL] microphone stream failed: {error}");
                 if target.is_some() {
                     // A device that is gone will not come back by being asked again.
-                    log::warn!(
+                    tracing::warn!(
                         "[CALL] microphone {target:?} could not be opened; using the default input"
                     );
                     target = None;
@@ -687,7 +687,7 @@ async fn mic_pump(
                 requested = swaps.recv() => {
                     match requested {
                         Ok(next) => {
-                            log::info!("[CALL] microphone device changed to {next:?}");
+                            tracing::info!("[CALL] microphone device changed to {next:?}");
                             target = next;
                         }
                         Err(_) => return,
@@ -702,7 +702,9 @@ async fn mic_pump(
         // A headset switched off leaves its stream delivering nothing: reopen on the system default
         // so the peer hears the call rather than silence, and let the call say what moved.
         if !delivered && !swapped && target.is_some() {
-            log::warn!("[CALL] microphone {target:?} delivered nothing; using the default input");
+            tracing::warn!(
+                "[CALL] microphone {target:?} delivered nothing; using the default input"
+            );
             target = None;
             let _ = fell.try_send(());
         }
@@ -803,13 +805,13 @@ fn read_microphone(
         if reported.elapsed() >= ECHO_REPORT {
             reported = Instant::now();
             if let Some(canceller) = &mut converter.canceller {
-                log::info!("[CALL] echo canceller: {}", canceller.report());
+                tracing::info!("[CALL] echo canceller: {}", canceller.report());
             }
         }
         if microphone.failed() {
             // The pump opens another once this returns; the wait keeps a device that fails every
             // stream from being reopened in a loop.
-            log::warn!("[CALL] the microphone stream keeps failing; reopening it");
+            tracing::warn!("[CALL] the microphone stream keeps failing; reopening it");
             drop(microphone);
             std::thread::sleep(RETRY);
             return;
@@ -835,7 +837,9 @@ fn read_microphone(
         }
         if replaced > 0 && replaced_logged.elapsed() >= ECHO_REPORT {
             replaced_logged = Instant::now();
-            log::debug!("[CALL] the engine was not reading: {replaced} microphone frames let go");
+            tracing::debug!(
+                "[CALL] the engine was not reading: {replaced} microphone frames let go"
+            );
             replaced = 0;
         }
     }
@@ -1027,9 +1031,9 @@ async fn play_pump(
                 writer
             }
             Err(error) => {
-                log::error!("[CALL] speaker stream failed: {error}");
+                tracing::error!("[CALL] speaker stream failed: {error}");
                 if target.is_some() {
-                    log::warn!(
+                    tracing::warn!(
                         "[CALL] speaker {target:?} could not be opened; using the default output"
                     );
                     target = None;
@@ -1066,7 +1070,7 @@ async fn play_pump(
                 requested = swaps.recv() => {
                     match requested {
                         Ok(next) => {
-                            log::info!("[CALL] speaker device changed to {next:?}");
+                            tracing::info!("[CALL] speaker device changed to {next:?}");
                             target = next;
                         }
                         Err(_) => finished = true,
@@ -1093,7 +1097,7 @@ async fn play_pump(
                 stalls.fetch_add(1, Ordering::Relaxed);
             } else {
                 unplayed += 1;
-                log::warn!(
+                tracing::warn!(
                     "[CALL] speaker stream was reopened without playing anything ({unplayed} in a row)"
                 );
             }
@@ -1102,7 +1106,7 @@ async fn play_pump(
             // back to the default output is the only thing left that can make the call audible, and
             // saying so is what turns a silent call into a reportable one.
             if unplayed >= UNPLAYED_RESTARTS_BEFORE_DEFAULT && target.is_some() {
-                log::warn!(
+                tracing::warn!(
                     "[CALL] speaker {target:?} has played nothing across {unplayed} streams; using the default output"
                 );
                 target = None;
@@ -1123,7 +1127,7 @@ async fn play_pump(
         // A sink that accepted no audio was pointing at a device that is gone: reopen on the system
         // default instead of retrying a target that will never take a frame.
         if !accepted && !swapped && target.is_some() {
-            log::warn!("[CALL] speaker {target:?} accepted nothing; using the default output");
+            tracing::warn!("[CALL] speaker {target:?} accepted nothing; using the default output");
             target = None;
             let _ = fell.try_send(());
         }
@@ -1268,7 +1272,7 @@ fn write_speaker(
         accepted.store(true, Ordering::Relaxed);
         if sink.failed() {
             // Reopened the way a stalled stream is.
-            log::warn!("[CALL] the speaker stream keeps failing; reopening it");
+            tracing::warn!("[CALL] the speaker stream keeps failing; reopening it");
             stalled.store(true, Ordering::Relaxed);
             return;
         }
@@ -1298,7 +1302,7 @@ fn write_speaker(
             };
             let since = *quiet_since.get_or_insert_with(Instant::now);
             if since.elapsed() > limit {
-                log::warn!(
+                tracing::warn!(
                     "[CALL] the speaker has not played for {:?}; reopening the stream",
                     since.elapsed()
                 );

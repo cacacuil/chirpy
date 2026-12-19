@@ -26,6 +26,7 @@ pub mod opener;
 pub mod paths;
 pub mod privacy;
 pub mod proxy;
+pub mod redact;
 pub mod safety;
 pub mod sticker_meta;
 pub mod sticker_search;

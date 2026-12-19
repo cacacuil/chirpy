@@ -87,7 +87,7 @@ impl CallRuntime {
         self.events = events;
         // The handle's event queue has one reader, and this is it.
         let Some(mut media) = handle.take_events() else {
-            log::warn!("[CALL] the call's events were already taken");
+            tracing::warn!("[CALL] the call's events were already taken");
             return;
         };
         tokio::spawn(async move {
@@ -212,7 +212,7 @@ impl Worker {
     pub(super) fn call_busy(&mut self) -> bool {
         self.let_lapsed_ring_go();
         if self.call.is_some() {
-            log::warn!("[CALL] refusing a new call: one is already up");
+            tracing::warn!("[CALL] refusing a new call: one is already up");
             return true;
         }
         false
@@ -234,7 +234,7 @@ impl Worker {
         if crate::model::ChatKind::from_id(&chat) == crate::model::ChatKind::Group {
             if !calls::group_calls_enabled() {
                 // The interface offers no button for it; the worker is the boundary all the same.
-                log::warn!("[CALL] refusing to start a group call: group calls are off");
+                tracing::warn!("[CALL] refusing to start a group call: group calls are off");
                 let mut placing = CallUpdate::placing(generation, chat.to_string(), video);
                 placing.group = Some(calls::GroupCall::default());
                 self.emit_call(placing.not_placed());
@@ -254,7 +254,7 @@ impl Worker {
             return;
         }
         if !callable_chat(&chat) {
-            log::warn!("[CALL] refusing a call to a chat that is neither a person nor a group");
+            tracing::warn!("[CALL] refusing a call to a chat that is neither a person nor a group");
             self.emit(Event::Error(
                 crate::i18n::gettext(self.locale, "Calls are one to one only").into_owned(),
             ));
@@ -262,7 +262,7 @@ impl Worker {
             return;
         }
         let Some(client) = self.client.clone() else {
-            log::warn!("[CALL] cannot start a call: WhatsApp is not connected");
+            tracing::warn!("[CALL] cannot start a call: WhatsApp is not connected");
             self.emit(Event::Error(
                 crate::i18n::gettext(self.locale, "Chirpy is not connected to WhatsApp")
                     .into_owned(),
@@ -296,18 +296,18 @@ impl Worker {
                 if cancel.load(std::sync::atomic::Ordering::Relaxed) {
                     // Hung up while the offer was on its way: it is ended with the peer at once,
                     // and filed like any call nobody answered.
-                    log::info!("[CALL] the call was hung up while it was being placed");
+                    tracing::info!("[CALL] the call was hung up while it was being placed");
                     self.hangup_call().await;
                 } else {
                     self.emit_call(update);
                 }
             }
             Err(error) if error.is::<calls::Cancelled>() => {
-                log::info!("[CALL] {error}");
+                tracing::info!("[CALL] {error}");
                 self.emit_call(placing.not_placed());
             }
             Err(error) => {
-                log::error!("[CALL] could not start the call: {error}");
+                tracing::error!("[CALL] could not start the call: {error}");
                 self.emit(Event::Error(
                     crate::i18n::gettext(self.locale, "The call could not be started: {error}")
                         .replace("{error}", &error.to_string()),
@@ -337,7 +337,7 @@ impl Worker {
             return;
         }
         let Some(client) = self.client.clone() else {
-            log::warn!("[CALL] cannot start a call: WhatsApp is not connected");
+            tracing::warn!("[CALL] cannot start a call: WhatsApp is not connected");
             self.emit(Event::Error(
                 crate::i18n::gettext(self.locale, "Chirpy is not connected to WhatsApp")
                     .into_owned(),
@@ -373,18 +373,18 @@ impl Worker {
                 let update = runtime.call.update();
                 self.call = Some(runtime);
                 if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-                    log::info!("[CALL] the call was hung up while it was being placed");
+                    tracing::info!("[CALL] the call was hung up while it was being placed");
                     self.hangup_call().await;
                 } else {
                     self.emit_call(update);
                 }
             }
             Err(error) if error.is::<calls::Cancelled>() => {
-                log::info!("[CALL] {error}");
+                tracing::info!("[CALL] {error}");
                 self.emit_call(placing.not_placed());
             }
             Err(error) => {
-                log::error!("[CALL] could not start the group call: {error}");
+                tracing::error!("[CALL] could not start the group call: {error}");
                 self.emit(Event::Error(
                     crate::i18n::gettext(self.locale, "The call could not be started: {error}")
                         .replace("{error}", &error.to_string()),
@@ -412,7 +412,7 @@ impl Worker {
             ..calls::GroupCall::default()
         });
         if !calls::group_calls_enabled() {
-            log::warn!("[CALL] not joining a call link: group calls are off");
+            tracing::warn!("[CALL] not joining a call link: group calls are off");
             self.emit(Event::Error(calls::CALL_LINKS_OFF.to_owned()));
             self.emit_call(placing.not_placed());
             return;
@@ -422,7 +422,7 @@ impl Worker {
             return;
         }
         let Some(client) = self.client.clone() else {
-            log::warn!("[CALL] cannot join a call link: WhatsApp is not connected");
+            tracing::warn!("[CALL] cannot join a call link: WhatsApp is not connected");
             self.emit(Event::Error(
                 crate::i18n::gettext(self.locale, "Chirpy is not connected to WhatsApp")
                     .into_owned(),
@@ -459,7 +459,7 @@ impl Worker {
                 self.emit_call(placing.not_placed());
             }
             Err(error) => {
-                log::error!("[CALL] could not join the call link: {error}");
+                tracing::error!("[CALL] could not join the call link: {error}");
                 self.emit(Event::Error(
                     crate::i18n::gettext(self.locale, "The call link could not be joined: {error}")
                         .replace("{error}", &error.to_string()),
@@ -477,7 +477,7 @@ impl Worker {
             .as_ref()
             .is_some_and(|runtime| !runtime.call.answerable())
         {
-            log::info!("[CALL] ignoring an answer for a call that is no longer ringing");
+            tracing::info!("[CALL] ignoring an answer for a call that is no longer ringing");
             return;
         }
         let Some(client) = self.client.clone() else {
@@ -510,7 +510,7 @@ impl Worker {
                         Some(runtime.call.update())
                     }
                     Err(error) => {
-                        log::error!("[CALL] could not answer the call: {error}");
+                        tracing::error!("[CALL] could not answer the call: {error}");
                         let update = runtime.call.abandon(&client).await;
                         self.emit(Event::Error(
                             crate::i18n::gettext(
@@ -538,7 +538,7 @@ impl Worker {
             Some(runtime) => match runtime.call.decline(&client).await {
                 Ok(()) => Some(runtime.call.update()),
                 Err(error) => {
-                    log::error!("[CALL] could not decline the call: {error}");
+                    tracing::error!("[CALL] could not decline the call: {error}");
                     return;
                 }
             },
@@ -595,7 +595,7 @@ impl Worker {
         match outcome {
             Ok(update) => self.emit_call(update),
             Err(error) => {
-                log::error!("[CALL] the camera could not be toggled: {error}");
+                tracing::error!("[CALL] the camera could not be toggled: {error}");
                 self.emit(Event::Error(error.to_string()));
             }
         }
@@ -632,7 +632,7 @@ impl Worker {
         match outcome {
             Some(Ok(update)) => self.emit_call(update),
             Some(Err(error)) => {
-                log::error!("[CALL] the camera could not be switched: {error}");
+                tracing::error!("[CALL] the camera could not be switched: {error}");
                 self.emit(Event::Error(error.to_string()));
             }
             None => {}
@@ -797,15 +797,15 @@ impl Worker {
             // is untouched: this is the second offer's own call id being refused, not ours.
             match self.client.as_ref() {
                 Some(client) => match client.voip().reject(incoming).await {
-                    Ok(()) => log::info!(
+                    Ok(()) => tracing::info!(
                         "[CALL] refused a second offer while one is up call_id={}",
                         action.call_id()
                     ),
                     Err(error) => {
-                        log::warn!("[CALL] a second offer could not be refused: {error}")
+                        tracing::warn!("[CALL] a second offer could not be refused: {error}")
                     }
                 },
-                None => log::warn!("[CALL] no client to refuse a second offer with"),
+                None => tracing::warn!("[CALL] no client to refuse a second offer with"),
             }
             return;
         }
@@ -821,14 +821,14 @@ impl Worker {
         if !rings_in(&chat, group) {
             match self.client.as_ref() {
                 Some(client) => match client.voip().reject(incoming).await {
-                    Ok(()) => log::warn!(
+                    Ok(()) => tracing::warn!(
                         "[CALL] refused an incoming offer from a chat that cannot be called group={group}"
                     ),
                     Err(error) => {
-                        log::warn!("[CALL] a non-direct offer could not be refused: {error}")
+                        tracing::warn!("[CALL] a non-direct offer could not be refused: {error}")
                     }
                 },
-                None => log::warn!("[CALL] no client to refuse a non-direct offer with"),
+                None => tracing::warn!("[CALL] no client to refuse a non-direct offer with"),
             }
             return;
         }
@@ -859,12 +859,12 @@ impl Worker {
         let chat = self.offer_chat(incoming, true);
         // An offer naming something other than a group is no group's call to tell anyone about.
         if !rings_in(&chat, true) {
-            log::warn!("[CALL] ignored a group offer from a chat that cannot be called");
+            tracing::warn!("[CALL] ignored a group offer from a chat that cannot be called");
             return;
         }
         let video = calls::offer_is_video(&incoming.action);
         let call = Call::ringing(chat, Box::new(incoming.clone()), video);
-        log::info!(
+        tracing::info!(
             "[CALL] a group call rings on the phone only, group calls are off call_id={}",
             call.call_id()
         );
@@ -981,7 +981,7 @@ impl Worker {
             if runtime.call.camera_stalled()
                 && let Err(error) = runtime.call.set_camera(false).await
             {
-                log::warn!("[CALL] the peer was not told the camera stopped: {error}");
+                tracing::warn!("[CALL] the peer was not told the camera stopped: {error}");
             }
         }
         if !lost.is_empty() {
@@ -990,7 +990,7 @@ impl Worker {
                 .into_iter()
                 .map(|(kind, id)| {
                     let name = calls::device_name(&known, kind, &id);
-                    log::warn!("[CALL] {kind:?} \"{name}\" is not available any more");
+                    tracing::warn!("[CALL] {kind:?} \"{name}\" is not available any more");
                     calls::LostDevice { kind, name }
                 })
                 .collect();
@@ -1053,7 +1053,7 @@ impl Worker {
         // Nobody calls themselves: a person's call under our own chat
         // named us for the other side.
         if !entry.group && self.is_me(&entry.chat) {
-            log::debug!("[CALL] not filing a call under our own chat");
+            tracing::debug!("[CALL] not filing a call under our own chat");
             return;
         }
         let id = format!("{}{}", crate::model::CALL_ENTRY_PREFIX, entry.call_id);
@@ -1064,7 +1064,7 @@ impl Worker {
             Ok(true) => return,
             Ok(false) => {}
             Err(error) => {
-                log::warn!("[CALL] the chat's call entries could not be read: {error}");
+                tracing::warn!("[CALL] the chat's call entries could not be read: {error}");
                 return;
             }
         }
@@ -1103,7 +1103,7 @@ impl Worker {
             thumbnail: None,
         };
         if let Err(error) = self.archive.insert_message(&message, None) {
-            log::warn!("[CALL] a call entry could not be filed: {error}");
+            tracing::warn!("[CALL] a call entry could not be filed: {error}");
             return;
         }
         if link {
@@ -1132,14 +1132,14 @@ impl Worker {
         let ids = match self.archive.local_call_entries(&chat) {
             Ok(ids) => ids,
             Err(error) => {
-                log::warn!("[CALL] our own chat's call entries could not be read: {error}");
+                tracing::warn!("[CALL] our own chat's call entries could not be read: {error}");
                 return;
             }
         };
         if ids.is_empty() {
             return;
         }
-        log::info!(
+        tracing::info!(
             "[CALL] removing {} call entries from our own chat",
             ids.len()
         );
@@ -1149,7 +1149,7 @@ impl Worker {
                     chat: chat.clone(),
                     id,
                 }),
-                Err(error) => log::warn!("[CALL] a call entry in our own chat stays: {error}"),
+                Err(error) => tracing::warn!("[CALL] a call entry in our own chat stays: {error}"),
             }
         }
         self.emit_chat(&chat);
@@ -1170,7 +1170,7 @@ impl Worker {
             {
                 Ok(twins) => twins,
                 Err(error) => {
-                    log::warn!("[CALL] the chat's call entries could not be read: {error}");
+                    tracing::warn!("[CALL] the chat's call entries could not be read: {error}");
                     return;
                 }
             };
@@ -1180,7 +1180,7 @@ impl Worker {
                     chat: message.chat.clone(),
                     id,
                 }),
-                Err(error) => log::warn!("[CALL] a duplicate call entry stays: {error}"),
+                Err(error) => tracing::warn!("[CALL] a duplicate call entry stays: {error}"),
             }
         }
     }
@@ -1331,7 +1331,7 @@ impl Worker {
     pub(super) fn emit_call_log(&mut self) {
         match self.archive.call_log(crate::archive::CALL_LOG_LIMIT) {
             Ok(entries) => self.emit(Event::CallLog(entries)),
-            Err(error) => log::warn!("[CALL] the call log could not be read: {error}"),
+            Err(error) => tracing::warn!("[CALL] the call log could not be read: {error}"),
         }
     }
 }

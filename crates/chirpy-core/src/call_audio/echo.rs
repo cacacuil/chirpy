@@ -307,7 +307,7 @@ impl Canceller {
             // A new stream, one not yet playing, or a backlog of sound from before this reader
             // was looking: none of it lines up with what the microphone hears now.
             if played.generation != self.generation || stale {
-                log::debug!("[CALL] echo canceller follows the speaker afresh");
+                tracing::debug!("[CALL] echo canceller follows the speaker afresh");
             }
             self.generation = played.generation;
             self.down = Downsampler::new(rate);

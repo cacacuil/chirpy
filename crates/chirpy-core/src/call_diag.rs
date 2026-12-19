@@ -189,11 +189,11 @@ impl Dump {
         let created = std::fs::create_dir_all(folder).and_then(|()| std::fs::File::create(&path));
         match created {
             Ok(file) => {
-                log::info!("[CALL] writing the {direction} video to {}", path.display());
+                tracing::info!("[CALL] writing the {direction} video to {}", path.display());
                 Some(std::io::BufWriter::new(file))
             }
             Err(error) => {
-                log::warn!("[CALL] the {direction} video cannot be dumped: {error}");
+                tracing::warn!("[CALL] the {direction} video cannot be dumped: {error}");
                 None
             }
         }
@@ -205,7 +205,7 @@ impl Dump {
         if let Some(writer) = file.as_mut()
             && let Err(error) = writer.write_all(access_unit)
         {
-            log::warn!("[CALL] the video dump stopped: {error}");
+            tracing::warn!("[CALL] the video dump stopped: {error}");
             *file = None;
         }
     }

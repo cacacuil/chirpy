@@ -537,10 +537,12 @@ impl Worker {
         })();
         match result {
             Ok(updated) if updated > 0 => {
-                log::info!("recovered text for {updated} interactive messages");
+                tracing::info!("recovered text for {updated} interactive messages");
                 self.emit_chats();
             }
-            Err(_) => log::warn!("could not recover interactive text; will retry at next startup"),
+            Err(_) => {
+                tracing::warn!("could not recover interactive text; will retry at next startup")
+            }
             _ => {}
         }
     }

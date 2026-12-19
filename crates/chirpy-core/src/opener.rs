@@ -100,7 +100,7 @@ pub fn first_success(attempts: &[Attempt<'_>]) -> Result<(), String> {
         match attempt() {
             Ok(()) => return Ok(()),
             Err(error) => {
-                log::warn!("an open attempt failed: {error}");
+                tracing::warn!("an open attempt failed: {error}");
                 last = error;
             }
         }

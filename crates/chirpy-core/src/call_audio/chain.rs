@@ -239,7 +239,7 @@ impl Chain {
     pub fn new(settings: &ChainSettings) -> Self {
         let mut aec3 = settings.aec3.clone();
         if !aec3.validate() {
-            log::debug!("[CALL] AEC3 clamped some of its settings to their limits");
+            tracing::debug!("[CALL] AEC3 clamped some of its settings to their limits");
         }
         let post = (settings.noise_suppression || settings.gain_control).then(|| {
             let stream = StreamConfig::new(RATE, 1);

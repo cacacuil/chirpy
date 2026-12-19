@@ -193,12 +193,12 @@ impl MixOutput {
                 sample_rate,
                 channels,
                 reason,
-            } => log::info!(
+            } => tracing::info!(
                 "{label}: the output reopened on {device} at {sample_rate} Hz, {channels} channels ({reason:?})"
             ),
             Maintained::Released => kept.released = true,
             Maintained::Failed(error) => {
-                log::warn!("{label}: the output could not be opened again: {error}");
+                tracing::warn!("{label}: the output could not be opened again: {error}");
                 kept.lost = true;
             }
         }
@@ -208,10 +208,10 @@ impl MixOutput {
         }
         for error in self.output.take_errors() {
             if error.is_fatal() {
-                log::warn!("{label}: the output failed: {error}");
+                tracing::warn!("{label}: the output failed: {error}");
                 kept.lost = true;
             } else {
-                log::debug!("{label}: the output reported: {error}");
+                tracing::debug!("{label}: the output reported: {error}");
             }
         }
         kept
@@ -332,7 +332,7 @@ fn run_shared(requests: &mpsc::Receiver<Request>, generation: &AtomicU64) {
             if output.is_none() {
                 match MixOutput::open(Device::Default, Some(IDLE_PAUSE), false, None) {
                     Ok(opened) => {
-                        log::info!(
+                        tracing::info!(
                             "sound output: playing through {} ({})",
                             ff_audio::host(),
                             opened.device_id()

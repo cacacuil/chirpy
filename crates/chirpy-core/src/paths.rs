@@ -133,7 +133,7 @@ impl AppDirs {
             .collect();
         let dest = self.account(&AccountId::first());
         if !pending.is_empty() && dest.session_db().exists() {
-            log::warn!(
+            tracing::warn!(
                 "single-account files beside a linked account folder are left alone: an older \
                  Chirpy may still be installed"
             );

@@ -1009,7 +1009,7 @@ fn capture(
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 if last_sample.is_some_and(|last| last.elapsed() >= stalled) {
-                    log::warn!("recording: the microphone stopped delivering audio");
+                    tracing::warn!("recording: the microphone stopped delivering audio");
                     break;
                 }
             }

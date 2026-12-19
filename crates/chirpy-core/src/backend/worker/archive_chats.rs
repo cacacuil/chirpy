@@ -33,7 +33,7 @@ impl Worker {
         let last = match self.newest_on_phone(&chat) {
             Ok(last) => last,
             Err(_) => {
-                log::warn!("could not read a chat to archive it on the phone");
+                tracing::warn!("could not read a chat to archive it on the phone");
                 self.emit(Event::ArchiveFailed {
                     archived,
                     failure: ArchiveFailure::Read,
@@ -78,7 +78,7 @@ impl Worker {
         self.archive_requests.remove(&chat);
         let chat = self.canonical_str(&chat);
         if result.is_err() {
-            log::warn!("could not synchronize a chat's archive state");
+            tracing::warn!("could not synchronize a chat's archive state");
             self.emit(Event::ArchiveFailed {
                 archived,
                 failure: ArchiveFailure::Sync,
@@ -86,7 +86,7 @@ impl Worker {
             return;
         }
         if self.archive.set_archived_at(&chat, archived, at).is_err() {
-            log::warn!("could not store a confirmed chat archive change");
+            tracing::warn!("could not store a confirmed chat archive change");
             self.emit(Event::ArchiveFailed {
                 archived,
                 failure: ArchiveFailure::Write,

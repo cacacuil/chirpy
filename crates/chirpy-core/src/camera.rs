@@ -83,7 +83,7 @@ impl Source {
         let camera = backend::Camera::open(&id, budget, fps)?;
         let mode = camera.mode();
         let size = fit_even((mode.width as usize, mode.height as usize), budget);
-        log::info!(
+        tracing::info!(
             "[CALL] camera opened {}x{} {:?} at {} fps, delivering {}x{}",
             mode.width,
             mode.height,
@@ -129,7 +129,7 @@ impl Source {
             Ok(true) => Read::Frame(taken.unwrap_or_else(std::time::Instant::now)),
             Ok(false) => Read::Idle,
             Err(error) => {
-                log::warn!("[CALL] the camera stopped delivering: {error}");
+                tracing::warn!("[CALL] the camera stopped delivering: {error}");
                 Read::Ended
             }
         }
@@ -145,7 +145,7 @@ impl Source {
         {
             Ok(()) => Read::Frame(taken.unwrap_or_else(std::time::Instant::now)),
             Err(error) => {
-                log::warn!("[CALL] the camera stopped delivering: {error}");
+                tracing::warn!("[CALL] the camera stopped delivering: {error}");
                 Read::Ended
             }
         }
@@ -525,7 +525,7 @@ fn locked<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 impl Shared {
     fn fail(&self, error: String, repaint: &crate::wake::Waker) {
-        log::warn!("[CAMERA] the viewfinder stopped: {error}");
+        tracing::warn!("[CAMERA] the viewfinder stopped: {error}");
         *locked(&self.error) = Some(error);
         repaint.wake();
     }
@@ -903,7 +903,7 @@ mod backend {
                 .map(|info| (info.index().to_string(), info.human_name()))
                 .collect(),
             Err(error) => {
-                log::warn!("[CALL] the cameras could not be listed: {error}");
+                tracing::warn!("[CALL] the cameras could not be listed: {error}");
                 Vec::new()
             }
         }
@@ -953,7 +953,7 @@ mod backend {
             match nokhwa::Camera::new(index.clone(), request) {
                 Ok(camera) => return Ok(camera),
                 Err(error) => {
-                    log::debug!("[CALL] the camera refused {kind}: {error}");
+                    tracing::debug!("[CALL] the camera refused {kind}: {error}");
                     failure = error.to_string();
                 }
             }
@@ -1024,7 +1024,7 @@ mod backend {
                     std::slice::from_ref(frame_format(chosen.pixel)),
                 );
                 if let Err(error) = camera.set_camera_requset(exact) {
-                    log::warn!("[CALL] the camera kept its own format: {error}");
+                    tracing::warn!("[CALL] the camera kept its own format: {error}");
                 }
             }
             camera
@@ -1062,7 +1062,7 @@ mod backend {
 
         pub fn stop(&mut self) {
             if let Err(error) = self.camera.stop_stream() {
-                log::debug!("[CALL] the camera stream did not stop cleanly: {error}");
+                tracing::debug!("[CALL] the camera stream did not stop cleanly: {error}");
             }
         }
     }

@@ -73,10 +73,12 @@ impl Worker {
         })();
         match result {
             Ok(updated) if updated > 0 => {
-                log::info!("reclassified {updated} archived extended polls");
+                tracing::info!("reclassified {updated} archived extended polls");
                 self.emit_chats();
             }
-            Err(_) => log::warn!("could not reclassify extended polls; will retry at next startup"),
+            Err(_) => {
+                tracing::warn!("could not reclassify extended polls; will retry at next startup")
+            }
             _ => {}
         }
     }
@@ -164,7 +166,7 @@ impl Worker {
     pub(super) fn pump_poll_history(&mut self) {
         let now = Instant::now();
         if let Some((chat, id)) = self.poll_history.expire(now) {
-            log::info!("poll recovery: phone history timed out; retry scheduled");
+            tracing::info!("poll recovery: phone history timed out; retry scheduled");
             self.emit_message(&chat, &id);
         }
         if !self.status.is_connected() || !self.pending_older.is_empty() {
@@ -190,7 +192,7 @@ impl Worker {
             self.emit_message(&chat, &id);
             return;
         };
-        log::info!(
+        tracing::info!(
             "poll recovery: requesting phone history; anchor_present={}",
             !anchor.is_empty()
         );
@@ -210,14 +212,14 @@ impl Worker {
                 .await
                 .is_err()
             {
-                log::info!("poll recovery: phone history request failed");
+                tracing::info!("poll recovery: phone history request failed");
                 let _ = commands.send(Command::PollHistoryFailed {
                     chat,
                     message: id,
                     requested: now,
                 });
             } else {
-                log::info!("poll recovery: phone history request sent");
+                tracing::info!("poll recovery: phone history request sent");
             }
         });
     }
@@ -275,12 +277,12 @@ impl Worker {
                 encrypted: None,
             };
             if let Err(error) = self.archive.save_poll_vote(&vote) {
-                log::warn!("could not store historical poll votes: {error}");
+                tracing::warn!("could not store historical poll votes: {error}");
             } else {
                 accepted += 1;
             }
         }
-        log::info!(
+        tracing::info!(
             "poll recovery: phone snapshot contained {} votes; {accepted} usable",
             updates.len()
         );
@@ -304,7 +306,7 @@ impl Worker {
             .or_else(|| secret(message))
             && let Err(error) = self.archive.save_poll(&row.chat, &row.id, creator, secret)
         {
-            log::warn!("could not save a poll definition: {error}");
+            tracing::warn!("could not save a poll definition: {error}");
         }
     }
 
@@ -560,7 +562,7 @@ impl Worker {
             self.archive
                 .save_poll(&chat, &row.id, &created.creator, &created.secret)
         {
-            log::warn!("could not archive a sent poll definition: {error}");
+            tracing::warn!("could not archive a sent poll definition: {error}");
             self.emit(Event::PollCreated {
                 chat,
                 error: Some(
@@ -748,7 +750,7 @@ impl Worker {
             encrypted: Some(update.encode_to_vec()),
         };
         if let Err(error) = self.archive.save_poll_vote(&vote) {
-            log::warn!("could not store a poll vote: {error}");
+            tracing::warn!("could not store a poll vote: {error}");
         }
         self.pump_poll_votes();
     }
@@ -826,7 +828,7 @@ impl Worker {
                 self.emit_message(&vote.chat, &vote.poll);
             }
         } else {
-            log::debug!("a poll vote could not be decrypted");
+            tracing::debug!("a poll vote could not be decrypted");
         }
         self.pump_poll_votes();
     }

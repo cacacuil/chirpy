@@ -838,7 +838,7 @@ impl VideoPipeline {
         ) {
             Ok(camera) => Some(camera),
             Err(error) => {
-                log::warn!("[CALL] the video call goes on without our camera: {error}");
+                tracing::warn!("[CALL] the video call goes on without our camera: {error}");
                 None
             }
         };
@@ -995,7 +995,7 @@ fn capture(
     let mut source = match crate::camera::Source::open(device.as_deref(), budget, VIDEO_FPS) {
         Ok(source) => source,
         Err(error) => {
-            log::error!("[CALL] camera capture could not start: {error}");
+            tracing::error!("[CALL] camera capture could not start: {error}");
             let _ = ready.send(Err(error));
             return;
         }
@@ -1004,7 +1004,7 @@ fn capture(
     let encoder = match CameraEncoder::new(&plan) {
         Ok(encoder) => encoder,
         Err(error) => {
-            log::error!("[CALL] camera encoder could not start: {error}");
+            tracing::error!("[CALL] camera encoder could not start: {error}");
             source.stop();
             ticks.close();
             let _ = ready.send(Err(format!("the camera encoder could not start: {error}")));
@@ -1129,7 +1129,7 @@ impl CameraEncoder {
                 self.applied = Some(self.wanted);
             } else if !self.refused {
                 self.refused = true;
-                log::warn!("[CALL] the camera encoder would not change its bitrate");
+                tracing::warn!("[CALL] the camera encoder would not change its bitrate");
             }
         }
         Ok(unit)
@@ -1216,7 +1216,7 @@ fn capture_frames(
     // queue that is full because the path is short is filled with keyframes.
     let mut resync = false;
     let mut resynced_at: Option<Instant> = None;
-    log::info!(
+    tracing::info!(
         "[CALL] camera enabled size={}x{} sending {}",
         plan.full.0,
         plan.full.1,
@@ -1224,7 +1224,7 @@ fn capture_frames(
     );
     loop {
         if !controls.stopping.load(Ordering::Relaxed) {
-            log::info!("[CALL] camera disabled");
+            tracing::info!("[CALL] camera disabled");
             return;
         }
         let wanted = controls.rate.load();
@@ -1237,10 +1237,12 @@ fn capture_frames(
                     plan = next;
                     bytes.resize(plan.frame_len(), 0);
                     countdown = 0;
-                    log::info!("[CALL] camera now sends {}", plan.describe());
+                    tracing::info!("[CALL] camera now sends {}", plan.describe());
                 }
                 // The step stays as it was; the next frame tries again.
-                Err(error) => log::warn!("[CALL] the camera encoder could not restart: {error}"),
+                Err(error) => {
+                    tracing::warn!("[CALL] the camera encoder could not restart: {error}")
+                }
             }
         }
         plan.setting.bitrate = wanted.bitrate;
@@ -1258,7 +1260,7 @@ fn capture_frames(
             // Not a picture: the frame that was due goes out with the next one instead.
             crate::camera::Read::Idle => continue,
             crate::camera::Read::Ended => {
-                log::warn!("[CALL] the camera stopped delivering frames");
+                tracing::warn!("[CALL] the camera stopped delivering frames");
                 return;
             }
         };
@@ -1276,13 +1278,13 @@ fn capture_frames(
                     clock.respace(next.sent_fps());
                     plan = next;
                     countdown = 0;
-                    log::info!(
+                    tracing::info!(
                         "[CALL] camera runs at {measured:.1} fps, sending {}",
                         plan.describe()
                     );
                 }
                 Err(error) => {
-                    log::warn!("[CALL] the camera encoder could not restart: {error}")
+                    tracing::warn!("[CALL] the camera encoder could not restart: {error}")
                 }
             }
         }
@@ -1341,7 +1343,7 @@ fn capture_frames(
                         }
                     }
                 }
-                Err(error) => log::warn!("[CALL] camera frame could not be encoded: {error}"),
+                Err(error) => tracing::warn!("[CALL] camera frame could not be encoded: {error}"),
             }
         }
 
@@ -1421,7 +1423,7 @@ fn decode_remote(
                     && profile != Some(seen)
                 {
                     profile = Some(seen);
-                    log::info!(
+                    tracing::info!(
                         "[CALL] the peer's video is H.264 {} (profile_idc={} constraints=0x{:02x} level_idc={})",
                         seen.name(),
                         seen.profile,
@@ -1432,7 +1434,7 @@ fn decode_remote(
                 let key = frame.sender.as_ref().map(Jid::to_non_ad);
                 if !streams.contains_key(&key) {
                     let Ok(decoder) = openh264::decoder::Decoder::new() else {
-                        log::error!("[CALL] remote video decoder could not start");
+                        tracing::error!("[CALL] remote video decoder could not start");
                         return;
                     };
                     if order.len() >= MAX_REMOTE_STREAMS
@@ -1474,7 +1476,7 @@ fn decode_remote(
                 let orientation = frame.orientation & 0x03;
                 if orientation != stream.orientation {
                     stream.orientation = orientation;
-                    log::info!(
+                    tracing::info!(
                         "[CALL] remote camera orientation is {} degrees",
                         orientation as u32 * 90
                     );
@@ -1489,7 +1491,7 @@ fn decode_remote(
                         diag.counters.decoded();
                         if (width, height) != size {
                             size = (width, height);
-                            log::info!("[CALL] the peer's video decodes at {width}x{height}");
+                            tracing::info!("[CALL] the peer's video decodes at {width}x{height}");
                         }
                         // A member's picture fills a tile of a grid, never the window, so it is
                         // converted at a tile's size: a dozen full pictures a frame would be more
@@ -1517,14 +1519,14 @@ fn decode_remote(
                     Ok(None) => {}
                     Err(error) => {
                         diag.counters.undecodable();
-                        log::debug!("[CALL] remote video frame was not decodable: {error}");
+                        tracing::debug!("[CALL] remote video frame was not decodable: {error}");
                         let _ = ticks.try_send(VideoTick::Lost);
                     }
                 }
             }
         });
     if let Err(error) = spawned {
-        log::error!("[CALL] remote video decoder could not start: {error}");
+        tracing::error!("[CALL] remote video decoder could not start: {error}");
     }
 }
 
@@ -1551,19 +1553,18 @@ fn log_rate_change(call_id: &str, change: RateChange) {
             queued.as_millis()
         ),
     };
-    let level = if change.from.tier != change.to.tier || change.reason != Reason::Clean {
-        log::Level::Info
+    let notable = change.from.tier != change.to.tier || change.reason != Reason::Clean;
+    let (from, to) = (change.from.tier().name, change.to.tier().name);
+    let (from_rate, to_rate) = (change.from.bitrate / 1000, change.to.bitrate / 1000);
+    if notable {
+        tracing::info!(
+            "[CALL] video rate call_id={call_id} {from_rate} kbps {from} -> {to_rate} kbps {to} ({reason})"
+        );
     } else {
-        log::Level::Debug
-    };
-    log::log!(
-        level,
-        "[CALL] video rate call_id={call_id} {} kbps {} -> {} kbps {} ({reason})",
-        change.from.bitrate / 1000,
-        change.from.tier().name,
-        change.to.bitrate / 1000,
-        change.to.tier().name
-    );
+        tracing::debug!(
+            "[CALL] video rate call_id={call_id} {from_rate} kbps {from} -> {to_rate} kbps {to} ({reason})"
+        );
+    }
 }
 
 /// While the decoder waits for the peer's first keyframe, when to ask for one again.
@@ -1584,7 +1585,7 @@ impl FirstKeyframe {
             return false;
         }
         if self.asked.is_none() {
-            log::info!("[CALL] the peer's video began without a keyframe; asking for one");
+            tracing::info!("[CALL] the peer's video began without a keyframe; asking for one");
         }
         self.asked = Some(now);
         true
@@ -1990,7 +1991,7 @@ impl Call {
         if video {
             match VideoPipeline::start(camera.clone(), "").await {
                 Ok((pipeline, frames)) => pipe = Some((pipeline, frames)),
-                Err(error) => log::warn!("[CALL] video pipeline could not start: {error}"),
+                Err(error) => tracing::warn!("[CALL] video pipeline could not start: {error}"),
             }
         }
         require_video(video, pipe.is_some())?;
@@ -2019,7 +2020,7 @@ impl Call {
         };
         // The destination is deliberately not logged: a call's chat id is the peer's phone
         // number, and this log ships.
-        log::info!(
+        tracing::info!(
             "[CALL] outgoing created call_id={} video={}",
             handle.call_id(),
             pipe.is_some()
@@ -2069,7 +2070,7 @@ impl Call {
     pub fn ringing(chat: String, incoming: Box<IncomingCall>, video: bool) -> Self {
         let call_id = incoming.action.call_id().to_owned();
         let group = GroupRoster::of_offer(&incoming);
-        log::info!(
+        tracing::info!(
             "[CALL] incoming offer call_id={call_id} video={video} group={} participants={}",
             group.is_some(),
             group.as_ref().map_or(0, |roster| roster.participants.len())
@@ -2125,7 +2126,7 @@ impl Call {
         if video {
             match VideoPipeline::start(camera.clone(), "").await {
                 Ok((pipeline, frames)) => pipe = Some((pipeline, frames)),
-                Err(error) => log::warn!("[CALL] video pipeline could not start: {error}"),
+                Err(error) => tracing::warn!("[CALL] video pipeline could not start: {error}"),
             }
         }
         // A video link's call takes only a video call's media, so one with no video path cannot
@@ -2155,7 +2156,7 @@ impl Call {
             };
             let _ = done.send(joined.map_err(|error| error.to_string())).await;
         });
-        log::info!("[CALL] joining a call link video={video}");
+        tracing::info!("[CALL] joining a call link video={video}");
         let (video_pipe, frames) = match pipe {
             Some((pipeline, frames)) => (Some(pipeline), Some(frames)),
             None => (None, None),
@@ -2224,7 +2225,7 @@ impl Call {
         if video {
             match VideoPipeline::start(camera.clone(), "").await {
                 Ok((pipeline, frames)) => pipe = Some((pipeline, frames)),
-                Err(error) => log::warn!("[CALL] video pipeline could not start: {error}"),
+                Err(error) => tracing::warn!("[CALL] video pipeline could not start: {error}"),
             }
         }
         require_video(video, pipe.is_some())?;
@@ -2249,7 +2250,7 @@ impl Call {
             let gate = client
                 .ab_prop_enabled(whatsapp_rust::wacore::iq::abprops::web::ENABLE_WEB_GROUP_CALLING)
                 .await;
-            log::info!(
+            tracing::info!(
                 "[CALL] starting a group call video={video} group calling enabled={}",
                 gate.map_or("unknown".to_owned(), |gate| gate.to_string())
             );
@@ -2261,7 +2262,7 @@ impl Call {
             };
             let started = started.map_err(|error| {
                 let refusal = GroupRefusal::of(&error, gate);
-                log::warn!(
+                tracing::warn!(
                     "[CALL] WhatsApp refused the group call: {} not_enabled={} (whatsapp-rust does not report the call service's error code)",
                     refusal.detail,
                     refusal.not_enabled
@@ -2332,7 +2333,7 @@ impl Call {
                     roster.apply(update);
                 }
                 self.handle = Some(Arc::new(handle));
-                log::info!(
+                tracing::info!(
                     "[CALL] group call started call_id={} listed={}",
                     self.call_id,
                     self.group
@@ -2356,7 +2357,7 @@ impl Call {
         {
             return None;
         }
-        log::info!(
+        tracing::info!(
             "[CALL] someone joined the group call call_id={}",
             self.call_id
         );
@@ -2385,7 +2386,7 @@ impl Call {
                     roster.apply(update);
                 }
                 self.handle = Some(Arc::new(handle));
-                log::info!("[CALL] joined a call link call_id={}", self.call_id);
+                tracing::info!("[CALL] joined a call link call_id={}", self.call_id);
                 self.phase = CallPhase::Accepted;
                 self.became_active().or_else(|| Some(self.update()))
             }
@@ -2596,7 +2597,7 @@ impl Call {
                 // The peer is being sent a stream with no source behind it: stop it properly
                 // rather than leaving the last frame frozen on their screen.
                 if let Err(error) = self.set_camera(false).await {
-                    log::warn!("[CALL] the peer was not told the camera is gone: {error}");
+                    tracing::warn!("[CALL] the peer was not told the camera is gone: {error}");
                 }
             } else {
                 self.camera_wanted = false;
@@ -2654,7 +2655,7 @@ impl Call {
         if self.video {
             match VideoPipeline::start(camera.clone(), &self.call_id).await {
                 Ok((pipeline, frames)) => pipe = Some((pipeline, frames)),
-                Err(error) => log::warn!("[CALL] video pipeline could not start: {error}"),
+                Err(error) => tracing::warn!("[CALL] video pipeline could not start: {error}"),
             }
         }
         require_video(self.video, pipe.is_some())?;
@@ -2680,7 +2681,7 @@ impl Call {
             Ok(handle) => Arc::new(handle),
             Err(error) => return Err(anyhow!("WhatsApp refused the answer: {error}")),
         };
-        log::info!("[CALL] accepted call_id={}", handle.call_id());
+        tracing::info!("[CALL] accepted call_id={}", handle.call_id());
         self.call_id = handle.call_id().to_owned();
         self.handle = Some(handle);
         self.mic = Some(mic);
@@ -2696,7 +2697,7 @@ impl Call {
         // rather than `Connecting`, which is what the peer's own `<accept>` means on an outgoing
         // call: neither phase claims the call is live yet.
         self.phase = CallPhase::Accepted;
-        log::info!("[CALL] accepted locally call_id={}", self.call_id);
+        tracing::info!("[CALL] accepted locally call_id={}", self.call_id);
         self.became_active();
         let frames = match pipe {
             Some((pipeline, frames)) => {
@@ -2714,7 +2715,7 @@ impl Call {
         if let Some(incoming) = self.incoming.take()
             && let Err(error) = client.voip().reject(&incoming).await
         {
-            log::warn!("[CALL] the offer could not be refused: {error}");
+            tracing::warn!("[CALL] the offer could not be refused: {error}");
         }
         self.cleanup();
         self.phase = CallPhase::Failed;
@@ -2727,7 +2728,7 @@ impl Call {
         let Some(incoming) = self.incoming.clone() else {
             return Err(anyhow!("nothing is ringing"));
         };
-        log::info!("[CALL] rejecting call_id={}", self.call_id);
+        tracing::info!("[CALL] rejecting call_id={}", self.call_id);
         client
             .voip()
             .reject(&incoming)
@@ -2743,14 +2744,14 @@ impl Call {
     /// resource released. Safe to call once the call is already over.
     pub async fn hangup(&mut self, client: Option<&Arc<Client>>) -> CallUpdate {
         if let Some(handle) = self.handle.clone() {
-            log::info!("[CALL] ending call_id={}", handle.call_id());
+            tracing::info!("[CALL] ending call_id={}", handle.call_id());
             let outcome = handle.terminate().await;
-            log::info!(
+            tracing::info!(
                 "[CALL] terminate outcome {outcome:?} peer_notified={}",
                 outcome.peer_notified()
             );
         } else if let Some((client, incoming)) = client.zip(self.incoming.clone()) {
-            log::info!("[CALL] declining ringing call_id={}", self.call_id);
+            tracing::info!("[CALL] declining ringing call_id={}", self.call_id);
             let _ = client.voip().reject(&incoming).await;
         }
         // Only a call that was really up counts as answered. `is_connected` also covers the window
@@ -2793,7 +2794,7 @@ impl Call {
         }
         self.handle = None;
         self.incoming = None;
-        log::info!("[CALL] cleanup complete call_id={}", self.call_id);
+        tracing::info!("[CALL] cleanup complete call_id={}", self.call_id);
     }
 
     /// Applies one signaling stanza, when it belongs to this call.
@@ -2805,7 +2806,7 @@ impl Call {
         // sends the terminate that follows it would otherwise have the rejection read as a call
         // nobody answered, and the log would name the wrong reason for a call that really did end.
         if matches!(self.phase, CallPhase::Ended | CallPhase::Failed) {
-            log::debug!(
+            tracing::debug!(
                 "[CALL] a stanza arrived for a call that is already over call_id={} phase={:?}",
                 self.call_id,
                 self.phase
@@ -2835,7 +2836,7 @@ impl Call {
         match action {
             CallAction::PreAccept { .. } => {
                 if self.phase == CallPhase::Dialing {
-                    log::info!("[CALL] remote ringing call_id={}", self.call_id);
+                    tracing::info!("[CALL] remote ringing call_id={}", self.call_id);
                     self.phase = CallPhase::Ringing;
                     return Some(self.update());
                 }
@@ -2843,7 +2844,7 @@ impl Call {
             }
             CallAction::Accept { .. } => {
                 if matches!(self.phase, CallPhase::Dialing | CallPhase::Ringing) {
-                    log::info!("[CALL] remote accepted call_id={}", self.call_id);
+                    tracing::info!("[CALL] remote accepted call_id={}", self.call_id);
                     self.phase = CallPhase::Connecting;
                     // A relay that was allocated while the peer's phone was ringing is a live media
                     // path waiting for them: the answer is what makes the call active, not the
@@ -2853,7 +2854,7 @@ impl Call {
                 None
             }
             CallAction::Reject { reason, .. } => {
-                log::info!(
+                tracing::info!(
                     "[CALL] remote rejected call_id={} reason={reason:?}",
                     self.call_id
                 );
@@ -2863,7 +2864,7 @@ impl Call {
                 Some(self.update())
             }
             CallAction::Terminate { reason, .. } => {
-                log::info!(
+                tracing::info!(
                     "[CALL] peer terminated call_id={} reason={reason:?}",
                     self.call_id
                 );
@@ -2891,7 +2892,7 @@ impl Call {
             CallEvent::GroupUpdated(update) => {
                 let changed = self.group.as_mut()?.apply(update);
                 if changed {
-                    log::info!(
+                    tracing::info!(
                         "[CALL] group roster call_id={} transaction={} joined={} listed={}",
                         self.call_id,
                         update.transaction_id,
@@ -2921,7 +2922,7 @@ impl Call {
             }
             CallEvent::MediaSetupFailed(reason) => self.fail(reason.clone()),
             CallEvent::Closed(reason) => {
-                log::info!(
+                tracing::info!(
                     "[CALL] media closed call_id={} reason={reason:?}",
                     self.call_id
                 );
@@ -2937,7 +2938,7 @@ impl Call {
                 frames_produced,
                 silent_for_ms,
             } => {
-                log::warn!(
+                tracing::warn!(
                     "[CALL] the peer's audio is not becoming sound: reason={dominant_reason:?} silent_ms={silent_for_ms} rtp_received={rtp_received} frames_produced={frames_produced}"
                 );
                 let reason = silence_reason(*dominant_reason);
@@ -2948,7 +2949,9 @@ impl Call {
                 Some(self.update())
             }
             CallEvent::AudioReceptionStalled { silent_for_ms } => {
-                log::warn!("[CALL] no audio is arriving from the peer: silent_ms={silent_for_ms}");
+                tracing::warn!(
+                    "[CALL] no audio is arriving from the peer: silent_ms={silent_for_ms}"
+                );
                 if self.peer_audio == Some(PeerAudio::Stalled) {
                     return None;
                 }
@@ -2961,7 +2964,7 @@ impl Call {
                 source,
                 packets_observed,
             } => {
-                log::info!(
+                tracing::info!(
                     "[CALL] audio codec switched {from:?} -> {to:?} source={source:?} packets={packets_observed}"
                 );
                 // The decode path moved, so whatever silence was reported is over.
@@ -2974,7 +2977,7 @@ impl Call {
                 expected_rate,
                 received_rates,
             } => {
-                log::warn!(
+                tracing::warn!(
                     "[CALL] the peer offered audio rates {received_rates:?} against ours of {expected_rate}"
                 );
                 None
@@ -2984,7 +2987,7 @@ impl Call {
                 peer_expects,
                 source,
             } => {
-                log::warn!(
+                tracing::warn!(
                     "[CALL] this call sends {sending:?} while the peer expects {peer_expects:?} source={source:?}"
                 );
                 None
@@ -3020,7 +3023,7 @@ impl Call {
                     let Some(token) = upgrade_token else {
                         return None;
                     };
-                    log::info!("[CALL] the peer asked for video call_id={}", self.call_id);
+                    tracing::info!("[CALL] the peer asked for video call_id={}", self.call_id);
                     self.peer_video_request = Some(*token);
                     return Some(self.update());
                 }
@@ -3174,7 +3177,7 @@ impl Call {
         // its counts of the peer's video packets; the whole snapshot carries them all, and it
         // holds counts and nothing else.
         let stats = handle.media_stats();
-        log::info!(
+        tracing::info!(
             "[CALL] media stats call_id={} at={} {stats:?}",
             self.call_id,
             marker,
@@ -3187,7 +3190,7 @@ impl Call {
             let millis = |time: Option<std::time::Duration>| {
                 time.map_or_else(|| "none".to_owned(), |time| time.as_millis().to_string())
             };
-            log::info!(
+            tracing::info!(
                 "[CALL] video send call_id={} at={} bitrate_kbps={} picture={} max_fps={} \
                  peer_nacked_packets={} peer_plis={} peer_firs={} peer_estimates={} \
                  peer_estimate_kbps={} rtt_ms={} rtt_floor_ms={} peer_jitter_ms={} \
@@ -3232,7 +3235,7 @@ impl Call {
     /// whose sink was reopened: a reader or writer open that keeps climbing during a call is a
     /// stream being restarted rather than rebound.
     pub fn log_audio_path(&self, marker: &str) {
-        log::info!(
+        tracing::info!(
             "[CALL] audio path call_id={} at={} mic_opens={} speaker_opens={} speaker_stalls={} speaker_restarts={} live={}",
             self.call_id,
             marker,
@@ -3257,7 +3260,7 @@ impl Call {
         if matches!(self.phase, CallPhase::Ended | CallPhase::Failed) {
             return None;
         }
-        log::info!("[CALL] ended call_id={}", self.call_id);
+        tracing::info!("[CALL] ended call_id={}", self.call_id);
         // A call is answered once it was Active and only then; the media going away while the call
         // was still connecting is a call that never came up.
         let outcome = if self.started.is_some() {
@@ -3288,7 +3291,7 @@ impl Call {
         if self.phase != CallPhase::Incoming {
             return None;
         }
-        log::warn!(
+        tracing::warn!(
             "[CALL] the ring lapsed with no word of its end call_id={}",
             self.call_id
         );
@@ -3312,7 +3315,7 @@ impl Call {
         // media negotiation is not an answered-elsewhere call with a zero duration: this device
         // never had the call up.
         let live = self.started.is_some();
-        log::info!(
+        tracing::info!(
             "[CALL] resolved elsewhere call_id={} phase={:?}",
             self.call_id,
             self.phase
@@ -3352,7 +3355,7 @@ impl Call {
         }
         // The timer starts here, when there is really a call, never at the button press.
         self.started = Some(Instant::now());
-        log::info!(
+        tracing::info!(
             "[CALL] active call_id={} video={}",
             self.call_id,
             self.video
@@ -3384,7 +3387,7 @@ impl Call {
         if matches!(self.phase, CallPhase::Ended | CallPhase::Failed) {
             return None;
         }
-        log::warn!("[CALL] failed call_id={} reason={reason}", self.call_id);
+        tracing::warn!("[CALL] failed call_id={} reason={reason}", self.call_id);
         self.phase = CallPhase::Failed;
         self.outcome = Some(CallOutcome::Failed);
         self.cleanup();
@@ -3399,19 +3402,21 @@ impl Call {
         let handle = self.handle.clone()?;
         match handle.set_muted(muted).await {
             Ok(()) => {}
-            Err(error) if muted => log::warn!(
+            Err(error) if muted => tracing::warn!(
                 "[CALL] the peer was not told about the mute; the microphone is muted locally: {error}"
             ),
-            Err(error) => log::warn!("[CALL] unmute failed, the microphone stays muted: {error}"),
+            Err(error) => {
+                tracing::warn!("[CALL] unmute failed, the microphone stays muted: {error}")
+            }
         }
         let now = handle.is_muted();
         if now != muted {
-            log::warn!("[CALL] mute state is {now} after asking for {muted}");
+            tracing::warn!("[CALL] mute state is {now} after asking for {muted}");
         }
         if now {
-            log::info!("[CALL] microphone muted");
+            tracing::info!("[CALL] microphone muted");
         } else {
-            log::info!("[CALL] microphone unmuted");
+            tracing::info!("[CALL] microphone unmuted");
         }
         Some(self.update())
     }
@@ -3491,7 +3496,7 @@ impl Call {
                 ));
             }
         }
-        log::info!("[CALL] camera enabled={on}");
+        tracing::info!("[CALL] camera enabled={on}");
         self.note_transition(if on {
             "camera on settled"
         } else {
@@ -3539,7 +3544,7 @@ impl Call {
                 self.abandon_video();
                 return Err(anyhow!("the peer could not be asked for video: {error}"));
             }
-            log::info!("[CALL] video upgrade requested call_id={}", self.call_id);
+            tracing::info!("[CALL] video upgrade requested call_id={}", self.call_id);
             self.note_transition("video requested ok");
             return Ok(Some(frames));
         }
@@ -3562,7 +3567,7 @@ impl Call {
         self.camera = None;
         self.camera_wanted = false;
         self.media_stream_changed();
-        log::warn!("[CALL] video upgrade refused call_id={}", self.call_id);
+        tracing::warn!("[CALL] video upgrade refused call_id={}", self.call_id);
     }
 
     /// Rebinds the microphone. The engine's channel is untouched.
@@ -3572,7 +3577,7 @@ impl Call {
         if let Some(mic) = &self.mic {
             mic.bind(device);
         }
-        log::info!("[CALL] microphone device {:?}", self.microphone);
+        tracing::info!("[CALL] microphone device {:?}", self.microphone);
         self.update()
     }
 
@@ -3583,7 +3588,7 @@ impl Call {
         if let Some(speaker) = &self.speaker {
             speaker.bind(device);
         }
-        log::info!("[CALL] speaker device {:?}", self.speaker_device);
+        tracing::info!("[CALL] speaker device {:?}", self.speaker_device);
         self.update()
     }
 
@@ -3611,7 +3616,7 @@ impl Call {
         {
             pipe.resume_camera(device).await?;
         }
-        log::info!("[CALL] camera device {:?}", self.camera);
+        tracing::info!("[CALL] camera device {:?}", self.camera);
         Ok(self.update())
     }
 
@@ -3621,7 +3626,7 @@ impl Call {
     pub fn group_picture(&mut self, sender: &Jid) -> Option<(String, bool)> {
         let (id, first) = self.group.as_mut()?.picture_from(sender)?;
         if first {
-            log::info!(
+            tracing::info!(
                 "[CALL] a group member's video began call_id={}",
                 self.call_id
             );
@@ -3643,7 +3648,7 @@ impl Call {
             return false;
         }
         self.remote_video = true;
-        log::info!("[CALL] remote video received call_id={}", self.call_id);
+        tracing::info!("[CALL] remote video received call_id={}", self.call_id);
         true
     }
 
@@ -3658,7 +3663,7 @@ impl Call {
             return false;
         }
         self.remote_video = false;
-        log::info!("[CALL] remote video stopped call_id={}", self.call_id);
+        tracing::info!("[CALL] remote video stopped call_id={}", self.call_id);
         true
     }
 }

@@ -113,7 +113,7 @@ impl Worker {
     pub(super) fn emit_statuses(&mut self) {
         let before = crate::util::now() - STATUS_LIFE_SECS;
         if let Err(error) = self.archive.prune_statuses(before) {
-            log::warn!("could not prune old statuses: {error}");
+            tracing::warn!("could not prune old statuses: {error}");
         }
         let statuses = self.archive.statuses().unwrap_or_default();
         self.emit(Event::Statuses(statuses));
@@ -180,14 +180,14 @@ impl Worker {
             download_failed: false,
         };
         if let Err(error) = self.archive.put_status(&status) {
-            log::warn!("could not store a status update: {error}");
+            tracing::warn!("could not store a status update: {error}");
             return;
         }
         if let Err(error) = self
             .archive
             .set_status_raw(&status.id, &message.encode_to_vec())
         {
-            log::warn!("could not store a status update's raw message: {error}");
+            tracing::warn!("could not store a status update's raw message: {error}");
         }
         // A status picture downloads like any attachment, into the cache. A
         // video waits until the viewer reaches it: clips are larger, and most
@@ -267,7 +267,7 @@ impl Worker {
                 let _ = self.archive.set_status_download_failed(&id, !filed);
             }
             Err(error) => {
-                log::debug!("status media not downloaded: {error}");
+                tracing::debug!("status media not downloaded: {error}");
                 let _ = self.archive.set_status_download_failed(&id, true);
             }
         }
@@ -496,7 +496,7 @@ impl Worker {
             download_failed: false,
         };
         if let Err(error) = self.archive.put_status(&status) {
-            log::warn!("could not store our status update: {error}");
+            tracing::warn!("could not store our status update: {error}");
         }
         self.emit(Event::StatusPosted { attempt });
         self.emit_statuses();
@@ -515,7 +515,7 @@ impl Worker {
                 }
                 let ids = [id.as_str()];
                 if let Err(error) = client.mark_as_read(&status, Some(&jid), &ids).await {
-                    log::debug!("status read receipt not sent: {error}");
+                    tracing::debug!("status read receipt not sent: {error}");
                 }
             });
         }

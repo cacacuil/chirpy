@@ -47,7 +47,7 @@ impl AudioDump {
         match Self::create(Path::new(&folder)) {
             Ok(dump) => Some(dump),
             Err(error) => {
-                log::warn!("[CALL] the call's audio cannot be dumped: {error}");
+                tracing::warn!("[CALL] the call's audio cannot be dumped: {error}");
                 None
             }
         }
@@ -71,7 +71,7 @@ impl AudioDump {
             order,
             chunks: 0,
         };
-        log::info!(
+        tracing::info!(
             "[CALL] writing the call's audio to {}",
             path("{reference,microphone,output}.wav").display()
         );
@@ -136,7 +136,7 @@ impl Wav {
         };
         for sample in samples {
             if file.write_all(&sample.to_le_bytes()).is_err() {
-                log::warn!("[CALL] the audio dump stopped");
+                tracing::warn!("[CALL] the audio dump stopped");
                 self.file = None;
                 return;
             }

@@ -45,7 +45,7 @@ impl FavoriteChats {
             self.failures = self.failures.saturating_add(1);
             let seconds = (30 * (1_u64 << (self.failures - 1).min(5))).min(15 * 60);
             self.retry_at = Some(now + Duration::from_secs(seconds));
-            log::warn!("favorite chats sync paused; retrying in {seconds} seconds");
+            tracing::warn!("favorite chats sync paused; retrying in {seconds} seconds");
         }
     }
 }
@@ -105,8 +105,8 @@ impl Worker {
                 }
                 self.pump_favorite_chats();
             }
-            Ok(None) => log::debug!("ignored an older favorites list"),
-            Err(error) => log::warn!("could not apply the phone's favorites: {error}"),
+            Ok(None) => tracing::debug!("ignored an older favorites list"),
+            Err(error) => tracing::warn!("could not apply the phone's favorites: {error}"),
         }
     }
 
@@ -163,7 +163,7 @@ impl Worker {
                 {
                     Ok(report) => report.synced.contains(&WAPatchName::RegularHigh),
                     Err(error) => {
-                        log::warn!("could not read favorite chats from the phone: {error}");
+                        tracing::warn!("could not read favorite chats from the phone: {error}");
                         false
                     }
                 };
@@ -187,7 +187,7 @@ impl Worker {
                 .send_app_state_action(&schemas::FAVORITES, &[], &value)
                 .await;
             if let Err(error) = &result {
-                log::debug!("favorite chats not synced: {error}");
+                tracing::debug!("favorite chats not synced: {error}");
             }
             let _ = commands.send(Command::FavoritesSent {
                 through,
@@ -215,7 +215,7 @@ impl Worker {
                         self.emit_chat(&chat);
                     }
                 }
-                Err(error) => log::warn!("could not record the favorites sync: {error}"),
+                Err(error) => tracing::warn!("could not record the favorites sync: {error}"),
             }
         }
         self.pump_favorite_chats();
@@ -236,7 +236,7 @@ impl Worker {
             return;
         }
         if let Err(error) = self.archive.favorites_sent(through, at) {
-            log::warn!("could not record the favorites sync: {error}");
+            tracing::warn!("could not record the favorites sync: {error}");
         }
         self.pump_favorite_chats();
     }

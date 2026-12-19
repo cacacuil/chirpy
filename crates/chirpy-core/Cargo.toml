@@ -29,7 +29,9 @@ tempfile = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 phonenumber = "0.3.10"
-log = "0.4"
+# Core logs through tracing; with `log`, events reach a `log` logger when
+# the host sets no tracing subscriber (the egui app keeps its ff-log file).
+tracing = { version = "0.1", features = ["log"] }
 directories = "6"
 # Decodes JPEG, PNG, WebP, and GIF images.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
@@ -153,7 +155,6 @@ libwebp-sys2 = { version = "0.2", features = ["1_2"] }
 # Vendored fastframe crates (vendor/README.md), renamed so chirpy-core
 # names no external fastframe crate.
 ff-i18n = { path = "../../vendor/ff-i18n" }
-ff-log = { path = "../../vendor/ff-log" }
 ff-audio = { path = "../../vendor/ff-audio" }
 ff-file = { path = "../../vendor/ff-file" }
 ff-desktop = { path = "../../vendor/ff-desktop" }
@@ -185,9 +186,8 @@ windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Globali
 nokhwa = { version = "0.10.11", default-features = false, features = ["input-msmf"] }
 
 [dev-dependencies]
-# Checks the default log filter the way fastframe-log's logger reads it.
-# Already in the tree through fastframe-log, at this version.
-env_logger = { version = "0.11", default-features = false }
+# Checks that core's tracing events reach a `log` logger (tests/log_bridge.rs).
+log = "0.4"
 # Creates small APNGs in sticker-import tests. Already included through image.
 png = "0.18"
 # Draws the pairing QR in the terminal in examples/link_status.rs. Already in

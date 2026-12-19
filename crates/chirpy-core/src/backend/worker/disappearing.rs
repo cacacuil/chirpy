@@ -173,7 +173,7 @@ impl Worker {
             }
             Err(error) => {
                 self.timer_saving(&chat, false);
-                log::warn!("could not change disappearing messages ({error})");
+                tracing::warn!("could not change disappearing messages ({error})");
                 self.emit(Event::Error(
                     "Could not change disappearing messages.".to_owned(),
                 ));
@@ -210,7 +210,7 @@ impl Worker {
         }
         if let Some(error) = error {
             if !pending.reported {
-                log::warn!("WhatsApp refused a disappearing-messages change ({error})");
+                tracing::warn!("WhatsApp refused a disappearing-messages change ({error})");
                 self.emit(Event::Error(
                     "Could not change disappearing messages.".to_owned(),
                 ));
@@ -353,7 +353,7 @@ impl Worker {
             history_order: None,
         };
         if let Err(error) = self.archive.insert_message(&notice, None) {
-            log::warn!("could not file a disappearing-messages notice: {error}");
+            tracing::warn!("could not file a disappearing-messages notice: {error}");
             return;
         }
         self.emit(Event::Messages {

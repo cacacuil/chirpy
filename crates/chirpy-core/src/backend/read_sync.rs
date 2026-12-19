@@ -70,7 +70,7 @@ impl ReadSync {
             self.failures = self.failures.saturating_add(1);
             let seconds = (30 * (1_u64 << (self.failures - 1).min(5))).min(15 * 60);
             self.retry_at = Some(now + Duration::from_secs(seconds));
-            log::warn!("read-state sync paused; retrying in {seconds} seconds");
+            tracing::warn!("read-state sync paused; retrying in {seconds} seconds");
         }
         true
     }

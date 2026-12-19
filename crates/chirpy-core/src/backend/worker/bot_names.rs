@@ -55,14 +55,14 @@ impl Worker {
             ) {
                 Ok(query) => query,
                 Err(error) => {
-                    log::warn!("could not ask for bot names: {error}");
+                    tracing::warn!("could not ask for bot names: {error}");
                     return;
                 }
             };
             let response = match client.query_usync(query).await {
                 Ok(response) => response,
                 Err(error) => {
-                    log::warn!("could not read bot names: {error}");
+                    tracing::warn!("could not read bot names: {error}");
                     let _ = commands.send(Command::BotNames {
                         generation,
                         names: Vec::new(),
@@ -84,7 +84,7 @@ impl Worker {
                     }
                 })
                 .collect();
-            log::info!("bot names: {} of {asked} named", names.len());
+            tracing::info!("bot names: {} of {asked} named", names.len());
             let _ = commands.send(Command::BotNames {
                 generation,
                 names,

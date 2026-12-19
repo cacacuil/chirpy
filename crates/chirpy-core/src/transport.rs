@@ -153,11 +153,11 @@ where
             biased;
             answer = answered.recv() => match answer {
                 Some((addr, Ok(value))) => {
-                    log::debug!("connected to {addr}");
+                    tracing::debug!("connected to {addr}");
                     return Ok((value, addr));
                 }
                 Some((addr, Err(error))) => {
-                    log::info!("could not connect to {addr}: {error}");
+                    tracing::info!("could not connect to {addr}: {error}");
                     last_kind = error.kind();
                     failures.push(format!("{addr}: {error}"));
                     in_flight -= 1;
@@ -272,7 +272,7 @@ pub async fn websocket(
     let stream = connector.wrap(host, stream).await.map_err(|error| {
         // The library's own line about this is reduced to a category, so
         // the TLS error itself is kept here, under our own target.
-        log::warn!("TLS {via} failed: {error}");
+        tracing::warn!("TLS {via} failed: {error}");
         anyhow::anyhow!("TLS {via} failed: {error}")
     })?;
     let (ws, _) = tokio_websockets::ClientBuilder::from_uri(uri)
@@ -283,7 +283,7 @@ pub async fn websocket(
         .connect_on(stream)
         .await
         .map_err(|error| {
-            log::warn!("WebSocket connect {via} failed: {error}");
+            tracing::warn!("WebSocket connect {via} failed: {error}");
             anyhow::anyhow!("WebSocket connect {via} failed: {error}")
         })?;
     Ok(from_websocket(ws))

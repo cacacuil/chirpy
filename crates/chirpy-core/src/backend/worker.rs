@@ -401,7 +401,7 @@ fn confirmed_download(
         Ok(true) => Ok(path),
         Ok(false) => Err("This attachment is no longer in the archive".to_owned()),
         Err(_) => {
-            log::warn!("could not store a downloaded attachment's path");
+            tracing::warn!("could not store a downloaded attachment's path");
             Err(
                 "Could not record the downloaded file in the archive. The file has been kept"
                     .to_owned(),
@@ -593,7 +593,7 @@ async fn request_reupload(
             Err("Still fetching from your phone. Try again in a moment".to_owned())
         }
         Err(_error) => {
-            log::info!("media re-upload was not granted");
+            tracing::info!("media re-upload was not granted");
             Err("No longer available on WhatsApp's servers".to_owned())
         }
     }
@@ -886,7 +886,7 @@ fn discard_attachment_staging(dir: &Path) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return,
         Err(_) => {
-            log::warn!("could not list attachment staging files");
+            tracing::warn!("could not list attachment staging files");
             return;
         }
     };
@@ -898,7 +898,7 @@ fn discard_attachment_staging(dir: &Path) {
             && entry.path().is_file()
             && let Err(_) = std::fs::remove_file(entry.path())
         {
-            log::warn!("could not remove incomplete attachment");
+            tracing::warn!("could not remove incomplete attachment");
         }
     }
 }
@@ -926,12 +926,14 @@ fn spawn_calling_gate_log(client: Arc<Client>) {
                 .ab_prop_enabled(abprops::web::ENABLE_WEB_GROUP_CALLING)
                 .await;
             if let (Some(calling), Some(group)) = (calling, group) {
-                log::info!("[CALL] web calling enabled={calling} group calling enabled={group}");
+                tracing::info!(
+                    "[CALL] web calling enabled={calling} group calling enabled={group}"
+                );
                 return;
             }
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
-        log::info!("[CALL] web calling flags never arrived");
+        tracing::info!("[CALL] web calling flags never arrived");
     });
 }
 
@@ -987,7 +989,7 @@ async fn publish_account_privacy(client: &Client, commands: &mpsc::UnboundedSend
             let _ = commands.send(Command::ReceiptsPrivacy { disabled });
         }
         Err(error) => {
-            log::debug!("privacy settings not fetched: {error}");
+            tracing::debug!("privacy settings not fetched: {error}");
             let _ = commands.send(Command::AccountPrivacy {
                 values: Vec::new(),
                 failed: true,
@@ -1015,7 +1017,7 @@ async fn receipts_allowed(
             allowed
         }
         Err(error) => {
-            log::debug!("receipt withheld: account privacy unavailable: {error}");
+            tracing::debug!("receipt withheld: account privacy unavailable: {error}");
             false
         }
     }
@@ -1051,7 +1053,7 @@ async fn played_receipt_allowed(
             played_receipt_goes(allowed, hides)
         }
         Err(error) => {
-            log::debug!("played receipt withheld: account privacy unavailable: {error}");
+            tracing::debug!("played receipt withheld: account privacy unavailable: {error}");
             false
         }
     }
@@ -1207,7 +1209,7 @@ pub async fn run(
                     }
                     Ok(Ok(_)) => unreachable!(),
                 };
-                log::error!("could not unlock the message archive: {error}");
+                tracing::error!("could not unlock the message archive: {error}");
                 let _ = events.send(Event::Link(LinkStatus::Failed(error)));
                 waker.wake();
                 // Do not connect with a disposable archive: history is replayed
@@ -1217,7 +1219,7 @@ pub async fn run(
                         Some(Command::Reconnect) => break,
                         Some(Command::StartOverArchive) => {
                             match set_aside_unreadable_archive(&dirs) {
-                                Ok(kept) => log::warn!(
+                                Ok(kept) => tracing::warn!(
                                     "set aside an unreadable archive as {}",
                                     kept.file_name().unwrap_or_default().to_string_lossy()
                                 ),
@@ -1271,7 +1273,7 @@ pub async fn run(
             let mut recorded = true;
             for key in replayed {
                 if let Err(error) = archive.set_meta(key, "complete") {
-                    log::warn!("could not record the chat settings replay: {error}");
+                    tracing::warn!("could not record the chat settings replay: {error}");
                     recorded = false;
                 }
             }
@@ -1281,7 +1283,7 @@ pub async fn run(
     let (phone_unarchive_chats, phone_unarchive_unread) = match archive.unarchive_chats() {
         Ok(setting) => (setting, false),
         Err(error) => {
-            log::warn!("could not read the phone's Keep chats archived: {error}");
+            tracing::warn!("could not read the phone's Keep chats archived: {error}");
             (None, true)
         }
     };
@@ -2434,7 +2436,7 @@ impl Worker {
         };
         tokio::spawn(async move {
             if call(client, jid).await.is_err() {
-                log::warn!("could not synchronize a chat preference");
+                tracing::warn!("could not synchronize a chat preference");
             }
         });
     }
@@ -2551,7 +2553,7 @@ impl Worker {
                 });
             }
             Ok(false) => {}
-            Err(error) => log::warn!("could not store a star from the phone: {error}"),
+            Err(error) => tracing::warn!("could not store a star from the phone: {error}"),
         }
     }
 
@@ -2563,7 +2565,7 @@ impl Worker {
             .files_only_in(&[chat.to_owned()], id)
             .unwrap_or_else(|error| {
                 // Keeping the files is the safe side: another message may use them.
-                log::warn!("could not list a revoked message's cached files: {error}");
+                tracing::warn!("could not list a revoked message's cached files: {error}");
                 Vec::new()
             });
         let revoked = matches!(
@@ -2616,7 +2618,7 @@ impl Worker {
             if let Err(error) = std::fs::remove_file(path)
                 && error.kind() != std::io::ErrorKind::NotFound
             {
-                log::warn!("could not remove a cached attachment");
+                tracing::warn!("could not remove a cached attachment");
             }
         }
     }
@@ -2641,12 +2643,14 @@ impl Worker {
                 if removed.existed {
                     if self.archive.chat(chat).ok().flatten().is_none() {
                         self.cancel_archive(chat);
-                        log::info!("chat removal: deleted cached chat");
+                        tracing::info!("chat removal: deleted cached chat");
                         self.emit(Event::ChatRemoved {
                             chat: chat.to_owned(),
                         });
                     } else {
-                        log::info!("chat removal: retained messages newer than deletion boundary");
+                        tracing::info!(
+                            "chat removal: retained messages newer than deletion boundary"
+                        );
                         self.emit(Event::ChatCleared {
                             chat: chat.to_owned(),
                             through,
@@ -2658,10 +2662,10 @@ impl Worker {
                         self.emit(Event::ChatSharedChanged(chat.to_owned()));
                     }
                 } else {
-                    log::info!("chat removal: no matching cached chat");
+                    tracing::info!("chat removal: no matching cached chat");
                 }
             }
-            Err(_error) => log::warn!("could not delete a chat"),
+            Err(_error) => tracing::warn!("could not delete a chat"),
         }
     }
 
@@ -2688,7 +2692,7 @@ impl Worker {
                 true
             }
             Err(_error) => {
-                log::warn!("could not clear a chat");
+                tracing::warn!("could not clear a chat");
                 false
             }
         }
@@ -2708,7 +2712,7 @@ impl Worker {
         match self.archive.message_removed(chat, id) {
             Ok(removed) => removed,
             Err(_) => {
-                log::warn!("could not check a message's deletion state");
+                tracing::warn!("could not check a message's deletion state");
                 true
             }
         }
@@ -2741,7 +2745,7 @@ impl Worker {
                 self.emit_communities();
                 self.emit(Event::Drafts(self.archive.drafts().unwrap_or_default()));
             }
-            Err(error) => log::warn!("could not list chats: {error}"),
+            Err(error) => tracing::warn!("could not list chats: {error}"),
         }
     }
 
@@ -2749,7 +2753,7 @@ impl Worker {
     fn emit_communities(&self) {
         match self.archive.communities() {
             Ok(communities) => self.emit(Event::Communities(communities)),
-            Err(error) => log::warn!("could not list communities: {error}"),
+            Err(error) => tracing::warn!("could not list communities: {error}"),
         }
     }
 
@@ -2788,7 +2792,7 @@ impl Worker {
                     }
                 }
                 Err(error) => {
-                    log::warn!("could not fetch participating community metadata: {error}");
+                    tracing::warn!("could not fetch participating community metadata: {error}");
                     match client.community().list_participating().await {
                         Ok(overviews) => {
                             for ov in overviews {
@@ -2809,7 +2813,7 @@ impl Worker {
                             }
                         }
                         Err(overview_error) => {
-                            log::warn!(
+                            tracing::warn!(
                                 "could not list participating communities: {overview_error}"
                             );
                             let _ = commands.send(Command::CommunitiesRefreshFailed {
@@ -2858,7 +2862,7 @@ impl Worker {
                         *subgroups_loaded = true;
                     }
                     Err(error) => {
-                        log::warn!("could not fetch a community's subgroups: {error}");
+                        tracing::warn!("could not fetch a community's subgroups: {error}");
                     }
                 }
             }
@@ -2910,7 +2914,7 @@ impl Worker {
     fn emit_labels(&self) {
         match self.archive.labels() {
             Ok(labels) => self.emit(Event::Labels(labels)),
-            Err(error) => log::warn!("could not list labels: {error}"),
+            Err(error) => tracing::warn!("could not list labels: {error}"),
         }
     }
 
@@ -2922,8 +2926,8 @@ impl Worker {
             .create_label(&name, &color_hex, crate::util::now())
         {
             Ok(Some(_)) => self.emit_labels(),
-            Ok(None) => log::info!("label not created: full, empty, or taken"),
-            Err(error) => log::warn!("could not create label: {error}"),
+            Ok(None) => tracing::info!("label not created: full, empty, or taken"),
+            Err(error) => tracing::warn!("could not create label: {error}"),
         }
     }
 
@@ -3029,7 +3033,9 @@ impl Worker {
                 }
             }
             // Still awaited, so a later ack can place it.
-            Err(error) => log::warn!("could not move a sent message to the server's time: {error}"),
+            Err(error) => {
+                tracing::warn!("could not move a sent message to the server's time: {error}")
+            }
         }
     }
 
@@ -3044,7 +3050,7 @@ impl Worker {
 
     fn set_status(&mut self, status: LinkStatus) {
         if self.status != status {
-            log::info!("link: {}", status.log_label());
+            tracing::info!("link: {}", status.log_label());
             if matches!(status, LinkStatus::Connected) {
                 // The phone may have history for us again.
                 self.prefetch.on_connected();
@@ -3078,7 +3084,7 @@ impl Worker {
         else {
             return;
         };
-        log::info!("link: the machine woke up, reconnecting");
+        tracing::info!("link: the machine woke up, reconnecting");
         self.set_status(LinkStatus::Connecting);
         tokio::spawn(async move { client.reconnect_immediately().await });
     }
@@ -3107,19 +3113,19 @@ impl Worker {
         match verdict {
             link_watch::Verdict::Healthy => return,
             link_watch::Verdict::Slept(asleep) => {
-                log::info!(
+                tracing::info!(
                     "link: resumed after {} s asleep, reconnecting",
                     asleep.as_secs()
                 );
             }
             link_watch::Verdict::Silent(quiet) => {
-                log::warn!(
+                tracing::warn!(
                     "link: nothing received for {} s, reconnecting",
                     quiet.as_secs()
                 );
             }
             link_watch::Verdict::SocketLost => {
-                log::warn!("link: socket disconnected while reported connected, reconnecting");
+                tracing::warn!("link: socket disconnected while reported connected, reconnecting");
             }
         }
         self.set_status(LinkStatus::Connecting);
@@ -3200,12 +3206,12 @@ impl Worker {
         let commands = self.commands.clone();
         tokio::task::spawn_blocking(move || {
             if clear && clear_media(&dir).is_err() {
-                log::warn!("could not delete every cached attachment");
+                tracing::warn!("could not delete every cached attachment");
             }
             let stats = match measure_media(&dir) {
                 Ok(stats) => Some(stats),
                 Err(_) => {
-                    log::warn!("could not measure the attachment cache");
+                    tracing::warn!("could not measure the attachment cache");
                     None
                 }
             };
@@ -3264,7 +3270,7 @@ impl Worker {
         }) {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not list attachments: {error}");
+                tracing::warn!("could not list attachments: {error}");
                 return;
             }
         };
@@ -3301,7 +3307,7 @@ impl Worker {
             }
         }
         if moved + forgotten > 0 {
-            log::info!(
+            tracing::info!(
                 "attachments: {moved} re-pointed to {}, {forgotten} to fetch again",
                 self.dirs.media_cache_dir().display()
             );
@@ -3319,7 +3325,7 @@ impl Worker {
         let rows = match self.archive.unsupported_with_raw() {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not read archived wrapped stickers: {error}");
+                tracing::warn!("could not read archived wrapped stickers: {error}");
                 return;
             }
         };
@@ -3346,16 +3352,16 @@ impl Worker {
                 Ok(true) => updated += 1,
                 Ok(false) => {}
                 Err(error) => {
-                    log::warn!("could not reclassify archived wrapped sticker: {error}");
+                    tracing::warn!("could not reclassify archived wrapped sticker: {error}");
                     failed = true;
                 }
             }
         }
         if !failed && let Err(error) = self.archive.set_meta(KEY, "1") {
-            log::warn!("could not mark wrapped sticker migration complete: {error}");
+            tracing::warn!("could not mark wrapped sticker migration complete: {error}");
         }
         if updated > 0 {
-            log::info!("reclassified {updated} archived wrapped stickers");
+            tracing::info!("reclassified {updated} archived wrapped stickers");
             self.emit_chats();
         }
     }
@@ -3368,7 +3374,7 @@ impl Worker {
         let rows = match self.archive.rows_with_raw() {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not read the archive for re-deriving: {error}");
+                tracing::warn!("could not read the archive for re-deriving: {error}");
                 return;
             }
         };
@@ -3413,7 +3419,7 @@ impl Worker {
         }
         let _ = self.archive.set_meta("derived", VERSION);
         if updated > 0 {
-            log::info!(
+            tracing::info!(
                 "re-derived {updated} archived messages in {:.1?}",
                 started.elapsed()
             );
@@ -3431,7 +3437,7 @@ impl Worker {
         let lists = match self.archive.received_broadcast_lists() {
             Ok(lists) => lists,
             Err(error) => {
-                log::warn!("could not read broadcast-list chats: {error}");
+                tracing::warn!("could not read broadcast-list chats: {error}");
                 return;
             }
         };
@@ -3456,17 +3462,17 @@ impl Worker {
                     moved += adopted.moved;
                     left += adopted.left;
                 }
-                Err(error) => log::warn!("could not move a broadcast-list chat: {error}"),
+                Err(error) => tracing::warn!("could not move a broadcast-list chat: {error}"),
             }
         }
         if moved > 0 {
-            log::info!(
+            tracing::info!(
                 "moved {moved} messages from {chats} broadcast-list chats into their senders' chats; \
                  {left} stayed ({strangers} senders without a chat, or removed or being deleted)"
             );
             self.emit_chats();
         } else if left > 0 {
-            log::debug!("{left} messages stay in broadcast-list chats");
+            tracing::debug!("{left} messages stay in broadcast-list chats");
         }
     }
 
@@ -3481,7 +3487,7 @@ impl Worker {
         let rows = match self.archive.media_with_raw() {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not read archived media: {error}");
+                tracing::warn!("could not read archived media: {error}");
                 return;
             }
         };
@@ -3513,7 +3519,7 @@ impl Worker {
         }
         let _ = self.archive.set_meta(KEY, "1");
         if updated > 0 {
-            log::info!("marked {updated} archived messages as view once");
+            tracing::info!("marked {updated} archived messages as view once");
             self.emit_chats();
         }
     }
@@ -3528,7 +3534,7 @@ impl Worker {
         let rows = match self.archive.rows_with_raw() {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not read archived media albums: {error}");
+                tracing::warn!("could not read archived media albums: {error}");
                 return;
             }
         };
@@ -3580,10 +3586,12 @@ impl Worker {
         if !failed {
             let _ = self.archive.set_meta(KEY, "1");
         } else {
-            log::warn!("could not update some archived media-album items; will retry on startup");
+            tracing::warn!(
+                "could not update some archived media-album items; will retry on startup"
+            );
         }
         if updated > 0 {
-            log::info!("grouped {updated} archived media-album items");
+            tracing::info!("grouped {updated} archived media-album items");
             self.emit_chats();
         }
     }
@@ -3599,7 +3607,7 @@ impl Worker {
         let rows = match self.archive.videos_with_raw() {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not read archived videos: {error}");
+                tracing::warn!("could not read archived videos: {error}");
                 return;
             }
         };
@@ -3633,7 +3641,7 @@ impl Worker {
         }
         let _ = self.archive.set_meta(KEY, "1");
         if updated > 0 {
-            log::info!("marked {updated} archived video messages as round");
+            tracing::info!("marked {updated} archived video messages as round");
             self.emit_chats();
         }
     }
@@ -3648,7 +3656,7 @@ impl Worker {
         let rows = match self.archive.unsupported_with_raw() {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not read archived unsupported messages: {error}");
+                tracing::warn!("could not read archived unsupported messages: {error}");
                 return;
             }
         };
@@ -3671,7 +3679,7 @@ impl Worker {
                     None => Ok(()),
                 });
                 if let Err(error) = filed {
-                    log::warn!("could not move an archived motion clip: {error}");
+                    tracing::warn!("could not move an archived motion clip: {error}");
                     failed = true;
                     continue;
                 }
@@ -3679,7 +3687,7 @@ impl Worker {
             match self.archive.delete_message(&chat, &id) {
                 Ok(_) => removed += 1,
                 Err(error) => {
-                    log::warn!("could not remove an archived motion clip: {error}");
+                    tracing::warn!("could not remove an archived motion clip: {error}");
                     failed = true;
                 }
             }
@@ -3688,7 +3696,7 @@ impl Worker {
             let _ = self.archive.set_meta(KEY, "1");
         }
         if removed > 0 {
-            log::info!("removed {removed} archived motion photo clips");
+            tracing::info!("removed {removed} archived motion photo clips");
             self.emit_chats();
         }
     }
@@ -3723,7 +3731,7 @@ impl Worker {
         let rows = match self.archive.unsupported_with_raw() {
             Ok(rows) => rows,
             Err(error) => {
-                log::warn!("could not read archived unsupported messages: {error}");
+                tracing::warn!("could not read archived unsupported messages: {error}");
                 return;
             }
         };
@@ -3739,7 +3747,7 @@ impl Worker {
             match self.archive.delete_message(&chat, &id) {
                 Ok(_) => removed += 1,
                 Err(error) => {
-                    log::warn!("could not remove an archived message ({what}): {error}");
+                    tracing::warn!("could not remove an archived message ({what}): {error}");
                     failed = true;
                 }
             }
@@ -3748,7 +3756,7 @@ impl Worker {
             let _ = self.archive.set_meta(key, "1");
         }
         if removed > 0 {
-            log::info!("removed {removed} archived {what}");
+            tracing::info!("removed {removed} archived {what}");
             self.emit_chats();
         }
     }
@@ -3777,7 +3785,7 @@ impl Worker {
             ]);
         let builder = match crate::proxy::for_whatsapp() {
             Some(proxy) => {
-                log::info!("connecting through the proxy {}", proxy.redacted());
+                tracing::info!("connecting through the proxy {}", proxy.redacted());
                 builder
                     .with_transport_factory(crate::proxy::ProxyTransportFactory::new(proxy))
                     .with_http_client(whatsapp_rust::http::UreqHttpClient::with_agent(
@@ -3841,7 +3849,7 @@ impl Worker {
             if download_folders::create_folder(root, &folder).is_ok() {
                 return folder;
             }
-            log::warn!("the download folder is unavailable; using the cache");
+            tracing::warn!("the download folder is unavailable; using the cache");
         }
         self.dirs.media_cache_dir()
     }
@@ -3894,7 +3902,7 @@ impl Worker {
                 presence.set_unavailable().await
             };
             if let Err(error) = &result {
-                log::debug!("presence not announced: {error}");
+                tracing::debug!("presence not announced: {error}");
             }
             let _ = sender.send(RuntimeEvent::PresenceSent {
                 generation,
@@ -3968,7 +3976,7 @@ impl Worker {
             let (locks, complete) = match client.resync_app_state(collections, mode).await {
                 Ok(report) => {
                     if !report.all_synced() {
-                        log::warn!(
+                        tracing::warn!(
                             "chat settings recovery incomplete ({mode:?}): fatal {:?}, retryable {:?}, skipped {:?}",
                             report.fatal,
                             report.retryable,
@@ -3981,7 +3989,7 @@ impl Worker {
                     )
                 }
                 Err(error) => {
-                    log::warn!("chat settings recovery failed ({mode:?}): {error}");
+                    tracing::warn!("chat settings recovery failed ({mode:?}): {error}");
                     (false, false)
                 }
             };
@@ -4020,7 +4028,7 @@ impl Worker {
         } else {
             self.privacy_attempts = self.privacy_attempts.saturating_add(1);
             self.privacy_retry = Instant::now() + privacy_backoff(self.privacy_attempts);
-            log::warn!(
+            tracing::warn!(
                 "chat lock state recovery failed (attempt {}); retrying later",
                 self.privacy_attempts
             );
@@ -4099,7 +4107,7 @@ impl Worker {
                 .await
                 .is_err()
         {
-            log::warn!("the WhatsApp connection did not stop in time");
+            tracing::warn!("the WhatsApp connection did not stop in time");
         }
     }
 
@@ -4120,7 +4128,7 @@ impl Worker {
         let changed = match self.archive.put_lid(lid, pn) {
             Ok(changed) => changed,
             Err(error) => {
-                log::warn!("could not remember an id mapping: {error}");
+                tracing::warn!("could not remember an id mapping: {error}");
                 return;
             }
         };
@@ -4285,7 +4293,7 @@ impl Worker {
         if let Some(list) = list
             && let Err(error) = self.archive.set_broadcast_list(&chat, &id, &list)
         {
-            log::warn!("could not remember a broadcast list: {error}");
+            tracing::warn!("could not remember a broadcast list: {error}");
         }
     }
 
@@ -4298,8 +4306,8 @@ impl Worker {
         {
             match client.get_lid_pn_entry(jid).await {
                 Ok(Some(entry)) => self.learn_lid(&entry.lid, &entry.phone_number),
-                Ok(None) => log::info!("privacy mapping not yet available"),
-                Err(_) => log::warn!("could not resolve privacy mapping"),
+                Ok(None) => tracing::info!("privacy mapping not yet available"),
+                Err(_) => tracing::warn!("could not resolve privacy mapping"),
             }
         }
         self.canonical(jid)
@@ -4319,8 +4327,8 @@ impl Worker {
         };
         match client.get_lid_pn_entry(chat).await {
             Ok(Some(entry)) => self.learn_lid(&entry.lid, &entry.phone_number),
-            Ok(None) => log::debug!("privacy mapping not yet available for a message's chat"),
-            Err(_) => log::warn!("could not resolve privacy mapping"),
+            Ok(None) => tracing::debug!("privacy mapping not yet available for a message's chat"),
+            Err(_) => tracing::warn!("could not resolve privacy mapping"),
         }
     }
 
@@ -4347,7 +4355,7 @@ impl Worker {
                     let _ = commands.send(Command::AccountPrivacySaved { kind });
                 }
                 Err(error) => {
-                    log::debug!("privacy setting not written: {error}");
+                    tracing::debug!("privacy setting not written: {error}");
                     let _ = commands.send(Command::AccountPrivacyFailed { kind });
                 }
             }
@@ -4444,7 +4452,7 @@ impl Worker {
         contact.push_name = Some(push_name.to_owned());
         let contact = contact.clone();
         if let Err(error) = self.archive.upsert_contact(&contact) {
-            log::warn!("could not save a contact: {error}");
+            tracing::warn!("could not save a contact: {error}");
         }
         self.emit(Event::Contacts(vec![contact]));
         self.refresh_chat_name(id);
@@ -4506,13 +4514,13 @@ impl Worker {
             Ok(None) => {
                 let name = self.chat_name(id, push_name);
                 if self.archive.ensure_chat(id, &name).is_err() {
-                    log::warn!("could not create a chat");
+                    tracing::warn!("could not create a chat");
                 }
                 if crate::model::is_bot(id) {
                     self.ask_bot_names_for(vec![id.to_owned()]);
                 }
             }
-            Err(_error) => log::warn!("could not read a chat"),
+            Err(_error) => tracing::warn!("could not read a chat"),
         }
         if ChatKind::from_id(id) == ChatKind::Group {
             self.request_group_info(id, false);
@@ -4699,7 +4707,7 @@ impl Worker {
                     let permanent = ["item-not-found", "forbidden", "not-authorized"]
                         .iter()
                         .any(|word| text.contains(word));
-                    log::warn!("could not fetch group metadata");
+                    tracing::warn!("could not fetch group metadata");
                     let _ = commands.send(Command::GroupInfoFailed {
                         chat,
                         permanent,
@@ -4893,7 +4901,7 @@ impl Worker {
                                 let _ = channels.send(Command::ChannelPictures(Some(pictures)));
                             }
                             Err(error) => {
-                                log::debug!("followed channels not listed: {error}");
+                                tracing::debug!("followed channels not listed: {error}");
                                 let _ = channels.send(Command::ChannelPictures(None));
                             }
                         }
@@ -4913,7 +4921,7 @@ impl Worker {
                                         .filter(|about| !about.is_empty());
                                     let _ = commands.send(Command::MeInfo { about });
                                 }
-                                Err(error) => log::debug!("own info not fetched: {error}"),
+                                Err(error) => tracing::debug!("own info not fetched: {error}"),
                             }
                         }
                     });
@@ -5055,7 +5063,7 @@ impl Worker {
                             .archive
                             .set_ephemeral(&chat, *expiration, timestamp)
                             .unwrap_or(false);
-                        log::debug!(
+                        tracing::debug!(
                             target: "chirpy::disappearing",
                             "group timer update: duration={expiration}s timestamp={timestamp} accepted={accepted}"
                         );
@@ -5201,7 +5209,7 @@ impl Worker {
                 self.emit_chat(&chat);
             }
             E::DeleteChatUpdate(update) => {
-                log::info!("chat removal: received delete update");
+                tracing::info!("chat removal: received delete update");
                 let chat = self.canonical_sync_chat(&update.jid).await;
                 let through = removal_point(
                     update
@@ -5214,7 +5222,7 @@ impl Worker {
                 self.remove_chat(&chat, through, update.delete_media);
             }
             E::ClearChatUpdate(update) => {
-                log::info!("chat removal: received clear update");
+                tracing::info!("chat removal: received clear update");
                 let chat = self.canonical_sync_chat(&update.jid).await;
                 let through = removal_point(
                     update
@@ -5233,7 +5241,7 @@ impl Worker {
                 // One line per deletion, with no ids, numbers or contents:
                 // enough to tell one that named no copy here from one that
                 // never arrived, whichever account it came to.
-                log::info!(
+                tracing::info!(
                     "message removal: phone deleted a message for me, from_me={} full_sync={} here={outcome:?}",
                     update.from_me,
                     update.from_full_sync
@@ -5307,7 +5315,7 @@ impl Worker {
                         self.phone_unarchive_unread = false;
                     }
                     Err(error) => {
-                        log::warn!("could not store the phone's archive setting: {error}")
+                        tracing::warn!("could not store the phone's archive setting: {error}")
                     }
                 }
             }
@@ -5324,7 +5332,7 @@ impl Worker {
                         self.emit(Event::LinkPreviewsDisabled(disabled));
                     }
                     Err(error) => {
-                        log::warn!("could not store the phone's link preview setting: {error}")
+                        tracing::warn!("could not store the phone's link preview setting: {error}")
                     }
                 }
             }
@@ -5361,7 +5369,9 @@ impl Worker {
                 match profile.set_push_name(&name).await {
                     Ok(outcome) => {
                         if let whatsapp_rust::PushNameOutcome::SyncPending { source } = outcome {
-                            log::warn!("name changed, but not yet synced to the phone: {source}");
+                            tracing::warn!(
+                                "name changed, but not yet synced to the phone: {source}"
+                            );
                         }
                         saved_name = Some(name);
                     }
@@ -5436,7 +5446,7 @@ impl Worker {
         self.sticker_arrivals = 0;
         self.stop_bot().await;
         if let Err(error) = self.archive.clear() {
-            log::warn!("could not clear the archive: {error}");
+            tracing::warn!("could not clear the archive: {error}");
         }
         self.lid_to_pn.clear();
         self.contacts.clear();
@@ -5550,7 +5560,7 @@ impl Worker {
         contact.first_name = first_name;
         let contact = contact.clone();
         if let Err(error) = self.archive.upsert_contact(&contact) {
-            log::warn!("could not save a contact: {error}");
+            tracing::warn!("could not save a contact: {error}");
         }
         self.emit(Event::Contacts(vec![contact]));
         self.refresh_chat_name(&id);
@@ -5565,14 +5575,14 @@ impl Worker {
             contact.saved = false;
         }
         if let Err(error) = self.archive.set_contact_saved(&id, false) {
-            log::warn!("could not mark a contact removed: {error}");
+            tracing::warn!("could not mark a contact removed: {error}");
         }
     }
 
     fn on_receipt(&mut self, receipt: &wa_events::Receipt) {
         self.learn_source(&receipt.source);
         let chat = self.canonical(&receipt.source.chat);
-        log::debug!(
+        tracing::debug!(
             "receipt {:?} from {} (chat {chat}, from me: {}, offline: {}) for {:?}",
             receipt.r#type,
             receipt.source.sender,
@@ -5665,7 +5675,7 @@ impl Worker {
                 {
                     Ok(true) => self.emit_message(&chat, id),
                     Ok(false) => {}
-                    Err(error) => log::warn!("could not file a group receipt: {error}"),
+                    Err(error) => tracing::warn!("could not file a group receipt: {error}"),
                 }
                 if self.watching_receipts(&chat, id) {
                     self.emit_receipts();
@@ -5682,7 +5692,7 @@ impl Worker {
             {
                 let recipient = chat.clone();
                 if let Err(error) = self.archive.file_receipt(&chat, id, &recipient, status, at) {
-                    log::warn!("could not keep an early receipt: {error}");
+                    tracing::warn!("could not keep an early receipt: {error}");
                 }
                 continue;
             }
@@ -5692,13 +5702,13 @@ impl Worker {
                     self.emit_message(&chat, id);
                 }
                 Ok(false) => {}
-                Err(_error) => log::warn!("could not file a receipt"),
+                Err(_error) => tracing::warn!("could not file a receipt"),
             }
             if let Ok(Some(message)) = self.archive.message(&chat, id) {
                 newest = newest.max(message.timestamp);
             }
         }
-        log::debug!(
+        tracing::debug!(
             "receipt moved {changed} of {} messages in {chat} to {status:?}",
             message_ids.len()
         );
@@ -5722,7 +5732,7 @@ impl Worker {
         self.receipts_pruned = Instant::now();
         self.early.prune(Instant::now());
         if let Err(error) = self.archive.prune_waiting_receipts() {
-            log::warn!("could not drop stale receipts: {error}");
+            tracing::warn!("could not drop stale receipts: {error}");
         }
     }
 
@@ -5741,7 +5751,7 @@ impl Worker {
         let recipients = match self.archive.receipts(&chat, &message) {
             Ok(recipients) => recipients,
             Err(error) => {
-                log::warn!("could not load a message's receipts: {error}");
+                tracing::warn!("could not load a message's receipts: {error}");
                 return;
             }
         };
@@ -5798,7 +5808,7 @@ impl Worker {
             match self.archive.settle_group(chat, id) {
                 Ok(true) => self.emit_message(chat, id),
                 Ok(false) => {}
-                Err(error) => log::warn!("could not apply early group receipts: {error}"),
+                Err(error) => tracing::warn!("could not apply early group receipts: {error}"),
             }
             if self.watching_receipts(chat, id) {
                 self.emit_receipts();
@@ -5822,7 +5832,7 @@ impl Worker {
                 self.emit_chat(chat);
             }
             Ok(None) => {}
-            Err(error) => log::warn!("could not apply early receipts: {error}"),
+            Err(error) => tracing::warn!("could not apply early receipts: {error}"),
         }
     }
 
@@ -5833,7 +5843,7 @@ impl Worker {
         match self.archive.record_edit_id(chat, edit, id) {
             Ok(true) => self.apply_waiting_receipts(chat, id),
             Ok(false) => {}
-            Err(error) => log::warn!("could not keep an edit's id: {error}"),
+            Err(error) => tracing::warn!("could not keep an edit's id: {error}"),
         }
     }
 
@@ -5862,7 +5872,7 @@ impl Worker {
         match self.archive.file_receipts(chat, id, &rows) {
             Ok(true) => self.emit_message(chat, id),
             Ok(false) => {}
-            Err(error) => log::warn!("could not keep history receipts: {error}"),
+            Err(error) => tracing::warn!("could not keep history receipts: {error}"),
         }
     }
 
@@ -5903,7 +5913,7 @@ impl Worker {
             return;
         }
         let Some(chat) = self.message_chat(info) else {
-            log::debug!("a broadcast-list message without its sender was not filed");
+            tracing::debug!("a broadcast-list message without its sender was not filed");
             return;
         };
         // A list's disappearing timer is not that of the chat its messages
@@ -5982,7 +5992,7 @@ impl Worker {
                         .archive
                         .set_ephemeral(&chat, expiration, timestamp)
                         .unwrap_or(false);
-                    log::debug!(
+                    tracing::debug!(
                         target: "chirpy::disappearing",
                         "protocol timer update: duration={expiration}s timestamp={timestamp} fallback_timestamp={used_fallback} accepted={accepted}"
                     );
@@ -5999,7 +6009,7 @@ impl Worker {
                         self.emit_chat(&chat);
                     }
                 } else {
-                    log::debug!(
+                    tracing::debug!(
                         target: "chirpy::disappearing",
                         "protocol timer update missing expiration"
                     );
@@ -6197,7 +6207,7 @@ impl Worker {
         // The row keeps its start time, so a moving share does not reorder
         // the chat list or the conversation.
         if let Err(error) = self.archive.insert_message(&share, None) {
-            log::warn!("could not store a live location update: {error}");
+            tracing::warn!("could not store a live location update: {error}");
             return true;
         }
         self.emit_message(chat, &share.id);
@@ -6271,7 +6281,7 @@ impl Worker {
         }
         *newer_on_phone = true;
         if let Err(error) = self.archive.insert_message(&share, None) {
-            log::warn!("could not store a live location position notice: {error}");
+            tracing::warn!("could not store a live location position notice: {error}");
         }
         self.emit_message(chat, &latest);
         true
@@ -6398,7 +6408,7 @@ impl Worker {
             if raised {
                 let at = (sent_at / 1000).min(crate::util::now());
                 if let Err(error) = self.archive.touch_activity(&chat, at) {
-                    log::warn!("could not date a chat by its reaction: {error}");
+                    tracing::warn!("could not date a chat by its reaction: {error}");
                 }
                 self.emit_chat(&chat);
             }
@@ -6426,7 +6436,7 @@ impl Worker {
         {
             Ok(updated) => updated,
             Err(error) => {
-                log::warn!("could not store a reaction: {error}");
+                tracing::warn!("could not store a reaction: {error}");
                 None
             }
         }
@@ -6459,7 +6469,7 @@ impl Worker {
         match self.archive.mark_played(chat, id) {
             Ok(true) => self.emit_message(chat, id),
             Ok(false) => {}
-            Err(error) => log::warn!("could not store a played voice message: {error}"),
+            Err(error) => tracing::warn!("could not store a played voice message: {error}"),
         }
     }
 
@@ -6640,7 +6650,9 @@ impl Worker {
         }
         let from_me = info.source.is_from_me;
         let Some(chat) = self.message_chat(info) else {
-            log::debug!("an unreadable broadcast-list message without its sender was not filed");
+            tracing::debug!(
+                "an unreadable broadcast-list message without its sender was not filed"
+            );
             return;
         };
         if self
@@ -6783,7 +6795,7 @@ impl Worker {
             keep_live_location_notice(&mut message.content, existing);
         }
         if let Err(error) = self.archive.insert_message(&message, raw.as_deref()) {
-            log::warn!("could not store a message: {error}");
+            tracing::warn!("could not store a message: {error}");
             return;
         }
         // Only a stored message can be moved to the server's time.
@@ -6805,7 +6817,7 @@ impl Worker {
             );
         }
         if poll_baseline && let Err(error) = self.archive.mark_poll_history(&chat, &message.id) {
-            log::warn!("could not store a live poll baseline: {error}");
+            tracing::warn!("could not store a live poll baseline: {error}");
         }
         // History is filed elsewhere, so this is a live message, ours or
         // theirs. A duplicate delivery or one older than the archiving does
@@ -6816,7 +6828,7 @@ impl Worker {
                 .archive
                 .unarchive_for_message(&chat, message.timestamp.saturating_mul(1000))
         {
-            log::warn!("could not unarchive a chat: {error}");
+            tracing::warn!("could not unarchive a chat: {error}");
         }
         // The phone may have read it, and reacted, before it reached us.
         let read_on_phone = self.settle_early_events(&chat, &message.id);
@@ -7024,12 +7036,12 @@ impl Worker {
                     },
                 );
                 if history || standalone + metadata + add_ons > 0 {
-                    log::info!(
+                    tracing::info!(
                         "history pins: standalone={standalone}, metadata={metadata}, add_ons={add_ons}, parsed={parsed_pins}"
                     );
                 }
                 if on_demand {
-                    log::info!(
+                    tracing::info!(
                         "poll recovery: on-demand history received; chats={}, messages={}, standalone_votes={}",
                         parsed.chats.len(),
                         parsed
@@ -7044,7 +7056,7 @@ impl Worker {
                             .sum::<usize>()
                     );
                     for chat in &parsed.chats {
-                        log::info!(
+                        tracing::info!(
                             "history reload: parsed entries={}, visible={}, reactions={}, votes={}, counts={:?}",
                             chat.diagnostics.entries,
                             chat.messages.len(),
@@ -7060,7 +7072,7 @@ impl Worker {
                 }
             }
             Ok(Err(error)) => {
-                log::warn!("a history chunk could not be read");
+                tracing::warn!("a history chunk could not be read");
                 self.emit(Event::Error(
                     crate::i18n::gettext(
                         self.locale,
@@ -7069,7 +7081,7 @@ impl Worker {
                     .replace("{error}", &error.to_string()),
                 ));
             }
-            Err(_error) => log::warn!("history parsing worker failed"),
+            Err(_error) => tracing::warn!("history parsing worker failed"),
         }
         if history && lazy.progress().is_some_and(|progress| progress >= 100) {
             self.sync_deadline = Some(Instant::now() + Duration::from_secs(3));
@@ -7106,7 +7118,7 @@ impl Worker {
         match self.archive.begin_batch() {
             Ok(()) => true,
             Err(error) => {
-                log::warn!("archive writes not batched: {error}");
+                tracing::warn!("archive writes not batched: {error}");
                 false
             }
         }
@@ -7125,7 +7137,7 @@ impl Worker {
         match self.archive.end_batch() {
             Ok(()) => self.drop_cached_media(&drops),
             Err(error) => {
-                log::warn!("could not commit a batch of archive writes: {error}");
+                tracing::warn!("could not commit a batch of archive writes: {error}");
             }
         }
     }
@@ -7144,7 +7156,7 @@ impl Worker {
             }
         }
         if !parsed.stickers.is_empty() {
-            log::info!(
+            tracing::info!(
                 "the phone listed {} recently used stickers",
                 parsed.stickers.len()
             );
@@ -7162,7 +7174,7 @@ impl Worker {
                 seconds(sticker.last_sticker_sent_ts.unwrap_or(0)),
                 sticker.weight.unwrap_or(0.0),
             ) {
-                log::warn!("could not store a sticker");
+                tracing::warn!("could not store a sticker");
             }
         }
         for chat in &parsed.chats {
@@ -7249,7 +7261,7 @@ impl Worker {
                     .locked
                     .unwrap_or_else(|| existing.as_ref().is_some_and(|row| row.locked));
                 if self.archive.upsert_chat(&row).is_err() {
-                    log::warn!("could not store a chat");
+                    tracing::warn!("could not store a chat");
                     continue;
                 }
                 // History has no lock timestamp, so it must not supersede
@@ -7457,7 +7469,7 @@ impl Worker {
                     .insert_message(&row, (!keep_raw).then_some(raw.as_slice()))
                 {
                     failed += 1;
-                    log::warn!("could not store a history message: {error}");
+                    tracing::warn!("could not store a history message: {error}");
                 } else {
                     if live_location_changed || status_advanced {
                         self.emit_message(&id, &row.id);
@@ -7494,12 +7506,12 @@ impl Worker {
                 }
             }
             if !metadata && self.pending_older.contains_key(&id) {
-                log::info!(
+                tracing::info!(
                     "history reload: archived added={added}, repeated={repeated}, removed={removed}, failed={failed}"
                 );
             }
             if sealed > 0 {
-                log::info!("history: encrypted edits={sealed}, not opened={unopened}");
+                tracing::info!("history: encrypted edits={sealed}, not opened={unopened}");
             }
             for reaction in chat.reactions {
                 self.apply_history_reaction(&id, reaction, &secrets);
@@ -7524,7 +7536,7 @@ impl Worker {
                         .set_pin(&id, &pin.target, false, pin.at, 0, &pin.pinner)
                 };
                 if let Err(error) = written {
-                    log::warn!("could not store a history pin: {error}");
+                    tracing::warn!("could not store a history pin: {error}");
                 }
             }
             if had_pins {
@@ -7641,7 +7653,7 @@ impl Worker {
                         .messages(&chat, Some((before_time, &before_id)), 500)
                     {
                         Ok(mut messages) => {
-                            log::info!("history reload: displaying rows={}", messages.len());
+                            tracing::info!("history reload: displaying rows={}", messages.len());
                             for message in &mut messages {
                                 self.polish(message);
                             }
@@ -7652,7 +7664,7 @@ impl Worker {
                                 complete: false,
                             })
                         }
-                        Err(error) => log::warn!("could not read older messages: {error}"),
+                        Err(error) => tracing::warn!("could not read older messages: {error}"),
                     }
                     self.emit(Event::OlderFetched {
                         chat,
@@ -7774,7 +7786,7 @@ impl Worker {
             // the reader made reports the silence, once per chat; later
             // retries back off quietly.
             if explicit && self.older_warned.insert(chat) {
-                log::info!("older history: no matching reply before timeout");
+                tracing::info!("older history: no matching reply before timeout");
                 self.emit(Event::Error(
                     crate::i18n::gettext(
                         self.locale,
@@ -7909,7 +7921,7 @@ impl Worker {
                     });
                 }
                 Err(error) => {
-                    log::warn!("could not request older messages");
+                    tracing::warn!("could not request older messages");
                     let _ = commands.send(Command::OlderFailed {
                         chat,
                         serial,
@@ -8013,7 +8025,7 @@ impl Worker {
                 chats.retain(|chat| chat.last.is_some() || self.canonical_str(&chat.id) == chat.id);
                 self.prefetch.set_chats(&chats);
             }
-            Err(error) => log::warn!("could not list chats: {error}"),
+            Err(error) => tracing::warn!("could not list chats: {error}"),
         }
     }
 
@@ -8276,7 +8288,7 @@ impl Worker {
                         client.chatstate().send_paused(&jid).await
                     };
                     if let Err(error) = result {
-                        log::debug!("chat state not sent: {error}");
+                        tracing::debug!("chat state not sent: {error}");
                     }
                 });
             }
@@ -8414,7 +8426,7 @@ impl Worker {
             Command::EnsureChat { chat, name } => {
                 let is_new = self.archive.chat(&chat).ok().flatten().is_none();
                 if let Err(error) = self.archive.ensure_chat(&chat, &name) {
-                    log::warn!("could not create the chat: {error}");
+                    tracing::warn!("could not create the chat: {error}");
                 } else if is_new
                     && ChatKind::from_id(&chat) == ChatKind::Direct
                     && let Some(expiration) = self.default_ephemeral_expiration()
@@ -8636,7 +8648,7 @@ impl Worker {
             }
             Command::SetChatVoiceSpeed { chat, speed } => {
                 if let Err(error) = self.archive.set_voice_speed(&chat, speed) {
-                    log::warn!("could not store the chat's voice speed: {error}");
+                    tracing::warn!("could not store the chat's voice speed: {error}");
                 }
                 self.emit_chat(&chat);
             }
@@ -9237,7 +9249,7 @@ impl Worker {
                     saved: true,
                 };
                 if let Err(error) = self.archive.upsert_contact(&contact) {
-                    log::warn!("could not store the contact: {error}");
+                    tracing::warn!("could not store the contact: {error}");
                 }
                 // Preserve the stored push name during contact updates.
                 let stored = self.archive.contact(&id).ok().flatten().unwrap_or(contact);
@@ -9329,7 +9341,7 @@ impl Worker {
                     }
                 };
                 if number != phone {
-                    log::info!("the number typed is registered on WhatsApp in another form");
+                    tracing::info!("the number typed is registered on WhatsApp in another form");
                 }
                 let id = format!("{number}@s.whatsapp.net");
                 if let Some(full_name) = full_name.clone() {
@@ -9567,9 +9579,9 @@ impl Worker {
                             });
                             waker.wake();
                         }
-                        Ok(None) => log::debug!("this is the newest release"),
+                        Ok(None) => tracing::debug!("this is the newest release"),
                         Err(error) => {
-                            log::debug!("could not check for a newer release: {error:#}")
+                            tracing::debug!("could not check for a newer release: {error:#}")
                         }
                     }
                 });
@@ -9619,7 +9631,7 @@ impl Worker {
                 let root = self.packs_dir();
                 if pack.starts_with(&root) && pack != root {
                     if let Err(error) = super::sticker_store::set_member(&pack, &sticker, member) {
-                        log::warn!("could not file a sticker in its pack: {error}");
+                        tracing::warn!("could not file a sticker in its pack: {error}");
                     }
                     self.emit_stickers();
                 }
@@ -9633,16 +9645,16 @@ impl Worker {
                 match &result {
                     Ok(path) => {
                         if self.archive.set_sticker_path(&hash, path).is_err() {
-                            log::warn!("could not file a sticker");
+                            tracing::warn!("could not file a sticker");
                         }
                     }
                     Err(error) if sticker_pace::rate_limited(error) => {
-                        log::warn!("sticker downloads paused: the server asked to slow down");
+                        tracing::warn!("sticker downloads paused: the server asked to slow down");
                         self.sticker_pace.limited(Instant::now());
                         self.sticker_resume = true;
                     }
                     Err(_error) => {
-                        log::warn!("could not fetch a sticker");
+                        tracing::warn!("could not fetch a sticker");
                         self.sticker_failed.insert(hash);
                     }
                 }
@@ -9723,7 +9735,7 @@ impl Worker {
                 if deleted {
                     self.remove_chat(&chat, through, true);
                 } else {
-                    log::warn!("the phone did not delete a chat");
+                    tracing::warn!("the phone did not delete a chat");
                     self.emit(Event::Error(
                         crate::i18n::gettext(
                             self.locale,
@@ -9750,7 +9762,7 @@ impl Worker {
                     // a time it never agreed to, and the two sides would drift
                     // while the dialog said they matched. Nothing is cleared
                     // anywhere.
-                    log::warn!("could not read the boundary of a chat to clear");
+                    tracing::warn!("could not read the boundary of a chat to clear");
                     self.emit(Event::Error(
                         crate::i18n::gettext(
                             self.locale,
@@ -9798,7 +9810,7 @@ impl Worker {
                         ));
                     }
                 } else {
-                    log::warn!("the phone did not clear a chat");
+                    tracing::warn!("the phone did not clear a chat");
                     self.emit(Event::Error(
                         crate::i18n::gettext(
                             self.locale,
@@ -9916,7 +9928,7 @@ impl Worker {
                             .set_admin_mute(&jid, until.is_some())
                             .await
                     {
-                        log::debug!("channel mute not sent: {error}");
+                        tracing::debug!("channel mute not sent: {error}");
                     }
                     match until {
                         None => client.chat_actions().unmute_chat(&jid).await,
@@ -9938,17 +9950,17 @@ impl Worker {
                 color_hex,
             } => match self.archive.update_label(&id, &name, &color_hex) {
                 Ok(true) => self.emit_labels(),
-                Ok(false) => log::info!("label not updated: gone, empty, or taken"),
-                Err(error) => log::warn!("could not update label: {error}"),
+                Ok(false) => tracing::info!("label not updated: gone, empty, or taken"),
+                Err(error) => tracing::warn!("could not update label: {error}"),
             },
             Command::DeleteLabel(id) => match self.archive.delete_label(&id) {
                 Ok(true) => self.emit_labels(),
                 Ok(false) => {}
-                Err(error) => log::warn!("could not delete label: {error}"),
+                Err(error) => tracing::warn!("could not delete label: {error}"),
             },
             Command::SetChatLabels { chat, labels } => {
                 if let Err(error) = self.archive.set_chat_labels(&chat, &labels) {
-                    log::warn!("could not assign labels: {error}");
+                    tracing::warn!("could not assign labels: {error}");
                 }
                 self.emit_chat(&chat);
             }
@@ -10015,7 +10027,7 @@ impl Worker {
                     if let whatsapp_rust::DeregistrationOutcome::Failed { source } =
                         &report.deregistration
                     {
-                        log::warn!("the phone did not confirm the unlink: {source}");
+                        tracing::warn!("the phone did not confirm the unlink: {source}");
                     }
                 } else {
                     self.on_logged_out().await;
@@ -10029,7 +10041,7 @@ impl Worker {
                         .await
                         .is_err()
                 {
-                    log::warn!("unlinking a removed account timed out");
+                    tracing::warn!("unlinking a removed account timed out");
                 }
                 self.stop_bot().await;
                 self.emit(Event::AccountRemoved);
@@ -10186,7 +10198,7 @@ impl Worker {
                     return;
                 }
                 if let Err(error) = self.archive.save_communities(&communities) {
-                    log::warn!("could not save communities: {error}");
+                    tracing::warn!("could not save communities: {error}");
                 }
                 self.emit_chats();
             }
@@ -10555,7 +10567,7 @@ impl Worker {
             (Ok(()), GroupEdit::Timer(_)) => self.request_group_info(&chat, true),
             (Err(error), edit) => {
                 let refused = group_edit_refused(&error);
-                log::warn!(
+                tracing::warn!(
                     "could not change group info ({})",
                     if refused { "refused" } else { "failed" }
                 );
@@ -10638,9 +10650,9 @@ impl Worker {
         };
         if let Err(error) = result {
             if channel {
-                log::warn!("could not leave channel: {error}");
+                tracing::warn!("could not leave channel: {error}");
             } else {
-                log::warn!("could not leave group: {error}");
+                tracing::warn!("could not leave group: {error}");
             }
             self.emit(Event::Error(if channel {
                 crate::i18n::gettext(self.locale, "Could not leave the channel.").into_owned()
@@ -10690,7 +10702,7 @@ impl Worker {
         {
             Ok(()) => true,
             Err(error) => {
-                log::warn!("could not save the group message audience: {error}");
+                tracing::warn!("could not save the group message audience: {error}");
                 false
             }
         }
@@ -11340,7 +11352,7 @@ impl Worker {
                     .mark_chat_as_read(&jid, true, Some(range))
                     .await;
                 if let Err(error) = &result {
-                    log::debug!("chat read state not synced: {error}");
+                    tracing::debug!("chat read state not synced: {error}");
                 }
                 let _ = commands.send(Command::ReadSyncFinished {
                     chat,
@@ -11373,7 +11385,7 @@ impl Worker {
                     .mark_chat_as_read(&jid, false, Some(range))
                     .await;
                 if let Err(error) = &result {
-                    log::debug!("chat unread mark not synced: {error}");
+                    tracing::debug!("chat unread mark not synced: {error}");
                 }
                 let _ = commands.send(Command::UnreadSyncFinished {
                     chat,
@@ -11416,7 +11428,7 @@ impl Worker {
                 let sender = sender.and_then(|sender| sender.parse::<Jid>().ok());
                 let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
                 if let Err(error) = client.mark_as_read(&to, sender.as_ref(), &ids).await {
-                    log::debug!("read receipt not sent: {error}");
+                    tracing::debug!("read receipt not sent: {error}");
                 }
             }
         });
@@ -11471,7 +11483,7 @@ impl Worker {
         {
             tokio::spawn(async move {
                 if let Err(error) = client.presence().subscribe(jid).await {
-                    log::debug!("presence not subscribed: {error}");
+                    tracing::debug!("presence not subscribed: {error}");
                 }
             });
         }
@@ -11773,7 +11785,7 @@ impl Worker {
         match self.archive.put_motion_clip(chat, parent, sender, clip) {
             Ok(true) => self.emit_message(chat, parent),
             Ok(false) => {}
-            Err(error) => log::warn!("could not store a motion clip: {error}"),
+            Err(error) => tracing::warn!("could not store a motion clip: {error}"),
         }
     }
 
@@ -11894,7 +11906,7 @@ impl Worker {
         let retried = self.sticker_retried.remove(&key);
         if for_picker && let Err(error) = &result {
             if sticker_pace::rate_limited(error) {
-                log::warn!("sticker downloads paused: the server asked to slow down");
+                tracing::warn!("sticker downloads paused: the server asked to slow down");
                 self.sticker_pace.limited(Instant::now());
                 self.sticker_resume = true;
             } else if clicked {
@@ -11983,7 +11995,7 @@ impl Worker {
         let phone = match self.archive.phone_stickers() {
             Ok(list) => list,
             Err(error) => {
-                log::warn!("could not list the phone's stickers: {error}");
+                tracing::warn!("could not list the phone's stickers: {error}");
                 Vec::new()
             }
         };
@@ -12003,7 +12015,7 @@ impl Worker {
             };
             if attachment_is_too_large(meta.file_length) {
                 self.sticker_fetches.remove(&sticker.hash);
-                log::info!("recent sticker exceeds the attachment download limit");
+                tracing::info!("recent sticker exceeds the attachment download limit");
                 continue;
             }
             let client = client.clone();
@@ -12046,7 +12058,7 @@ impl Worker {
                     self.download(chat, id);
                 }
             }
-            Err(error) => log::warn!("could not list unfetched stickers: {error}"),
+            Err(error) => tracing::warn!("could not list unfetched stickers: {error}"),
         }
     }
 
@@ -12209,7 +12221,7 @@ impl Worker {
                             }
                             Ok(None) => {}
                             Err(error) => {
-                                log::debug!("picture lookup failed: {error}");
+                                tracing::debug!("picture lookup failed: {error}");
                                 failed = true;
                             }
                         }
@@ -12230,7 +12242,7 @@ impl Worker {
                     let _ = commands.send(Command::AvatarFetched { id, full, path });
                 }
                 Err(error) => {
-                    log::debug!("no picture for {id} yet: {error}");
+                    tracing::debug!("no picture for {id} yet: {error}");
                     let _ = commands.send(Command::AvatarFailed {
                         id,
                         full,
@@ -12302,7 +12314,7 @@ impl Worker {
                 Ok(ChatMedia::collect(chat, rows, MEDIA_LIST_LIMIT))
             }
             Err(error) => {
-                log::warn!("could not list a chat's media: {error}");
+                tracing::warn!("could not list a chat's media: {error}");
                 Err(error.to_string())
             }
         };
@@ -12806,7 +12818,7 @@ impl Worker {
             .files_only_in(&aliases, id)
             .unwrap_or_else(|error| {
                 // Keeping the files is the safe side: another message may use them.
-                log::warn!("could not list a deleted message's cached files: {error}");
+                tracing::warn!("could not list a deleted message's cached files: {error}");
                 Vec::new()
             });
         match self.archive.delete_message_aliases(&aliases, id) {
@@ -12881,7 +12893,7 @@ impl Worker {
             .files_only_in(&[chat.to_owned()], id)
             .unwrap_or_else(|error| {
                 // Keeping the files is the safe side: another message may use them.
-                log::warn!("could not list a revoked message's cached files: {error}");
+                tracing::warn!("could not list a revoked message's cached files: {error}");
                 Vec::new()
             });
         if let Ok(true) = self.archive.mark_revoking(chat, id) {
@@ -12909,7 +12921,7 @@ impl Worker {
                 self.emit_chat(chat);
             }
             Ok(false) => {}
-            Err(error) => log::warn!("could not clear a revoked message's original: {error}"),
+            Err(error) => tracing::warn!("could not clear a revoked message's original: {error}"),
         }
     }
 
@@ -13311,7 +13323,7 @@ impl Worker {
                 .mark_as_played(&to, sender.as_ref(), &[message.as_str()])
                 .await
             {
-                log::debug!("played receipt not sent: {error}");
+                tracing::debug!("played receipt not sent: {error}");
             }
         });
     }
@@ -13507,7 +13519,7 @@ impl Worker {
         };
         tokio::spawn(async move {
             if client.send_reaction_raw(jid, key, &emoji).await.is_err() {
-                log::warn!("could not send a reaction");
+                tracing::warn!("could not send a reaction");
             }
         });
     }

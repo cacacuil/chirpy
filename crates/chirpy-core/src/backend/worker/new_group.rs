@@ -36,7 +36,7 @@ impl Worker {
             };
             let result = profile_picture_jpeg(&path).and_then(|jpeg| stage_picture(&dir, &jpeg));
             if result.is_err() {
-                log::warn!("could not use a picture for a new group");
+                tracing::warn!("could not use a picture for a new group");
             }
             let _ = events.send(Event::NewGroupPicture(result));
             waker.wake();
@@ -60,7 +60,7 @@ impl Worker {
             }
         }
         let refuse = |worker: &mut Self, failure: CreateFailure| {
-            log::warn!("could not create a group ({})", failure.kind());
+            tracing::warn!("could not create a group ({})", failure.kind());
             worker.emit(Event::GroupCreated {
                 request,
                 result: Err(failure),
@@ -79,7 +79,7 @@ impl Worker {
         let Some(client) = self.client.clone() else {
             return refuse(self, CreateFailure::Offline);
         };
-        log::info!("creating a group with {} members", picked.len());
+        tracing::info!("creating a group with {} members", picked.len());
         let me: Vec<String> = [self.me_pn.clone(), self.me_lid.clone()]
             .into_iter()
             .flatten()
@@ -97,7 +97,7 @@ impl Worker {
                     let (metadata, confirmed) = match client.groups().fetch_metadata(&jid).await {
                         Ok(metadata) => (metadata, true),
                         Err(_) => {
-                            log::warn!("could not confirm a new group's members");
+                            tracing::warn!("could not confirm a new group's members");
                             (created.metadata, false)
                         }
                     };
@@ -153,7 +153,7 @@ impl Worker {
         let group = match result {
             Ok(group) => group,
             Err(failure) => {
-                log::warn!("could not create a group ({})", failure.kind());
+                tracing::warn!("could not create a group ({})", failure.kind());
                 self.emit(Event::GroupCreated {
                     request,
                     result: Err(failure),
@@ -162,14 +162,14 @@ impl Worker {
             }
         };
         let chat = group.chat.clone();
-        log::info!(
+        tracing::info!(
             "created a group; {} of the people picked were not added",
             group.unadded.len()
         );
         // As a metadata answer would file it: named, with its members and
         // our rights known, and dated by its creation so it sorts first.
         if self.archive.ensure_chat(&chat, &group.subject).is_err() {
-            log::warn!("could not file a new group");
+            tracing::warn!("could not file a new group");
         }
         let _ = self.archive.set_group_info(
             &chat,
@@ -187,7 +187,7 @@ impl Worker {
         if let Some(path) = picture {
             match std::fs::read(&path) {
                 Ok(jpeg) => self.set_group_picture(chat.clone(), Some(jpeg)),
-                Err(_) => log::warn!("could not read a new group's photo"),
+                Err(_) => tracing::warn!("could not read a new group's photo"),
             }
         }
         self.emit(Event::GroupCreated {

@@ -19,7 +19,7 @@ pub(super) fn link_previews_at_start(stored: crate::archive::Result<Option<bool>
         Ok(Some(disabled)) => (disabled, false),
         Ok(None) => (true, true),
         Err(error) => {
-            log::warn!("could not read the phone's link preview setting: {error}");
+            tracing::warn!("could not read the phone's link preview setting: {error}");
             // A lost preview is recoverable; contacting a site is not.
             (true, false)
         }
@@ -39,7 +39,7 @@ impl Worker {
             return;
         };
         self.link_previews_reading = true;
-        log::info!("reading the link preview setting from the phone");
+        tracing::info!("reading the link preview setting from the phone");
         let sender = self.wa_sender.clone();
         let generation = self.privacy_generation;
         tokio::spawn(async move {
@@ -53,7 +53,7 @@ impl Worker {
             {
                 Ok(report) => report.synced.contains(&WAPatchName::Regular),
                 Err(error) => {
-                    log::warn!("could not read the link preview setting: {error}");
+                    tracing::warn!("could not read the link preview setting: {error}");
                     false
                 }
             };
@@ -76,7 +76,7 @@ impl Worker {
         }
         self.link_previews_reading = false;
         if !complete {
-            log::warn!(
+            tracing::warn!(
                 "link preview setting not read yet; previews stay off until the next connection"
             );
             return;
@@ -91,7 +91,7 @@ impl Worker {
                 self.link_previews_disabled = disabled;
                 self.emit(Event::LinkPreviewsDisabled(disabled));
             }
-            Err(error) => log::warn!("could not store the link preview setting: {error}"),
+            Err(error) => tracing::warn!("could not store the link preview setting: {error}"),
         }
     }
 }

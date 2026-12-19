@@ -332,7 +332,7 @@ pub fn from_env(host: &str) -> Option<Proxy> {
         .and_then(|value| match Proxy::parse(&value) {
             Ok(proxy) => Some(proxy),
             Err(error) => {
-                log::warn!("ignoring the proxy environment variable: {error}");
+                tracing::warn!("ignoring the proxy environment variable: {error}");
                 None
             }
         })
@@ -385,7 +385,7 @@ pub fn ureq_proxy() -> Option<ureq::Proxy> {
     match from_settings().map(|proxy| ureq::Proxy::new(&proxy.url)) {
         Some(Ok(proxy)) => Some(proxy),
         Some(Err(error)) => {
-            log::warn!("the proxy is not usable for downloads: {error}");
+            tracing::warn!("the proxy is not usable for downloads: {error}");
             None
         }
         None => ureq::Proxy::try_from_env(),

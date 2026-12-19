@@ -133,7 +133,7 @@ impl Worker {
                     let _ = commands.send(Command::AvatarFetched { id, full, path });
                 }
                 Err(error) => {
-                    log::debug!("no channel picture yet: {error}");
+                    tracing::debug!("no channel picture yet: {error}");
                     let _ = commands.send(Command::AvatarFailed {
                         id,
                         full,
