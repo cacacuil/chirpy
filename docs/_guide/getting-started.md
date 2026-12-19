@@ -1,25 +1,25 @@
 ---
 title: Getting Started
-description: Install ZapFast, link your phone, and load chat history.
+description: Install Chirpy, link your phone, and load chat history.
 nav_order: 2
 ---
 
 ## Install
 
-The [Download page](/download/) has packages and archives for Linux,
-macOS, and Windows.
+The [Download page](download.md) has installers for macOS and Windows.
+On Linux, build from source.
 
 Or build from source with a recent stable [Rust](https://rustup.rs):
 
 ```sh
-git clone https://github.com/crmne/zapfast zapfast
-cd zapfast
+git clone https://github.com/cacacuil/rust2wa chirpy
+cd chirpy
 cargo install --path .
-zapfast
+chirpy
 ```
 
 On Linux, `cargo install` puts the binary on your `PATH` but does not add a
-launcher entry. To get one (ZapFast under your application launcher, with its
+launcher entry. To get one (Chirpy under your application launcher, with its
 own icon and no terminal), install a release build instead:
 
 ```sh
@@ -50,17 +50,17 @@ sudo apt install build-essential cmake perl clang libclang-dev libasound2-dev li
 ```
 
 With Nix, `nix develop` provides the toolchain and every native dependency,
-and `nix run .#zapfast` builds and runs it.
+and `nix run .#chirpy` builds and runs it.
 
-The packaged desktop entry is `packaging/applications/zapfast.desktop`;
+The packaged desktop entry is `packaging/applications/chirpy.desktop`;
 `packaging/install-user.sh` derives the user copy above from it.
 
 ## Link with your phone
 
-On first launch, ZapFast follows your system appearance. Choose another theme
-in **Settings > Appearance**; ZapFast remembers your choice.
+On first launch, Chirpy follows your system appearance. Choose another theme
+in **Settings > Appearance**; Chirpy remembers your choice.
 
-ZapFast links as a companion device, like WhatsApp Web. Start it and either:
+Chirpy links as a companion device, like WhatsApp Web. Start it and either:
 
 - scan the QR code with your phone (WhatsApp, **Settings**, **Linked
   devices**, **Link a device**). The phone's camera app also reads the code
@@ -69,7 +69,7 @@ ZapFast links as a companion device, like WhatsApp Web. Start it and either:
   phone.
 
 The link survives restarts. Your phone does not need to stay on the same
-network or be online to read messages already stored in ZapFast.
+network or be online to read messages already stored in Chirpy.
 
 Several numbers can stay linked in one window. Click your own picture at the
 bottom of the rail beside the chat list to switch between them or to add
@@ -94,9 +94,9 @@ any other rail button but Settings leaves the list.
 ## Message history
 
 After linking, the phone sends recent history. The chat list appears within
-seconds, and messages can take a few minutes to finish loading. ZapFast stores
+seconds, and messages can take a few minutes to finish loading. Chirpy stores
 new messages in its own archive. When you scroll past the stored history,
-ZapFast asks your phone for older messages. The phone must be online. When an
+Chirpy asks your phone for older messages. The phone must be online. When an
 older page arrives, the message you are reading stays where it is, so you can
 keep scrolling up from the same spot.
 

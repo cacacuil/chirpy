@@ -1,155 +1,136 @@
 <p align="center">
-  <img src="docs/assets/images/logo.svg" alt="ZapFast logo" width="88" height="88">
+  <img src="docs/assets/images/logo.svg" alt="Chirpy logo" width="88" height="88">
 </p>
 
-<h1 align="center">ZapFast</h1>
+<h1 align="center">Chirpy</h1>
 
-<p align="center"><strong>WhatsApp, native and fast.</strong><br>A lightweight WhatsApp app for Linux, macOS, and Windows.</p>
+<p align="center"><strong>All your WhatsApp numbers. One fast, native window.</strong><br>
+An open-source desktop client written in Rust, for macOS, Windows and Linux.</p>
 
 <p align="center">
-  <a href="https://zapfast.rocks/download/"><strong>Download</strong></a> ·
-  <a href="https://zapfast.rocks/getting-started/">Getting started</a> ·
-  <a href="https://zapfast.rocks/using-zapfast/">User guide</a> ·
+  <a href="https://github.com/cacacuil/rust2wa/releases"><strong>Download</strong></a> ·
+  <a href="docs/_guide/getting-started.md">Getting started</a> ·
+  <a href="docs/_guide/using-chirpy.md">User guide</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-<p align="center">
-  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Built_with-Rust-00a884" alt="Built with Rust"></a>
-  <a href="https://zapfast.rocks/download/"><img src="https://img.shields.io/badge/Linux_%C2%B7_macOS_%C2%B7_Windows-24292f" alt="Linux, macOS, and Windows"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-00a884" alt="MIT license"></a>
-</p>
+> **Unofficial client.** Chirpy is not affiliated with, endorsed by or
+> connected to WhatsApp or Meta. Using an unofficial client may break
+> WhatsApp's terms of service and can get a number banned. **Test with a
+> burner number**, never your personal or business number.
 
-ZapFast is a WhatsApp client written in Rust with
-[egui](https://www.egui.rs) and [fastframe](https://fastframe.dev), the
-framework behind a family of native desktop apps. It links to your phone as a
-companion device through
-[whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) and has no browser
-engine. In our Linux test it opens in under a second and uses about 200 MB of
-idle RAM, against 1.13 GB for WhatsApp Web.
-[See the measurements](https://zapfast.rocks/benchmarks/).
+## Why Chirpy
 
-The interface is available in English, Chinese (Simplified and Traditional),
-Dutch, French, German, Indonesian, Italian, Javanese, Polish, Portuguese
-(Brazil and Portugal), Russian, Spanish, Sundanese, and Turkish.
+The official desktop app is now a web page in a wrapper: hundreds of
+megabytes before you log in, more than a gigabyte after a day of use, and one
+number per window. Chirpy has no browser engine. It links to your phone as a
+companion device, keeps an encrypted archive on your computer, and opens in a
+blink.
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/screenshot-light.png">
-  <img src="docs/screenshot.png" alt="ZapFast showing a conversation with an attachment, voice messages, reactions, a quoted reply, and a link preview">
-</picture>
+Where it is going: several numbers side by side in a labeled sidebar, a
+unified inbox across all of them, and a keyboard for everything. Replies
+always go out from the number that owns the chat; switching sender is
+explicit and visible, never silent.
 
-<details>
-<summary><strong>Watch ZapFast in action</strong></summary>
+## Status
 
-https://github.com/user-attachments/assets/2bf86b54-45fc-4add-8de7-c426c3cdad9b
+Early. This first release (Phase 0) is the
+[ZapFast](https://github.com/crmne/zapfast) app under a new name, with its
+own data folders, so it runs beside an installed ZapFast without touching it.
+The new interface (GPUI, multi-number sidebar, unified inbox, ⌘K palette) is
+being built in phases; see [the plan](#roadmap).
 
-</details>
-
-[Features](#your-chats-on-your-desktop) · [Install](#install) · [Link your phone](#link-your-phone) · [Help](#guides-and-help)
-
-## Your chats, on your desktop
-
-| Feature | What you can do |
-|---|---|
-| **Messages** | Send formatted text, replies, edits, reactions, forwards, pictures, files, stickers, GIFs, polls, and voice messages. |
-| **Media in the chat** | Play voice messages, videos, round video messages, GIFs, and animated stickers in place. |
-| **Your history** | Keep your chats in an encrypted archive on this computer, fetch older messages from your phone as you scroll, and export locally saved chat history as text or a ZIP with downloaded attachments. |
-| **Several numbers** | Link more than one WhatsApp number and switch between them in one window. |
-| **Desktop controls** | Use keyboard shortcuts, select and copy text across messages, and stay linked in the tray with notifications. |
-| **Themes** | Choose light, dark, system appearance, or custom colours. On Omarchy, follow your desktop theme. |
-| **Privacy** | Hide locked chats behind a code, or the whole window behind an app lock. Nothing goes to a server of ours. |
+What already works, inherited from ZapFast: chats, replies, edits,
+reactions, forwards, media, stickers, polls, voice messages, 1:1 voice and
+video calls, several linked numbers, an encrypted local archive (key in the
+OS keyring), export, app lock and locked chats.
 
 ## Install
 
-On Linux and macOS, run:
+Download the latest build from
+[Releases](https://github.com/cacacuil/rust2wa/releases):
 
-```sh
-curl -fsSL https://zapfast.rocks/install | sh
-```
+| Platform | File |
+|---|---|
+| macOS (Apple silicon and Intel) | `chirpy-vX.Y.Z-macos-universal.dmg` |
+| Windows x64 | `chirpy-vX.Y.Z-windows-x64.msi` (installer) or `…-x86_64-pc-windows-msvc.zip` (portable) |
+| Windows on Arm | `chirpy-vX.Y.Z-windows-arm64.msi` or `…-aarch64-pc-windows-msvc.zip` |
+| Linux | Build from source for now (below) |
 
-On Linux it adds Plenty's signed package repository and installs ZapFast,
-so it updates with your system; on a Mac it uses Homebrew. On Windows, run
-the installer from the [Download page](https://zapfast.rocks/download/#windows).
-If none of that fits, the Download page has
-[every other way to install](https://zapfast.rocks/download/#if-the-installer-doesnt-work),
-and [Getting started](https://zapfast.rocks/getting-started/) shows how to
-build from source.
+Builds are not code-signed yet:
+
+- **macOS:** drag Chirpy to Applications, then right-click it and choose
+  **Open** the first time (or run `xattr -dr com.apple.quarantine /Applications/Chirpy.app`).
+- **Windows:** if SmartScreen stops the installer, choose **More info** →
+  **Run anyway**.
+
+Update checks are off by default. Chirpy makes no network request of its own
+beyond WhatsApp's servers, link previews you allow and media you open.
 
 ## Link your phone
 
-1. Open ZapFast. It shows a QR code.
-2. On your phone, open WhatsApp, then **Settings**, **Linked devices**,
+1. Open Chirpy. It shows a QR code.
+2. On your phone, open WhatsApp → **Settings** → **Linked devices** →
    **Link a device**, and scan the code. Or click **Link with phone number**
    and enter the eight-character code on your phone.
-3. Your recent chats arrive from the phone. Older messages follow as you
-   scroll up.
+3. Recent chats arrive from the phone. Older messages follow as you scroll.
 
-The link survives restarts, and your phone does not need to stay online to
-read what ZapFast has already stored. See
-[Getting started](https://zapfast.rocks/getting-started/) for the full
-walkthrough and [How it links](https://zapfast.rocks/how-it-links/) for the
-details.
+WhatsApp unlinks companion devices when the phone has been offline for about
+14 days. Open WhatsApp on the phone now and then.
 
-## Guides and help
+## Build from source
 
-The complete guide lives at **[zapfast.rocks](https://zapfast.rocks/)**.
+Rust 1.98 (pinned in `rust-toolchain.toml`). On Debian or Ubuntu first install:
 
-| You want to… | Read |
-|---|---|
-| Know what ZapFast does and does not do yet | [What is ZapFast?](https://zapfast.rocks/what-is-zapfast/) |
-| Link your phone or build from source | [Getting started](https://zapfast.rocks/getting-started/) |
-| Learn messages, stickers, polls, and shortcuts | [Using ZapFast](https://zapfast.rocks/using-zapfast/) |
-| Find settings, stored files, encryption, the app lock, and updates | [Settings and files](https://zapfast.rocks/settings-and-files/) |
-| Make your own theme | [Making a theme](https://zapfast.rocks/themes/) |
-| Understand what stays on this computer | [How it links](https://zapfast.rocks/how-it-links/) |
-| Understand account risk | [Account safety](https://zapfast.rocks/what-is-zapfast/#account-safety) |
-| Report a bug or propose a feature | Read [Contributing](CONTRIBUTING.md), then use the [issue forms](https://github.com/crmne/zapfast/issues/new/choose). |
+```sh
+sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+```
 
-## Contributing
+Then:
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull
-request. To look at the interface without a WhatsApp account, run:
+```sh
+cargo run --release
+```
+
+To try the interface without a WhatsApp account, with synthetic data only:
 
 ```sh
 cargo run --features demo -- --demo
 ```
 
-[AGENTS.md](AGENTS.md) describes the architecture, [DEMO.md](DEMO.md) the
-demo pages, screenshots, and recorded tours, and
-[PACKAGING.md](PACKAGING.md) releases and packages.
+## Roadmap
 
-Native notifications use Fastframe on Linux, macOS and Windows. ZapFast keeps
-its account/chat routing, privacy settings, notification limits and sound
-previews. Clicks open the announced message; reading a chat withdraws its
-tracked notifications. OS permissions and notification presentation still apply.
+| Phase | What |
+|---|---|
+| 0 | Fork and rebrand ✅ |
+| 1 · 1b | Extract a UI-free `chirpy-core` crate behind the `Command`/`Event` boundary |
+| 2 | Multi-account runtime and a protocol seam (`WaClient`) |
+| 3 · 4 · 5 | GPUI app shell, linking and managing numbers, chats and conversation |
+| 6 | Unified inbox, mentions, labels, search, ⌘K command palette |
+| 7 · 8 | Media, notifications, tray, calls; the egui app is removed |
+| 9 | Polish, accessibility, signed packages for all three systems |
 
+Chirpy will never ship bots, a message-sending API, scripting, telemetry or
+a server of its own.
 
-## More native apps
+## Derived from ZapFast
 
-**Want Spotify just as fast and native?** [Spotifast](https://spotifast.rocks)
-is ZapFast's sibling. Both are built on
-[fastframe](https://fastframe.dev).
+Chirpy is a hard fork of [ZapFast](https://github.com/crmne/zapfast) by
+Carmine Paolino (MIT), taken at tag `v0.22.1`, commit
+[`88786e7`](https://github.com/crmne/zapfast/commit/88786e7fb1038f4ac7b9286ac9850611cefb83ff).
+Upstream history is kept, and bug fixes are cherry-picked by hand; see
+[docs/UPSTREAM.md](docs/UPSTREAM.md). Issue numbers such as `#1087` in code
+comments from before the fork refer to the ZapFast tracker.
 
-## Acknowledgements
+It builds on [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust),
+[egui](https://www.egui.rs), [fastframe](https://github.com/crmne/fastframe),
+the [Inter](https://rsms.me/inter/) typeface, Noto Color Emoji (OFL),
+[Lucide](https://lucide.dev) icons (ISC) and [Pidgin](https://pidgin.im)'s
+notification sounds (GPL-2.0, see `assets/sounds/`). See
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-ZapFast uses [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust),
-[egui](https://www.egui.rs), [fastframe](https://fastframe.dev), the
-[Inter](https://rsms.me/inter/) typeface and Noto Color Emoji (OFL), and
-[Lucide](https://lucide.dev) icons (ISC), also used for the chat wallpaper
-doodles. The notification sounds are [Pidgin](https://pidgin.im)'s, under the
-GPL-2.0 (see `assets/sounds/`).
+WhatsApp is a trademark of WhatsApp LLC.
 
-ZapFast is an unofficial client and is not affiliated with WhatsApp or Meta.
-Using an unofficial client may be against WhatsApp's terms of service and
-could get an account suspended. Use it at your own risk. WhatsApp is a
-trademark of WhatsApp LLC.
+## License
 
-Licensed under the [MIT License](LICENSE).
-
-## Star history
-
-<a href="https://www.star-history.com/?repos=crmne%2Fzapfast&amp;type=date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=crmne/zapfast&amp;type=date&amp;theme=dark">
-    <img alt="ZapFast GitHub stars over time" src="https://api.star-history.com/chart?repos=crmne/zapfast&amp;type=date">
-  </picture>
-</a>
+[MIT](LICENSE). The original ZapFast copyright notice is kept.
