@@ -284,50 +284,11 @@ pub(crate) struct RowHeight {
 
 impl Conversation {
     fn merge(&mut self, incoming: Vec<Message>, older: bool) {
-        // Prepend new older rows, but refresh duplicates too: on-demand
-        // history can supply edits and phone ordering absent from our archive.
-        let old_len = self.messages.len();
-        let mut positions: HashMap<String, usize> = self
-            .messages
-            .iter()
-            .enumerate()
-            .map(|(index, message)| (message.id.clone(), index))
-            .collect();
-        for message in incoming {
-            match positions.get(&message.id) {
-                Some(&index) => {
-                    let existing = &mut self.messages[index];
-                    let media = existing
-                        .content
-                        .media()
-                        .map(|media| (media.state.clone(), media.path.clone()));
-                    *existing = message;
-                    // Keep downloads in flight and files absent from a freshly
-                    // classified copy. An incoming path takes precedence.
-                    if let (Some((state, path)), Some(media)) =
-                        (media, existing.content.media_mut())
-                        && media.path.is_none()
-                    {
-                        media.state = state;
-                        media.path = path;
-                    }
-                }
-                None => {
-                    positions.insert(message.id.clone(), self.messages.len());
-                    self.messages.push(message);
-                }
-            }
-        }
-        if older {
-            let added = self.messages.len() - old_len;
-            self.messages.rotate_right(added);
-        }
-        self.sort();
+        chirpy_core::messages::merge(&mut self.messages, incoming, older);
     }
 
     fn sort(&mut self) {
-        self.messages
-            .sort_by_key(|message| (message.timestamp, message.history_order.unwrap_or(i64::MAX)));
+        chirpy_core::messages::sort(&mut self.messages);
     }
 
     pub fn message_mut(&mut self, id: &str) -> Option<&mut Message> {

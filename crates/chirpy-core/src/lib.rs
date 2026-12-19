@@ -23,6 +23,7 @@ pub mod group_admin;
 pub use chirpy_l10n as i18n;
 pub mod image;
 pub mod mentions;
+pub mod messages;
 pub mod model;
 pub mod mp4_video;
 pub mod new_group;
