@@ -21,7 +21,7 @@ pub enum OnNewMessage {
 }
 
 /// The window's remembered choices.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
     /// The sidebar is the narrow rail.
@@ -33,6 +33,8 @@ pub struct Prefs {
     /// A reply always goes out from the number that owns the chat; off, the
     /// composer offers another number, named on the send button.
     pub lock_replies: bool,
+    /// The info panel's width in points, as last dragged.
+    pub info_width: f32,
 }
 
 impl Default for Prefs {
@@ -42,6 +44,7 @@ impl Default for Prefs {
             appearance: Appearance::default(),
             on_new_message: OnNewMessage::default(),
             lock_replies: true,
+            info_width: f32::from(crate::theme::size::INFO),
         }
     }
 }
@@ -82,6 +85,7 @@ mod tests {
             appearance: Appearance::Light,
             on_new_message: OnNewMessage::SwitchToNumber,
             lock_replies: false,
+            info_width: 400.,
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);

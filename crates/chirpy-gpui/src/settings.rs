@@ -25,9 +25,7 @@ use chirpy_core::store::PhoneAway;
 use crate::prefs::OnNewMessage;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Appearance, Tokens, size};
-use crate::widgets::{
-    Look, account_avatar, button, file_size, icon_of, link_status, row_frame, translated,
-};
+use crate::widgets::{Look, account_avatar, button, icon_of, link_status, row_frame, translated};
 
 /// A number's label field in settings, kept while settings is open.
 pub struct LabelField {
@@ -220,7 +218,7 @@ impl Shell {
             ));
         }
         if let Some(bytes) = self.manager.archive_size(&profile.id) {
-            facts.push(file_size(bytes));
+            facts.push(chirpy_core::util::bytes(bytes));
         }
         let away = store.phone_away(&profile.id, chirpy_core::util::now());
         let field = self

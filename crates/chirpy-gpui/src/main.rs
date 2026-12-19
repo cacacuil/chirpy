@@ -4,6 +4,7 @@
 //! made-up ones with no network. `--startup-time` prints how long the first
 //! frame took and quits, for BENCHMARKS.md.
 
+mod conversation;
 mod demo;
 mod link;
 mod prefs;

@@ -172,6 +172,12 @@ pub fn account_chip(name: String, tint: Hsla, tokens: &Tokens) -> impl IntoEleme
         .child(name)
 }
 
+/// A text on one line, its line breaks and runs of spaces made single
+/// spaces, for a row that shows a preview.
+pub fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// `#rrggbb` as a colour.
 pub fn hex(value: &str) -> Option<Hsla> {
     let digits = value.strip_prefix('#')?;
@@ -258,25 +264,6 @@ pub fn qr(payload: &str, side: gpui::Pixels) -> Option<impl IntoElement> {
     )
 }
 
-/// `bytes` for people: "3.2 MB".
-pub fn file_size(bytes: u64) -> String {
-    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
-    if bytes < 1024 {
-        return format!("{bytes} B");
-    }
-    let mut value = bytes as f64 / 1024.;
-    let mut unit = 0;
-    while value >= 1024. && unit + 1 < UNITS.len() {
-        value /= 1024.;
-        unit += 1;
-    }
-    if value < 10. {
-        format!("{value:.1} {}", UNITS[unit])
-    } else {
-        format!("{value:.0} {}", UNITS[unit])
-    }
-}
-
 /// A link status in a few words.
 pub fn link_status(locale: Locale, status: Option<&LinkStatus>) -> SharedString {
     match status {
@@ -296,13 +283,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sizes_read_as_people_write_them() {
-        assert_eq!(file_size(512), "512 B");
-        assert_eq!(file_size(3 * 1024 * 1024 + 300 * 1024), "3.3 MB");
-        assert_eq!(file_size(250 * 1024 * 1024), "250 MB");
-    }
-
-    #[test]
     fn a_pairing_payload_makes_a_qr_and_an_oversized_one_does_not() {
         assert!(
             qr(
@@ -312,6 +292,14 @@ mod tests {
             .is_some()
         );
         assert!(qr(&"x".repeat(8000), px(200.)).is_none());
+    }
+
+    #[test]
+    fn a_preview_keeps_to_one_line() {
+        assert_eq!(
+            one_line("Looks good\n  second line "),
+            "Looks good second line"
+        );
     }
 
     #[test]

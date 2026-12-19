@@ -5,14 +5,19 @@
 //! An account added in the demo walks the linking flow: a made-up QR, a
 //! made-up pairing code once one is asked for, and a link
 //! [`DEMO_LINK_DELAY`] after that, as if the code were typed on a phone.
+//! Each chat has a short made-up history; a sent message is filed and
+//! shown, and reading a chat clears its unread count.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use chirpy_core::Waker;
 use chirpy_core::accounts::{ClientFactory, Profile, Roster, Tint, WaClient};
 use chirpy_core::backend::{Command, Event, LinkStatus};
-use chirpy_core::model::{AccountId, Chat, Delivery, Label, LastMessage};
+use chirpy_core::model::{
+    AccountId, Chat, ChatId, ChatKind, Content, Delivery, Label, LastMessage, Message,
+};
 
 /// How long after its pairing code a demo account links (at once in tests).
 pub const DEMO_LINK_DELAY: Duration = if cfg!(test) {
@@ -29,6 +34,9 @@ pub struct DemoClient {
     pending: RefCell<Vec<Event>>,
     script: Vec<Event>,
     links_at: Cell<Option<Instant>>,
+    chats: RefCell<HashMap<ChatId, Chat>>,
+    history: RefCell<HashMap<ChatId, Vec<Message>>>,
+    sent: Cell<u32>,
 }
 
 impl WaClient for DemoClient {
@@ -45,6 +53,79 @@ impl WaClient for DemoClient {
             }
             Command::Unlink => pending.push(Event::Link(LinkStatus::LoggedOut)),
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
+            Command::LoadChat { chat, before } => {
+                // The whole made-up history fits one page.
+                let messages = if before.is_none() {
+                    self.history
+                        .borrow()
+                        .get(&chat)
+                        .cloned()
+                        .unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                pending.push(Event::Messages {
+                    chat,
+                    messages,
+                    older: before.is_some(),
+                    complete: true,
+                });
+            }
+            Command::MarkRead { chat, .. } => {
+                let mut chats = self.chats.borrow_mut();
+                let Some(read) = chats.get_mut(&chat) else {
+                    return;
+                };
+                read.unread = 0;
+                read.marked_unread = false;
+                read.unread_mention = None;
+                pending.push(Event::ChatUpdated(Box::new(read.clone())));
+            }
+            Command::SendText { chat, text, .. } => {
+                let number = self.sent.get() + 1;
+                self.sent.set(number);
+                let mut message = demo_message(
+                    &chat,
+                    &format!("demo-sent-{number}"),
+                    chirpy_core::util::now(),
+                    &text,
+                    None,
+                );
+                message.from_me = true;
+                message.sender = String::new();
+                message.status = Delivery::Sent;
+                let mut chats = self.chats.borrow_mut();
+                // A message to a person this number has no chat with yet
+                // starts one, as WhatsApp does.
+                let filed = chats.entry(chat.clone()).or_insert_with(|| {
+                    Chat::new(
+                        chat.clone(),
+                        chirpy_core::util::phone(chat.split('@').next().unwrap_or_default()),
+                    )
+                });
+                filed.last_activity = message.timestamp;
+                filed.last = Some(LastMessage {
+                    from_me: true,
+                    sender: String::new(),
+                    sender_name: None,
+                    summary: text.clone(),
+                    full: text,
+                    labelled: false,
+                    status: Delivery::Sent,
+                });
+                pending.push(Event::ChatUpdated(Box::new(filed.clone())));
+                self.history
+                    .borrow_mut()
+                    .entry(chat.clone())
+                    .or_default()
+                    .push(message.clone());
+                pending.push(Event::Messages {
+                    chat,
+                    messages: vec![message],
+                    older: false,
+                    complete: false,
+                });
+            }
             _ => return,
         }
         // As the real backend does: every event wakes the window.
@@ -92,12 +173,29 @@ impl ClientFactory for DemoFactory {
     type Client = DemoClient;
 
     fn spawn(&mut self, account: &AccountId) -> std::io::Result<DemoClient> {
+        let script = script(account.as_str(), self.now);
+        let chats: HashMap<ChatId, Chat> = script
+            .iter()
+            .filter_map(|event| match event {
+                Event::Chats(chats) => Some(chats),
+                _ => None,
+            })
+            .flatten()
+            .map(|chat| (chat.id.clone(), chat.clone()))
+            .collect();
+        let history = chats
+            .values()
+            .map(|chat| (chat.id.clone(), history(chat)))
+            .collect();
         Ok(DemoClient {
+            chats: RefCell::new(chats),
+            history: RefCell::new(history),
+            sent: Cell::new(0),
             account: account.clone(),
             now: self.now,
             waker: self.waker.clone(),
             pending: RefCell::new(Vec::new()),
-            script: script(account.as_str(), self.now),
+            script,
             links_at: Cell::new(None),
         })
     }
@@ -157,6 +255,114 @@ fn label(id: &str, name: &str, color: &str) -> Label {
         color_hex: color.into(),
         created_at: 0,
     }
+}
+
+/// Lines the made-up histories are written from.
+const LINES: [&str; 8] = [
+    "Morning! Are we still on for later?",
+    "Yes, running ten minutes behind",
+    "No rush, take your time",
+    "Did you see the photos?",
+    "Not yet, sending them tonight",
+    "Perfect, thanks",
+    "Can you bring the charger?",
+    "Sure thing",
+];
+
+/// Made-up people who speak in groups.
+const MEMBERS: [(&str, &str); 3] = [
+    ("15550100901@s.whatsapp.net", "Jonas"),
+    ("15550100902@s.whatsapp.net", "Kai"),
+    ("15550100903@s.whatsapp.net", "Rosa"),
+];
+
+fn demo_message(
+    chat: &str,
+    id: &str,
+    timestamp: i64,
+    text: &str,
+    from: Option<(&str, &str)>,
+) -> Message {
+    Message {
+        id: id.into(),
+        chat: chat.into(),
+        sender: from.map_or_else(|| chat.to_string(), |(id, _)| id.to_string()),
+        sender_name: from.map(|(_, name)| name.to_string()),
+        from_me: false,
+        timestamp,
+        history_order: None,
+        content: Content::Text {
+            text: text.into(),
+            preview: None,
+        },
+        status: Delivery::None,
+        delivered_at: None,
+        read_at: None,
+        quoted: None,
+        reactions: Vec::new(),
+        edited: false,
+        mentions: Vec::new(),
+        forwarded: false,
+        thumbnail: None,
+    }
+}
+
+/// A chat's made-up history: a few lines over the last day and a half,
+/// ending with the message its list row shows, its unread ones incoming.
+fn history(chat: &Chat) -> Vec<Message> {
+    let Some(last) = &chat.last else {
+        return Vec::new();
+    };
+    let group = chat.kind == ChatKind::Group;
+    let unread = chat.unread as usize;
+    let count = LINES.len().min(6);
+    let mut messages = Vec::new();
+    for index in 0..=count {
+        let is_last = index == count;
+        let timestamp = chat.last_activity - (count - index) as i64 * 5 * 3600;
+        let text = if is_last {
+            last.full
+                .trim_start_matches(|c| c != ':')
+                .trim_start_matches(": ")
+        } else {
+            LINES[index]
+        };
+        let text = if is_last && !group {
+            last.full.as_str()
+        } else {
+            text
+        };
+        let incoming = if is_last {
+            !last.from_me
+        } else {
+            count - index < unread || index % 2 == 0
+        };
+        // The row's own last line names who said it ("Jonas: …").
+        let speaker = last.full.split(':').next().unwrap_or_default();
+        let member = if is_last {
+            MEMBERS
+                .into_iter()
+                .find(|(_, name)| *name == speaker)
+                .unwrap_or(MEMBERS[0])
+        } else {
+            MEMBERS[index % MEMBERS.len()]
+        };
+        let from = (group && incoming).then_some(member);
+        let mut message = demo_message(
+            &chat.id,
+            &format!("demo-{}-{index}", chat.id),
+            timestamp,
+            text,
+            from,
+        );
+        message.from_me = !incoming;
+        if message.from_me {
+            message.status = Delivery::Read;
+            message.sender = String::new();
+        }
+        messages.push(message);
+    }
+    messages
 }
 
 /// A made-up pairing payload, shaped like WhatsApp's.

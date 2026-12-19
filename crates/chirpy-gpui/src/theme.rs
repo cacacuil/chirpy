@@ -127,6 +127,17 @@ impl Tokens {
     }
 }
 
+impl Tokens {
+    /// A message bubble's fill: ours tinted with the accent, theirs muted.
+    pub fn bubble(&self, mine: bool) -> Hsla {
+        if mine {
+            self.accent.opacity(if self.dark { 0.2 } else { 0.14 })
+        } else {
+            self.muted
+        }
+    }
+}
+
 impl Global for Tokens {}
 
 /// Sizes from the design, on its 4-point grid.
@@ -141,6 +152,14 @@ pub mod size {
     pub const CHAT_LIST: Pixels = px(320.);
     /// The info panel, when open.
     pub const INFO: Pixels = px(320.);
+    /// The narrowest and widest the info panel is dragged to.
+    pub const INFO_MIN: Pixels = px(260.);
+    /// See [`INFO_MIN`].
+    pub const INFO_MAX: Pixels = px(520.);
+    /// The narrowest the conversation gets: the info panel gives way first.
+    pub const CONVERSATION_MIN: Pixels = px(440.);
+    /// The widest a message bubble grows.
+    pub const BUBBLE: Pixels = px(560.);
     /// A chat row.
     pub const ROW: Pixels = px(60.);
     /// A sidebar row.
