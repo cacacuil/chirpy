@@ -262,7 +262,7 @@ pub struct CustomImage {
 impl CustomImage {
     /// Follows the setting: decodes a newly named file on a thread, drops the
     /// image when the setting is cleared, and collects a finished decode.
-    pub fn sync(&mut self, wanted: Option<&Path>, waker: &crate::backend::Waker) {
+    pub fn sync(&mut self, wanted: Option<&Path>, waker: &fastframe_shell::Waker) {
         if self.path.as_deref() != wanted {
             self.path = wanted.map(Path::to_path_buf);
             self.generation += 1;
@@ -584,7 +584,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let damaged = root.path().join("wallpaper.png");
         std::fs::write(&damaged, "damaged").unwrap();
-        let waker = crate::backend::Waker::default();
+        let waker = fastframe_shell::Waker::default();
         for path in [damaged, root.path().join("missing.jpg")] {
             let mut custom = CustomImage::default();
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -603,7 +603,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("wallpaper.png");
         write_image(&path, 20, 10);
-        let waker = crate::backend::Waker::default();
+        let waker = fastframe_shell::Waker::default();
         let mut custom = CustomImage::default();
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         custom.sync(Some(&path), &waker);

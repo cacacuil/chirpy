@@ -70,7 +70,7 @@ fn slot(dir: &Path) -> fastframe_instance::Slot {
 /// Whatever the running copy makes of `verb`, a launch that finds one never
 /// runs beside it on the same archive and linked device: a copy too old to
 /// know the verb is asked to show its window instead.
-pub fn acquire(dir: &Path, waker: &crate::backend::Waker, verb: &str) -> Outcome {
+pub fn acquire(dir: &Path, waker: &fastframe_shell::Waker, verb: &str) -> Outcome {
     let commands = Queue::default();
     let claim = match claim(dir, verb, &commands, waker) {
         fastframe_instance::Claim::First(claim) => claim,
@@ -112,7 +112,7 @@ fn claim(
     dir: &Path,
     verb: &str,
     commands: &Queue,
-    waker: &crate::backend::Waker,
+    waker: &fastframe_shell::Waker,
 ) -> fastframe_instance::Claim {
     let (commands, waker) = (Arc::clone(commands), waker.clone());
     slot(dir).claim(verb, move |request| {
@@ -243,7 +243,7 @@ mod tests {
         }) else {
             panic!("the older copy takes the slot");
         };
-        let outcome = acquire(&dir, &crate::backend::Waker::default(), INVITE);
+        let outcome = acquire(&dir, &fastframe_shell::Waker::default(), INVITE);
         assert!(matches!(outcome, Outcome::Outdated));
         assert_eq!(
             *seen.lock().unwrap(),
@@ -280,7 +280,7 @@ mod tests {
                 record.lock().unwrap().push(line);
             }
         });
-        let outcome = acquire(&dir, &crate::backend::Waker::default(), INVITE);
+        let outcome = acquire(&dir, &fastframe_shell::Waker::default(), INVITE);
         assert!(matches!(outcome, Outcome::Outdated));
         let seen = seen.lock().unwrap();
         assert_eq!(seen.last().map(String::as_str), Some("chirpy:show"));
@@ -338,7 +338,7 @@ mod tests {
     fn a_second_launch_reaches_the_queue_on_the_wire() {
         let home = tempfile::tempdir().unwrap();
         let dir = home.path().join("runtime");
-        let waker = crate::backend::Waker::default();
+        let waker = fastframe_shell::Waker::default();
         let commands = Queue::default();
         let fastframe_instance::Claim::First(first) = claim(&dir, "show", &commands, &waker) else {
             panic!("the first launch takes the slot");

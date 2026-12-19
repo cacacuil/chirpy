@@ -1930,8 +1930,8 @@ pub enum Unsent {
     Gif,
 }
 
-/// Cross-thread window wake handle: repaints whichever window exists.
-pub use fastframe_shell::Waker;
+/// Cross-thread wake handle: tells the host that events are waiting.
+pub use crate::wake::{Notify, Waker};
 
 /// UI handle to the backend runtime.
 pub struct Backend {
@@ -1945,7 +1945,7 @@ pub struct Backend {
     #[cfg(any(test, feature = "demo"))]
     demo_events: Option<std::sync::mpsc::Sender<Event>>,
     #[cfg(any(test, feature = "demo"))]
-    demo_waker: Waker,
+    demo_waker: std::sync::Mutex<Waker>,
 }
 
 impl Backend {
@@ -1987,7 +1987,7 @@ impl Backend {
             #[cfg(any(test, feature = "demo"))]
             demo_events: None,
             #[cfg(any(test, feature = "demo"))]
-            demo_waker: Waker::default(),
+            demo_waker: Default::default(),
         }
     }
 
@@ -2007,7 +2007,7 @@ impl Backend {
                 #[cfg(any(test, feature = "demo"))]
                 demo_events: Some(event_tx.clone()),
                 #[cfg(any(test, feature = "demo"))]
-                demo_waker: Waker::default(),
+                demo_waker: Default::default(),
             },
             event_tx,
         )
@@ -2066,7 +2066,7 @@ impl Backend {
             {
                 let (target, width, height, rgba) = (*target, *width, *height, Arc::clone(rgba));
                 let events = events.clone();
-                let waker = self.demo_waker.clone();
+                let waker = self.demo_waker();
                 // Offline demos use the same command/event boundary, without a WhatsApp runtime.
                 std::thread::Builder::new()
                     .name("demo-picture-preview".into())
@@ -2092,8 +2092,16 @@ impl Backend {
 
     /// Wake an offline demo when its local preview worker finishes.
     #[cfg(any(test, feature = "demo"))]
-    pub(crate) fn attach_demo_window(&self, ctx: &egui::Context) {
-        self.demo_waker.attach(ctx);
+    pub(crate) fn attach_demo_waker(&self, waker: Waker) {
+        *self.demo_waker.lock().unwrap_or_else(|p| p.into_inner()) = waker;
+    }
+
+    #[cfg(any(test, feature = "demo"))]
+    fn demo_waker(&self) -> Waker {
+        self.demo_waker
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
     }
 
     /// Captures real UI commands for an offline demo's local responder.
@@ -2118,7 +2126,7 @@ impl Backend {
     pub(crate) fn deliver_demo_event(&self, event: Event) {
         if let Some(events) = &self.demo_events {
             let _ = events.send(event);
-            self.demo_waker.wake();
+            self.demo_waker().wake();
         }
     }
 

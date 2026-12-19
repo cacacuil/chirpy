@@ -2,7 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use chirpy::{app, backend, paths, settings, single_instance};
+use chirpy::{app, paths, settings, single_instance};
 
 use clap::Parser;
 
@@ -243,7 +243,7 @@ fn run() -> eframe::Result<()> {
         eprintln!("Chirpy cannot read a phone number or group invite link from {argument}");
         std::process::exit(2);
     }
-    let waker = backend::Waker::default();
+    let waker = fastframe_shell::Waker::default();
     #[cfg(feature = "demo")]
     let demo = cli.demo || cli.demo_shot.is_some() || cli.demo_tour;
     #[cfg(not(feature = "demo"))]

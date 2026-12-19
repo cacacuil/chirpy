@@ -6961,7 +6961,7 @@ mod tests {
         );
         assert!(crate::ui::focus::control(&ctx, crate::ui::focus::Stop::Composer).is_some());
         app.recording = Some(crate::audio::Recorder::simulated(
-            crate::backend::Waker::default(),
+            crate::wake::Waker::default(),
         ));
         assert!(
             accessible_labels(&mut app, &ctx)

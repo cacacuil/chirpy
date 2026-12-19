@@ -10,13 +10,14 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crate::app::{AttachmentDraft, ComposerMention, Conversation};
-use crate::backend::{Backend, LinkStatus, Waker};
+use crate::backend::{Backend, LinkStatus};
 use crate::model::{
     AccountId, Chat, ChatActivity, ChatFilter, ChatId, Contact, Label, Message, PollDraft,
     StatusUpdate, StickerPack,
 };
 use crate::paths::{AccountDirs, AppDirs};
 use crate::settings::AccountSettings;
+use fastframe_shell::Waker;
 
 /// How old a remembered chat picture may be before opening the chat asks
 /// WhatsApp for it again. A picture changed on the phone then shows without
@@ -379,7 +380,7 @@ impl Account {
         // The worker's own words start in the interface's language, read the
         // same way the window reads it: no command can reach it that early.
         let locale = crate::i18n::resolve(legacy.interface_language);
-        let backend = Backend::spawn(dirs.clone(), locale, waker.clone());
+        let backend = Backend::spawn(dirs.clone(), locale, crate::repaint::shell(waker));
         Ok(Self::new(id, dirs, settings, backend))
     }
 

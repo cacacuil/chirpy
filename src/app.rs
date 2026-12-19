@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use crate::account::Account;
 use crate::audio::{Player, Recorder};
-use crate::backend::{Backend, Command, Event, LinkStatus, Refusal, Unsent, Waker};
+use crate::backend::{Backend, Command, Event, LinkStatus, Refusal, Unsent};
 use crate::i18n::Locale;
 use crate::image_preview::PreviewState;
 use crate::model::{
@@ -22,6 +22,7 @@ use crate::paths::AppDirs;
 use crate::settings::{AccountRoster, NotificationSound, Settings, ThemeChoice};
 use crate::single_instance::{ControlCommand, Guard};
 use crate::theme::{self, Palette};
+use fastframe_shell::Waker;
 
 /// The notice a failed attachment download shows, in the chat bubble and in
 /// the viewer alike: an expired file has a name of its own.
@@ -1777,8 +1778,8 @@ impl App {
             pending_view_once: false,
             next_pending_id: 0,
             composer_tools_open: false,
-            player: Player::new(waker.clone()),
-            video: crate::video::Player::new(waker.clone()),
+            player: Player::new(crate::repaint::shell(&waker)),
+            video: crate::video::Player::new(crate::repaint::shell(&waker)),
             video_chat: None,
             video_status: None,
             video_wanted: None,
@@ -2919,7 +2920,9 @@ impl App {
         self.video.attach(ctx);
         #[cfg(any(test, feature = "demo"))]
         for account in &self.accounts {
-            account.backend.attach_demo_window(ctx);
+            account
+                .backend
+                .attach_demo_waker(crate::repaint::window(ctx));
         }
         // A window is here, so a hidden start's wait for a panel is over.
         self.tray_wait = None;
@@ -9644,12 +9647,12 @@ impl App {
                     // An offline demo never opens the microphone.
                     #[cfg(any(test, feature = "demo"))]
                     let recorder = if self.backend.is_offline() {
-                        Recorder::simulated(self.waker.clone())
+                        Recorder::simulated(crate::repaint::shell(&self.waker))
                     } else {
-                        Recorder::start(self.waker.clone())
+                        Recorder::start(crate::repaint::shell(&self.waker))
                     };
                     #[cfg(not(any(test, feature = "demo")))]
-                    let recorder = Recorder::start(self.waker.clone());
+                    let recorder = Recorder::start(crate::repaint::shell(&self.waker));
                     self.recording = Some(recorder);
                 }
             }
@@ -16160,7 +16163,7 @@ mod tests {
         app.open_chat = Some(chat.into());
         app.composer = "Unsent fixture".into();
         app.stage(Pending::File("fixture.png".into()));
-        app.recording = Some(Recorder::simulated(app.waker.clone()));
+        app.recording = Some(Recorder::simulated(crate::repaint::shell(&app.waker)));
         app.blocklist.ids = Some([chat.into()].into());
         app.apply(
             Action::SendText {
