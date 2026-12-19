@@ -1,7 +1,7 @@
 # Download
 
 Chirpy's builds are on the
-[Releases page](https://github.com/cacacuil/rust2wa/releases). Each release
+[Releases page](https://github.com/cacacuil/chirpy/releases). Each release
 lists `SHA256SUMS.txt` to check a download against.
 
 ## macOS
@@ -44,7 +44,7 @@ see [Getting started](getting-started.md).
 The flake builds Chirpy from source:
 
 ```sh
-nix profile install github:cacacuil/rust2wa
+nix profile install github:cacacuil/chirpy
 ```
 
 ## Updates

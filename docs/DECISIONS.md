@@ -28,7 +28,7 @@ each section.
   `chirpy-timer-` (were `zapfast-…`). Archives are never shared with ZapFast,
   so nothing needs migrating.
 - **Updates are opt-in** (`check_for_updates` defaults to `false`, hard
-  rule 6) and point at `cacacuil/rust2wa`. The embedded publisher keys are
+  rule 6) and point at `cacacuil/chirpy`. The embedded publisher keys are
   still ZapFast's, so no release verifies and nothing installs: effectively
   "pointed nowhere" until Chirpy has its own key (open question below).
 - **Logo.** A monochrome bird that is also a speech bubble, near-white disc
@@ -53,11 +53,9 @@ each section.
    and add the signing step to `release.yml`? Until then the updater is inert.
 2. **Code signing.** Apple Developer ID + notarization and a Windows signing
    certificate (or Azure Artifact Signing). Who holds the accounts?
-3. **Repository name.** The repository is `rust2wa`, which the maintainer's
-   notes also use for the planned server-side API layer of the separate
-   Whatswrust project. Rename this repository to `chirpy` (the agent prompt's
-   "new repo {{APP}}"), or keep it? Every URL in the tree points at
-   `cacacuil/rust2wa`, so a rename is one search-and-replace.
+3. **Repository name.** Decided (2026-12-19): the repository becomes
+   `cacacuil/chirpy`; every URL in the tree already points there, and
+   GitHub redirects the old `cacacuil/rust2wa` URLs.
 4. **Reverse-DNS id.** `io.github.cacacuil.chirpy` is tied to the GitHub
    owner. If Chirpy gets its own domain, decide before the first public
    release: changing the bundle id later loses keychain entries and

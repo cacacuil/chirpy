@@ -12,7 +12,7 @@ On Linux, build from source.
 Or build from source with a recent stable [Rust](https://rustup.rs):
 
 ```sh
-git clone https://github.com/cacacuil/rust2wa chirpy
+git clone https://github.com/cacacuil/chirpy chirpy
 cd chirpy
 cargo install --path .
 chirpy

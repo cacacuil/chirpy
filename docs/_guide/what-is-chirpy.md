@@ -57,7 +57,7 @@ single binary with no browser engine and uses a layout similar to WhatsApp Web.
 
 These are current implementation limits, not permanent product exclusions.
 Feature requests can be discussed within the project's
-[product boundaries](https://github.com/cacacuil/rust2wa/blob/main/CONTRIBUTING.md#before-opening-an-issue).
+[product boundaries](https://github.com/cacacuil/chirpy/blob/main/CONTRIBUTING.md#before-opening-an-issue).
 Chirpy does not currently support:
 
 - Creating call links and screen sharing; status posts, creating new
@@ -76,7 +76,7 @@ copy. Syncing these deletions with the phone and other linked devices is now
 implemented on main, but has not yet been released. See
 [deletion behavior](using-chirpy.md#writing).
 
-When reporting [an issue](https://github.com/cacacuil/rust2wa/issues), include
+When reporting [an issue](https://github.com/cacacuil/chirpy/issues), include
 what happened, what you expected, and when it happened. This helps match the
 problem to the log in the state directory.
 

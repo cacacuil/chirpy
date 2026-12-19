@@ -8,7 +8,7 @@
 An open-source desktop client written in Rust, for macOS, Windows and Linux.</p>
 
 <p align="center">
-  <a href="https://github.com/cacacuil/rust2wa/releases"><strong>Download</strong></a> ·
+  <a href="https://github.com/cacacuil/chirpy/releases"><strong>Download</strong></a> ·
   <a href="docs/_guide/getting-started.md">Getting started</a> ·
   <a href="docs/_guide/using-chirpy.md">User guide</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -48,7 +48,7 @@ OS keyring), export, app lock and locked chats.
 ## Install
 
 Download the latest build from
-[Releases](https://github.com/cacacuil/rust2wa/releases):
+[Releases](https://github.com/cacacuil/chirpy/releases):
 
 | Platform | File |
 |---|---|

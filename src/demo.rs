@@ -3364,7 +3364,7 @@ pub fn apply_flags(app: &mut App, page: Option<&str>) {
                 use crate::updates::{DownloadState, Installation, Kind, Prepared};
                 app.update = Some(crate::updates::Release {
                     version: "99.0.0".to_owned(),
-                    url: "https://github.com/cacacuil/rust2wa/releases/latest".to_owned(),
+                    url: "https://github.com/cacacuil/chirpy/releases/latest".to_owned(),
                     published_at: None,
                 });
                 app.show_update = true;
@@ -26261,7 +26261,7 @@ mod tests {
         }
         assert_eq!(
             opened,
-            ["https://github.com/cacacuil/rust2wa/blob/main/docs/_reference/themes.md"]
+            ["https://github.com/cacacuil/chirpy/blob/main/docs/_reference/themes.md"]
         );
     }
 

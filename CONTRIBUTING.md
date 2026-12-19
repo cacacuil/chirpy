@@ -27,7 +27,7 @@ Product boundaries and upstream responsibilities:
   scheduled, bulk or automatic replies. WhatsApp's terms forbid automated
   use and it bans accounts for it.
 
-The guide's [current limitations](https://github.com/cacacuil/rust2wa/blob/main/docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet)
+The guide's [current limitations](https://github.com/cacacuil/chirpy/blob/main/docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet)
 describe what is implemented today, not permanent exclusions. Missing features,
 codec restrictions, and download limits do not by themselves make a report out
 of scope. Check the relevant code and reported version when a guide and a
@@ -124,7 +124,7 @@ itself edits its PO file and passes `.github/scripts/update-translations.sh
 the catalogs without gettext tools.
 
 Linux needs the development packages listed in
-[Getting started](https://github.com/cacacuil/rust2wa/blob/main/docs/_guide/getting-started.md); `nix develop`
+[Getting started](https://github.com/cacacuil/chirpy/blob/main/docs/_guide/getting-started.md); `nix develop`
 provides the complete development environment. When changing `Cargo.lock` or
 `flake.nix`, also verify `nix build` on a Nix host or wait for the Nix CI job.
 Passing CI is required, but does not replace review for correctness, product

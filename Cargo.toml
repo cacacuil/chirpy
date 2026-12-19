@@ -5,8 +5,8 @@ edition = "2024"
 rust-version = "1.98"
 license = "MIT"
 description = "Chirpy: an unofficial, native desktop client for WhatsApp, built with Rust"
-homepage = "https://github.com/cacacuil/rust2wa"
-repository = "https://github.com/cacacuil/rust2wa"
+homepage = "https://github.com/cacacuil/chirpy"
+repository = "https://github.com/cacacuil/chirpy"
 keywords = ["chat", "messaging", "desktop", "egui"]
 categories = ["gui"]
 

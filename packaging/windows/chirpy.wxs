@@ -36,9 +36,9 @@
 
     <Icon Id="ChirpyIcon" SourceFile="$(sys.SOURCEFILEDIR)chirpy.ico" />
     <Property Id="ARPPRODUCTICON" Value="ChirpyIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/cacacuil/rust2wa" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/cacacuil/rust2wa/issues" />
-    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/cacacuil/rust2wa/releases" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/cacacuil/chirpy" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/cacacuil/chirpy/issues" />
+    <Property Id="ARPURLUPDATEINFO" Value="https://github.com/cacacuil/chirpy/releases" />
     <Property Id="ARPCOMMENTS" Value="MIT License. Derived from ZapFast by Carmine Paolino. Unofficial client, not affiliated with WhatsApp or Meta." />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPNOREPAIR" Value="1" />

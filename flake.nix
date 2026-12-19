@@ -214,7 +214,7 @@
 
             meta = {
               description = "Chirpy, an unofficial native desktop client for WhatsApp";
-              homepage = "https://github.com/cacacuil/rust2wa";
+              homepage = "https://github.com/cacacuil/chirpy";
               license = with pkgs.lib.licenses; [ mit gpl2Only ];
               mainProgram = "chirpy";
               # The flake publishes only aarch64-darwin. Older nixpkgs, for

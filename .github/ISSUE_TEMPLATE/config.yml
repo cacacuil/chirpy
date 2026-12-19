@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Contribution and project scope
-    url: https://github.com/cacacuil/rust2wa/blob/main/CONTRIBUTING.md
+    url: https://github.com/cacacuil/chirpy/blob/main/CONTRIBUTING.md
     about: Check product boundaries and contribution requirements before opening an issue or pull request.
   - name: Documentation
-    url: https://github.com/cacacuil/rust2wa
+    url: https://github.com/cacacuil/chirpy
     about: Install steps, settings, and where Chirpy keeps its files and logs.

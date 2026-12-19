@@ -291,7 +291,7 @@ fn action(id: &str) -> Option<Action> {
         "zoom-reset" => Action::ResetZoom,
         "shortcuts" => Action::ShowDialog(Dialog::Shortcuts),
         "help" => Action::OpenUrl(
-            "https://github.com/cacacuil/rust2wa/blob/main/docs/_guide/using-chirpy.md".into(),
+            "https://github.com/cacacuil/chirpy/blob/main/docs/_guide/using-chirpy.md".into(),
         ),
         "show-window" => Action::ShowWindow,
         _ => return None,

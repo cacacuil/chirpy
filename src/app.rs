@@ -21422,7 +21422,7 @@ mod tests {
         let ctx = egui::Context::default();
         app.update = Some(crate::updates::Release {
             version: "99.0.0".into(),
-            url: "https://github.com/cacacuil/rust2wa/releases/latest".into(),
+            url: "https://github.com/cacacuil/chirpy/releases/latest".into(),
             published_at: None,
         });
         let installation = Installation {
