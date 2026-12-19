@@ -1251,6 +1251,16 @@ pub async fn run(
                             break;
                         }
                         Some(Command::Shutdown) | None => return,
+                        // As the worker's own removal does without a client:
+                        // nothing here can unlink, so the account just goes,
+                        // and the interface deletes its folders. Without
+                        // this, a number whose keyring stays locked could
+                        // never be removed.
+                        Some(Command::RemoveAccount) => {
+                            let _ = events.send(Event::AccountRemoved);
+                            waker.wake();
+                            return;
+                        }
                         // No worker exists yet to keep it.
                         Some(Command::SetLocale(told)) => locale = told,
                         _ => {}
@@ -16604,6 +16614,37 @@ mod tests {
         for sync_type in [1, 4, 5, ON_DEMAND, 9, 7, -1] {
             assert!(!loads_chat_history(sync_type), "{sync_type}");
         }
+    }
+
+    #[tokio::test]
+    async fn an_account_whose_archive_will_not_open_can_still_be_removed() {
+        let root = tempfile::tempdir().unwrap();
+        let dirs =
+            crate::paths::AppDirs::under(root.path()).account(&crate::model::AccountId("1".into()));
+        // A folder where the archive should be: it can never open.
+        std::fs::create_dir_all(dirs.archive_db()).unwrap();
+        let (events, received) = std::sync::mpsc::channel();
+        let (commands, inbox) = mpsc::unbounded_channel();
+        commands.send(Command::RemoveAccount).unwrap();
+        tokio::time::timeout(
+            Duration::from_secs(10),
+            run(
+                dirs,
+                crate::i18n::Locale::default(),
+                events,
+                commands.clone(),
+                inbox,
+                Waker::default(),
+                Default::default(),
+            ),
+        )
+        .await
+        .expect("the worker ends once removed");
+        let received: Vec<Event> = received.try_iter().collect();
+        assert!(matches!(
+            received.as_slice(),
+            [Event::Link(LinkStatus::Failed(_)), Event::AccountRemoved]
+        ));
     }
 
     #[tokio::test]
