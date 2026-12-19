@@ -420,3 +420,23 @@ fn quitting_asks_every_account_before_waiting_for_any() {
     assert!(line(&manager, "1").borrow().stopped);
     assert!(line(&manager, "2").borrow().stopped);
 }
+
+#[test]
+fn another_number_answers_a_person_only_when_asked() {
+    let manager = two_accounts();
+    let person = ChatKey::new(id("1"), "100@s.whatsapp.net");
+    let text = |chat: &str| Command::MarkUnread(chat.into());
+    // From the owner, as send_in_chat would.
+    assert!(manager.send_from(&id("1"), &person, text("100@s.whatsapp.net")));
+    // From Work, chosen by the person.
+    assert!(manager.send_from(&id("2"), &person, text("100@s.whatsapp.net")));
+    assert_eq!(line(&manager, "1").borrow().sent.len(), 1);
+    assert_eq!(line(&manager, "2").borrow().sent.len(), 1);
+
+    // A group is never answered from a number that may not be in it.
+    let group = ChatKey::new(id("2"), "200-1@g.us");
+    assert!(!manager.send_from(&id("1"), &group, text("200-1@g.us")));
+    // Nor from a number that is not listed.
+    assert!(!manager.send_from(&id("9"), &person, text("100@s.whatsapp.net")));
+    assert_eq!(line(&manager, "1").borrow().sent.len(), 1);
+}

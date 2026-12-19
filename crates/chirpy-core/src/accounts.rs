@@ -502,6 +502,22 @@ impl<F: ClientFactory> AccountManager<F> {
         }
     }
 
+    /// Sends `command`, which concerns the chat `key`, from `sender`: the
+    /// person's explicit, visible choice of another number. Only a chat with
+    /// one person, known by phone number, can be answered from another
+    /// number: that number is not in the group, and a privacy id (`@lid`)
+    /// means nothing to another account. Only a number listed here can send.
+    /// False when refused; nothing is then sent from anywhere.
+    pub fn send_from(&self, sender: &AccountId, key: &ChatKey, command: Command) -> bool {
+        if sender == &key.account {
+            return self.send_in_chat(key, command);
+        }
+        let one_person = self.store.chat(key).is_some_and(|chat| {
+            chat.kind == crate::model::ChatKind::Direct && chat.id.ends_with("@s.whatsapp.net")
+        });
+        one_person && self.send(sender, command)
+    }
+
     /// Takes every account's events, in account order, applies them to the
     /// store, and answers them tagged with their account. An account that
     /// finished being removed is stopped and forgotten here, after its
