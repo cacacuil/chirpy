@@ -14,6 +14,24 @@ The sections below come from ZapFast's own notices and apply to Chirpy.
 License; each keeps fastframe's `LICENSE`. The window still uses other
 fastframe crates as dependencies, under the same license.
 
+## GPUI and GPUI Kit
+
+`crates/chirpy-gpui` depends on, without copying their source:
+
+- GPUI (`gpui`, `gpui_platform` and their `gpui_*` crates) 0.3.0
+  (<https://github.com/zed-industries/gpui>), by Zed Industries, under the
+  Apache License 2.0.
+- GPUI Kit's `gpui-component`, `gpui-base` and `gpui-kit-assets` 1.0.0
+  (<https://github.com/longbridge/gpui-kit>), by Longbridge, under the
+  Apache License 2.0.
+- The Lucide icons bundled in `gpui-kit-assets`
+  (<https://lucide.dev>), under the ISC License: Copyright (c) 2026 Lucide
+  Icons and Contributors. Some are derived from Feather, under the MIT
+  License. The crate ships the full text as `LICENSE-LUCIDE`.
+
+A built `chirpy-gpui` includes these; release archives that carry it must
+include the Apache License 2.0 text and these notices.
+
 ## Pidgin notification sounds
 
 `assets/sounds/receive.wav` and `assets/sounds/alert.wav`, built into Chirpy,

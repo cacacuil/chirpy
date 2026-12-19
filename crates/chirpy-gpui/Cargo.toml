@@ -1,0 +1,33 @@
+# A workspace of its own until the egui window is deleted in Phase 7: the
+# egui fork and gpui_platform lock different unicode-properties versions.
+[workspace]
+
+[package]
+name = "chirpy-gpui"
+description = "Chirpy's GPUI interface: the window, sidebar, chat list and conversation over chirpy-core."
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/cacacuil/chirpy"
+
+[[bin]]
+name = "chirpy-gpui"
+path = "src/main.rs"
+
+[dependencies]
+chirpy-core = { path = "../chirpy-core" }
+gpui = "=0.3.0"
+gpui-component = "=1.0.0"
+# Linux needs its display servers named; macOS and Windows ignore these.
+gpui_platform = { version = "=0.3.0", features = ["x11", "wayland", "font-kit"] }
+gpui-kit-assets = "=1.0.0"
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Wakes the window when an account has events.
+async-channel = "2.5"
+
+[dev-dependencies]
+tempfile = "3"

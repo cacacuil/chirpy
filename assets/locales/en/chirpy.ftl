@@ -36,6 +36,8 @@ account-59f8a2fc = Account
 
 account-id-94167b6f = Account { $id }
 
+accounts-5ceb8c3d = ACCOUNTS
+
 activities-8092fcb8 = Activities
 
 actual-size-970fd7cc = Actual Size
@@ -111,6 +113,8 @@ all-c2e7e516 = all
 all-contacts-f2c256b9 = All contacts
 
 all-shortcuts-aee7fdb6 = All shortcuts ({ $arg })
+
+all-synced-37abfd8e = all synced
 
 allow-chirpy-in-system-f09d95c5 = Allow Chirpy in System Settings, under Login Items.
 
@@ -316,6 +320,8 @@ checking-download-fcf37c61 = Checking download…
 
 checking-the-number-a415d039 = Checking the number…
 
+chirpy-c4466532 = Chirpy
+
 chirpy-can-t-join-db22a472 = Chirpy can't join group calls yet: open the link on your phone.
 
 chirpy-could-not-display-ba7fec16 = Chirpy could not display this file
@@ -325,6 +331,8 @@ chirpy-could-not-start-aa343065 = Chirpy could not start because the graphics dr
 chirpy-could-not-start-cb05d040 = Chirpy could not start.
 
 chirpy-help-f8df5c79 = Chirpy Help
+
+chirpy-is-an-unofficial-4dabf5f9 = Chirpy is an unofficial client for WhatsApp accounts. It is not affiliated with Meta.
 
 chirpy-is-available-d12d9ad9 = Chirpy { $arg } is available
 
@@ -1194,6 +1202,8 @@ import-a-pack-48061560 = Import a pack
 
 importing-the-pack-1ad01384 = Importing the pack…
 
+inbox-880e46db = Inbox
+
 include-downloaded-attachments-zip-2b888440 = Include downloaded attachments (ZIP)
 
 incoming-call-6927a8fb = Incoming call
@@ -1259,6 +1269,8 @@ keyboard-shortcuts-31eaddb7 = Keyboard shortcuts
 keyboard-shortcuts-ba51bd57 = Keyboard Shortcuts
 
 keyboard-shortcuts-when-not-f2c3853f = Keyboard shortcuts (? when not typing)
+
+labels-09c8638a = LABELS
 
 labels-eaa26caa = Labels
 
@@ -1440,6 +1452,8 @@ members-ed3c96b0 = Members
 
 mention-sound-36a69b36 = Mention sound
 
+mentions-43e4fe52 = Mentions
+
 message-59aded70 = message
 
 message-ae0ed984 = Message
@@ -1526,6 +1540,18 @@ my-contacts-except-fe418cbf = My contacts except…
 
 my-status-302f0f4b = My status
 
+n-number-ec30b494 =
+    { $form ->
+        [0] { $n } number
+       *[1] { $n } numbers
+    }
+
+n-reconnecting-2e21051e =
+    { $form ->
+        [0] { $n } reconnecting
+       *[1] { $n } reconnecting
+    }
+
 name-changed-the-disappearing-21247bf5 = { $name } changed the disappearing messages setting to { $duration }
 
 name-is-no-longer-9a761c3f = { $name } is no longer a group admin.
@@ -1574,6 +1600,8 @@ new-message-19f3ec27 = New message
 
 new-messages-from-every-248b1b92 = New messages from every account appear here.
 
+new-number-1dd0b7a2 = New number
+
 new-pack-89ba6bce = New pack…
 
 new-password-at-least-12cecc8b = New password, at least { $count } characters
@@ -1601,6 +1629,8 @@ no-calls-yet-61a0dc01 = No calls yet
 no-channels-7d9a0a5e = No channels
 
 no-chat-open-d3692278 = No chat open
+
+no-chats-here-ab88ba25 = No chats here
 
 no-chats-yet-16a2c6d7 = No chats yet
 
@@ -1633,6 +1663,8 @@ no-media-14a220ce = No media
 no-messages-found-cc11022a = No messages found
 
 no-messages-here-yet-28e8bd8a = No messages here yet
+
+no-messages-loaded-yet-28a94b0d = No messages loaded yet
 
 no-missed-calls-338a24c6 = No missed calls
 
@@ -1825,6 +1857,12 @@ pause-other-media-while-87580048 = Pause other media while recording or playing
 payment-bf97c0ed = payment
 
 people-body-4e0bef68 = People & Body
+
+phone-not-heard-from-85cc94a7 =
+    { $form ->
+        [0] Phone not heard from for { $n } day
+       *[1] Phone not heard from for { $n } days
+    }
 
 photo-276bd261 = Photo { $arg }
 
@@ -2036,6 +2074,8 @@ rename-or-recolour-721cbad1 = Rename or recolour
 
 replied-message-not-found-37601c48 = Replied message not found
 
+reply-as-9166b16d = Reply as
+
 reply-d1ca83c7 = Reply
 
 reply-options-are-for-01cec43c = Reply options are for the recipient
@@ -2126,6 +2166,8 @@ search-c646a2c9 = Search
 
 search-chats-60441f52 = Search chats
 
+search-chats-messages-and-c17fce43 = Search chats, messages and commands
+
 search-communities-or-groups-8eea339f = Search communities or groups
 
 search-contacts-f5c1cbfa = Search contacts
@@ -2155,6 +2197,8 @@ secret-code-8e82be3a = Secret code
 select-3e892b4d = Select
 
 select-a-chat-on-95986c43 = Select a chat on the left.
+
+select-a-chat-to-6c4e1ed0 = Select a chat to read it
 
 select-all-6af21072 = Select all
 
@@ -2401,6 +2445,8 @@ the-call-link-could-fc7ea78c = The call link could not be joined: { $error }
 the-camera-could-not-85aad50d = The camera could not open
 
 the-clip-has-not-5d6e85f6 = The clip has not arrived
+
+the-command-palette-is-aa827c30 = The command palette is not ready yet.
 
 the-current-link-will-b423a5dd = The current link will stop working, and nobody can join with it any more. A new link replaces it.
 

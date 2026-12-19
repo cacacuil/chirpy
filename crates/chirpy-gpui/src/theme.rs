@@ -1,0 +1,232 @@
+//! Every colour, size and radius the interface draws with, in one place.
+//!
+//! Views read [`Tokens`] through [`tokens`]; nothing else names a colour.
+//! The same tokens are pushed into gpui-component's theme so its buttons,
+//! inputs and scrollbars match.
+
+use gpui::{App, Global, Hsla, Pixels, Rgba, Window, WindowAppearance, px, rgb};
+use gpui_component::{Theme, ThemeMode};
+use serde::{Deserialize, Serialize};
+
+use chirpy_core::accounts::Tint;
+
+/// Which palette the window uses.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    /// Follow the system's light or dark setting.
+    #[default]
+    System,
+    /// Always dark.
+    Dark,
+    /// Always light.
+    Light,
+}
+
+impl Appearance {
+    /// Whether this choice is dark in a window that looks `window`.
+    pub fn is_dark(self, window: WindowAppearance) -> bool {
+        match self {
+            Self::Dark => true,
+            Self::Light => false,
+            Self::System => matches!(
+                window,
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            ),
+        }
+    }
+}
+
+/// The design's tokens for one palette.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tokens {
+    /// Whether this is the dark palette.
+    pub dark: bool,
+    /// The conversation and window background.
+    pub background: Hsla,
+    /// The sidebar and chat list.
+    pub panel: Hsla,
+    /// Hovered and quiet surfaces.
+    pub muted: Hsla,
+    /// The selected row.
+    pub selected: Hsla,
+    /// One-pixel hairlines.
+    pub border: Hsla,
+    /// Text.
+    pub foreground: Hsla,
+    /// Secondary text: previews, times, counts.
+    pub muted_foreground: Hsla,
+    /// The primary button.
+    pub primary: Hsla,
+    /// Text on the primary button.
+    pub primary_foreground: Hsla,
+    /// Green, only for unread badges, online dots and read ticks.
+    pub accent: Hsla,
+    /// Text on the green badge.
+    pub accent_foreground: Hsla,
+    /// Warnings (a phone away for days).
+    pub warning: Hsla,
+}
+
+fn color(hex: u32) -> Hsla {
+    let rgba: Rgba = rgb(hex);
+    rgba.into()
+}
+
+impl Tokens {
+    /// The dark palette.
+    pub fn dark() -> Self {
+        Self {
+            dark: true,
+            background: color(0x09090b),
+            panel: color(0x0f0f11),
+            muted: color(0x18181b),
+            selected: color(0x27272a),
+            border: color(0x27272a),
+            foreground: color(0xfafafa),
+            muted_foreground: color(0xa1a1aa),
+            primary: color(0xfafafa),
+            primary_foreground: color(0x09090b),
+            accent: color(0x22c55e),
+            accent_foreground: color(0x052e16),
+            warning: color(0xf59e0b),
+        }
+    }
+
+    /// The light palette.
+    pub fn light() -> Self {
+        Self {
+            dark: false,
+            background: color(0xffffff),
+            panel: color(0xfafafa),
+            muted: color(0xf4f4f5),
+            selected: color(0xe4e4e7),
+            border: color(0xe4e4e7),
+            foreground: color(0x09090b),
+            muted_foreground: color(0x71717a),
+            primary: color(0x18181b),
+            primary_foreground: color(0xfafafa),
+            accent: color(0x16a34a),
+            accent_foreground: color(0xffffff),
+            warning: color(0xd97706),
+        }
+    }
+
+    /// The colour of an account's tag.
+    pub fn tint(&self, tint: Tint) -> Hsla {
+        match (tint, self.dark) {
+            (Tint::Zinc, true) => color(0xa1a1aa),
+            (Tint::Zinc, false) => color(0x71717a),
+            (Tint::Blue, true) => color(0x60a5fa),
+            (Tint::Blue, false) => color(0x2563eb),
+            (Tint::Amber, true) => color(0xfbbf24),
+            (Tint::Amber, false) => color(0xd97706),
+            (Tint::Purple, true) => color(0xc084fc),
+            (Tint::Purple, false) => color(0x9333ea),
+        }
+    }
+}
+
+impl Global for Tokens {}
+
+/// Sizes from the design, on its 4-point grid.
+pub mod size {
+    use super::*;
+
+    /// The expanded sidebar.
+    pub const SIDEBAR: Pixels = px(240.);
+    /// The collapsed sidebar, a rail of avatars.
+    pub const RAIL: Pixels = px(64.);
+    /// The chat list column.
+    pub const CHAT_LIST: Pixels = px(320.);
+    /// The info panel, when open.
+    pub const INFO: Pixels = px(320.);
+    /// A chat row.
+    pub const ROW: Pixels = px(60.);
+    /// A sidebar row.
+    pub const NAV_ROW: Pixels = px(32.);
+    /// Corner radius of rows, buttons and inputs.
+    pub const RADIUS: Pixels = px(8.);
+    /// Body text.
+    pub const BODY: Pixels = px(13.);
+    /// Times, counts, section labels.
+    pub const META: Pixels = px(12.);
+    /// Titles.
+    pub const TITLE: Pixels = px(15.);
+}
+
+/// The tokens in use.
+pub fn tokens(cx: &App) -> &Tokens {
+    cx.global::<Tokens>()
+}
+
+/// Puts the palette `appearance` names for `window` in use, here and in
+/// gpui-component's theme.
+pub fn apply(appearance: Appearance, window: &mut Window, cx: &mut App) {
+    let dark = appearance.is_dark(window.appearance());
+    let tokens = if dark {
+        Tokens::dark()
+    } else {
+        Tokens::light()
+    };
+    cx.set_global(tokens);
+    Theme::change(
+        if dark {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        },
+        Some(window),
+        cx,
+    );
+    Theme::update(cx, |theme| {
+        theme.font_size = size::BODY;
+        theme.radius = size::RADIUS;
+        let colors = &mut theme.colors;
+        colors.background = tokens.background;
+        colors.foreground = tokens.foreground;
+        colors.border = tokens.border;
+        colors.muted = tokens.muted;
+        colors.muted_foreground = tokens.muted_foreground;
+        colors.primary = tokens.primary;
+        colors.primary_foreground = tokens.primary_foreground;
+        colors.sidebar = tokens.panel;
+        colors.sidebar_foreground = tokens.foreground;
+        colors.sidebar_border = tokens.border;
+        colors.sidebar_accent = tokens.selected;
+        colors.sidebar_accent_foreground = tokens.foreground;
+        colors.title_bar = tokens.panel;
+        colors.title_bar_border = tokens.border;
+        colors.list = tokens.panel;
+        colors.list_hover = tokens.muted;
+        colors.list_active = tokens.selected;
+        colors.popover = tokens.panel;
+        colors.popover_foreground = tokens.foreground;
+        colors.input = tokens.border;
+        colors.ring = tokens.muted_foreground;
+        colors.accent = tokens.muted;
+        colors.accent_foreground = tokens.foreground;
+        colors.success = tokens.accent;
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_follows_the_window_and_explicit_choices_do_not() {
+        assert!(Appearance::System.is_dark(WindowAppearance::Dark));
+        assert!(!Appearance::System.is_dark(WindowAppearance::Light));
+        assert!(Appearance::Dark.is_dark(WindowAppearance::Light));
+        assert!(!Appearance::Light.is_dark(WindowAppearance::Dark));
+    }
+
+    #[test]
+    fn the_palettes_use_the_designs_hex_values() {
+        assert_eq!(Tokens::dark().background, color(0x09090b));
+        assert_eq!(Tokens::dark().accent, color(0x22c55e));
+        assert_eq!(Tokens::light().panel, color(0xfafafa));
+        assert_eq!(Tokens::light().accent, color(0x16a34a));
+    }
+}

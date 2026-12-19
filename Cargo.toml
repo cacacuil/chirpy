@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/chirpy-core", "crates/chirpy-egui", "crates/chirpy-l10n", "vendor/*"]
+# chirpy-gpui is a workspace of its own until the egui window goes (Phase 7):
+# gpui_platform pins a unicode-properties the egui fork cannot share.
+exclude = ["crates/chirpy-gpui"]
 default-members = ["crates/chirpy-core", "crates/chirpy-egui", "crates/chirpy-l10n"]
 
 [workspace.package]

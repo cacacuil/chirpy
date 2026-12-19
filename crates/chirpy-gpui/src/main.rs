@@ -1,0 +1,94 @@
+//! Chirpy's GPUI window.
+//!
+//! `chirpy-gpui` opens the linked accounts; `chirpy-gpui --demo` opens
+//! made-up ones with no network. `--startup-time` prints how long the first
+//! frame took and quits, for BENCHMARKS.md.
+
+mod demo;
+mod prefs;
+mod shell;
+mod theme;
+
+use std::time::Instant;
+
+use gpui::{App, AppContext as _, Bounds, TaskExt as _, WindowBounds, WindowOptions, px, size};
+use gpui_component::{Root, TitleBar};
+
+use chirpy_core::accounts::{AccountManager, BackendFactory, Roster};
+use chirpy_core::{AppDirs, Waker};
+
+use crate::shell::{ChannelWake, Clients};
+
+fn main() {
+    let started = Instant::now();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    let demo = std::env::args().any(|arg| arg == "--demo");
+    let measure = std::env::args().any(|arg| arg == "--startup-time");
+
+    let dirs = AppDirs::discover();
+    let (wake_tx, wakes) = async_channel::unbounded();
+    let waker = Waker::new(ChannelWake(wake_tx));
+    let (clients, roster, saved) = if demo {
+        let now = chirpy_core::util::now();
+        (
+            Clients::Demo(demo::DemoFactory { now }),
+            demo::roster(),
+            None,
+        )
+    } else {
+        let roster = Roster::load(&dirs).unwrap_or_else(|error| {
+            log::warn!("could not read the account roster, starting with none: {error}");
+            Roster::default()
+        });
+        (
+            Clients::Live(BackendFactory {
+                dirs: dirs.clone(),
+                locale: chirpy_core::i18n::detect(),
+                waker,
+                dialogs: Default::default(),
+            }),
+            roster,
+            Some(dirs.clone()),
+        )
+    };
+    let manager = match AccountManager::new(clients, roster, saved) {
+        Ok(manager) => manager,
+        Err(error) => {
+            log::error!("could not open the accounts: {error}");
+            std::process::exit(1);
+        }
+    };
+    let prefs_file = prefs::Prefs::file(&dirs.config);
+
+    gpui_platform::application()
+        .with_assets(gpui_kit_assets::AllAssets)
+        .run(move |cx: &mut App| {
+            gpui_component::init(cx);
+            shell::bind_keys(cx);
+            let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitleBar::title_bar_options()),
+                window_min_size: Some(size(px(720.), px(480.))),
+                app_id: Some("io.github.cacacuil.chirpy".into()),
+                ..Default::default()
+            };
+            cx.open_window(options, move |window, cx| {
+                let view = shell::open(manager, wakes, prefs_file, window, cx);
+                window.on_next_frame(move |window, _| {
+                    // The frame after the first starts once the first is
+                    // presented, so this bounds the time to a visible window.
+                    window.on_next_frame(move |_, cx| {
+                        let elapsed = started.elapsed();
+                        log::info!("first frame after {} ms", elapsed.as_millis());
+                        if measure {
+                            println!("{}", elapsed.as_micros());
+                            cx.quit();
+                        }
+                    });
+                });
+                cx.new(|cx| Root::new(view, window, cx))
+            })
+            .detach_and_log_err(cx);
+        });
+}

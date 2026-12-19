@@ -1,0 +1,5 @@
+# gpui 0.3.0 uses APIs newer than the core's 1.98 (str::trim_prefix). This
+# workspace moves first; the root follows when the egui window goes.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
