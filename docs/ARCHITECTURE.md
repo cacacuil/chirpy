@@ -10,13 +10,14 @@ inherited from ZapFast; the GPUI shell replaces it from Phase 3.
 |---|---|---|
 | `crates/chirpy-core` | The link (whatsapp-rust), the encrypted archive, calls, audio, media, the domain model, the `Command`/`Event` boundary | whatsapp-rust, tokio, rusqlite (SQLCipher), `chirpy-l10n`, `vendor/ff-audio`; **no** interface toolkit |
 | `crates/chirpy-l10n` | Languages, detection and the Fluent catalogs in `assets/locales/`, for every interface | fluent-bundle, sys-locale |
-| `crates/chirpy-egui` | The current window, tray, notifications, themes and self-updater; binary `chirpy` | `chirpy-core`, egui/eframe, the fastframe UI crates, `vendor/ff-{log,update,dirs}` |
+| `crates/chirpy-egui` | The current window, tray, notifications, themes and self-updater; binary `chirpy` | `chirpy-core`, egui/eframe, the fastframe UI crates, `vendor/ff-{log,update,dirs}`; **not** whatsapp-rust |
 | `vendor/ff-*` | fastframe v0.19.0 crates, renamed and vendored | see `vendor/README.md` |
 
 The rule that keeps the split honest:
 
 ```sh
 cargo tree -p chirpy-core | grep -cE "egui|eframe|fastframe"   # must print 0
+grep -c whatsapp-rust crates/chirpy-egui/Cargo.toml             # must print 0
 ```
 
 ## The boundary
@@ -47,6 +48,41 @@ The runtime waits for a startup permit (`Backend::take_startup`) before it
 opens the archive: a window grants it after its first frame, so a failed
 update can still roll back before anything migrates. A headless host grants
 it at once (`examples/link_status.rs`).
+
+## Many accounts, one view
+
+`chirpy_core::accounts::AccountManager` owns every account's client and is
+what a new interface talks to (the egui window still keeps its own list of
+`Backend`s and is not moved onto it):
+
+- **Roster.** `Roster` lists the accounts in the person's order, each with a
+  label and a colour (`Tint`), in `config/roster.json`. Without that file it
+  adopts the egui window's `accounts.json` order, so both open the same
+  accounts. Ids are folder names and are checked before any path is built.
+- **Clients.** A `ClientFactory` makes each account's `WaClient` and deletes a
+  removed account's files. `BackendFactory` makes `Backend`s
+  (`WhatsappRustClient`); tests use a mock. `add` starts a new account at
+  once (pairing); `unlink` keeps the account; `remove` waits for the
+  account's `Event::AccountRemoved`, then stops it and deletes its folders
+  and keyring key.
+- **One stream.** `poll` drains every account in roster order and answers
+  `(AccountId, Event)` pairs, after applying each to the `Store`. All
+  accounts share the host's `Waker`, so one wake covers them all.
+- **Store.** `chirpy_core::store::Store` keys chats by `ChatKey { account,
+  chat }` and answers what a chat list asks: one account's folder (Chats,
+  Groups, Archived, Starred; pins first), the unified inbox (every account,
+  latest activity first, ties by account order), mentions, a label's chats,
+  unread counts per account and everywhere, link status, and how long each
+  phone has been away (`phone_away`, from `Event::PhoneSeen`; a warning from
+  7 days, WhatsApp unlinks at 14). Locked chats are never listed.
+- **Reply safety.** `send_in_chat(key, command)` sends through the chat's own
+  account (`Store::reply_owner`) and drops the command when that account is
+  gone. Nothing in the manager picks a different sender.
+
+The phone signal: the worker reports `Event::PhoneSeen` when the primary
+phone (our own device 0) sends a message, a receipt or a history chunk, at
+most once a minute, and remembers it in the archive's meta table so the
+warning survives a restart.
 
 ## Features of `chirpy-core`
 

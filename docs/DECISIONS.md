@@ -5,6 +5,38 @@ each section.
 
 ## Taken
 
+### Phase 2: many accounts and the protocol seam (2026-12-19)
+
+- **The seam is the `Command`/`Event` boundary.** `WaClient` is four
+  methods (`send`, `poll`, `start`, `stop`), implemented by `Backend`
+  (`WhatsappRustClient`). The prompt asked for a trait covering connect,
+  pairing, send, events, media and calls; those already are `Command`s and
+  `Event`s, so a second, finer trait would restate them. A future protocol
+  library replaces the worker behind `Backend`, which is where every
+  `whatsapp_rust::` call lives (about 20,000 lines). Splitting a protocol
+  trait out of the worker is deferred until a second implementation exists
+  to shape it.
+- **No UI crate depends on whatsapp-rust.** The egui crate's only direct use
+  was one test of the presence builder; it moved to `chirpy-core/tests/`,
+  and the dependency went. Log-target strings naming the library stay.
+- **The store lives in the core** (`store.rs`), not a new crate: it is a few
+  hundred lines over `model::Chat`, and a crate would only add a boundary.
+- **The roster is a new file**, `config/roster.json` (order, label, tint),
+  adopting `accounts.json`'s order once. The egui window keeps its own
+  `accounts.json` and its own list of backends until it is deleted in Phase
+  7; moving it onto `AccountManager` now would rework a window that is about
+  to go. Both read the same account folders, so nothing is migrated twice.
+- **Removing the last account is allowed** in the manager (a new interface
+  shows pairing with no account); the egui window still keeps at least one.
+- **The 14-day warning** reads the time the primary phone was last heard
+  from: a message or receipt from our own device 0, or a history chunk. The
+  library exposes no direct "phone last seen", so this is an approximation:
+  a phone that is online but silent counts as away. Revisit if the
+  library gains such a signal.
+- **Account removal shares one function.** Deleting a removed account's
+  folders, then its keyring key, is `accounts::delete_account_files`, used
+  by the manager and the egui window alike.
+
 ### Phase 1b: full detachment (2026-12-19)
 
 - **Fluent, with gettext-style calls.** Catalogs moved to
