@@ -581,6 +581,30 @@ impl WaClient for DemoClient {
             Command::SetGroupName { chat, name } => {
                 self.edit_group(&chat, &mut pending, |group| group.name = name);
             }
+            // As the worker does: the name is saved with the contact and
+            // the chat takes it.
+            Command::SaveContact {
+                id,
+                full_name,
+                first_name,
+                ..
+            } => {
+                pending.push(Event::Contacts(vec![chirpy_core::model::Contact {
+                    id: id.clone(),
+                    full_name: Some(full_name.clone()),
+                    first_name,
+                    push_name: None,
+                    saved: true,
+                }]));
+                pending.push(Event::Info(
+                    chirpy_core::i18n::gettext(
+                        chirpy_core::i18n::Locale::English,
+                        "Added {name} to contacts",
+                    )
+                    .replace("{name}", &full_name),
+                ));
+                self.change_chat(&id, &mut pending, |chat| chat.name = full_name);
+            }
             Command::SetGroupDescription { chat, description } => {
                 self.edit_group(&chat, &mut pending, |group| {
                     group.group_description = Some(description);
@@ -2705,6 +2729,41 @@ mod tests {
                 .group_settings
                 .is_some_and(|settings| settings.members_add)
         );
+    }
+
+    #[test]
+    fn the_demo_saves_a_name_with_the_contact() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-contact-name"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let id = "15550100012@s.whatsapp.net";
+        manager.send(
+            &account,
+            Command::SaveContact {
+                id: id.into(),
+                full_name: "Dad Costa".into(),
+                first_name: Some("Dad".into()),
+                to_phone: true,
+            },
+        );
+        manager.poll();
+        let key = chirpy_core::store::ChatKey::new(account.clone(), id);
+        assert_eq!(manager.store().chat(&key).expect("chat").name, "Dad Costa");
+        let state = manager.store().account(&account).expect("account");
+        let contact = state.contacts.get(id).expect("contact");
+        assert_eq!(contact.first_name(), Some("Dad"));
+        assert!(contact.saved);
     }
 
     #[test]

@@ -1165,12 +1165,7 @@ impl Shell {
                                 panel.child(self.group_head(key, chat, tokens, cx))
                             })
                             .when(!group, |panel| {
-                                panel.child(
-                                    div()
-                                        .text_size(size::TITLE)
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child(chat.name.clone()),
-                                )
+                                panel.child(self.person_head(key, chat, tokens, cx))
                             })
                             .when(chat.kind == ChatKind::Direct, |panel| {
                                 panel.child(div().text_color(tokens.muted_foreground).child(

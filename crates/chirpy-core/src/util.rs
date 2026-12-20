@@ -347,6 +347,28 @@ pub fn editor_names(name: &str, first: Option<&str>) -> (String, String) {
     (name.to_owned(), String::new())
 }
 
+/// Builds WhatsApp's full and short contact names. A first name is required.
+pub fn compose_name(first: &str, last: &str) -> (Option<String>, Option<String>) {
+    let first = first.trim();
+    let last = last.trim();
+    if first.is_empty() && last.is_empty() {
+        return (None, None);
+    }
+    let full = if last.is_empty() {
+        first.to_owned()
+    } else if first.is_empty() {
+        last.to_owned()
+    } else {
+        format!("{first} {last}")
+    };
+    // A number-only name would read back as none: see `archive::saved_name`.
+    if crate::model::is_number_only(&full) {
+        return (None, None);
+    }
+    let short = (!first.is_empty()).then(|| first.to_owned());
+    (Some(full), short)
+}
+
 /// Message-info timestamp with date and minute.
 pub fn moment_stamp(locale: Locale, unix_seconds: i64) -> String {
     let Some(when) = zoned(unix_seconds) else {
@@ -950,6 +972,18 @@ pub fn hue(seed: &str) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn contact_names_need_a_name_that_is_not_just_a_number() {
+        use super::compose_name;
+        assert_eq!(
+            compose_name(" My ", "Dih"),
+            (Some("My Dih".into()), Some("My".into()))
+        );
+        assert_eq!(compose_name("", "Dih"), (Some("Dih".into()), None));
+        assert_eq!(compose_name("+55 41", "1234"), (None, None));
+        assert_eq!(compose_name(" ", ""), (None, None));
+    }
+
     /// A title ending in Σ and a query typed with Σ compare as the same letter.
     #[test]
     fn one_sigma_matches_the_other() {

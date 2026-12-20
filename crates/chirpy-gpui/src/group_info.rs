@@ -1,5 +1,6 @@
 //! A group in the info panel: its name, photo and description when the
-//! person may change them, and the group's permissions for its admins.
+//! person may change them, and the group's permissions for its admins. A
+//! person's chat has the pencil that saves their name as a contact.
 //!
 //! Which controls show follows the chat's own rights (`Chat::can_edit_info`,
 //! `can_manage_group`), and the worker checks them again. A change lands in
@@ -36,6 +37,8 @@ const MEMBERS_SHOWN: usize = 20;
 enum Editing {
     Name(Entity<InputState>),
     Description(Entity<TextareaState>),
+    /// A person's first and last name, saved through contact sync.
+    Contact(Entity<InputState>, Entity<InputState>),
 }
 
 /// What a chat is left as: a group or a followed channel.
@@ -58,7 +61,7 @@ struct MemberRow {
 pub(crate) struct InfoEdit {
     key: ChatKey,
     editing: Editing,
-    _subscription: Subscription,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl Shell {
@@ -73,7 +76,7 @@ impl Shell {
         let Some(chat) = self.manager.store().chat(&key) else {
             return;
         };
-        let (editing, subscription) = if description {
+        let (editing, subscriptions) = if description {
             let text = chat.group_description.clone().unwrap_or_default();
             let state = cx.new(|cx| {
                 TextareaState::new(window, cx)
@@ -83,7 +86,7 @@ impl Shell {
             });
             state.update(cx, |field, cx| field.focus(window, cx));
             let subscription = cx.subscribe(&state, |_, _, _: &InputEvent, cx| cx.notify());
-            (Editing::Description(state), subscription)
+            (Editing::Description(state), vec![subscription])
         } else {
             // An unnamed group starts empty rather than from its members.
             let text = if chat.name.trim().is_empty() {
@@ -102,12 +105,60 @@ impl Shell {
                     InputEvent::PressEnter { .. } => this.save_info_edit(cx),
                     _ => cx.notify(),
                 });
-            (Editing::Name(state), subscription)
+            (Editing::Name(state), vec![subscription])
         };
         self.info_edit = Some(InfoEdit {
             key,
             editing,
-            _subscription: subscription,
+            _subscriptions: subscriptions,
+        });
+        cx.notify();
+    }
+
+    /// Opens the first and last name fields for a person, from the name
+    /// saved with their contact.
+    fn start_contact_edit(&mut self, key: ChatKey, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat) = self.manager.store().chat(&key) else {
+            return;
+        };
+        let first_saved = self
+            .manager
+            .store()
+            .account(&key.account)
+            .and_then(|state| state.contacts.get(&key.chat))
+            .and_then(|contact| contact.first_name().map(str::to_owned));
+        let (first, last) = chirpy_core::util::editor_names(&chat.name, first_saved.as_deref());
+        // A number alone is not a name to start from.
+        let (first, last) = if chirpy_core::model::is_number_only(&first) {
+            (String::new(), String::new())
+        } else {
+            (first, last)
+        };
+        let first_hint = translated(self.locale, "First name");
+        let last_hint = translated(self.locale, "Surname");
+        let mut field = |hint, text: String, cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(hint)
+                    .default_value(text)
+            })
+        };
+        let first = field(first_hint, first, cx);
+        let last = field(last_hint, last, cx);
+        first.update(cx, |field, cx| field.focus(window, cx));
+        let subscriptions = [&first, &last]
+            .into_iter()
+            .map(|state| {
+                cx.subscribe(state, |this, _, event: &InputEvent, cx| match event {
+                    InputEvent::PressEnter { .. } => this.save_info_edit(cx),
+                    _ => cx.notify(),
+                })
+            })
+            .collect();
+        self.info_edit = Some(InfoEdit {
+            key,
+            editing: Editing::Contact(first, last),
+            _subscriptions: subscriptions,
         });
         cx.notify();
     }
@@ -127,6 +178,18 @@ impl Shell {
                 (!name.is_empty() && name != chat.name).then_some(Command::SetGroupName {
                     chat: chat_id,
                     name,
+                })
+            }
+            Editing::Contact(first, last) => {
+                let (first, last) = (first.read(cx).value(), last.read(cx).value());
+                // As the phone's address book keeps it: no name, or only a
+                // number, is not saved.
+                let (full_name, first_name) = chirpy_core::util::compose_name(&first, &last);
+                full_name.map(|full_name| Command::SaveContact {
+                    id: chat_id,
+                    full_name,
+                    first_name,
+                    to_phone: true,
                 })
             }
             Editing::Description(field) => {
@@ -161,7 +224,7 @@ impl Shell {
         let name_edit = self.info_edit.as_ref().filter(|edit| &edit.key == key);
         let name_field = name_edit.and_then(|edit| match &edit.editing {
             Editing::Name(field) => Some(field.clone()),
-            Editing::Description(_) => None,
+            Editing::Description(_) | Editing::Contact(..) => None,
         });
         let has_photo = self
             .profile_picture(&key.account, &key.chat, false)
@@ -252,6 +315,75 @@ impl Shell {
             .into_any_element()
     }
 
+    /// A person's name, with the button that saves it as a contact, or the
+    /// first and last name fields while that is being edited. Nothing is
+    /// offered for our own number or a chat that is not a phone number.
+    pub(crate) fn person_head(
+        &self,
+        key: &ChatKey,
+        chat: &Chat,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let store = self.manager.store();
+        let state = store.account(&key.account);
+        let editable = chirpy_core::model::phone_of(&chat.id).is_some()
+            && state.is_none_or(|state| state.me.as_deref() != Some(chat.id.as_str()));
+        let known = state
+            .and_then(|state| state.contacts.get(&chat.id))
+            .and_then(|contact| contact.full_name.as_deref())
+            .is_some_and(|name| !name.is_empty());
+        let fields = self
+            .info_edit
+            .as_ref()
+            .filter(|edit| &edit.key == key && editable)
+            .and_then(|edit| match &edit.editing {
+                Editing::Contact(first, last) => Some((first.clone(), last.clone())),
+                _ => None,
+            });
+        let edit_key = key.clone();
+        v_flex()
+            .w_full()
+            .gap(px(8.))
+            .items_center()
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(chat.name.clone()),
+            )
+            .when_some(fields, |column, (first, last)| {
+                column.child(
+                    v_flex()
+                        .w_full()
+                        .gap(px(6.))
+                        .child(Input::new(&first))
+                        .child(Input::new(&last))
+                        .child(self.edit_buttons("contact-name", tokens, cx)),
+                )
+            })
+            .when(editable && self.info_edit.is_none(), |column| {
+                column.child(
+                    button(
+                        "contact-name-edit",
+                        if known {
+                            translated(self.locale, "Rename")
+                        } else {
+                            translated(self.locale, "Add to contacts")
+                        },
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            this.start_contact_edit(edit_key.clone(), window, cx)
+                        },
+                    )),
+                )
+            })
+            .into_any_element()
+    }
+
     /// Save and Cancel under an editor.
     fn edit_buttons(
         &self,
@@ -305,7 +437,7 @@ impl Shell {
             .filter(|edit| &edit.key == key)
             .and_then(|edit| match &edit.editing {
                 Editing::Description(field) => Some(field.clone()),
-                Editing::Name(_) => None,
+                Editing::Name(_) | Editing::Contact(..) => None,
             });
         let edit_key = key.clone();
         let permissions_key = key.clone();

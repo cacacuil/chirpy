@@ -115,7 +115,7 @@ features away from people.
 | Locations (static) | ✅ | A card that opens OpenStreetMap in the browser |
 | Send a location | ✅ | A map-pin button in the composer opens "Send location": paste a map link or coordinates, the spot read is shown with "Open in a map" before Send (short links are refused, as in egui). Fixed pins only, no live location |
 | Contact cards | ✅ | |
-| Save a shared contact | ❌ | `SaveContact` |
+| Save a shared contact | ✅ | In a person's info panel (`group_info.rs`, `person_head`): "Add to contacts" (or "Rename" once saved) opens First name and Surname fields (Enter saves), sent as `SaveContact` through contact sync, shown as the chat's name once WhatsApp accepts it (`chirpy_core::util::compose_name`, moved from egui; a number alone is no name). Always also adds the person to the phone's address book, egui's default, since the "save contacts to the phone" setting is not carried over. Not carried over: a shared contact card's own "Add contact" button (`NewContact`) |
 
 ## Notifications, tray and lock
 
