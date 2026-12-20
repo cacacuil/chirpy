@@ -2568,6 +2568,8 @@ starred-ca9a8930 = Starred
 
 starred-messages-f6ee737c = Starred messages
 
+start-a-pack-then-6598e487 = Start a pack, then right-click any sticker to add it.
+
 start-a-pack-then-ea538022 = Start a pack, then right-click any sticker to add it. Or turn a picture into a sticker.
 
 start-at-login-ba7a5d5d = Start at login

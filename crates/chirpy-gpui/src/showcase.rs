@@ -162,7 +162,7 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
             Content::Sticker {
                 media: media("image/gif", 6_000, Some(128), Some(128)),
                 animated: true,
-                audio: None,
+                audio: Some(chirpy_core::model::Motion::default()),
             },
         ),
         (
@@ -293,6 +293,15 @@ pub fn fetch(message: &Message, dir: &Path) -> Result<PathBuf, String> {
     };
     let path = dir.join(format!("{}-{name}", message.id.replace(['@', '.'], "_")));
     std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
+/// The sound an audio sticker's download brings, in `dir`.
+pub fn sticker_sound(message: &str, dir: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    let path = dir.join(format!("{}-sound.ogg", message.replace(['@', '.'], "_")));
+    std::fs::write(&path, chirpy_core::voice::encode(&tone())?)
+        .map_err(|error| error.to_string())?;
     Ok(path)
 }
 

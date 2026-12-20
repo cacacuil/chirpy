@@ -6,30 +6,38 @@
 //! [`chirpy_core::sticker_search`]. A click sends the sticker. GIFs come from
 //! GIPHY with the key from the build or the one pasted here (kept in the
 //! window's preferences); an empty search lists what is trending, and a click
-//! sends the GIF as a short looping video. Animated stickers and GIF tiles
-//! show their first frame, and favourites and packs cannot be edited here yet.
+//! sends the GIF as a short looping video. A sticker tile plays while the
+//! pointer is on it and GIF tiles play while the window is in front, through
+//! [`crate::animation`]; a window behind shows posters. A tile's right-click
+//! menu adds the sticker to or takes it out of the favourites, Recent and any
+//! pack made here; the page behind the strip's plus imports a pack from a
+//! signal.art link or a .wastickers file and starts an empty one; a pack's
+//! header sends it to the chat or removes it.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ObjectFit,
-    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, Window,
-    div, img, px,
+    AnyElement, ClickEvent, Context, FontWeight, ImageSource, InteractiveElement, IntoElement,
+    ObjectFit, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
+    StyledImage as _, Window, div, img, px,
 };
 use gpui_component::input::Input;
+use gpui_component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::model::{AccountId, Gif, GifError, StickerPack};
 use chirpy_core::sticker_search;
 
+use crate::animation::Drawn;
 use crate::conversation::Thread;
 use crate::picker::Tab;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, Reachable as _, button, translated};
+use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
 /// The GIPHY key baked in at build time, when there is one.
 const BUILT_IN_GIPHY_KEY: Option<&str> = match option_env!("CHIRPY_GIPHY_KEY") {
@@ -52,6 +60,8 @@ pub(crate) enum Shelf {
     Received,
     /// A pack, by its folder.
     Pack(PathBuf),
+    /// The page behind the strip's plus: import a pack, start one.
+    Add,
 }
 
 /// What `Event::Stickers` listed.
@@ -76,6 +86,8 @@ pub(crate) struct Gifs {
     /// Where the next page starts, when there is one.
     pub(crate) next_offset: Option<usize>,
     pub(crate) error: Option<GifError>,
+    /// The results whose animated preview was asked for, once each.
+    pub(crate) requested: std::cell::RefCell<std::collections::HashSet<String>>,
 }
 
 impl Shell {
@@ -123,11 +135,32 @@ impl Shell {
                     received: received.clone(),
                     emojis: emojis.clone(),
                 });
+                picker.importing = false;
+                // A pack made here opens once it is listed (newest first).
+                if let Some(name) = picker.pack_created.take() {
+                    match packs.iter().find(|pack| pack.local && pack.name == name) {
+                        Some(pack) => picker.shelf = Shelf::Pack(pack.dir.clone()),
+                        None => picker.pack_created = Some(name),
+                    }
+                }
                 // A pack that went away cannot stay open.
                 if let Shelf::Pack(dir) = &picker.shelf
                     && !packs.iter().any(|pack| &pack.dir == dir)
                 {
                     picker.shelf = Shelf::Recent;
+                }
+                if picker
+                    .confirm_remove
+                    .as_ref()
+                    .is_some_and(|dir| !packs.iter().any(|pack| &pack.dir == dir))
+                {
+                    picker.confirm_remove = None;
+                }
+            }
+            Event::Error(_) => picker.importing = false,
+            Event::GifAnimated { id, path } => {
+                if let Some(gif) = picker.gifs.results.iter_mut().find(|gif| &gif.id == id) {
+                    gif.animated = path.clone();
                 }
             }
             Event::Gifs {
@@ -304,6 +337,245 @@ impl Shell {
         cx.notify();
     }
 
+    /// The open panel and the chat's key, for a change to one of them.
+    fn picker_chat(&mut self) -> Option<(&mut crate::picker::Picker, chirpy_core::store::ChatKey)> {
+        let thread = self.thread.as_mut()?;
+        let key = thread.key.clone();
+        Some((thread.picker.as_mut()?, key))
+    }
+
+    /// Sends the sticker library a change, which the worker answers with the
+    /// new `Event::Stickers`.
+    fn sticker_command(&mut self, command: Command) {
+        if let Some((_, key)) = self.picker_chat() {
+            self.manager.send_in_chat(&key, command);
+        }
+    }
+
+    pub(crate) fn favorite_sticker(
+        &mut self,
+        path: PathBuf,
+        favorite: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.sticker_command(if favorite {
+            Command::SaveSticker { path }
+        } else {
+            Command::ForgetSticker { path }
+        });
+        if favorite {
+            self.toast(translated(self.locale, "Added to favorites"), cx);
+        }
+    }
+
+    pub(crate) fn unrecent_sticker(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if let Some(stickers) = self
+            .picker_chat()
+            .and_then(|(picker, _)| picker.stickers.as_mut())
+        {
+            stickers.recent.retain(|recent| *recent != path);
+        }
+        self.sticker_command(Command::RemoveRecentSticker { path });
+        cx.notify();
+    }
+
+    /// Files a sticker into one of our packs, or takes it out.
+    pub(crate) fn file_sticker(&mut self, pack: PathBuf, sticker: PathBuf, member: bool) {
+        self.sticker_command(Command::SetStickerPack {
+            pack,
+            sticker,
+            member,
+        });
+    }
+
+    /// Starts an empty pack under the name typed on the Add page.
+    pub(crate) fn create_pack(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((picker, _)) = self.picker_chat() else {
+            return;
+        };
+        let name = picker.pack_name.read(cx).value().trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        picker
+            .pack_name
+            .update(cx, |field, cx| field.set_value("", window, cx));
+        picker.pack_created = Some(name.clone());
+        self.sticker_command(Command::CreateStickerPack { name });
+        cx.notify();
+    }
+
+    /// Imports the pack the link names. A pasted link goes at once
+    /// (`pasted`); otherwise Enter sends whatever is in the box.
+    pub(crate) fn import_link(
+        &mut self,
+        pasted: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((picker, _)) = self.picker_chat() else {
+            return;
+        };
+        let url = picker.link.read(cx).value().trim().to_owned();
+        if url.is_empty()
+            || picker.importing
+            || (pasted && !chirpy_core::backend::sticker_import::looks_like_signal_url(&url))
+        {
+            return;
+        }
+        picker.importing = true;
+        picker
+            .link
+            .update(cx, |field, cx| field.set_value("", window, cx));
+        self.sticker_command(Command::ImportStickerUrl { url });
+        cx.notify();
+    }
+
+    fn open_pack_file(&mut self, cx: &mut Context<Self>) {
+        if let Some((picker, _)) = self.picker_chat() {
+            picker.importing = true;
+        }
+        self.sticker_command(Command::PickStickerArchive);
+        cx.notify();
+    }
+
+    /// Sends a pack to the chat on screen as a sticker pack message.
+    fn send_pack(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let command = Command::SendStickerPack {
+            chat: thread.key.chat.clone(),
+            dir,
+        };
+        self.toast(translated(self.locale, "Sending the sticker pack…"), cx);
+        self.sent_from_picker(command, cx);
+    }
+
+    /// The right-click menu of a sticker tile: favourite it or not, take it
+    /// out of Recent, file it into a pack made here (ticked where it is).
+    /// A Lottie sticker is receive-only and has no menu.
+    fn sticker_menu(
+        &self,
+        path: PathBuf,
+        shelf: &Shelf,
+        local: Vec<StickerPack>,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+        let shell = cx.entity().downgrade();
+        let locale = self.locale;
+        let in_favorites = *shelf == Shelf::Favorites;
+        let in_recent = *shelf == Shelf::Recent;
+        let lottie = path.extension().is_some_and(|extension| extension == "was");
+        move |menu, _, _| {
+            if lottie {
+                return menu;
+            }
+            let mut menu = menu;
+            let (target, shell_ref) = (path.clone(), shell.clone());
+            menu = menu.item(
+                PopupMenuItem::new(if in_favorites {
+                    translated(locale, "Remove from favorites")
+                } else {
+                    translated(locale, "Add to favorites")
+                })
+                .on_click(
+                    move |_: &ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+                        let _ = shell_ref.update(cx, |shell, cx| {
+                            shell.favorite_sticker(target.clone(), !in_favorites, cx)
+                        });
+                    },
+                ),
+            );
+            if in_recent {
+                let (target, shell_ref) = (path.clone(), shell.clone());
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Remove from recents")).on_click(
+                        move |_: &ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+                            let _ = shell_ref
+                                .update(cx, |shell, cx| shell.unrecent_sticker(target.clone(), cx));
+                        },
+                    ),
+                );
+            }
+            if !local.is_empty() {
+                menu = menu.separator();
+                // A pack names its files by content, so membership is read
+                // from the sticker's bytes, now that the menu is open.
+                let hash = std::fs::read(&path)
+                    .ok()
+                    .map(|bytes| chirpy_core::backend::sticker_store::content_hash(&bytes));
+                for pack in &local {
+                    let member = hash.as_deref().is_some_and(|hash| pack.holds(hash));
+                    let (shell_ref, dir, sticker) = (shell.clone(), pack.dir.clone(), path.clone());
+                    menu = menu.item(
+                        PopupMenuItem::new(pack.name.clone())
+                            .checked(member)
+                            .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+                                let _ = shell_ref.update(cx, |shell, cx| {
+                                    shell.file_sticker(dir.clone(), sticker.clone(), !member);
+                                    cx.notify();
+                                });
+                            }),
+                    );
+                }
+            }
+            menu
+        }
+    }
+
+    /// One sticker tile: the file (or its animation while the pointer is on
+    /// it and the window is in front); a click sends it.
+    #[allow(clippy::too_many_arguments)]
+    fn sticker_tile(
+        &self,
+        index: usize,
+        path: &Path,
+        shelf: &Shelf,
+        local: &[StickerPack],
+        hovered: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let source: ImageSource = if hovered && self.focused {
+            let key = format!("sticker:{}", path.display());
+            self.want_animation(&key, path, cx);
+            match self.animations.borrow().drawn(&key, true) {
+                Drawn::Moving(image) | Drawn::Poster(image) => image.into(),
+                Drawn::Still => path.to_path_buf().into(),
+            }
+        } else {
+            path.to_path_buf().into()
+        };
+        let (sent, entered) = (path.to_path_buf(), path.to_path_buf());
+        div()
+            .id(("sticker", index))
+            .reachable(tokens)
+            .size(px(STICKER))
+            .p(px(4.))
+            .rounded(px(6.))
+            .cursor_pointer()
+            .hover(|style| style.bg(tokens.muted))
+            .child(img(source).size_full().object_fit(ObjectFit::Contain))
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                if let Some((picker, _)) = this.picker_chat() {
+                    let now = over.then(|| entered.clone());
+                    if picker.hovered != now {
+                        picker.hovered = now;
+                        cx.notify();
+                    }
+                }
+            }))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                // A Lottie sticker is receive-only.
+                if sent.extension().is_none_or(|extension| extension != "was") {
+                    this.send_sticker(sent.clone(), cx)
+                }
+            }))
+            .context_menu(self.sticker_menu(path.to_path_buf(), shelf, local.to_vec(), cx))
+            .into_any_element()
+    }
+
     /// The Stickers tab.
     pub(crate) fn stickers_tab(
         &self,
@@ -330,6 +602,16 @@ impl Shell {
                 .map(|pack| (Shelf::Pack(pack.dir.clone()), pack.name.clone().into())),
         )
         .collect();
+        let local: Vec<StickerPack> = held
+            .packs
+            .iter()
+            .filter(|pack| pack.local)
+            .cloned()
+            .collect();
+        let pack = match &picker.shelf {
+            Shelf::Pack(dir) if !searching => held.packs.iter().find(|pack| &pack.dir == dir),
+            _ => None,
+        };
         let shown: Vec<PathBuf> = if searching {
             sticker_search::search(
                 &sticker_search::Library {
@@ -346,12 +628,8 @@ impl Shell {
                 Shelf::Recent => held.recent.clone(),
                 Shelf::Favorites => held.favorites.clone(),
                 Shelf::Received => held.received.clone(),
-                Shelf::Pack(dir) => held
-                    .packs
-                    .iter()
-                    .find(|pack| &pack.dir == dir)
-                    .map(|pack| pack.stickers.clone())
-                    .unwrap_or_default(),
+                Shelf::Pack(_) => pack.map(|pack| pack.stickers.clone()).unwrap_or_default(),
+                Shelf::Add => Vec::new(),
             }
         };
         let hint = if library.is_none() {
@@ -361,9 +639,18 @@ impl Shell {
         } else {
             match picker.shelf {
                 Shelf::Received => translated(locale, "Stickers people send you appear here."),
+                Shelf::Favorites => translated(
+                    locale,
+                    "Right-click any sticker to add it to your favorites. They stay in sync with your phone.",
+                ),
+                Shelf::Pack(_) => translated(
+                    locale,
+                    "Nothing here yet. Right-click any sticker to add it to this pack.",
+                ),
                 _ => translated(locale, "Stickers you send appear here."),
             }
         };
+        let adding = !searching && picker.shelf == Shelf::Add;
         let tabs = shelves
             .into_iter()
             .enumerate()
@@ -382,27 +669,72 @@ impl Shell {
                     .hover(|style| style.bg(tokens.muted))
                     .child(name)
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        if let Some(picker) = this.thread.as_mut().and_then(|t| t.picker.as_mut()) {
+                        if let Some((picker, _)) = this.picker_chat() {
                             picker.shelf = shelf.clone();
+                            picker.confirm_remove = None;
                         }
                         cx.notify();
                     }))
-            });
-        let tiles = shown.iter().enumerate().map(|(index, path)| {
-            let sent = path.clone();
-            div()
-                .id(("sticker", index))
+            })
+            .chain([div()
+                .id("sticker-shelf-add")
                 .reachable(tokens)
-                .size(px(STICKER))
-                .p(px(4.))
+                .px(px(10.))
+                .py(px(5.))
                 .rounded(px(6.))
                 .cursor_pointer()
+                .flex_shrink_0()
+                .when(adding, |tab| tab.bg(tokens.selected))
                 .hover(|style| style.bg(tokens.muted))
-                .child(img(path.clone()).size_full().object_fit(ObjectFit::Contain))
-                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    this.send_sticker(sent.clone(), cx)
-                }))
-        });
+                .labelled(translated(locale, "Add stickers"))
+                .child(icon_of(IconName::Plus, tokens.foreground))
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    if let Some((picker, _)) = this.picker_chat() {
+                        picker.shelf = Shelf::Add;
+                    }
+                    cx.notify();
+                }))])
+            .collect::<Vec<_>>();
+        let hovered = picker.hovered.as_ref();
+        let tiles = shown
+            .iter()
+            .enumerate()
+            .map(|(index, path)| {
+                self.sticker_tile(
+                    index,
+                    path,
+                    &picker.shelf,
+                    &local,
+                    hovered == Some(path),
+                    tokens,
+                    cx,
+                )
+            })
+            .collect::<Vec<_>>();
+        let body = if adding {
+            self.add_page(picker, tokens, cx)
+        } else if shown.is_empty() {
+            div()
+                .h(px(72.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(size::META)
+                .text_color(tokens.muted_foreground)
+                .child(hint)
+                .into_any_element()
+        } else {
+            div()
+                .id("sticker-grid")
+                .max_h(px(260.))
+                .overflow_y_scroll()
+                .flex()
+                .flex_wrap()
+                .content_start()
+                .gap(px(2.))
+                .children(tiles)
+                .into_any_element()
+        };
         Some(
             v_flex()
                 .gap(px(6.))
@@ -414,30 +746,194 @@ impl Shell {
                         .overflow_x_scroll()
                         .children(tabs),
                 )
-                .child(if shown.is_empty() {
-                    div()
-                        .h(px(72.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(size::META)
-                        .text_color(tokens.muted_foreground)
-                        .child(hint)
-                        .into_any_element()
-                } else {
-                    div()
-                        .id("sticker-grid")
-                        .max_h(px(260.))
-                        .overflow_y_scroll()
-                        .flex()
-                        .flex_wrap()
-                        .content_start()
-                        .gap(px(2.))
-                        .children(tiles)
-                        .into_any_element()
+                .when_some(pack, |column, pack| {
+                    column.child(self.pack_header(picker, pack, tokens, cx))
                 })
+                .child(body)
                 .into_any_element(),
         )
+    }
+
+    /// A pack's name with the buttons that send it to the chat and remove
+    /// it; removal asks a second time on the spot.
+    fn pack_header(
+        &self,
+        picker: &crate::picker::Picker,
+        pack: &StickerPack,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let locale = self.locale;
+        let asking = picker.confirm_remove.as_ref() == Some(&pack.dir);
+        let (send, remove, ask, cancel) = (
+            pack.dir.clone(),
+            pack.dir.clone(),
+            pack.dir.clone(),
+            pack.dir.clone(),
+        );
+        let _ = cancel;
+        h_flex()
+            .gap(px(6.))
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(pack.name.clone()),
+            )
+            .when(!asking && !pack.stickers.is_empty(), |row| {
+                row.child(
+                    div()
+                        .id("sticker-pack-send")
+                        .p(px(6.))
+                        .rounded(size::RADIUS)
+                        .reachable(tokens)
+                        .labelled(translated(locale, "Send this pack to the chat"))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(tokens.muted))
+                        .child(icon_of(IconName::Send, tokens.muted_foreground))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.send_pack(send.clone(), cx)
+                        })),
+                )
+            })
+            .when(!asking, |row| {
+                row.child(
+                    div()
+                        .id("sticker-pack-remove")
+                        .p(px(6.))
+                        .rounded(size::RADIUS)
+                        .reachable(tokens)
+                        .labelled(translated(locale, "Remove this pack"))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(tokens.muted))
+                        .child(icon_of(IconName::Trash, tokens.muted_foreground))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            if let Some((picker, _)) = this.picker_chat() {
+                                picker.confirm_remove = Some(ask.clone());
+                            }
+                            cx.notify();
+                        })),
+                )
+            })
+            .when(asking, |row| {
+                row.child(
+                    button(
+                        "sticker-pack-remove-yes",
+                        translated(locale, "Remove"),
+                        Look::Danger,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            this.sticker_command(Command::DeleteStickerPack {
+                                dir: remove.clone(),
+                            });
+                            if let Some((picker, _)) = this.picker_chat() {
+                                picker.confirm_remove = None;
+                            }
+                            cx.notify();
+                        },
+                    )),
+                )
+                .child(
+                    button(
+                        "sticker-pack-remove-no",
+                        translated(locale, "Cancel"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        if let Some((picker, _)) = this.picker_chat() {
+                            picker.confirm_remove = None;
+                        }
+                        cx.notify();
+                    })),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// The page behind the strip's plus: import packs, start one.
+    fn add_page(
+        &self,
+        picker: &crate::picker::Picker,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let locale = self.locale;
+        let note = |text: SharedString| {
+            div()
+                .text_size(size::META)
+                .text_color(tokens.muted_foreground)
+                .child(text)
+        };
+        let heading = |text: SharedString| div().font_weight(FontWeight::SEMIBOLD).child(text);
+        v_flex()
+            .id("sticker-add")
+            .max_h(px(260.))
+            .overflow_y_scroll()
+            .gap(px(6.))
+            .child(heading(translated(locale, "Import a pack")))
+            .child(note(translated(
+                locale,
+                "Paste a signal.art link from signalstickers.org, or open a .wastickers file.",
+            )))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(div().flex_1().child(Input::new(&picker.link)))
+                    .child(
+                        button(
+                            "sticker-find-packs",
+                            translated(locale, "Find packs"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(|_: &ClickEvent, window, cx| {
+                            crate::invite::open_url("https://signalstickers.org/", window, cx)
+                        }),
+                    )
+                    .child(
+                        button(
+                            "sticker-open-file",
+                            translated(locale, "Open file"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| this.open_pack_file(cx)),
+                        ),
+                    ),
+            )
+            .when(picker.importing, |column| {
+                column.child(note(translated(locale, "Importing the pack…")))
+            })
+            .child(div().h(px(6.)))
+            .child(heading(translated(locale, "Make your own")))
+            .child(note(translated(
+                locale,
+                "Start a pack, then right-click any sticker to add it.",
+            )))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(div().flex_1().child(Input::new(&picker.pack_name)))
+                    .child(
+                        button(
+                            "sticker-create-pack",
+                            translated(locale, "Create pack"),
+                            Look::Primary,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| this.create_pack(window, cx),
+                        )),
+                    ),
+            )
+            .into_any_element()
     }
 
     /// The GIFs tab: a key to paste while there is none, else the search and
@@ -501,24 +997,57 @@ impl Shell {
                     .into_any_element(),
             );
         }
-        let tiles = gifs.results.iter().enumerate().map(|(index, gif)| {
-            let sent = gif.clone();
-            div()
-                .id(("gif", index))
-                .reachable(tokens)
-                .w(px(GIF_TILE.0))
-                .h(px(GIF_TILE.1))
-                .rounded(px(6.))
-                .overflow_hidden()
-                .bg(tokens.muted)
-                .cursor_pointer()
-                .when_some(gif.still.clone(), |tile, still| {
-                    tile.child(img(still).size_full().object_fit(ObjectFit::Cover))
-                })
-                .on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| this.send_gif(sent.clone(), cx)),
-                )
-        });
+        let tiles = gifs
+            .results
+            .iter()
+            .enumerate()
+            .map(|(index, gif)| {
+                let sent = gif.clone();
+                // The animated preview is fetched once, when its tile shows.
+                if !gifs.pending
+                    && gif.animated.is_none()
+                    && let Some((url, extension)) = &gif.animated_source
+                    && gifs.requested.borrow_mut().insert(gif.id.clone())
+                {
+                    self.manager.send_in_chat(
+                        &thread.key,
+                        Command::FetchGifAnimation {
+                            id: gif.id.clone(),
+                            url: url.clone(),
+                            extension: extension.clone(),
+                        },
+                    );
+                }
+                // It plays while the window is in front; a window behind
+                // shows the poster, and the still stays while it decodes.
+                let moving: Option<ImageSource> = gif.animated.as_ref().and_then(|path| {
+                    let key = format!("gif:{}", gif.id);
+                    self.want_animation(&key, path, cx);
+                    match self.animations.borrow().drawn(&key, self.focused) {
+                        Drawn::Moving(image) | Drawn::Poster(image) => Some(image.into()),
+                        Drawn::Still => None,
+                    }
+                });
+                div()
+                    .id(("gif", index))
+                    .reachable(tokens)
+                    .w(px(GIF_TILE.0))
+                    .h(px(GIF_TILE.1))
+                    .rounded(px(6.))
+                    .overflow_hidden()
+                    .bg(tokens.muted)
+                    .cursor_pointer()
+                    .when_some(
+                        moving.or_else(|| gif.still.clone().map(ImageSource::from)),
+                        |tile, source| {
+                            tile.child(img(source).size_full().object_fit(ObjectFit::Cover))
+                        },
+                    )
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.send_gif(sent.clone(), cx)
+                    }))
+            })
+            .collect::<Vec<_>>();
         let more = (!gifs.pending && gifs.next_offset.is_some()).then(|| {
             let (query, offset) = (gifs.query.clone(), gifs.next_offset.unwrap_or_default());
             button(

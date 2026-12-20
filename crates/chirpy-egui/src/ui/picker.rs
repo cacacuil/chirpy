@@ -1811,7 +1811,7 @@ fn sticker_grid(
                         for pack in grid.local {
                             // A checked entry is a member: picking it again
                             // takes the sticker back out.
-                            let member = hash.as_deref().is_some_and(|hash| pack_holds(pack, hash));
+                            let member = hash.as_deref().is_some_and(|hash| pack.holds(hash));
                             let icon = member.then_some(Icon::Check);
                             if super::menu::item(ui, icon, &pack.name) {
                                 choices.pack = Some((pack.dir.clone(), path.clone(), !member));
@@ -1988,13 +1988,6 @@ fn content_hash(ctx: &egui::Context, path: &Path) -> Option<String> {
     Some(hash)
 }
 
-/// Whether a local pack holds the sticker with this content hash.
-fn pack_holds(pack: &StickerPack, hash: &str) -> bool {
-    pack.stickers
-        .iter()
-        .any(|path| path.file_stem().is_some_and(|stem| stem == hash))
-}
-
 /// Returns whether a sticker moves, probing each path once and re-probing
 /// only when the file changes on disk.
 pub(crate) fn moves(ctx: &egui::Context, path: &Path) -> bool {
@@ -2138,11 +2131,11 @@ mod pack_tests {
         let hash = content_hash(&ctx, &path).expect("hashes");
         assert_eq!(hash, crate::backend::sticker_store::content_hash(b"sun"));
         let mut holder = pack("Bom dia", true);
-        assert!(!pack_holds(&holder, &hash));
+        assert!(!holder.holds(&hash));
         holder
             .stickers
             .push(holder.dir.join(format!("{hash}.webp")));
-        assert!(pack_holds(&holder, &hash));
+        assert!(holder.holds(&hash));
         // A changed file is hashed again.
         std::fs::write(&path, b"moon!").expect("writes");
         assert_ne!(content_hash(&ctx, &path).expect("hashes"), hash);

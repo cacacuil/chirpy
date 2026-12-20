@@ -14,6 +14,8 @@ choose-at-least-one-18119d24 = Pilih setidaknya satu orang untuk grup.
 
 connect-to-whatsapp-to-85bf67f7 = Hubungkan ke WhatsApp untuk membuat grup.
 
+start-a-pack-then-6598e487 = Mulai paket, lalu klik kanan stiker mana pun untuk menambahkannya.
+
 whatsapp-did-not-answer-6476910f = WhatsApp tidak menjawab tepat waktu. Jika grup tidak segera muncul, coba lagi.
 
 whatsapp-does-not-allow-8cf6f670 = WhatsApp tidak mengizinkan akun ini membuat grup saat ini.

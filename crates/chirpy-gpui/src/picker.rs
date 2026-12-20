@@ -54,6 +54,17 @@ pub(crate) struct Picker {
     pub(crate) sticker_search: Entity<InputState>,
     pub(crate) stickers: Option<crate::stickers::Stickers>,
     pub(crate) shelf: crate::stickers::Shelf,
+    /// The Add page's fields: a pack's name, and a link to import.
+    pub(crate) pack_name: Entity<InputState>,
+    pub(crate) link: Entity<InputState>,
+    /// The sticker tile under the pointer, which plays.
+    pub(crate) hovered: Option<std::path::PathBuf>,
+    /// An import that has not answered yet.
+    pub(crate) importing: bool,
+    /// The name of a pack just made, to open once it is listed.
+    pub(crate) pack_created: Option<String>,
+    /// The pack whose removal waits for a second click.
+    pub(crate) confirm_remove: Option<std::path::PathBuf>,
     /// The GIF search, the key box that replaces it while there is no key,
     /// and the search's results.
     pub(crate) gif_search: Entity<InputState>,
@@ -122,6 +133,8 @@ impl Shell {
         );
         let gif_search = field(translated(locale, "Search GIFs via GIPHY"), window, cx);
         let key_field = field(translated(locale, "GIPHY API key"), window, cx);
+        let pack_name = field(translated(locale, "New pack…"), window, cx);
+        let link = field(translated(locale, "Paste a signal.art link"), window, cx);
         // Typing refilters the grids; Enter searches GIPHY or saves the key.
         let mut subscriptions: Vec<Subscription> = [&search, &sticker_search]
             .into_iter()
@@ -147,6 +160,24 @@ impl Shell {
                 }
             }),
         );
+        // Enter names the pack or imports the link; a pasted signal.art
+        // link imports at once.
+        subscriptions.push(
+            cx.subscribe_in(&pack_name, window, |this, _, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.create_pack(window, cx);
+                }
+            }),
+        );
+        subscriptions.push(cx.subscribe_in(
+            &link,
+            window,
+            |this, _, event, window, cx| match event {
+                InputEvent::PressEnter { .. } => this.import_link(false, window, cx),
+                InputEvent::Change => this.import_link(true, window, cx),
+                _ => {}
+            },
+        ));
         let focus = search.clone();
         if let Some(thread) = &mut self.thread {
             thread.picker = Some(Picker {
@@ -160,6 +191,12 @@ impl Shell {
                 sticker_search,
                 stickers: None,
                 shelf: Default::default(),
+                pack_name,
+                link,
+                hovered: None,
+                importing: false,
+                pack_created: None,
+                confirm_remove: None,
                 gif_search,
                 key_field,
                 gifs: Default::default(),

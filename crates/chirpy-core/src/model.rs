@@ -2986,6 +2986,16 @@ pub struct StickerPack {
     pub local: bool,
 }
 
+impl StickerPack {
+    /// Whether the pack holds the sticker with this content hash, which
+    /// names each file of a local pack.
+    pub fn holds(&self, hash: &str) -> bool {
+        self.stickers
+            .iter()
+            .any(|path| path.file_stem().is_some_and(|stem| stem == hash))
+    }
+}
+
 /// Markup offered for selected composer text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ComposerFormat {
@@ -3465,6 +3475,18 @@ mod tests {
     }
 
     use super::StickerCrop;
+
+    #[test]
+    fn a_pack_holds_a_sticker_by_its_content_hash() {
+        let pack = super::StickerPack {
+            name: "Mine".into(),
+            dir: "packs/mine".into(),
+            stickers: vec!["packs/mine/abc123.webp".into()],
+            local: true,
+        };
+        assert!(pack.holds("abc123"));
+        assert!(!pack.holds("abc"));
+    }
 
     #[test]
     fn a_group_finds_its_community_by_parent_or_by_listing() {

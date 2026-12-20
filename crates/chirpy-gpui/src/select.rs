@@ -448,7 +448,7 @@ mod tests {
         let text = transcript_text(
             &store,
             &account,
-            &[ours.clone()],
+            std::slice::from_ref(&ours),
             &ids,
             i18n::Locale::English,
         );

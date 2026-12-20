@@ -65,6 +65,50 @@ pub struct DemoClient {
     labels: RefCell<Vec<Label>>,
     /// The people the number blocked.
     blocked: RefCell<std::collections::BTreeSet<ChatId>>,
+    /// The sticker library the picker lists, made on first use.
+    stickers: RefCell<Option<DemoStickers>>,
+}
+
+/// The made-up sticker library: what the picker's shelves hold.
+struct DemoStickers {
+    all: Vec<std::path::PathBuf>,
+    favorites: Vec<std::path::PathBuf>,
+    packs: Vec<chirpy_core::model::StickerPack>,
+    recent: Vec<std::path::PathBuf>,
+    received: Vec<std::path::PathBuf>,
+}
+
+impl DemoStickers {
+    fn new(dir: &std::path::Path) -> Option<Self> {
+        let make = |n: u8| demo_art(dir, &format!("sticker-{n}.webp"), n, 128);
+        let all: Vec<_> = (0..8).filter_map(make).collect();
+        (all.len() == 8).then(|| Self {
+            favorites: all[..2].to_vec(),
+            packs: vec![chirpy_core::model::StickerPack {
+                name: "Round faces".into(),
+                dir: dir.join("pack"),
+                stickers: all[2..].to_vec(),
+                local: false,
+            }],
+            recent: all[2..5].to_vec(),
+            received: all[5..6].to_vec(),
+            all,
+        })
+    }
+
+    fn event(&self) -> Event {
+        let emojis = HashMap::from([
+            (self.all[0].clone(), vec!["😀".to_owned()]),
+            (self.all[1].clone(), vec!["😮".to_owned()]),
+        ]);
+        Event::Stickers {
+            favorites: self.favorites.clone(),
+            packs: self.packs.clone(),
+            recent: self.recent.clone(),
+            received: self.received.clone(),
+            emojis,
+        }
+    }
 }
 
 /// The people a demo number has blocked: Priya, whose chat stays in the
@@ -177,6 +221,23 @@ impl DemoClient {
                 }
             })
             .collect()
+    }
+
+    /// Changes the made-up sticker library and tells the picker, as the
+    /// worker does after each change to it.
+    fn sticker_edit(
+        &self,
+        pending: &mut Vec<Event>,
+        change: impl FnOnce(&mut DemoStickers, &mut Vec<Event>),
+    ) {
+        let mut held = self.stickers.borrow_mut();
+        if held.is_none() {
+            *held = DemoStickers::new(&self.media.join("stickers"));
+        }
+        if let Some(library) = held.as_mut() {
+            change(library, pending);
+            pending.push(library.event());
+        }
     }
 
     /// Files a message of ours in `chat`, as the archive would once sent.
@@ -989,6 +1050,14 @@ impl WaClient for DemoClient {
                     result,
                 });
             }
+            Command::DownloadMotion { chat, message } => {
+                let result = crate::showcase::sticker_sound(&message, &self.media);
+                pending.push(Event::Motion {
+                    chat,
+                    message,
+                    result,
+                });
+            }
             // Made-up files, halfway first so the progress shows.
             Command::Download { chat, message, .. } => {
                 let found = self
@@ -1468,26 +1537,79 @@ impl WaClient for DemoClient {
                 }
             }
             Command::RecentStickers => {
+                self.sticker_edit(&mut pending, |_, _| {});
+            }
+            Command::SaveSticker { path } => self.sticker_edit(&mut pending, |library, _| {
+                if !library.favorites.contains(&path) {
+                    library.favorites.push(path);
+                }
+            }),
+            Command::ForgetSticker { path } => self.sticker_edit(&mut pending, |library, _| {
+                library.favorites.retain(|held| *held != path);
+            }),
+            Command::RemoveRecentSticker { path } => {
+                self.sticker_edit(&mut pending, |library, _| {
+                    library.recent.retain(|held| *held != path);
+                })
+            }
+            // Newest first, as the worker lists them.
+            Command::CreateStickerPack { name } => {
                 let dir = self.media.join("stickers");
-                let make = |n: u8| demo_art(&dir, &format!("sticker-{n}.webp"), n, 128);
-                let all: Vec<_> = (0..8).filter_map(make).collect();
-                if all.len() == 8 {
-                    let emojis = HashMap::from([
-                        (all[0].clone(), vec!["😀".to_owned()]),
-                        (all[1].clone(), vec!["😮".to_owned()]),
-                    ]);
-                    pending.push(Event::Stickers {
-                        favorites: all[..2].to_vec(),
-                        packs: vec![chirpy_core::model::StickerPack {
-                            name: "Round faces".into(),
-                            dir: dir.join("pack"),
-                            stickers: all[2..].to_vec(),
-                            local: false,
-                        }],
-                        recent: all[2..5].to_vec(),
-                        received: all[5..6].to_vec(),
-                        emojis,
+                self.sticker_edit(&mut pending, |library, _| {
+                    let made = library.packs.iter().filter(|pack| pack.local).count();
+                    library.packs.insert(
+                        0,
+                        chirpy_core::model::StickerPack {
+                            name,
+                            dir: dir.join(format!("made-{made}")),
+                            stickers: Vec::new(),
+                            local: true,
+                        },
+                    );
+                })
+            }
+            Command::SetStickerPack {
+                pack,
+                sticker,
+                member,
+            } => self.sticker_edit(&mut pending, |library, _| {
+                if let Some(pack) = library.packs.iter_mut().find(|held| held.dir == pack) {
+                    pack.stickers.retain(|held| *held != sticker);
+                    if member {
+                        pack.stickers.push(sticker);
+                    }
+                }
+            }),
+            Command::DeleteStickerPack { dir } => self.sticker_edit(&mut pending, |library, _| {
+                library.packs.retain(|pack| pack.dir != dir);
+            }),
+            // A pack from a link or a file: the same three made-up stickers.
+            Command::ImportStickerUrl { .. } | Command::PickStickerArchive => {
+                let dir = self.media.join("stickers");
+                self.sticker_edit(&mut pending, |library, pending| {
+                    library.packs.push(chirpy_core::model::StickerPack {
+                        name: "Imported pack".into(),
+                        dir: dir.join("imported"),
+                        stickers: library.all[..3].to_vec(),
+                        local: false,
                     });
+                    pending.push(Event::Info("Added sticker pack \"Imported pack\"".into()));
+                })
+            }
+            Command::SendStickerPack { chat, dir } => {
+                let found =
+                    self.stickers.borrow().as_ref().and_then(|library| {
+                        library.packs.iter().find(|pack| pack.dir == dir).cloned()
+                    });
+                if let Some(pack) = found {
+                    let content = Content::StickerPack {
+                        count: pack.stickers.len() as u32,
+                        name: pack.name,
+                        publisher: "Alex Rivera".into(),
+                        caption: None,
+                    };
+                    let summary = content.summary();
+                    self.send_own(chat, content, summary, None, false, &mut pending);
                 }
             }
             Command::SendSticker {
@@ -1803,6 +1925,7 @@ impl ClientFactory for DemoFactory {
             privacy: RefCell::new(demo_privacy(account.as_str())),
             labels: RefCell::new(labels),
             blocked: RefCell::new(demo_blocked(account.as_str()).into_iter().collect()),
+            stickers: RefCell::new(None),
         })
     }
 
@@ -2999,6 +3122,58 @@ mod tests {
         manager.poll();
         let group = manager.store().chat(&key).unwrap();
         assert!(group.left && group.archived);
+    }
+
+    #[test]
+    fn a_made_pack_and_a_favourite_come_back_in_the_sticker_library() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-stickers"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let mut library = |command: Command| {
+            manager.send(&account, command);
+            manager
+                .poll()
+                .into_iter()
+                .rev()
+                .find_map(|(_, event)| match event {
+                    Event::Stickers {
+                        packs,
+                        favorites,
+                        recent,
+                        ..
+                    } => Some((packs, favorites, recent)),
+                    _ => None,
+                })
+                .expect("the library")
+        };
+        let (_, _, recent) = library(Command::RecentStickers);
+        let first = recent.first().cloned().expect("a recent sticker");
+        let (packs, favorites, _) = library(Command::SaveSticker {
+            path: first.clone(),
+        });
+        assert!(favorites.contains(&first));
+        assert!(packs.iter().all(|pack| pack.name != "Mine"));
+        let (packs, _, _) = library(Command::CreateStickerPack {
+            name: "Mine".into(),
+        });
+        let made = packs.first().expect("the new pack");
+        assert!(made.local && made.name == "Mine");
+        let (packs, favorites, _) = library(Command::ForgetSticker {
+            path: first.clone(),
+        });
+        assert!(!favorites.contains(&first));
+        assert!(packs.iter().any(|pack| pack.name == "Mine"));
     }
 
     #[test]

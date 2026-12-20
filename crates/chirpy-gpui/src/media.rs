@@ -67,14 +67,19 @@ pub(crate) struct Media {
     progress: HashMap<String, u8>,
     /// What each clicked attachment waits to do.
     then: HashMap<String, Then>,
+    /// The audio sticker whose sound was asked for and is being fetched.
+    sound: Option<String>,
 }
 
-/// Whether `content` downloads on its own once seen.
+/// Whether `content` downloads on its own once seen: pictures, stickers,
+/// voice notes and GIFs (short loops that play in place), within the size
+/// limit. Other videos and files wait for a click.
 fn automatic(content: &Content) -> bool {
     matches!(
         content,
         Content::Image { .. }
             | Content::Sticker { .. }
+            | Content::Video { gif: true, .. }
             | Content::Audio {
                 voice_note: true,
                 ..
@@ -213,10 +218,18 @@ impl Shell {
                     caption.as_deref(),
                 )
             }
-            Content::Sticker { media, .. } => {
+            Content::Sticker { media, audio, .. } => {
                 let picture =
                     self.picture(message, media.path.as_deref(), STICKER, STICKER, tokens);
-                self.clickable(message, Then::View, picture, cx)
+                let picture = self.clickable(message, Then::View, picture, cx);
+                match audio {
+                    Some(audio) => div()
+                        .relative()
+                        .child(picture)
+                        .child(self.sticker_sound_badge(message, audio, tokens, cx))
+                        .into_any_element(),
+                    None => picture,
+                }
             }
             Content::Audio {
                 voice_note: true,
@@ -507,6 +520,99 @@ impl Shell {
         }
     }
 
+    /// The speaker on an audio sticker's corner: its sound plays through the
+    /// voice player at normal speed, with no played receipt and no voice run.
+    fn sticker_sound_badge(
+        &self,
+        message: &Message,
+        audio: &chirpy_core::model::Motion,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let playing = self.player.status(&message.id).state == State::Playing;
+        let fetching = matches!(audio.state, MediaState::Downloading)
+            || self.thread.as_ref().is_some_and(|thread| {
+                thread.media.sound.as_deref() == Some(message.id.as_str()) && audio.path.is_none()
+            });
+        let failed = matches!(audio.state, MediaState::Failed(_));
+        let (icon, label) = if failed {
+            (IconName::CircleAlert, "Download failed · click to retry")
+        } else if playing {
+            (IconName::VolumeX, "Stop the sticker's sound")
+        } else {
+            (IconName::Volume2, "Play the sticker's sound")
+        };
+        let id = message.id.clone();
+        div()
+            .id(SharedString::from(format!("sticker-sound-{id}")))
+            .absolute()
+            .top(px(6.))
+            .left(px(6.))
+            .size(px(26.))
+            .rounded_full()
+            .bg(tokens.background.opacity(0.85))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .opacity(if fetching { 0.5 } else { 1. })
+            .child(icon_of(icon, tokens.foreground))
+            .labelled(translated(self.locale, label))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.sticker_sound(&id, cx);
+                cx.stop_propagation();
+            }))
+            .into_any_element()
+    }
+
+    /// Plays or stops an audio sticker's sound, fetching it first when the
+    /// message holds only its address.
+    fn sticker_sound(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        let Some(message) = thread.messages.iter_mut().find(|m| m.id == id) else {
+            return;
+        };
+        let Content::Sticker {
+            audio: Some(audio), ..
+        } = &mut message.content
+        else {
+            return;
+        };
+        if self.player.current() == Some(id) && self.player.status(id).state == State::Playing {
+            self.player.stop();
+            cx.notify();
+            return;
+        }
+        match audio.path.clone() {
+            Some(path) => self.play_sticker_sound(id, &path, cx),
+            None if matches!(audio.state, MediaState::Downloading) => {}
+            None => {
+                audio.state = MediaState::Downloading;
+                let chat = thread.key.chat.clone();
+                thread.media.sound = Some(id.to_owned());
+                self.manager.send_in_chat(
+                    &thread.key,
+                    Command::DownloadMotion {
+                        chat,
+                        message: id.to_owned(),
+                    },
+                );
+                cx.notify();
+            }
+        }
+    }
+
+    fn play_sticker_sound(&mut self, id: &str, path: &Path, cx: &mut Context<Self>) {
+        self.video.player.pause();
+        if let Err(error) = self.player.seek(id, path, 0.0) {
+            self.toast(error, cx);
+            return;
+        }
+        self.tick_playback(cx);
+    }
+
     /// Takes in what an event says about the open chat's attachments.
     pub(crate) fn follow_media(
         &mut self,
@@ -556,6 +662,39 @@ impl Shell {
                     let id = message.clone();
                     self.with_file(&id, path, then, cx);
                 }
+            }
+            Event::Motion {
+                chat,
+                message,
+                result,
+            } if *chat == thread.key.chat => {
+                let wanted = thread.media.sound.as_deref() == Some(message.as_str());
+                if wanted {
+                    thread.media.sound = None;
+                }
+                let audio = thread
+                    .messages
+                    .iter_mut()
+                    .find(|m| &m.id == message)
+                    .and_then(|found| match &mut found.content {
+                        Content::Sticker { audio, .. } => audio.as_mut(),
+                        _ => None,
+                    });
+                let Some(audio) = audio else {
+                    return;
+                };
+                match result {
+                    Ok(path) => {
+                        audio.path = Some(path.clone());
+                        audio.state = MediaState::Idle;
+                        if wanted {
+                            let (id, path) = (message.clone(), path.clone());
+                            self.play_sticker_sound(&id, &path, cx);
+                        }
+                    }
+                    Err(error) => audio.state = MediaState::Failed(error.clone()),
+                }
+                cx.notify();
             }
             _ => {}
         }
@@ -1317,6 +1456,19 @@ pub(crate) fn toggled_choice(selected: &[usize], index: usize, most: usize) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gif_downloads_on_its_own_but_another_video_waits() {
+        let video = |gif| Content::Video {
+            caption: None,
+            media: crate::showcase::media("video/mp4", 1_000, Some(64), Some(64)),
+            seconds: Some(2),
+            gif,
+            note: false,
+        };
+        assert!(automatic(&video(true)));
+        assert!(!automatic(&video(false)));
+    }
 
     #[test]
     fn pictures_fit_their_box_and_keep_their_shape() {

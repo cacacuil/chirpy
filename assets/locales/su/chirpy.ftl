@@ -14,6 +14,8 @@ choose-at-least-one-18119d24 = Pilih sahenteuna hiji jalma pikeun grup ieu.
 
 connect-to-whatsapp-to-85bf67f7 = Sambungkeun heula ka WhatsApp pikeun nyieun grup.
 
+start-a-pack-then-6598e487 = Mimitian pakét, teras klik katuhu stiker mana waé pikeun nambahkeun.
+
 whatsapp-did-not-answer-6476910f = WhatsApp teu ngawaler tepat waktu. Mun grupna acan muncul, cobian deui.
 
 whatsapp-does-not-allow-8cf6f670 = WhatsApp teu ngidinan akun ieu nyieun grup ayeuna.
