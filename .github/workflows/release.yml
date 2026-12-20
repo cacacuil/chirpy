@@ -288,7 +288,7 @@ jobs:
         run: bash packaging/sign-checksums.sh dist/checksums.txt assets/update-public-key.hex
       # Which repository, workflow and commit built each file:
       # `gh attestation verify FILE -R cacacuil/chirpy`.
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/*
       # The cask and the winget manifests, filled with this release's hashes
