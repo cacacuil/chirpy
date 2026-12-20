@@ -845,8 +845,10 @@ impl Render for Shell {
         // shell holds focus again.
         // The same holds for an overlay that has no field of its own: a
         // picture opened from a grid replaces the tile that was focused.
-        // The info panel's editor is a field too, new on its first frame.
+        // The info panel's editor is a field too, new on its first frame,
+        // and so is a number's name being renamed in the sidebar.
         let fieldless = self.info_edit.is_none()
+            && self.renaming.is_none()
             && self.overlay.as_ref().is_none_or(|overlay| {
                 matches!(
                     overlay,

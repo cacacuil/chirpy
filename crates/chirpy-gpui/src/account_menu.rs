@@ -60,7 +60,16 @@ impl Shell {
                 _ => {}
             },
         );
-        input.update(cx, |field, cx| field.focus(window, cx));
+        // Focused once the click that asked for it is done, or the row it
+        // landed on takes the focus back; the whole name is selected, so
+        // typing replaces it.
+        let field = input.clone();
+        cx.defer_in(window, move |_, window, cx| {
+            field.update(cx, |field, cx| {
+                field.focus(window, cx);
+                field.select_all(window, cx);
+            });
+        });
         self.renaming = Some(Renaming {
             account: account.clone(),
             input,
