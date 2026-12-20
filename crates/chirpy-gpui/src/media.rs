@@ -1013,7 +1013,7 @@ impl Shell {
                     })
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if let Some(url) = &url {
-                            cx.open_url(url);
+                            crate::invite::open_url(url, window, cx);
                             return;
                         }
                         match &action {

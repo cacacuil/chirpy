@@ -29,6 +29,8 @@ pub(crate) enum Request {
     Show,
     /// Opens the chat a number or link named, with its optional text.
     Open(Chat),
+    /// Shows the group a group invite link leads to, with a Join button.
+    Invite(String),
 }
 
 impl Request {
@@ -37,12 +39,30 @@ impl Request {
         match self {
             Self::Show => "show".to_owned(),
             Self::Open(chat) => chat.verb(),
+            Self::Invite(code) => format!("invite {code}"),
+        }
+    }
+
+    /// What a command-line argument asks for: a group invite link, or a
+    /// phone number or chat link.
+    pub(crate) fn from_argument(argument: &str) -> Option<Self> {
+        match chirpy_core::target::parse(argument) {
+            Some(chat) => Some(Self::Open(chat)),
+            None => chirpy_core::safety::group_invite_code(argument).map(Self::Invite),
         }
     }
 
     /// Reads a request from another launch; one this copy does not know is
     /// declined. `ping` is answered and changes nothing.
     fn parse(verb: &str) -> Option<Option<Self>> {
+        if let Some(code) = verb.strip_prefix("invite ") {
+            // Only a well-formed code is taken: the verb came off a socket.
+            return chirpy_core::safety::group_invite_code(&format!(
+                "https://chat.whatsapp.com/{code}"
+            ))
+            .filter(|checked| checked == code)
+            .map(|code| Some(Self::Invite(code)));
+        }
         if let Some(chat) = verb.strip_prefix("open ") {
             return Chat::from_verb(chat).map(|chat| Some(Self::Open(chat)));
         }
@@ -93,6 +113,7 @@ pub(crate) fn acquire(
             match request {
                 Request::Show => "show its window",
                 Request::Open(_) => "open the chat",
+                Request::Invite(_) => "show the group invite",
             }
         )),
         // A copy that does not know the request still holds the archive, so
@@ -118,9 +139,21 @@ impl Shell {
         let requests = std::mem::take(&mut *queue.lock().unwrap_or_else(|p| p.into_inner()));
         for request in requests {
             window.activate_window();
-            if let Request::Open(chat) = request {
-                self.open_link(chat, window, cx);
-            }
+            self.follow_request(request, window, cx);
+        }
+    }
+
+    /// Does what one launch asked.
+    pub(crate) fn follow_request(
+        &mut self,
+        request: Request,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match request {
+            Request::Show => {}
+            Request::Open(chat) => self.open_link(chat, window, cx),
+            Request::Invite(code) => self.start_invite(code, window, cx),
         }
     }
 
@@ -204,7 +237,19 @@ mod tests {
         );
         // A chat this copy would not have opened is declined.
         assert_eq!(Request::parse("open 20123456789@lid"), None);
-        assert_eq!(Request::parse("invite AbCdEf1234567890XyZ"), None);
+        // A group invite is shown, never joined by itself; a code that is not
+        // one is declined.
+        assert_eq!(
+            Request::parse("invite AbCdEf1234567890XyZ"),
+            Some(Some(Request::Invite("AbCdEf1234567890XyZ".into())))
+        );
+        assert_eq!(Request::parse("invite ../etc/passwd"), None);
+        assert_eq!(Request::parse("invite "), None);
+        assert_eq!(
+            Request::from_argument("https://chat.whatsapp.com/AbCdEf1234567890XyZ"),
+            Some(Request::Invite("AbCdEf1234567890XyZ".into()))
+        );
+        assert_eq!(Request::from_argument("hello"), None);
         assert_eq!(Request::parse("GET / HTTP/1.1"), None);
         assert_eq!(Request::parse(""), None);
     }

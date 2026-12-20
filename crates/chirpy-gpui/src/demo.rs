@@ -54,6 +54,9 @@ pub struct DemoClient {
     export_allowed: Cell<bool>,
 }
 
+/// The group a made-up invite leads to.
+const INVITE_GROUP: &str = "120363000000000099@g.us";
+
 /// Ids of the made-up shared-media items start with this.
 const GALLERY_PREFIX: &str = "demo-media-";
 
@@ -471,6 +474,62 @@ impl WaClient for DemoClient {
                     member,
                     change,
                     result: Ok(()),
+                });
+            }
+            // As the worker does: the group behind a code, without joining.
+            // A code starting with `Approval` asks admins to approve first,
+            // one starting with `Gone` has expired.
+            Command::PreviewInvite(code) => {
+                let result = if code.starts_with("Gone") {
+                    Err("This invite link is no longer valid.".to_owned())
+                } else {
+                    Ok(chirpy_core::model::InviteInfo {
+                        id: INVITE_GROUP.into(),
+                        subject: "Sunday cyclists".into(),
+                        description: Some("Easy rides out of town, coffee after.".into()),
+                        members: 14,
+                        approval: code.starts_with("Approval"),
+                    })
+                };
+                pending.push(Event::InvitePreview { code, result });
+            }
+            // The group is filed, unless admins must approve the request.
+            Command::JoinInvite(code) => {
+                let pending_approval = code.starts_with("Approval");
+                if !pending_approval {
+                    let mut group = Chat::new(INVITE_GROUP.into(), "Sunday cyclists".into());
+                    group.last_activity = chirpy_core::util::now();
+                    group.info_locked = Some(true);
+                    group.participants = MEMBERS
+                        .iter()
+                        .map(|(id, _)| (*id).to_owned())
+                        .chain([format!(
+                            "1555010{:04}@s.whatsapp.net",
+                            self.account.as_str().parse::<u32>().unwrap_or(0)
+                        )])
+                        .collect();
+                    self.chats
+                        .borrow_mut()
+                        .insert(INVITE_GROUP.into(), group.clone());
+                    pending.push(Event::ChatUpdated(Box::new(group)));
+                }
+                pending.push(Event::InviteJoined {
+                    code,
+                    result: Ok((INVITE_GROUP.into(), pending_approval)),
+                });
+            }
+            // As the worker does: we are no longer in the group, which
+            // is archived too when asked.
+            Command::LeaveGroup { chat, archive } => {
+                let me = format!(
+                    "1555010{:04}@s.whatsapp.net",
+                    self.account.as_str().parse::<u32>().unwrap_or(0)
+                );
+                self.change_chat(&chat, &mut pending, |group| {
+                    group.left = true;
+                    group.read_only = true;
+                    group.archived |= archive;
+                    group.participants.retain(|id| id != &me);
                 });
             }
             // A made-up link; resetting it gives another.
@@ -1479,7 +1538,7 @@ const LINES: [&str; 8] = [
     "No rush, take your time",
     "Did you see the *photos*? They're on example.com/album",
     "Not yet, sending them _tonight_, the ~old~ new `v2` set",
-    "Perfect, thanks",
+    "Perfect, thanks! The other crew: https://chat.whatsapp.com/DemoCrewInvite2024",
     "Can you bring the charger?",
     "Sure thing",
 ];
@@ -2287,6 +2346,66 @@ mod tests {
                 .iter()
                 .any(|(_, event)| matches!(event, Event::GroupInviteLink { result: Ok(_), .. }))
         );
+    }
+
+    #[test]
+    fn the_demo_previews_joins_and_leaves_a_group() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-invite"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        manager.send(
+            &account,
+            Command::PreviewInvite("AbCdEf1234567890XyZ".into()),
+        );
+        manager.send(
+            &account,
+            Command::PreviewInvite("GoneAbCdEf1234567890".into()),
+        );
+        let events = manager.poll();
+        let previews: Vec<_> = events
+            .iter()
+            .filter_map(|(_, event)| match event {
+                Event::InvitePreview { result, .. } => Some(result.clone()),
+                _ => None,
+            })
+            .collect();
+        assert!(previews[0].as_ref().is_ok_and(|info| !info.approval));
+        assert!(previews[1].is_err());
+        manager.send(&account, Command::JoinInvite("AbCdEf1234567890XyZ".into()));
+        let events = manager.poll();
+        let joined = events
+            .iter()
+            .find_map(|(_, event)| match event {
+                Event::InviteJoined {
+                    result: Ok(joined), ..
+                } => Some(joined.clone()),
+                _ => None,
+            })
+            .expect("joined");
+        assert!(!joined.1, "no approval asked");
+        let key = chirpy_core::store::ChatKey::new(account.clone(), joined.0);
+        assert!(manager.store().chat(&key).is_some());
+        manager.send(
+            &account,
+            Command::LeaveGroup {
+                chat: key.chat.clone(),
+                archive: true,
+            },
+        );
+        manager.poll();
+        let group = manager.store().chat(&key).unwrap();
+        assert!(group.left && group.archived);
     }
 
     #[test]

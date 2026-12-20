@@ -19,6 +19,7 @@ mod forward;
 mod group_info;
 mod inbox;
 mod instance;
+mod invite;
 mod link;
 mod link_preview;
 mod location;
@@ -84,7 +85,7 @@ fn main() {
     let target = match launch_target(&launch.arguments) {
         Ok(target) => target,
         Err(argument) => {
-            eprintln!("Chirpy cannot read a phone number from {argument}");
+            eprintln!("Chirpy cannot read a phone number or group invite link from {argument}");
             std::process::exit(2);
         }
     };
@@ -98,10 +99,7 @@ fn main() {
     let instance = if demo || measure {
         None
     } else {
-        let request = match &target {
-            Some(chat) => instance::Request::Open(chat.clone()),
-            None => instance::Request::Show,
-        };
+        let request = target.clone().unwrap_or(instance::Request::Show);
         match instance::acquire(&dirs.runtime, &request, &window_waker) {
             Ok(guard) => Some(guard),
             Err(message) => {
@@ -231,8 +229,8 @@ fn main() {
                         }
                     });
                 });
-                if let Some(chat) = target {
-                    view.update(cx, |shell, cx| shell.open_link(chat, window, cx));
+                if let Some(request) = target {
+                    view.update(cx, |shell, cx| shell.follow_request(request, window, cx));
                 }
                 cx.new(|cx| Root::new(view, window, cx))
             })
@@ -257,11 +255,10 @@ fn redact_protocol(
     .then(|| protocol_summary(message))
 }
 
-/// The chat a number or link on the command line names, if one is given.
-/// `Err` carries an argument that is not one.
-fn launch_target(
-    arguments: &[std::ffi::OsString],
-) -> Result<Option<chirpy_core::target::Request>, String> {
+/// What a number or link on the command line asks for, if one is given: the
+/// chat a number or link names, or the group a group invite link leads to.
+/// `Err` carries an argument that is neither.
+fn launch_target(arguments: &[std::ffi::OsString]) -> Result<Option<instance::Request>, String> {
     let mut args = arguments
         .iter()
         .skip(1)
@@ -270,7 +267,7 @@ fn launch_target(
         if argument == "--demo-numbers" {
             args.next();
         } else if !argument.starts_with("--") {
-            return chirpy_core::target::parse(&argument)
+            return instance::Request::from_argument(&argument)
                 .map(Some)
                 .ok_or(argument);
         }

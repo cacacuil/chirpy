@@ -38,6 +38,13 @@ enum Editing {
     Description(Entity<TextareaState>),
 }
 
+/// What a chat is left as: a group or a followed channel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Leave {
+    Group,
+    Channel,
+}
+
 /// One member's row in the panel.
 struct MemberRow {
     index: usize,
@@ -354,6 +361,25 @@ impl Shell {
             })
             .when(!chat.participants.is_empty(), |column| {
                 column.child(self.members_section(key, chat, tokens, cx))
+            })
+            .when_some(self.leave_kind(key, chat), |column, leave| {
+                column.child(
+                    div().pt(px(8.)).child(
+                        button(
+                            "group-leave",
+                            match leave {
+                                Leave::Group => translated(self.locale, "Leave group"),
+                                Leave::Channel => translated(self.locale, "Leave channel"),
+                            },
+                            Look::Danger,
+                            tokens,
+                        )
+                        .on_click(cx.listener({
+                            let key = key.clone();
+                            move |this, _: &ClickEvent, _, cx| this.confirm_leave(key.clone(), cx)
+                        })),
+                    ),
+                )
             })
             .into_any_element()
     }
@@ -1003,6 +1029,127 @@ impl Shell {
                         }),
                     )
                     .child(button("confirm-go", go, Look::Danger, tokens).on_click(on_go)),
+            )
+            .into_any_element()
+    }
+}
+
+impl Shell {
+    /// What `chat` may be left as, when it may be left at all: not a chat we
+    /// already left, and a group only while we are still listed in it.
+    pub(crate) fn leave_kind(&self, key: &ChatKey, chat: &Chat) -> Option<Leave> {
+        let me = self
+            .manager
+            .store()
+            .account(&key.account)
+            .and_then(|state| state.me.clone());
+        let ours: Vec<&str> = me.iter().map(String::as_str).collect();
+        chat.can_leave(&ours).then(|| {
+            if chat.is_channel() {
+                Leave::Channel
+            } else {
+                Leave::Group
+            }
+        })
+    }
+
+    /// Asks before leaving the group or channel `key`.
+    pub(crate) fn confirm_leave(&mut self, key: ChatKey, cx: &mut Context<Self>) {
+        self.overlay = Some(Overlay::ConfirmLeave(key));
+        cx.notify();
+    }
+
+    /// What leaving does, and the ways to do it: leave, or leave and archive
+    /// the chat too. The local history stays either way.
+    pub(crate) fn confirm_leave_panel(
+        &self,
+        key: &ChatKey,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(chat) = self.manager.store().chat(key) else {
+            return div().into_any_element();
+        };
+        let channel = chat.is_channel();
+        let archived = chat.archived;
+        let locale = self.locale;
+        let question = if channel {
+            translated(locale, "Leave this channel?")
+        } else {
+            translated(locale, "Leave this group?")
+        };
+        let leave = |archive: bool| {
+            let key = key.clone();
+            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.overlay = None;
+                this.manager.send_in_chat(
+                    &key,
+                    Command::LeaveGroup {
+                        chat: key.chat.clone(),
+                        archive,
+                    },
+                );
+                cx.notify();
+            })
+        };
+        v_flex()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(question),
+            )
+            .child(div().text_color(tokens.muted_foreground).child(translated(
+                locale,
+                "You will not receive new messages. The local history stays on this computer.",
+            )))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .justify_end()
+                    .flex_wrap()
+                    .child(
+                        button(
+                            "leave-cancel",
+                            translated(locale, "Cancel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| {
+                                this.dismiss(&crate::shell::Dismiss, window, cx)
+                            },
+                        )),
+                    )
+                    .when(!archived, |row| {
+                        row.child(
+                            button(
+                                "leave-archive",
+                                if channel {
+                                    translated(locale, "Leave channel and archive")
+                                } else {
+                                    translated(locale, "Leave group and archive")
+                                },
+                                Look::Plain,
+                                tokens,
+                            )
+                            .on_click(leave(true)),
+                        )
+                    })
+                    .child(
+                        button(
+                            "leave-go",
+                            if channel {
+                                translated(locale, "Leave channel")
+                            } else {
+                                translated(locale, "Leave group")
+                            },
+                            Look::Danger,
+                            tokens,
+                        )
+                        .on_click(leave(false)),
+                    ),
             )
             .into_any_element()
     }

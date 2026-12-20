@@ -94,9 +94,9 @@ impl Body {
         }
         let (ranges, targets): (Vec<_>, Vec<_>) = self.links.into_iter().unzip();
         InteractiveText::new(id, styled)
-            .on_click(ranges, move |index, _, cx| {
+            .on_click(ranges, move |index, window, cx| {
                 if let Some(target) = targets.get(index) {
-                    cx.open_url(target);
+                    crate::invite::open_url(target, window, cx);
                 }
             })
             .into_any_element()

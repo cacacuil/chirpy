@@ -592,7 +592,7 @@ fn link_card(id: &str, preview: &LinkPreview, tokens: &Tokens) -> impl IntoEleme
         .reachable(tokens)
         .cursor_pointer()
         .text_size(size::META)
-        .on_click(move |_: &ClickEvent, _, cx| cx.open_url(&url))
+        .on_click(move |_: &ClickEvent, window, cx| crate::invite::open_url(&url, window, cx))
         .when_some(preview.title.clone(), |card, title| {
             card.child(
                 div()

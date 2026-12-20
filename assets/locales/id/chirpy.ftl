@@ -3274,3 +3274,9 @@ gifs-a5648696 = GIF
 choose-photo-522fa5e4 = Pilih foto
 
 create-group-12e0eaee = Buat grup
+
+join-as-80bbfee7 = Gabung sebagai
+
+leave-channel-1548a8b5 = Keluar dari saluran…
+
+leave-group-4a2d189d = Keluar dari grup…

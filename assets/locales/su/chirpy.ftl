@@ -3274,3 +3274,9 @@ gifs-a5648696 = GIF
 choose-photo-522fa5e4 = Pilih foto
 
 create-group-12e0eaee = Jieun grup
+
+join-as-80bbfee7 = Gabung salaku
+
+leave-channel-1548a8b5 = Kaluar tina saluran…
+
+leave-group-4a2d189d = Kaluar tina grup…

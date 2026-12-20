@@ -3274,3 +3274,9 @@ gifs-a5648696 = GIF
 choose-photo-522fa5e4 = Pilih foto
 
 create-group-12e0eaee = Gawe grup
+
+join-as-80bbfee7 = Gabung minangka
+
+leave-channel-1548a8b5 = Metu saka saluran…
+
+leave-group-4a2d189d = Metu saka grup…

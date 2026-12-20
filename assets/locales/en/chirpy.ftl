@@ -1324,6 +1324,8 @@ january-9d2cfb7d = January
 
 join-30025399 = Join
 
+join-as-80bbfee7 = Join as
+
 join-group-d7309d72 = Join group
 
 join-the-call-c9173173 = Join the call?
@@ -1380,9 +1382,13 @@ last-seen-when-a3577b28 = last seen { $when }
 
 last-seen-yesterday-at-28c8276c = last seen yesterday at { $time }
 
+leave-channel-1548a8b5 = Leave channel…
+
 leave-channel-86b1d2eb = Leave channel
 
 leave-channel-and-archive-64bf404c = Leave channel and archive
+
+leave-group-4a2d189d = Leave group…
 
 leave-group-and-archive-c86ec254 = Leave group and archive
 

@@ -210,6 +210,10 @@ pub enum Overlay {
     NewChat,
     /// Choosing and naming a new group, or adding people to one.
     NewGroup,
+    /// A group invite, with its Join button.
+    JoinGroup,
+    /// Asking before a group or channel is left.
+    ConfirmLeave(ChatKey),
     /// A group's permissions.
     GroupPermissions(ChatKey),
     /// Asking before the group's invite link is replaced.
@@ -291,6 +295,8 @@ pub struct Shell {
     pub(crate) invite_link: Option<(ChatKey, chirpy_core::group_admin::LinkState)>,
     /// The info panel lists every member, not only the first few.
     pub(crate) members_all: bool,
+    /// The group invite on screen, and the number looking it up.
+    pub(crate) joining: Option<crate::invite::Joining>,
     /// The Locked folders, and whether their code was given.
     pub(crate) locked: crate::locked::LockedChats,
     /// The one call across every number, and the call history.
@@ -449,6 +455,7 @@ impl Shell {
             group_saving: Default::default(),
             invite_link: None,
             members_all: false,
+            joining: None,
             export: None,
             timer_saving: Default::default(),
             export_sequence: 0,
@@ -499,6 +506,7 @@ impl Shell {
                 self.follow_chat_admin(&account, &event, cx);
                 self.follow_new_group(&account, &event, cx);
                 self.follow_group_info(&account, &event, cx);
+                self.follow_invite(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
                 self.follow_pins(&account, &event, cx);
                 self.follow_message_info(&account, &event);
@@ -626,6 +634,10 @@ impl Shell {
                 self.group_form = None;
                 self.overlay = None;
             }
+            Some(Overlay::JoinGroup) => {
+                self.joining = None;
+                self.overlay = None;
+            }
             _ => {
                 self.overlay = None;
                 self.palette = None;
@@ -730,6 +742,7 @@ impl Render for Shell {
             .on_action(cx.listener(Self::open_palette))
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::dismiss))
+            .on_action(cx.listener(Self::open_invite))
             .on_action(cx.listener(Self::toggle_info))
             .on_action(cx.listener(Self::next_unread))
             .on_action(cx.listener(Self::previous_unread))
@@ -1654,6 +1667,7 @@ impl Shell {
         };
         let locale = self.locale;
         let locked = chat.locked;
+        let leave = self.leave_kind(&key, chat);
         move |menu, _, _| {
             let menu = choices.iter().fold(menu, |menu, (label, change)| {
                 menu.item(PopupMenuItem::new(label.clone()).on_click(send(&shell, &key, change)))
@@ -1672,7 +1686,7 @@ impl Shell {
                     },
                 )
             };
-            crate::chat_admin::admin_items(menu.separator(), &shell, &key, locked, locale)
+            crate::chat_admin::admin_items(menu.separator(), &shell, &key, locked, leave, locale)
         }
     }
 
@@ -1697,6 +1711,8 @@ impl Shell {
             Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
             Overlay::NewGroup => self.new_group_panel(tokens, cx),
+            Overlay::JoinGroup => self.join_panel(tokens, cx),
+            Overlay::ConfirmLeave(key) => self.confirm_leave_panel(key, tokens, cx),
             Overlay::GroupPermissions(key) => self.permissions_panel(key, tokens, cx),
             Overlay::ConfirmResetLink(key) => self.confirm_reset_panel(key, tokens, cx),
             Overlay::ConfirmRemoveMember(key, member) => {
@@ -1731,6 +1747,8 @@ impl Shell {
             | Overlay::Forward
             | Overlay::NewChat
             | Overlay::NewGroup
+            | Overlay::JoinGroup
+            | Overlay::ConfirmLeave(_)
             | Overlay::GroupPermissions(_)
             | Overlay::ConfirmResetLink(_)
             | Overlay::ConfirmRemoveMember(..)

@@ -25,6 +25,7 @@ use chirpy_core::i18n;
 use chirpy_core::model::{AccountId, Chat, ChatKind};
 use chirpy_core::store::ChatKey;
 
+use crate::group_info::Leave;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, translated};
@@ -301,6 +302,7 @@ impl Shell {
         let key = key.clone();
         let locale = self.locale;
         let locked = chat.locked;
+        let leave = self.leave_kind(&key, chat);
         // A channel or a chat we left has no timer to set, and a group's
         // belongs to those who may edit its info.
         let eligible = chat.kind != ChatKind::Broadcast && !chat.left;
@@ -323,7 +325,7 @@ impl Shell {
                     }
                     None => menu,
                 };
-                admin_items(menu, &shell, &key, locked, locale)
+                admin_items(menu, &shell, &key, locked, leave, locale)
             })
             .into_any_element()
     }
@@ -477,6 +479,7 @@ pub(crate) fn admin_items(
     shell: &WeakEntity<Shell>,
     key: &ChatKey,
     locked: bool,
+    leave: Option<Leave>,
     locale: chirpy_core::i18n::Locale,
 ) -> PopupMenu {
     let act = |run: fn(&mut Shell, ChatKey, &mut Context<Shell>)| {
@@ -509,4 +512,13 @@ pub(crate) fn admin_items(
                 |shell, key, cx| shell.confirm_chat(key, Danger::Delete, cx),
             )),
         )
+        .when_some(leave, |menu, leave| {
+            menu.item(
+                PopupMenuItem::new(match leave {
+                    Leave::Group => translated(locale, "Leave group…"),
+                    Leave::Channel => translated(locale, "Leave channel…"),
+                })
+                .on_click(act(|shell, key, cx| shell.confirm_leave(key, cx))),
+            )
+        })
 }
