@@ -1039,7 +1039,7 @@ impl WaClient for DemoClient {
             } if message.starts_with(GALLERY_PREFIX) => {
                 let seed = gallery_seed(&message);
                 let result = if gallery_video(&message) {
-                    Err("The demo has no video file".to_owned())
+                    crate::showcase::gallery_clip(&message, &self.media)
                 } else {
                     crate::showcase::gallery_picture(&message, seed, &self.media)
                 };
@@ -1276,6 +1276,22 @@ impl WaClient for DemoClient {
                     chat,
                     around,
                     items,
+                });
+            }
+            Command::ListChatShared { chat, request } => {
+                let rows = self
+                    .history
+                    .borrow()
+                    .get(&chat)
+                    .cloned()
+                    .unwrap_or_default();
+                pending.push(Event::ChatShared {
+                    request,
+                    result: Ok(chirpy_core::model::ChatMedia::collect(
+                        chat,
+                        rows,
+                        GALLERY_PAGE,
+                    )),
                 });
             }
             Command::LoadPins(chat) => {
@@ -3122,6 +3138,53 @@ mod tests {
         manager.poll();
         let group = manager.store().chat(&key).unwrap();
         assert!(group.left && group.archived);
+    }
+
+    #[test]
+    fn the_demo_lists_a_chats_documents_and_links() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-shared"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let mut listed = |chat: &str| {
+            manager.send(
+                &account,
+                Command::ListChatShared {
+                    chat: chat.into(),
+                    request: 7,
+                },
+            );
+            manager
+                .poll()
+                .into_iter()
+                .find_map(|(_, event)| match event {
+                    Event::ChatShared { request: 7, result } => result.ok(),
+                    _ => None,
+                })
+                .expect("the answer to the request")
+        };
+        let showcase = listed("15550100013@s.whatsapp.net");
+        assert!(
+            !showcase.docs.is_empty(),
+            "the showcase chat has a document"
+        );
+        assert!(!showcase.links.is_empty(), "and links written in it");
+        assert!(
+            showcase
+                .links
+                .iter()
+                .all(|link| link.url.starts_with("http"))
+        );
     }
 
     #[test]

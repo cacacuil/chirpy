@@ -735,13 +735,10 @@ impl Shell {
                 },
             ) => self.overlay = Some(Overlay::Settings),
             Some(Overlay::Export(_)) => self.cancel_export(cx),
-            Some(Overlay::SharedMedia(_)) => self.close_shared_media(),
-            Some(Overlay::Viewer(ref path, _)) => {
-                let path = path.clone();
-                if !self.back_to_shared_media(&path) {
-                    self.overlay = None;
-                    self.palette = None;
-                }
+            Some(Overlay::SharedMedia(_)) => self.dismiss_shared_media(cx),
+            Some(Overlay::Viewer(..)) => {
+                self.overlay = None;
+                self.palette = None;
             }
             Some(Overlay::MessageInfo(ref key, _)) => {
                 let key = key.clone();
@@ -1898,7 +1895,7 @@ impl Shell {
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
             Overlay::Export(_) => self.export_panel(tokens, cx),
             Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
-            Overlay::SharedMedia(_) => self.shared_media_panel(tokens, cx),
+            Overlay::SharedMedia(_) => self.shared_media_panel(tokens, window, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
@@ -1922,6 +1919,9 @@ impl Shell {
         let width = match overlay {
             Overlay::Settings => px(680.),
             Overlay::Link => px(600.),
+            Overlay::SharedMedia(_) if self.shared.as_ref().is_some_and(|s| s.is_viewing()) => {
+                window.viewport_size().width - px(120.)
+            }
             Overlay::SharedMedia(_) => px(660.),
             Overlay::Palette
             | Overlay::Unlink(_)

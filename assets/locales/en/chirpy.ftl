@@ -654,6 +654,8 @@ could-not-load-blocked-4423d8d0 = Could not load blocked contacts.
 
 could-not-load-the-3c4fbfeb = Could not load the group recipients
 
+could-not-load-this-2a1b3971 = Could not load this list.
+
 could-not-load-your-27e5320d = Could not load your account privacy. Trying again when Chirpy reconnects.
 
 could-not-make-the-c69e7877 = Could not make the sticker: { $error }

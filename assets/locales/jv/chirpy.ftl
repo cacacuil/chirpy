@@ -6,6 +6,8 @@ all-c2e7e516 = kabeh
 
 all-communities-24b8d0e5 = Kabeh komunitas
 
+could-not-load-this-2a1b3971 = Dhaptar iki ora bisa dimuat.
+
 enter-a-name-for-bca58798 = Lebokna jeneng kanggo grup iki.
 
 a-group-name-can-555b4c07 = Jeneng grup maksimal mung oleh { $count } aksara.

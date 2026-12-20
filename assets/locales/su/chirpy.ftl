@@ -6,6 +6,8 @@ all-c2e7e516 = sadaya
 
 all-communities-24b8d0e5 = Sadaya komunitas
 
+could-not-load-this-2a1b3971 = Daptar ieu teu tiasa dimuat.
+
 enter-a-name-for-bca58798 = Lebetkeun ngaran pikeun grup ieu.
 
 a-group-name-can-555b4c07 = Ngaran grup maksimal ngan ukur meunang { $count } karakter.

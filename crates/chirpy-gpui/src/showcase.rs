@@ -321,6 +321,14 @@ pub fn gallery_picture(id: &str, seed: u8, dir: &Path) -> Result<PathBuf, String
     Ok(path)
 }
 
+/// The clip a made-up shared-media video downloads.
+pub fn gallery_clip(id: &str, dir: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    let path = dir.join(format!("{}-gallery.mp4", id.replace(['@', '.'], "_")));
+    std::fs::write(&path, SAMPLE_VIDEO).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
 /// A small JPEG preview in the colours `seed` picks, as a message's stored
 /// thumbnail would be.
 pub fn gallery_thumbnail(seed: u8) -> Vec<u8> {

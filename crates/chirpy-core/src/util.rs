@@ -987,8 +987,42 @@ pub fn hue(seed: &str) -> f32 {
     (hash % 360) as f32
 }
 
+/// The host an address opens, without a leading `www.`. It is parsed, not
+/// sliced, so userinfo such as `bank.example@` cannot pose as the site.
+pub fn domain(url: &str) -> String {
+    let parsed = reqwest::Url::parse(url)
+        .or_else(|_| reqwest::Url::parse(&format!("https://{url}")))
+        .ok();
+    match parsed.as_ref().and_then(reqwest::Url::host_str) {
+        Some(host) => host.trim_start_matches("www.").to_owned(),
+        None => url.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_links_site_drops_the_scheme_the_www_and_the_path() {
+        assert_eq!(domain("https://spotifast.rocks/"), "spotifast.rocks");
+        assert_eq!(
+            domain("https://www.rust-lang.org/learn?x=1"),
+            "rust-lang.org"
+        );
+        assert_eq!(domain("engine.rocks#top"), "engine.rocks");
+    }
+
+    #[test]
+    fn a_links_site_is_the_host_the_browser_opens_not_its_userinfo() {
+        assert_eq!(
+            domain("https://bank.example@attacker.example/path"),
+            "attacker.example"
+        );
+        assert_eq!(
+            domain("https://user:pass@www.attacker.example:8080/"),
+            "attacker.example"
+        );
+    }
+
     #[test]
     fn contact_names_need_a_name_that_is_not_just_a_number() {
         use super::compose_name;
