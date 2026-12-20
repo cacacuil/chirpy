@@ -3237,3 +3237,15 @@ welcome-to-chirpy-44260197 = Selamat datang di Chirpy
 your-chats-stay-on-2f5ba928 = Chat Anda tetap di komputer ini, terenkripsi. Tanpa akun, tanpa server kami, tanpa pelacakan.
 
 your-whatsapp-chats-in-06d16fcb = Chat WhatsApp Anda dalam jendela native yang ringkas, dibaca dan ditulis sendiri.
+
+chat-with-a-number-f459b7fb = Obrol dengan sebuah nomor
+
+enter-a-phone-number-bac11d8b = Masukkan nomor telepon beserta kode negaranya. Obrolan dimulai saat Anda mengirim pesan.
+
+start-chat-57cb6de3 = Mulai obrolan
+
+start-from-24b6f59d = Mulai dari
+
+that-chat-is-locked-c035113e = Obrolan itu terkunci. Buka dari folder Terkunci.
+
+that-is-not-a-f84422ff = Itu bukan nomor telepon. Sertakan kode negara.

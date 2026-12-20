@@ -273,7 +273,7 @@ impl Shell {
 }
 
 /// A small rounded toggle, lit when `active`.
-fn pill(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn pill(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Stateful<gpui::Div> {
     h_flex()
         .id(id)
         .gap(px(6.))

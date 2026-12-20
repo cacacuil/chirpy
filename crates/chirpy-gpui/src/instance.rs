@@ -175,7 +175,7 @@ impl Shell {
     }
 
     /// The number the window is showing, when it shows one.
-    fn number_on_screen(&self) -> Option<AccountId> {
+    pub(crate) fn number_on_screen(&self) -> Option<AccountId> {
         self.open_key()
             .map(|key| key.account.clone())
             .or_else(|| match &self.selection {

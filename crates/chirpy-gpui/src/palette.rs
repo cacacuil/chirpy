@@ -123,6 +123,8 @@ pub(crate) enum Pick {
 pub(crate) enum Act {
     /// Lists people to start a chat with.
     NewChat,
+    /// Starts a chat with a number typed in.
+    ChatWithNumber,
     /// Links another number.
     LinkNumber,
     /// Widens or narrows the sidebar.
@@ -344,6 +346,7 @@ impl Shell {
     fn run(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
         match act {
             Act::NewChat => {}
+            Act::ChatWithNumber => self.start_new_chat(window, cx),
             Act::LinkNumber => self.start_linking(window, cx),
             Act::ToggleSidebar => {
                 self.prefs.sidebar_collapsed = !self.prefs.sidebar_collapsed;
@@ -525,6 +528,11 @@ impl Shell {
                 (
                     Act::NewChat,
                     translated(self.locale, "New chat").to_string(),
+                    None,
+                ),
+                (
+                    Act::ChatWithNumber,
+                    translated(self.locale, "Chat with a number").to_string(),
                     None,
                 ),
                 (

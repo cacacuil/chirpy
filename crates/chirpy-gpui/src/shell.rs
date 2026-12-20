@@ -197,6 +197,8 @@ pub enum Overlay {
     Poll,
     /// Picking the chats a message is forwarded to.
     Forward,
+    /// Starting a chat with a number.
+    NewChat,
     /// The code that opens locked chats.
     ChatCode,
     /// Every number's calls.
@@ -239,6 +241,8 @@ pub struct Shell {
     pub(crate) storage: crate::storage::Storage,
     /// The message being forwarded, while its picker is open.
     pub(crate) forwarding: Option<crate::forward::Forwarding>,
+    /// The New chat form, while it is open.
+    pub(crate) new_chat: Option<crate::newchat::NewChat>,
     /// The Locked folders, and whether their code was given.
     pub(crate) locked: crate::locked::LockedChats,
     /// The one call across every number, and the call history.
@@ -375,6 +379,7 @@ impl Shell {
             toasts: Vec::new(),
             storage: Default::default(),
             forwarding: None,
+            new_chat: None,
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
             focused: window.is_window_active(),
@@ -510,7 +515,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
         match self.overlay {
             Some(Overlay::Link) => self.cancel_linking(cx),
             Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
@@ -1250,6 +1255,23 @@ impl Shell {
                     )
                     .child(
                         div()
+                            .id("new-chat")
+                            .reachable(tokens)
+                            .size(px(28.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .hover(|style| style.bg(tokens.muted))
+                            .child(icon_of(IconName::Plus, tokens.muted_foreground))
+                            .labelled(translated(self.locale, "Chat with a number"))
+                            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                this.start_new_chat(window, cx)
+                            })),
+                    )
+                    .child(
+                        div()
                             .text_size(size::META)
                             .text_color(tokens.muted_foreground)
                             .child(shortcut("K")),
@@ -1546,6 +1568,7 @@ impl Shell {
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Forward => self.forward_panel(tokens, cx),
+            Overlay::NewChat => self.new_chat_panel(tokens, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
@@ -1565,6 +1588,7 @@ impl Shell {
             | Overlay::Unlink(_)
             | Overlay::Poll
             | Overlay::Forward
+            | Overlay::NewChat
             | Overlay::Calls
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode => px(420.),

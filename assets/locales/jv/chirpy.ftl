@@ -3237,3 +3237,15 @@ welcome-to-chirpy-44260197 = Sugeng rawuh ing Chirpy
 your-chats-stay-on-2f5ba928 = Obrolanmu tetep ana ing komputer iki, dienkripsi. Ora ana akun, ora ana server saka kita, ora ana pelacakan.
 
 your-whatsapp-chats-in-06d16fcb = Obrolan WhatsApp-mu ing jendhéla native sing cilik, diwaca lan ditulis dhéwé.
+
+chat-with-a-number-f459b7fb = Ngobrol karo sawijining nomer
+
+enter-a-phone-number-bac11d8b = Lebokna nomer telpon sakbanjuré kode negarané. Obrolan diwiwiti nalika sampeyan ngirim pesen.
+
+start-chat-57cb6de3 = Miwiti obrolan
+
+start-from-24b6f59d = Miwiti saka
+
+that-chat-is-locked-c035113e = Obrolan iku dikunci. Bukak saka folder Dikunci.
+
+that-is-not-a-f84422ff = Iku dudu nomer telpon. Sertakna kode negara.

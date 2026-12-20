@@ -328,6 +328,8 @@ chat-e65df4c1 =
 
 chat-name-account-9cbdcb57 = { $chat_name } · { $account }
 
+chat-with-a-number-f459b7fb = Chat with a number
+
 chat-with-attachments-3c9de36b = Chat with attachments
 
 chats-fb5388eb = Chats
@@ -985,6 +987,8 @@ emojis-that-describe-it-8045ee2b = Emojis that describe it, like 😂 or ❤️
 enter-a-name-for-bca58798 = Enter a name for the group.
 
 enter-a-phone-number-02ca2a6c = Enter a phone number with its country code. Add a name to save the contact, or leave it blank to message the number without saving it. WhatsApp uses the first name as the display name.
+
+enter-a-phone-number-bac11d8b = Enter a phone number with its country code. The chat starts when you send a message.
 
 enter-a-phone-number-d2d03654 = Enter a phone number with its country code, using only digits, spaces, hyphens and brackets
 
@@ -2536,6 +2540,10 @@ start-at-login-ba7a5d5d = Start at login
 
 start-call-29ddf6b1 = Start call
 
+start-chat-57cb6de3 = Start chat
+
+start-from-24b6f59d = Start from
+
 start-over-24299867 = Start over
 
 start-over-457ad288 = Start over?
@@ -2624,9 +2632,13 @@ teal-4f1a533b = Teal
 
 text-file-f8f2191c = Text file
 
+that-chat-is-locked-c035113e = That chat is locked. Open it from the Locked folder.
+
 that-code-did-not-555a416f = That code did not match. Try again.
 
 that-is-not-a-96774d01 = That is not a location.
+
+that-is-not-a-f84422ff = That is not a phone number. Include the country code.
 
 the-account-changed-while-0a8fd9b0 = The account changed while the poll was being sent.
 

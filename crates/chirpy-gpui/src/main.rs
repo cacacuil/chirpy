@@ -21,6 +21,7 @@ mod locked;
 mod markup;
 mod media;
 mod motion;
+mod newchat;
 mod notify;
 mod palette;
 mod prefs;

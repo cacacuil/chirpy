@@ -378,6 +378,14 @@ impl WaClient for DemoClient {
                 messages.truncate(SEARCH_LIMIT);
                 pending.push(Event::SearchHits { query, messages });
             }
+            // As the archive does: the chat exists, empty, before its
+            // first message; the manager already told the store.
+            Command::EnsureChat { chat, name } => {
+                self.chats
+                    .borrow_mut()
+                    .entry(chat.clone())
+                    .or_insert_with(|| Chat::new(chat, name));
+            }
             Command::MarkUnread(chat) => {
                 self.change_chat(&chat, &mut pending, |chat| chat.marked_unread = true)
             }

@@ -49,7 +49,7 @@ features away from people.
 | Favourites | 🟡 | Listed in the Starred folder; adding or removing one is not there yet (`SetFavorite`) |
 | Search chats, people and messages | ✅ | Palette (⌘K) and archive search |
 | Start a new chat from a contact | ✅ | Palette |
-| Start a chat with a number not in contacts | ❌ | `EnsureChat` |
+| Start a chat with a number not in contacts | ✅ | The + in the chat list header or the palette's "Chat with a number": a number in any formatting (`target::parse`), the number to start from (the one on screen by default); the chat exists in that number's archive until the first message (`AccountManager::ensure_chat`) |
 | Delete or clear a chat | ❌ | `DeleteChat`, `ClearChat` |
 | Export a chat | ❌ | `ExportChat` |
 | Locked chats | ✅ | Lock and unlock from the chat menu; a Locked folder per number, opened with a local code kept as a verifier; hidden again on leaving it or locking the window |
