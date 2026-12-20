@@ -26,6 +26,99 @@ identifiers and data folders differ. Record every pick below.
 
 ## Cherry-picks
 
-| Date | Upstream commit | Chirpy commit | What |
+Nothing picked yet. Every upstream commit read is listed here, picked or not,
+so the next review starts after the last one.
+
+| Date read | Upstream commit | Decision | Why |
 |---|---|---|---|
-| | | | |
+| 2026-12-20 | `b50a6be` Update fastframe to v0.20.0 (#1458) | Not picked | A dependency bump, not a fix. Chirpy's egui crate pins fastframe v0.19.0 and the GPUI crate uses only fastframe-tray and fastframe-dock. Move them with the next fastframe change Chirpy needs, not on its own |
+| 2026-12-20 | `37d31b5` Name fastframe in About, with a link to it | Not picked | egui interface only. Chirpy credits fastframe in THIRD-PARTY-NOTICES and keeps the vendored crates' headers |
+| 2026-12-20 | `1926cd8` Pick audio and video devices in Settings and from the call's buttons (#1214) | Not picked, needs a decision | A feature, not a fix: it adds a saved device choice, a new setting (AGENTS.md: a new setting needs the maintainer's approval). Chirpy's call pickers apply to the running call only, as ZapFast's did at the fork (DECISIONS, Phase 8). If wanted, port the core half (`settings.rs`, `call_audio.rs`, `backend/worker/calls.rs`) and draw it in GPUI |
+
+Last upstream commit read: `1926cd8` (2026-12-14). Next review: from there.
+
+## whatsapp-rust
+
+The protocol is whatsapp-rust's (AGENTS.md). Chirpy pins it in
+`crates/chirpy-core/Cargo.toml`; both workspaces' lockfiles follow.
+
+| | |
+|---|---|
+| Pin | git `oxidezap/whatsapp-rust` rev `8d17998a49e08ffbc3d7ff24ba0df88819928572` (2026-12-09, between 0.8.0 and 0.9.0) |
+| Latest release | 0.9.0 on crates.io (2026-12-18, tag commit `8574c261`) |
+| Pin's reason | Fixes Chirpy needed after 0.8.0 (listed in the comment above the dependency), now all in 0.9.0 |
+
+### Moving the pin
+
+Move it on purpose, one move per commit, never as part of other work.
+
+1. Read the library's commits since the pin. Look first for anything that
+   changes the client version WhatsApp sees (a stale version gets the 405
+   `ClientOutdated` that Chirpy files as "WhatsApp rejected this version"),
+   LID and phone-number mapping, history sync, app-state sync, pairing, and
+   voip.
+2. Prefer a crates.io release over a git rev. Edit the dependency, then
+   `cargo update -p whatsapp-rust` in the root and in `crates/chirpy-gpui`.
+3. Run the full checks (AGENTS.md, Definition of done) in both workspaces,
+   and `cargo deny check` for new crates.
+4. Run the burner suite before merging: link a burner number by QR and by
+   pair code; receive and send text, a picture, a voice message and a
+   reaction; read a group; let history sync finish; place and answer one
+   voice and one video call; unlink. Both burner numbers and their devices
+   stay outside the repository.
+5. Record the move below.
+
+### Trial: 0.9.0 (2026-12-20, not merged)
+
+0.9.0 is 152 commits past the pin, and `main` 17 more. Moving to
+`whatsapp-rust = "0.9.0"` from crates.io was tried in the root workspace:
+
+- `chirpy-core` compiled with no errors and no warnings. The API Chirpy
+  uses did not change.
+- Clippy and the test suite: see `docs/reports/phase-10.md`.
+- `cargo deny check licenses advisories bans sources` passed. The lockfile
+  gains 24 packages, mostly libcrux's ML-KEM (post-quantum key exchange in
+  the Noise handshake) and the hax-lib macros it uses.
+- The library's new "telemetry" (#2394) is `metrics`-facade counters and
+  `tracing` spans that only reach a recorder or subscriber the application
+  installs. Chirpy installs none, and `tracing-pii` stays off.
+- Fixes in 0.9.0 that matter to Chirpy: LID sender reading for hosted
+  devices (#2405), group send fan-out (#2392), app-state retries (#2367,
+  #2376), group roster recovery (#2374, #2368), read receipt settings
+  (#2378, #2386), and RTCP feedback in calls (#2402).
+- After 0.9.0, only on `main`: app-state sync past a snapshot integrity
+  failure (#2436), retransmissions to our own devices (#2438, #2441), and
+  voip hardening (#2437, #2439, #2440, #2443, #2445). Wait for 0.9.1 or
+  pin a rev past them if a burner run shows these.
+
+It was not committed because step 4 could not run here (no burner numbers
+or devices). The move is the one-line change above plus `cargo update -p
+whatsapp-rust` in both workspaces.
+
+| Date | From | To | Burner suite | Chirpy commit |
+|---|---|---|---|---|
+| | | | | |
+
+## Protocol independence
+
+The seam is `chirpy_core::accounts::WaClient` (send a `Command`, poll
+`Event`s, start, stop) and `ClientFactory`, which makes each account's
+client. Three implementations exist: `Backend` (whatsapp-rust, behind its
+worker), the test `Mock`, and the GPUI demo's `DemoClient`. No interface
+crate names whatsapp-rust.
+
+When an in-house protocol library is ready:
+
+1. Implement `WaClient` and `ClientFactory` over it in `chirpy-core`,
+   behind a cargo feature (`protocol-next`), leaving `BackendFactory` the
+   default.
+2. Each account keeps its own folder and keys; the new client must not read
+   another implementation's `session.db`. Linking an account with it
+   starts from a fresh link.
+3. Run both against the same burner accounts with the suite above, and
+   compare what each files in the archive.
+4. Switch the default only after that comparison, and record it in
+   DECISIONS.md.
+
+Until a second implementation exists, the trait stays as it is: shaping it
+without one would guess (DECISIONS, Phase 2).

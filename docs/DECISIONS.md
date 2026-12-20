@@ -5,6 +5,27 @@ each section.
 
 ## Taken
 
+### Phase 10: tracking upstream and the protocol library (2026-12-20)
+
+- **ZapFast is read, not merged.** The first monthly review found three
+  commits since the fork; none is a fix to the backend, so none was picked.
+  The device-choice feature (#1214) is an open question below, since it adds
+  a setting. Every commit read is logged in UPSTREAM.md, picked or not.
+- **whatsapp-rust stays at its pin until a burner run.** 0.9.0 is on
+  crates.io and Chirpy builds against it unchanged (UPSTREAM.md, Trial), but
+  the prompt asks for the burner suite before a pin moves, and none can run
+  here. The move is ready: one line and a lockfile update in each workspace.
+  When it lands, it goes back to crates.io, as the dependency's comment
+  always intended.
+- **No second `WaClient` yet.** UPSTREAM.md describes how one plugs in
+  (`ClientFactory` behind a `protocol-next` feature, its own fresh link per
+  account, a side-by-side burner comparison before the default changes).
+  Building the feature flag without a library behind it would only be dead
+  code.
+- **Later features wait for a decision each** (open questions 8 to 11).
+  Status viewing and channel reading already work in the core and the egui
+  window; for GPUI they are parity work (PARITY.md), not new features.
+
 ### Phase 9: polish, accessibility, translations, packaging (2026-12-20)
 
 - **The welcome replaces the link dialog at first run.** With no number the
@@ -494,3 +515,20 @@ each section.
    "Chirpy"; translators may want to revisit.
 7. **Screenshots in `docs/`.** They show ZapFast's old egui interface with its
    old logo (synthetic data). Replace once the GPUI interface exists.
+8. **Saved call devices** (ZapFast #1214, after the fork). Settings would
+   keep a microphone, speaker and camera by system id, used for every call
+   and for voice messages and sounds. It is a new setting, so it needs the
+   maintainers' approval; until then calls start on the system defaults.
+9. **Status and channels in GPUI.** Both exist in the core and the egui
+   window (the Updates page, the Channels filter). Port them before egui
+   goes, or ship GPUI without them first? PARITY.md lists them as ❌.
+10. **Screen sharing in calls.** whatsapp-rust signals screen-share state
+    both ways (`voip().set_screen_share`, and the peer's state is
+    delivered), but whether its media path takes a screen track Chirpy could
+    feed is still to check. Chirpy would also need a capture per platform
+    (PipeWire's portal, ScreenCaptureKit, Windows Graphics Capture) and a
+    picker. Wanted?
+11. **Multi-window chats** (a chat torn off into its own window). GPUI
+    supports several windows; the shell assumes one (the call screen, the
+    lock and the palette are per window). Wanted, and with which limits
+    (one window per chat, locks covering every window)?
