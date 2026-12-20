@@ -280,6 +280,8 @@ close-search-7a930a65 = Close search
 
 code-795db914 = Code
 
+collapse-sidebar-e6a40a16 = Collapse sidebar
+
 color-e5b43cf8 = Color
 
 colour-c630ee81 = Colour
@@ -673,6 +675,8 @@ everyone-in-this-chat-a9a8fa12 =
         [0] Everyone in this chat will see "This message was deleted" in place of the selected message. This cannot be undone.
        *[1] Everyone in this chat will see "This message was deleted" in place of the selected messages. This cannot be undone.
     }
+
+expand-sidebar-cb0351cd = Expand sidebar
 
 export-c8865b2d = Export…
 

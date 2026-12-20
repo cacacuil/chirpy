@@ -13,8 +13,8 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, Focusable,
     FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
-    ListState, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Window, actions, div, list,
+    ListState, MouseButton, ParentElement, Render, SharedString, StatefulInteractiveElement,
+    Styled, Subscription, Window, actions, div, list,
 };
 use gpui_component::input::Input;
 use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
@@ -873,7 +873,7 @@ impl Render for Shell {
                 .bg(tokens.background)
                 .text_color(tokens.foreground)
                 .text_size(size::body())
-                .child(self.title_bar(&tokens))
+                .child(self.title_bar(&tokens, None))
                 .child(screen)
                 .into_any_element();
         }
@@ -910,7 +910,7 @@ impl Render for Shell {
             .bg(tokens.window())
             .text_color(tokens.foreground)
             .text_size(size::body())
-            .child(self.title_bar(&tokens))
+            .child(self.title_bar(&tokens, Some(cx)))
             .when_some(call_bar, |shell, bar| shell.child(bar))
             .child(
                 h_flex()
@@ -956,12 +956,43 @@ impl Render for Shell {
 
 // The pieces of the window.
 impl Shell {
-    fn title_bar(&self, tokens: &Tokens) -> impl IntoElement {
+    /// The window's title bar: the sidebar's toggle (left out on the lock
+    /// screen, which has no sidebar), then the app's name.
+    fn title_bar(&self, tokens: &Tokens, cx: Option<&mut Context<Self>>) -> impl IntoElement {
+        let toggle = cx.map(|cx| {
+            let (icon, label) = if self.prefs.sidebar_collapsed {
+                (
+                    IconName::PanelLeftOpen,
+                    translated(self.locale, "Expand sidebar"),
+                )
+            } else {
+                (
+                    IconName::PanelLeftClose,
+                    translated(self.locale, "Collapse sidebar"),
+                )
+            };
+            let label = format!("{label} ({})", shortcut("B"));
+            div()
+                .id("toggle-sidebar")
+                .labelled(label.into())
+                .p(px(4.))
+                .rounded(size::radius())
+                .cursor_pointer()
+                .hover(|style| style.bg(tokens.muted))
+                // A press here is a click, not the start of dragging the window.
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    this.toggle_sidebar(&ToggleSidebar, window, cx)
+                }))
+                .child(icon_of(icon, tokens.muted_foreground))
+        });
         TitleBar::new().child(
             h_flex()
                 .gap(px(8.))
+                .items_center()
                 .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
+                .children(toggle)
                 .child(translated(self.locale, "Chirpy")),
         )
     }

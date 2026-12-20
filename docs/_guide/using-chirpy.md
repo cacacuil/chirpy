@@ -29,8 +29,8 @@ The sidebar lists:
 - **Settings** at the foot, with the count of linked numbers and whether they
   are in sync.
 
-`Ctrl+B` (Command+B on macOS) narrows the sidebar to a rail of icons and widens
-it again. In the Inbox, tabs above the list show **All**, **Unread** and
+The button at the left of the title bar, or `Ctrl+B` (Command+B on macOS),
+narrows the sidebar to a rail of icons and widens it again. In the Inbox, tabs above the list show **All**, **Unread** and
 **Mentions**, and with more than one number a filter picks **Every number** or
 one of them. Chats are grouped under **Today**, **Yesterday** and **Earlier**.
 
