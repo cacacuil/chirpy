@@ -247,6 +247,8 @@ pub struct Shell {
     pub(crate) forwarding: Option<crate::forward::Forwarding>,
     /// The Export chat dialog and the export it runs.
     pub(crate) export: Option<crate::chat_admin::Export>,
+    /// Chats whose disappearing timer waits on WhatsApp's answer.
+    pub(crate) timer_saving: std::collections::HashSet<ChatKey>,
     /// Numbers the exports, so a late answer is told apart.
     pub(crate) export_sequence: u64,
     /// The New chat form, while it is open.
@@ -389,6 +391,7 @@ impl Shell {
             forwarding: None,
             new_chat: None,
             export: None,
+            timer_saving: Default::default(),
             export_sequence: 0,
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),

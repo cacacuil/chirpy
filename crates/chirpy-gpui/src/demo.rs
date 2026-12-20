@@ -468,6 +468,44 @@ impl WaClient for DemoClient {
                 });
                 pending.push(Event::ChatCleared { chat, through });
             }
+            // As the worker does: the chat keeps its timer until WhatsApp
+            // answers, then files the notice a timer change leaves.
+            Command::SetDisappearingTimer { chat, seconds } => {
+                pending.push(Event::TimerSaving {
+                    chat: chat.clone(),
+                    saving: true,
+                });
+                self.change_chat(&chat, &mut pending, |chat| {
+                    chat.ephemeral_expiration = Some(seconds);
+                });
+                let number = self.sent.get() + 1;
+                self.sent.set(number);
+                let mut notice = demo_message(
+                    &chat,
+                    &format!("demo-timer-{number}"),
+                    chirpy_core::util::now(),
+                    "",
+                    None,
+                );
+                notice.from_me = true;
+                notice.sender = String::new();
+                notice.content = Content::DisappearingTimer { seconds };
+                self.history
+                    .borrow_mut()
+                    .entry(chat.clone())
+                    .or_default()
+                    .push(notice.clone());
+                pending.push(Event::Messages {
+                    chat: chat.clone(),
+                    messages: vec![notice],
+                    older: false,
+                    complete: false,
+                });
+                pending.push(Event::TimerSaving {
+                    chat,
+                    saving: false,
+                });
+            }
             Command::SetChatExportAllowed(allowed) => self.export_allowed.set(allowed),
             Command::ExportChat {
                 request,
@@ -1375,6 +1413,19 @@ mod tests {
             Event::ChatExportFinished { request: 2, result: Ok(Some((path, counts))) }
                 if path.is_file() && counts.messages > 0
         )));
+        manager.send(
+            &account,
+            Command::SetDisappearingTimer {
+                chat: chat.clone(),
+                seconds: 604_800,
+            },
+        );
+        manager.poll();
+        let key = chirpy_core::store::ChatKey::new(account.clone(), chat.clone());
+        assert_eq!(
+            manager.store().chat(&key).unwrap().disappearing_timer(),
+            Some(604_800)
+        );
         manager.send(&account, Command::ClearChat(chat.clone()));
         assert!(
             manager
@@ -1384,7 +1435,6 @@ mod tests {
         );
         manager.send(&account, Command::DeleteChat(chat.clone()));
         manager.poll();
-        let key = chirpy_core::store::ChatKey::new(account, chat);
         assert!(manager.store().chat(&key).is_none());
         let _ = std::fs::remove_dir_all(media);
     }

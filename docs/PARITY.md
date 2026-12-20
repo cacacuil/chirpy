@@ -74,7 +74,7 @@ features away from people.
 | @-mention completion while typing | ❌ | Mentions arrive and show; the composer sends none |
 | Link previews while typing | ❌ | `FetchLinkPreview` |
 | Emoji picker | ❌ | Emoji typed or pasted send and show |
-| Disappearing messages timer | ❌ | `SetDisappearingTimer` |
+| Disappearing messages timer | ✅ | The conversation's ⋯ menu: Off, 24 hours, 7 days, 90 days, the current one checked; offered only where the chat has a timer to set (not a channel, not a chat we left, a group only to those who may edit its info) and waits on WhatsApp's answer (`TimerSaving`). The info panel shows the current setting |
 | Search inside one chat | 🟡 | The 🔍 in the conversation header opens a bar with the archive's matches, newest first; a match takes the chat to its message, loading older history toward it (`LoadUntil`), which also makes quote and palette jumps reach old messages. The egui window's by-day filter is not there |
 | Copy with the phone's transcript format | ❌ | Copy text of one message only |
 

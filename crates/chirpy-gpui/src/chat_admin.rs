@@ -22,7 +22,7 @@ use gpui_kit_assets::IconName;
 use chirpy_core::archive::chat_export::Counts;
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::i18n;
-use chirpy_core::model::AccountId;
+use chirpy_core::model::{AccountId, Chat, ChatKind};
 use chirpy_core::store::ChatKey;
 
 use crate::shell::{Overlay, Shell};
@@ -294,12 +294,21 @@ impl Shell {
     pub(crate) fn chat_menu_button(
         &self,
         key: &ChatKey,
-        locked: bool,
+        chat: &Chat,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let shell = cx.entity().downgrade();
         let key = key.clone();
         let locale = self.locale;
+        let locked = chat.locked;
+        // A channel or a chat we left has no timer to set, and a group's
+        // belongs to those who may edit its info.
+        let eligible = chat.kind != ChatKind::Broadcast && !chat.left;
+        let timer = eligible.then(|| Timer {
+            current: chat.ephemeral_expiration,
+            changeable: (!chat.is_group() || chat.can_edit_info())
+                && !self.timer_saving.contains(&key),
+        });
         Button::new("chat-menu")
             .ghost()
             .icon(IconName::Ellipsis)
@@ -307,7 +316,13 @@ impl Shell {
             .accessibility_label(translated(locale, "Chat menu"))
             // The header's own click opens the info panel.
             .on_click(|_, _, cx| cx.stop_propagation())
-            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
+                let menu = match timer {
+                    Some(timer) => {
+                        timer_items(menu, window, cx, &shell, &key, timer, locale).separator()
+                    }
+                    None => menu,
+                };
                 admin_items(menu, &shell, &key, locked, locale)
             })
             .into_any_element()
@@ -379,6 +394,14 @@ impl Shell {
                     Err(error) => self.toast(error.clone(), cx),
                 }
             }
+            Event::TimerSaving { chat, saving } => {
+                let key = ChatKey::new(account.clone(), chat.clone());
+                if *saving {
+                    self.timer_saving.insert(key);
+                } else {
+                    self.timer_saving.remove(&key);
+                }
+            }
             Event::Error(message) => self.toast(message.clone(), cx),
             _ => {}
         }
@@ -391,6 +414,60 @@ impl Shell {
             self.overlay = None;
         }
     }
+}
+
+/// A chat's disappearing-message timer, as its menu offers it.
+#[derive(Clone, Copy)]
+struct Timer {
+    /// The timer WhatsApp last reported: `None` when nobody has said.
+    current: Option<u32>,
+    /// Whether the person may change it now.
+    changeable: bool,
+}
+
+/// The durations WhatsApp offers, in seconds; `0` turns the timer off.
+const TIMER_CHOICES: [u32; 4] = [0, 86_400, 604_800, 7_776_000];
+
+/// The "Disappearing messages" submenu: each duration, the current one
+/// checked. Changing it asks WhatsApp; the chat keeps its timer until the
+/// answer.
+fn timer_items(
+    menu: PopupMenu,
+    window: &mut gpui::Window,
+    cx: &mut Context<PopupMenu>,
+    shell: &WeakEntity<Shell>,
+    key: &ChatKey,
+    timer: Timer,
+    locale: chirpy_core::i18n::Locale,
+) -> PopupMenu {
+    let label = chirpy_core::util::disappearing_line(locale, timer.current)
+        .unwrap_or_else(|| translated(locale, "Disappearing messages").to_string());
+    let (shell, key) = (shell.clone(), key.clone());
+    menu.submenu(label, window, cx, move |sub, _, _| {
+        TIMER_CHOICES.iter().fold(sub, |sub, seconds| {
+            let seconds = *seconds;
+            let (shell, key) = (shell.clone(), key.clone());
+            sub.item(
+                PopupMenuItem::new(chirpy_core::util::disappearing_value(locale, seconds))
+                    .checked(timer.current == Some(seconds))
+                    .disabled(!timer.changeable)
+                    .on_click(
+                        move |_: &ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+                            let _ = shell.update(cx, |shell, cx| {
+                                shell.manager.send_in_chat(
+                                    &key,
+                                    Command::SetDisappearingTimer {
+                                        chat: key.chat.clone(),
+                                        seconds,
+                                    },
+                                );
+                                cx.notify();
+                            });
+                        },
+                    ),
+            )
+        })
+    })
 }
 
 /// A chat's menu entries for clearing, deleting and exporting it, as the

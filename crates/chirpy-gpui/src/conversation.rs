@@ -799,7 +799,7 @@ impl Shell {
                         self.call_buttons(&thread.key, chat.kind, tokens, cx),
                         |header, buttons| header.child(buttons),
                     )
-                    .child(self.chat_menu_button(&thread.key, chat.locked, cx)),
+                    .child(self.chat_menu_button(&thread.key, chat, cx)),
             )
             .when_some(
                 self.chat_search_bar(thread, group, tokens, cx),
@@ -1025,6 +1025,20 @@ impl Shell {
                                     ),
                                 ))
                             })
+                            .when_some(
+                                chirpy_core::util::disappearing_line(
+                                    self.locale,
+                                    chat.ephemeral_expiration,
+                                ),
+                                |panel, line| {
+                                    panel.child(
+                                        div()
+                                            .text_size(size::META)
+                                            .text_color(tokens.muted_foreground)
+                                            .child(line),
+                                    )
+                                },
+                            )
                     })
                     .when_some(owner, |panel, profile| {
                         panel.child(
