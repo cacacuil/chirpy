@@ -41,8 +41,11 @@ for packager in deb rpm; do
   ARCH=$deb_arch VERSION=$version \
     nfpm package --config packaging/linux/nfpm.yaml --packager "$packager" --target "$out/"
 done
-mv "$out/chirpy_${version}_${deb_arch}.deb" "$out/$name.deb"
-mv "$out"/chirpy-"$version"-1.*.rpm "$out/$name.rpm"
+# nfpm writes a prerelease's hyphen as a tilde (0.1.0~beta.1), so packages
+# sort before the final release.
+pkg_version=${version//-/\~}
+mv "$out/chirpy_${pkg_version}_${deb_arch}.deb" "$out/$name.deb"
+mv "$out"/chirpy-"$pkg_version"-1.*.rpm "$out/$name.rpm"
 
 # AppImage.
 app="$stage/Chirpy.AppDir"
