@@ -252,6 +252,8 @@ busy-c3dc8aa0 = Busy
 
 call-3697317d = call
 
+call-back-2610c084 = Call back
+
 call-ended-fd0731f9 = Call ended
 
 call-link-8b59a84f = Call link
@@ -1182,6 +1184,8 @@ group-0574902c = Group
 
 group-admin-bf997a5b = Group admin
 
+group-calls-experimental-a22809e2 = Group calls (experimental)
+
 group-calls-happen-on-27032973 = Group calls happen on the phone
 
 group-description-828e2e6e = Group description
@@ -1191,6 +1195,8 @@ group-f2fdb106 =
         [0] { $arg } group
        *[1] { $arg } groups
     }
+
+group-has-a-group-54c41f03 = { $group } has a group call. Group calls are off in Settings: answer on your phone.
 
 group-in-common-bd74aa5e =
     { $form ->
@@ -1213,6 +1219,8 @@ group-permissions-ab8778b8 = Group permissions
 group-video-call-52896e31 = Group video call
 
 group-video-call-from-3813c01c = Group video call from { $name }
+
+group-video-can-freeze-e8e6bce8 = Group video can freeze every few seconds. Off, a group's calls ring on your phone only.
 
 group-voice-call-06a66dde = Group voice call
 
@@ -1456,6 +1464,8 @@ locked-chats-code-6ea82811 = Locked chats code
 
 log-a1dd7bf1 = Log
 
+looking-for-devices-e99bd022 = Looking for devices…
+
 looking-up-the-group-84f08e95 = Looking up the group…
 
 m-1-555-0100-362a777b = +1 555 0100
@@ -1651,6 +1661,8 @@ n-vote-8afe1569 =
         [0] { $n } vote
        *[1] { $n } votes
     }
+
+name-called-number-while-02e63fb1 = { $name } called { $number } while you were on another call
 
 name-changed-the-disappearing-21247bf5 = { $name } changed the disappearing messages setting to { $duration }
 
@@ -1869,6 +1881,8 @@ off-for-your-account-a9a63af7 = Off for your account, so only groups get them.
 offline-reason-reconnecting-265189f2 = Offline ({ $reason }). Reconnecting…
 
 olive-0fcd236c = Olive
+
+on-a-call-with-86fd6da3 = On a call with { $name } · { $status }
 
 on-chirpy-locks-at-893a839d = On. Chirpy locks at start, after 15 minutes without input, and on Ctrl+L.
 
@@ -2264,6 +2278,8 @@ retry-card-image-download-6b90b74c = Retry card image download
 
 retry-download-4f991d2f = Retry download
 
+return-to-call-7d4992d4 = Return to call
+
 return-to-the-call-ad2a35e9 = Return to the call
 
 review-recipients-8f0f2837 = Review recipients
@@ -2273,6 +2289,8 @@ right-click-a-message-92cdf4f9 = Right-click a message and choose Star to keep i
 right-click-any-sticker-7847d13d = Right-click any sticker to add it to your favorites. They stay in sync with your phone.
 
 ringing-be5d25b3 = Ringing…
+
+ringing-on-d9c3d3f2 = Ringing on
 
 same-as-last-seen-a6dee892 = Same as last seen
 
@@ -2849,6 +2867,10 @@ try-another-name-number-5c7ddeec = Try another name, number, or message text.
 try-another-word-or-cbf7af31 = Try another word or pick a different day.
 
 tuesday-fe18fbb0 = Tuesday
+
+turn-camera-off-63dca7b4 = Turn camera off
+
+turn-camera-on-80d54d02 = Turn camera on
 
 turn-left-3dac1a9b = Turn left
 

@@ -1273,6 +1273,7 @@ dependencies = [
  "gpui-component",
  "gpui-kit-assets",
  "gpui_platform",
+ "image",
  "log",
  "qrcode",
  "serde",

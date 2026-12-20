@@ -735,6 +735,10 @@ impl Shell {
                                         .child(line),
                                 )
                             }),
+                    )
+                    .when_some(
+                        self.call_buttons(&thread.key, chat.kind, tokens, cx),
+                        |header, buttons| header.child(buttons),
                     ),
             )
             .child(body)

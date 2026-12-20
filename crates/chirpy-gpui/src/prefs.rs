@@ -43,6 +43,9 @@ pub struct Prefs {
     /// The verifier of the code that opens locked chats; `None` until one
     /// is set. Never the code.
     pub chat_lock: Option<String>,
+    /// Group calls, an experiment: off, a group has no call button and its
+    /// calls ring on the phone only.
+    pub group_calls: bool,
 }
 
 impl Default for Prefs {
@@ -56,6 +59,7 @@ impl Default for Prefs {
             notification_content: true,
             app_lock: None,
             chat_lock: None,
+            group_calls: false,
         }
     }
 }
@@ -100,6 +104,7 @@ mod tests {
             notification_content: false,
             app_lock: Some("pbkdf2-sha256$1$00$00".into()),
             chat_lock: Some("pbkdf2-sha256$1$01$01".into()),
+            group_calls: true,
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);

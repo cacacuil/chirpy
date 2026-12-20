@@ -295,6 +295,7 @@ impl Shell {
                 },
                 tokens,
             ),
+            Content::Call { .. } => self.call_entry(message, tokens, cx),
             other => div()
                 .italic()
                 .text_color(tokens.muted_foreground)

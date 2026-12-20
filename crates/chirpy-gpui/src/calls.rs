@@ -1,0 +1,1319 @@
+//! Calls in the GPUI window: the call buttons, the prompt of a call that
+//! rings, the call screen, the bar that brings it back, and the Calls view.
+//!
+//! The window holds one call across every number ([`CallScreen`]): a call
+//! offered to a second number while one is up is declined there, and the
+//! worker files it in that chat, so it shows as a call that was not taken.
+//! A call always goes out from the number that owns the chat. The
+//! signalling, media, devices and echo cancelling are the core's; this file
+//! only draws them and sends the person's answers back.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, App, ClickEvent, Context, FontWeight, ImageSource, InteractiveElement as _,
+    IntoElement, ObjectFit, ParentElement as _, RenderImage, SharedString,
+    StatefulInteractiveElement as _, Styled as _, StyledImage as _, SystemNotification,
+    SystemNotificationAction, Window, div, img, px,
+};
+use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
+
+use chirpy_core::backend::{Command, Event};
+use chirpy_core::call_screen::{self, CallScreen};
+use chirpy_core::call_tones::Tones;
+use chirpy_core::calls::{CallPhase, CallUpdate, DeviceList};
+use chirpy_core::i18n;
+use chirpy_core::model::{AccountId, ChatKind, Content, Message};
+use chirpy_core::store::ChatKey;
+
+use crate::shell::{Overlay, Shell};
+use crate::theme::{Tokens, size};
+use crate::widgets::{Look, account_chip, avatar, button, icon_of, translated};
+
+/// How often a call on screen is redrawn: its timer, its farewell.
+const CALL_TICK: Duration = Duration::from_millis(500);
+
+/// How a ringing call's notification is tagged, apart from message ones.
+const CALL_TAG: &str = "chirpy-call";
+
+/// The notification buttons' ids.
+const ANSWER: &str = "answer";
+const DECLINE: &str = "decline";
+
+/// The window's side of calls.
+pub(crate) struct Calls {
+    pub(crate) screen: CallScreen,
+    tones: Tones,
+    /// The machine's devices, once asked.
+    devices: Option<DeviceList>,
+    /// The device picker is open on the call screen.
+    picking: bool,
+    /// Our camera and the peer's picture, as last sent.
+    local: Option<Arc<RenderImage>>,
+    remote: Option<Arc<RenderImage>>,
+    /// Whose picture `remote` is, on a group call.
+    remote_from: Option<String>,
+    /// Each number's call history, newest first.
+    logs: HashMap<AccountId, Vec<Message>>,
+    /// The call screen is being redrawn on a timer.
+    ticking: bool,
+}
+
+impl Calls {
+    /// `audible` false keeps the ringtone and ringback silent (the demo).
+    pub(crate) fn new(audible: bool) -> Self {
+        Self {
+            screen: CallScreen::default(),
+            tones: Tones::new(audible),
+            devices: None,
+            picking: false,
+            local: None,
+            remote: None,
+            remote_from: None,
+            logs: HashMap::new(),
+            ticking: false,
+        }
+    }
+}
+
+/// A ringing call's notification tag: the number and the chat.
+fn call_tag(account: &AccountId, chat: &str) -> String {
+    format!("{CALL_TAG}|{}|{chat}", account.as_str())
+}
+
+/// The number and chat a call notification's tag names.
+fn read_call_tag(tag: &str) -> Option<ChatKey> {
+    let mut parts = tag.splitn(3, '|');
+    let (Some(CALL_TAG), Some(account), Some(chat)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return None;
+    };
+    Some(ChatKey::new(AccountId(account.into()), chat))
+}
+
+/// A frame from the core as a picture GPUI draws: its RGBA bytes as BGRA.
+fn render_image(frame: &chirpy_core::image::Rgba) -> Option<Arc<RenderImage>> {
+    let mut bytes = frame.pixels.to_vec();
+    for pixel in bytes.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let buffer = image::RgbaImage::from_raw(frame.width as u32, frame.height as u32, bytes)?;
+    Some(Arc::new(RenderImage::new([image::Frame::new(buffer)])))
+}
+
+/// Whether a chat can be called from here: a person always, a group while
+/// group calls are on, a channel or broadcast list never.
+pub(crate) fn callable(kind: ChatKind, group_calls: bool) -> bool {
+    match kind {
+        ChatKind::Direct => true,
+        ChatKind::Group => group_calls,
+        ChatKind::Broadcast => false,
+    }
+}
+
+impl Shell {
+    /// Takes one event of `account` that concerns calls.
+    pub(crate) fn follow_calls(
+        &mut self,
+        account: &AccountId,
+        event: &Event,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            Event::Call(update) => self.take_call(account, (**update).clone(), cx),
+            Event::PhoneOnlyCall(update) => self.phone_only_call(account, update, cx),
+            Event::CallDevices(devices) => self.calls.devices = Some((**devices).clone()),
+            Event::CallVideo {
+                local,
+                remote,
+                from,
+            } => {
+                if let Some(frame) = local {
+                    let old = self.calls.local.take();
+                    self.calls.local = render_image(frame);
+                    drop_image(old, cx);
+                }
+                // A group call shows one member's picture, the first to
+                // send one, until the window has a tile per member.
+                if from.is_some() && self.calls.remote_from.is_none() {
+                    self.calls.remote_from.clone_from(from);
+                }
+                let shown = from.is_none() || self.calls.remote_from == *from;
+                if let Some(frame) = remote.as_ref().filter(|_| shown) {
+                    let old = self.calls.remote.take();
+                    self.calls.remote = render_image(frame);
+                    drop_image(old, cx);
+                }
+            }
+            Event::CallLog(messages) => {
+                self.calls.logs.insert(account.clone(), messages.clone());
+            }
+            _ => {}
+        }
+    }
+
+    fn take_call(&mut self, account: &AccountId, update: CallUpdate, cx: &mut Context<Self>) {
+        let chat = update.chat.clone();
+        let phase = update.phase;
+        let key = ChatKey::new(account.clone(), chat.as_str());
+        let audible = self.store().chat(&key).is_none_or(|found| {
+            !found.muted(chirpy_core::util::now())
+                && self
+                    .manager
+                    .roster()
+                    .profile(account)
+                    .is_some_and(|profile| profile.notifications)
+        });
+        let applied = self
+            .calls
+            .screen
+            .apply(account, update.clone(), audible, Instant::now());
+        if applied.decline {
+            self.manager.send(account, Command::DeclineCall);
+            self.missed_while_busy(account, &update, cx);
+        }
+        if applied.ringing {
+            self.announce_call(account, &update, cx);
+        }
+        if let Some((account, chat)) = applied.stop_announcing {
+            cx.dismiss_system_notification(&call_tag(&account, &chat))
+                .detach();
+        }
+        if !phase.is_live() {
+            self.forget_pictures(cx);
+            // The call was filed: the Calls view shows it.
+            if self.overlay == Some(Overlay::Calls) {
+                self.manager.send(account, Command::LoadCallLog);
+            }
+        }
+        self.after_call_change(cx);
+    }
+
+    /// Plays what the call calls for and keeps its screen current.
+    fn after_call_change(&mut self, cx: &mut Context<Self>) {
+        self.calls.tones.set(self.calls.screen.tone());
+        if self.calls.screen.call().is_none() {
+            self.calls.picking = false;
+        }
+        self.tick_call(cx);
+        cx.notify();
+    }
+
+    /// Redraws the call on a timer while there is one: its length runs,
+    /// its farewell ends, a call never placed gives up.
+    fn tick_call(&mut self, cx: &mut Context<Self>) {
+        if self.calls.ticking || self.calls.screen.call().is_none() {
+            return;
+        }
+        self.calls.ticking = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(CALL_TICK).await;
+                let going = this.update(cx, |shell, cx| {
+                    if shell.calls.screen.tick(Instant::now()) {
+                        shell.calls.tones.set(shell.calls.screen.tone());
+                        if shell.calls.screen.call().is_none() {
+                            shell.forget_pictures(cx);
+                        }
+                    }
+                    cx.notify();
+                    let going = shell.calls.screen.call().is_some();
+                    shell.calls.ticking = going;
+                    going
+                });
+                if !matches!(going, Ok(true)) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn forget_pictures(&mut self, cx: &mut Context<Self>) {
+        self.calls.remote_from = None;
+        drop_image(self.calls.local.take(), cx);
+        drop_image(self.calls.remote.take(), cx);
+    }
+
+    /// The name a call shows: the chat's, or only "Locked chat" while its
+    /// folder is shut.
+    fn call_name(&self, account: &AccountId, chat: &str) -> String {
+        let key = ChatKey::new(account.clone(), chat);
+        match self.store().chat(&key) {
+            Some(found) if self.hides_chat(found) => {
+                translated(self.locale, "Locked chat").to_string()
+            }
+            Some(found) => found.name.clone(),
+            None => chirpy_core::util::phone(chat.split('@').next().unwrap_or_default()),
+        }
+    }
+
+    /// The number's name, when more than one is linked.
+    fn call_number(&self, account: &AccountId) -> Option<String> {
+        let roster = self.manager.roster();
+        (roster.accounts.len() > 1)
+            .then(|| {
+                roster
+                    .profile(account)
+                    .map(|profile| self.account_name(profile))
+            })
+            .flatten()
+    }
+
+    /// Notifies a call that rings, with Answer and Decline on it, naming
+    /// the number it rings on.
+    fn announce_call(&mut self, account: &AccountId, call: &CallUpdate, cx: &mut Context<Self>) {
+        let locked = self.lock.is_some();
+        let name = self.call_name(account, &call.chat);
+        let title = match (locked, self.call_number(account)) {
+            (true, _) => "Chirpy".to_owned(),
+            (false, Some(number)) => i18n::fill(
+                &translated(self.locale, "{chat_name} · {account}"),
+                &[("chat_name", &name), ("account", &number)],
+            ),
+            (false, None) => name,
+        };
+        let body = if locked {
+            translated(self.locale, "Incoming call").to_string()
+        } else {
+            call_screen::incoming_text(self.locale, call, None)
+        };
+        cx.show_system_notification(SystemNotification {
+            tag: call_tag(account, &call.chat).into(),
+            title: title.into(),
+            body: body.into(),
+            actions: vec![
+                SystemNotificationAction {
+                    id: ANSWER.into(),
+                    label: translated(self.locale, "Answer"),
+                },
+                SystemNotificationAction {
+                    id: DECLINE.into(),
+                    label: translated(self.locale, "Decline"),
+                },
+            ],
+        });
+    }
+
+    /// Says that a call to another number was turned away while this one
+    /// was up. The worker files it in that chat.
+    fn missed_while_busy(
+        &mut self,
+        account: &AccountId,
+        call: &CallUpdate,
+        cx: &mut Context<Self>,
+    ) {
+        let name = self.call_name(account, &call.chat);
+        let number = self
+            .manager
+            .roster()
+            .profile(account)
+            .map(|profile| self.account_name(profile))
+            .unwrap_or_default();
+        let text = i18n::fill(
+            &translated(
+                self.locale,
+                "{name} called {number} while you were on another call",
+            ),
+            &[("name", &name), ("number", &number)],
+        );
+        self.toast(text.clone(), cx);
+        cx.show_system_notification(SystemNotification {
+            tag: format!("{}|missed", call_tag(account, &call.chat)).into(),
+            title: translated(self.locale, "Missed call"),
+            body: text.into(),
+            actions: Vec::new(),
+        });
+    }
+
+    /// A group call that rings on the phone only, while group calls are off.
+    fn phone_only_call(&mut self, account: &AccountId, call: &CallUpdate, cx: &mut Context<Self>) {
+        let tag = format!("{}|phone", call_tag(account, &call.chat));
+        if call.phase != CallPhase::Incoming {
+            cx.dismiss_system_notification(&tag).detach();
+            return;
+        }
+        let key = ChatKey::new(account.clone(), call.chat.as_str());
+        if self.store().chat(&key).is_some_and(|chat| chat.locked) {
+            return;
+        }
+        let text = i18n::fill(
+            &translated(
+                self.locale,
+                "{group} has a group call. Group calls are off in Settings: answer on your phone.",
+            ),
+            &[("group", &self.call_name(account, &call.chat))],
+        );
+        self.toast(text.clone(), cx);
+        cx.show_system_notification(SystemNotification {
+            tag: tag.into(),
+            title: translated(self.locale, "Incoming call"),
+            body: text.into(),
+            actions: Vec::new(),
+        });
+    }
+
+    /// Answers a click on a call notification; false when the tag is not
+    /// a call's.
+    pub(crate) fn call_alert(
+        &mut self,
+        tag: &str,
+        action: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(key) = read_call_tag(tag) else {
+            return false;
+        };
+        let ours = self.calls.screen.account() == Some(&key.account)
+            && self
+                .calls
+                .screen
+                .call()
+                .is_some_and(|call| call.chat == key.chat.as_str());
+        match action {
+            Some(DECLINE) if ours => self.decline_call(cx),
+            Some(ANSWER) if ours => {
+                window.activate_window();
+                self.answer_call(cx);
+            }
+            _ => window.activate_window(),
+        }
+        true
+    }
+
+    /// Calls `key`'s chat from the number that owns it.
+    pub(crate) fn start_call(&mut self, key: &ChatKey, video: bool, cx: &mut Context<Self>) {
+        if self.calls.screen.live() {
+            self.toast(
+                translated(self.locale, "Hang up the current call first"),
+                cx,
+            );
+            return;
+        }
+        let placed = self
+            .calls
+            .screen
+            .place(&key.account, key.chat.clone(), video, Instant::now());
+        if let Some(command) = placed {
+            self.manager.send(&key.account, command);
+            self.manager.send(&key.account, Command::RefreshCallDevices);
+            self.overlay = None;
+        }
+        self.after_call_change(cx);
+    }
+
+    fn call_account(&self) -> Option<AccountId> {
+        self.calls.screen.account().cloned()
+    }
+
+    pub(crate) fn answer_call(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.call_account() else {
+            return;
+        };
+        if self.calls.screen.answer() {
+            self.manager.send(&account, Command::AnswerCall);
+            self.manager.send(&account, Command::RefreshCallDevices);
+            self.calls.screen.hidden = false;
+        }
+        self.after_call_change(cx);
+    }
+
+    pub(crate) fn decline_call(&mut self, cx: &mut Context<Self>) {
+        self.end_call(Command::DeclineCall, cx);
+    }
+
+    pub(crate) fn hang_up(&mut self, cx: &mut Context<Self>) {
+        self.end_call(Command::HangupCall, cx);
+    }
+
+    fn end_call(&mut self, command: Command, cx: &mut Context<Self>) {
+        let Some(account) = self.call_account() else {
+            return;
+        };
+        self.manager.send(&account, command);
+        if let Some((account, chat)) = self.calls.screen.dismiss() {
+            cx.dismiss_system_notification(&call_tag(&account, &chat))
+                .detach();
+        }
+        self.forget_pictures(cx);
+        self.after_call_change(cx);
+    }
+
+    /// Sends a change of the live call to its number.
+    fn call_command(&mut self, command: Command, cx: &mut Context<Self>) {
+        if let Some(account) = self.call_account() {
+            self.manager.send(&account, command);
+        }
+        cx.notify();
+    }
+
+    /// Opens the Calls view, asking every number for its history.
+    pub(crate) fn open_calls(&mut self, cx: &mut Context<Self>) {
+        let accounts: Vec<AccountId> = self
+            .profiles_ids()
+            .into_iter()
+            .filter(|id| self.store().account(id).is_some())
+            .collect();
+        for account in accounts {
+            self.manager.send(&account, Command::LoadCallLog);
+        }
+        self.overlay = Some(Overlay::Calls);
+        cx.notify();
+    }
+
+    fn profiles_ids(&self) -> Vec<AccountId> {
+        self.manager
+            .roster()
+            .accounts
+            .iter()
+            .map(|profile| profile.id.clone())
+            .collect()
+    }
+
+    /// Forgets the call and history of a number being removed.
+    pub(crate) fn forget_calls(&mut self, account: &AccountId) {
+        self.calls.screen.forget_account(account);
+        self.calls.logs.remove(account);
+        self.calls.tones.set(self.calls.screen.tone());
+    }
+}
+
+/// Lets the window's atlas go of a picture no longer drawn.
+fn drop_image(image: Option<Arc<RenderImage>>, cx: &mut App) {
+    if let Some(image) = image {
+        cx.drop_image(image, None);
+    }
+}
+
+// What the calls look like.
+impl Shell {
+    /// The voice and video buttons of a chat's header.
+    pub(crate) fn call_buttons(
+        &self,
+        key: &ChatKey,
+        kind: ChatKind,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !callable(kind, self.prefs.group_calls) {
+            return None;
+        }
+        let button = |id: &'static str, icon: IconName, tip: SharedString, video: bool| {
+            let key = key.clone();
+            round(id, icon, tokens.muted_foreground, tokens)
+                .tooltip(move |window, cx| {
+                    gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                })
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    // The header's own click opens the info panel.
+                    cx.stop_propagation();
+                    this.start_call(&key, video, cx);
+                }))
+        };
+        Some(
+            h_flex()
+                .gap(px(2.))
+                .child(button(
+                    "call-voice",
+                    IconName::Phone,
+                    translated(self.locale, "Voice call"),
+                    false,
+                ))
+                .child(button(
+                    "call-video",
+                    IconName::Video,
+                    translated(self.locale, "Video call"),
+                    true,
+                ))
+                .into_any_element(),
+        )
+    }
+
+    /// What a call puts over the window: the prompt of a call that rings,
+    /// the call screen, or the bar that brings it back.
+    pub(crate) fn call_layer(&self, tokens: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let call = self.calls.screen.call()?;
+        let account = self.calls.screen.account()?;
+        if call.phase == CallPhase::Incoming {
+            return Some(self.ringing(call, account, tokens, cx));
+        }
+        if self.calls.screen.open() {
+            return Some(self.call_screen(call, account, tokens, cx));
+        }
+        None
+    }
+
+    /// The bar over the chats while the call screen is put away.
+    pub(crate) fn call_bar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let call = self.calls.screen.call()?;
+        let account = self.calls.screen.account()?;
+        if !self.calls.screen.hidden || !call.phase.is_live() {
+            return None;
+        }
+        let text = i18n::fill(
+            &translated(self.locale, "On a call with {name} · {status}"),
+            &[
+                ("name", &self.call_name(account, &call.chat)),
+                ("status", &call_screen::status(self.locale, call)),
+            ],
+        );
+        Some(
+            h_flex()
+                .id("call-bar")
+                .flex_shrink_0()
+                .h(px(32.))
+                .px(px(16.))
+                .gap(px(8.))
+                .bg(tokens.accent)
+                .text_color(tokens.primary_foreground)
+                .text_size(size::META)
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.calls.screen.hidden = false;
+                    cx.notify();
+                }))
+                .child(icon_of(IconName::PhoneCall, tokens.primary_foreground))
+                .child(div().flex_1().truncate().child(text))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(translated(self.locale, "Return to call")),
+                )
+                .into_any_element(),
+        )
+    }
+
+    fn ringing(
+        &self,
+        call: &CallUpdate,
+        account: &AccountId,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let name = self.call_name(account, &call.chat);
+        let number = self
+            .manager
+            .roster()
+            .profile(account)
+            .map(|profile| (self.account_name(profile), tokens.tint(profile.tint)));
+        let kind = ChatKind::from_id(&call.chat);
+        let card = v_flex()
+            .id("call-ringing")
+            .occlude()
+            .w(px(360.))
+            .p(px(20.))
+            .gap(px(12.))
+            .items_center()
+            .bg(tokens.panel)
+            .border_1()
+            .border_color(tokens.border)
+            .rounded(px(12.))
+            .shadow_lg()
+            .child(avatar(&name, kind, tokens))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(name),
+            )
+            .child(
+                div()
+                    .text_color(tokens.muted_foreground)
+                    .child(call_screen::incoming_text(self.locale, call, None)),
+            )
+            // Which number it rings on, so the answer goes from the right one.
+            .when_some(number, |card, (number, tint)| {
+                card.child(
+                    h_flex()
+                        .gap(px(6.))
+                        .text_size(size::META)
+                        .text_color(tokens.muted_foreground)
+                        .child(translated(self.locale, "Ringing on"))
+                        .child(account_chip(number, tint, tokens)),
+                )
+            })
+            .child(
+                h_flex()
+                    .gap(px(12.))
+                    .pt(px(4.))
+                    .child(
+                        button(
+                            "call-decline",
+                            translated(self.locale, "Decline"),
+                            Look::Danger,
+                            tokens,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.decline_call(cx))),
+                    )
+                    .child(
+                        button(
+                            "call-answer",
+                            translated(self.locale, "Answer"),
+                            Look::Primary,
+                            tokens,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.answer_call(cx))),
+                    ),
+            );
+        div()
+            .absolute()
+            .top(px(56.))
+            .left_0()
+            .right_0()
+            .flex()
+            .justify_center()
+            .child(card)
+            .into_any_element()
+    }
+
+    fn call_screen(
+        &self,
+        call: &CallUpdate,
+        account: &AccountId,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let name = self.call_name(account, &call.chat);
+        let live = call.phase.is_live();
+        let number = self
+            .call_number(account)
+            .zip(self.manager.roster().profile(account))
+            .map(|(number, profile)| account_chip(number, tokens.tint(profile.tint), tokens));
+        let status_color = match call.phase {
+            CallPhase::Failed => tokens.warning,
+            CallPhase::Ended => tokens.muted_foreground,
+            _ => tokens.accent,
+        };
+        let picture = self
+            .calls
+            .remote
+            .clone()
+            .filter(|_| call.video && live)
+            .map(|frame| {
+                img(ImageSource::Render(frame))
+                    .size_full()
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element()
+            });
+        let status = call_screen::status(self.locale, call);
+        let notes = call_screen::notes(self.locale, call)
+            .into_iter()
+            .map(|note| {
+                div()
+                    .text_size(size::META)
+                    .text_color(tokens.warning)
+                    .child(note)
+            });
+        // With the peer's picture up, who and how long go in the top bar
+        // and the picture takes the rest; without it, the face is the call.
+        let title = picture.is_some().then(|| {
+            h_flex()
+                .gap(px(8.))
+                .min_w_0()
+                .child(
+                    div()
+                        .truncate()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(name.clone()),
+                )
+                .child(div().text_color(status_color).child(status.clone()))
+        });
+        let face = picture.is_none().then(|| {
+            v_flex()
+                .items_center()
+                .gap(px(10.))
+                .child(avatar(&name, ChatKind::from_id(&call.chat), tokens))
+                .child(
+                    div()
+                        .text_size(px(22.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(name.clone()),
+                )
+                .child(div().text_color(status_color).child(status.clone()))
+        });
+        let own = self
+            .calls
+            .local
+            .clone()
+            .filter(|_| call.camera_on && live)
+            .map(|frame| {
+                div()
+                    .absolute()
+                    .right(px(20.))
+                    .bottom(px(96.))
+                    .w(px(200.))
+                    .h(px(112.))
+                    .rounded(px(8.))
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(tokens.border)
+                    .child(
+                        img(ImageSource::Render(frame))
+                            .size_full()
+                            .object_fit(ObjectFit::Cover),
+                    )
+            });
+        v_flex()
+            .id("call-screen")
+            .absolute()
+            .inset_0()
+            .bg(tokens.background)
+            .occlude()
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .child(
+                h_flex()
+                    .h(px(48.))
+                    .px(px(16.))
+                    .gap(px(8.))
+                    .flex_shrink_0()
+                    .when_some(number, |row, chip| row.child(chip))
+                    .when_some(title, |row, title| row.child(title))
+                    .child(div().flex_1())
+                    .when(live, |row| {
+                        row.child(
+                            round(
+                                "call-hide",
+                                IconName::Minimize2,
+                                tokens.muted_foreground,
+                                tokens,
+                            )
+                            .tooltip({
+                                let tip = translated(self.locale, "Back to chats");
+                                move |window, cx| {
+                                    gpui_component::tooltip::Tooltip::new(tip.clone())
+                                        .build(window, cx)
+                                }
+                            })
+                            .on_click(cx.listener(
+                                |this, _: &ClickEvent, _, cx| {
+                                    this.calls.screen.hidden = true;
+                                    this.calls.picking = false;
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                    }),
+            )
+            .child(
+                v_flex()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(16.))
+                    .overflow_hidden()
+                    .when_some(picture, |area, picture| {
+                        area.child(
+                            div()
+                                .flex_1()
+                                .min_h_0()
+                                .w_full()
+                                .px(px(24.))
+                                .overflow_hidden()
+                                .child(picture),
+                        )
+                    })
+                    .when_some(face, |area, face| area.child(face))
+                    .children(notes)
+                    .when_some(own, |area, own| area.child(own)),
+            )
+            .when(live && self.calls.picking, |column| {
+                column.child(self.device_picker(call, tokens, cx))
+            })
+            .when(live, |column| {
+                column.child(self.call_controls(call, tokens, cx))
+            })
+            .into_any_element()
+    }
+
+    fn call_controls(
+        &self,
+        call: &CallUpdate,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let locale = self.locale;
+        let muted = call.muted;
+        let camera_on = call.camera_on;
+        let control = |id: &'static str, icon: IconName, tip: SharedString, on: bool| {
+            round(
+                id,
+                icon,
+                if on {
+                    tokens.foreground
+                } else {
+                    tokens.warning
+                },
+                tokens,
+            )
+            .size(px(48.))
+            .border_1()
+            .border_color(tokens.border)
+            .tooltip(move |window, cx| {
+                gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            })
+        };
+        h_flex()
+            .flex_shrink_0()
+            .justify_center()
+            .gap(px(16.))
+            .py(px(20.))
+            .child(
+                control(
+                    "call-mute",
+                    if muted {
+                        IconName::MicOff
+                    } else {
+                        IconName::Mic
+                    },
+                    if muted {
+                        translated(locale, "Unmute")
+                    } else {
+                        translated(locale, "Mute")
+                    },
+                    !muted,
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.call_command(Command::SetCallMuted(!muted), cx)
+                })),
+            )
+            .when(call.video, |row| {
+                row.child(
+                    control(
+                        "call-camera",
+                        if camera_on {
+                            IconName::Video
+                        } else {
+                            IconName::VideoOff
+                        },
+                        if camera_on {
+                            translated(locale, "Turn camera off")
+                        } else {
+                            translated(locale, "Turn camera on")
+                        },
+                        camera_on,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            this.call_command(Command::SetCallCamera(!camera_on), cx)
+                        },
+                    )),
+                )
+            })
+            .child(
+                control(
+                    "call-devices",
+                    IconName::Settings2,
+                    translated(locale, "Devices"),
+                    true,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.calls.picking = !this.calls.picking;
+                    if this.calls.picking {
+                        this.call_command(Command::RefreshCallDevices, cx);
+                    }
+                    cx.notify();
+                })),
+            )
+            .child(
+                div()
+                    .id("call-hang-up")
+                    .size(px(48.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .bg(gpui::red())
+                    .hover(|style| style.opacity(0.85))
+                    .child(icon_of(IconName::PhoneOff, gpui::white()))
+                    .tooltip({
+                        let tip = translated(locale, "Hang up");
+                        move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        }
+                    })
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.hang_up(cx))),
+            )
+            .into_any_element()
+    }
+
+    /// The microphone, speaker and camera the call uses, for this call only.
+    fn device_picker(
+        &self,
+        call: &CallUpdate,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(devices) = &self.calls.devices else {
+            return div()
+                .flex_shrink_0()
+                .p(px(12.))
+                .text_color(tokens.muted_foreground)
+                .child(translated(self.locale, "Looking for devices…"))
+                .into_any_element();
+        };
+        let audio = |list: &[chirpy_core::calls::AudioDevice]| {
+            list.iter()
+                .map(|device| (device.id.clone(), device.label.clone()))
+                .collect::<Vec<_>>()
+        };
+        let cameras: Vec<(String, String)> = devices
+            .cameras
+            .iter()
+            .map(|device| (device.id.clone(), device.label.clone()))
+            .collect();
+        let mut sections = vec![
+            (
+                "mic",
+                translated(self.locale, "Microphone"),
+                audio(&devices.microphones),
+                call.microphone.clone(),
+                Command::SetCallMicrophone as fn(Option<String>) -> Command,
+            ),
+            (
+                "speaker",
+                translated(self.locale, "Speaker"),
+                audio(&devices.speakers),
+                call.speaker.clone(),
+                Command::SetCallSpeaker,
+            ),
+        ];
+        if call.video {
+            sections.push((
+                "camera",
+                translated(self.locale, "Camera"),
+                cameras,
+                call.camera.clone(),
+                Command::SetCallCameraDevice,
+            ));
+        }
+        let system = translated(self.locale, "System default");
+        h_flex()
+            .flex_shrink_0()
+            .self_center()
+            .items_start()
+            .gap(px(24.))
+            .mt(px(12.))
+            .p(px(16.))
+            .bg(tokens.panel)
+            .border_1()
+            .border_color(tokens.border)
+            .rounded(px(12.))
+            .children(sections.into_iter().map(|(id, title, list, chosen, make)| {
+                let options = std::iter::once((None, system.to_string()))
+                    .chain(list.into_iter().map(|(id, label)| (Some(id), label)));
+                v_flex()
+                    .w(px(220.))
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .text_size(size::META)
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(tokens.muted_foreground)
+                            .child(title),
+                    )
+                    .children(options.enumerate().map(|(index, (device, label))| {
+                        let picked = device == chosen;
+                        h_flex()
+                            .id(SharedString::from(format!("device-{id}-{index}")))
+                            .gap(px(6.))
+                            .px(px(8.))
+                            .py(px(4.))
+                            .rounded(size::RADIUS)
+                            .cursor_pointer()
+                            .hover(|style| style.bg(tokens.muted))
+                            .child(div().w(px(16.)).when(picked, |mark| {
+                                mark.child(icon_of(IconName::Check, tokens.accent))
+                            }))
+                            .child(div().flex_1().truncate().child(label))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.call_command(make(device.clone()), cx)
+                            }))
+                    }))
+            }))
+            .into_any_element()
+    }
+
+    /// Every number's calls, newest first, each with a way to call back.
+    pub(crate) fn calls_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let mut entries: Vec<(&AccountId, &Message)> = self
+            .calls
+            .logs
+            .iter()
+            .flat_map(|(account, messages)| messages.iter().map(move |message| (account, message)))
+            .filter(|(_, message)| matches!(message.content, Content::Call { .. }))
+            .collect();
+        entries.sort_by_key(|entry| std::cmp::Reverse(entry.1.timestamp));
+        entries.truncate(CALLS_SHOWN);
+        let several = self.manager.roster().accounts.len() > 1;
+        let mut column = v_flex().gap(px(2.)).child(
+            div()
+                .pb(px(8.))
+                .text_size(size::TITLE)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(translated(self.locale, "Calls")),
+        );
+        if entries.is_empty() {
+            column = column.child(
+                div()
+                    .py(px(24.))
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(self.locale, "No calls yet")),
+            );
+        }
+        for (index, (account, message)) in entries.into_iter().enumerate() {
+            let Content::Call { video, status, .. } = &message.content else {
+                continue;
+            };
+            let video = *video;
+            let key = ChatKey::new(account.clone(), message.chat.as_str());
+            let name = self.call_name(account, &message.chat);
+            let missed = status.is_bad();
+            let icon = call_icon(missed, message.from_me);
+            let chip = several
+                .then(|| self.manager.roster().profile(account))
+                .flatten()
+                .map(|profile| {
+                    account_chip(
+                        self.account_name(profile),
+                        tokens.tint(profile.tint),
+                        tokens,
+                    )
+                });
+            let can_call = self
+                .store()
+                .chat(&key)
+                .is_some_and(|chat| callable(chat.kind, self.prefs.group_calls))
+                && !self
+                    .store()
+                    .chat(&key)
+                    .is_some_and(|chat| self.hides_chat(chat));
+            let open = key.clone();
+            let again = key.clone();
+            column = column.child(
+                h_flex()
+                    .id(SharedString::from(format!("call-log-{index}")))
+                    .gap(px(10.))
+                    .px(px(8.))
+                    .py(px(6.))
+                    .rounded(size::RADIUS)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.overlay = None;
+                        if this.store().chat(&open).is_some() {
+                            this.show_chat(open.clone(), None, window, cx);
+                        }
+                        cx.notify();
+                    }))
+                    .child(icon_of(
+                        icon,
+                        if missed {
+                            tokens.warning
+                        } else {
+                            tokens.muted_foreground
+                        },
+                    ))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .when(missed, |name| name.text_color(tokens.warning))
+                                    .child(name),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(size::META)
+                                    .text_color(tokens.muted_foreground)
+                                    .child(format!(
+                                        "{} · {} {}",
+                                        message.content.summary_in(self.locale),
+                                        chirpy_core::util::day_label(
+                                            self.locale,
+                                            message.timestamp
+                                        ),
+                                        chirpy_core::util::clock(message.timestamp),
+                                    )),
+                            ),
+                    )
+                    .when_some(chip, |row, chip| row.child(chip))
+                    .when(can_call, |row| {
+                        row.child(
+                            round(
+                                SharedString::from(format!("call-again-{index}")),
+                                if video {
+                                    IconName::Video
+                                } else {
+                                    IconName::Phone
+                                },
+                                tokens.accent,
+                                tokens,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _, cx| {
+                                    cx.stop_propagation();
+                                    this.start_call(&again, video, cx);
+                                },
+                            )),
+                        )
+                    }),
+            );
+        }
+        column.into_any_element()
+    }
+}
+
+impl Shell {
+    /// A call in a chat's history: which way, how it went, and a way to
+    /// call back.
+    pub(crate) fn call_entry(
+        &self,
+        message: &Message,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Content::Call { video, status, .. } = &message.content else {
+            return div().into_any_element();
+        };
+        let video = *video;
+        let missed = status.is_bad();
+        let icon = call_icon(missed, message.from_me);
+        // Missed is already in the summary; other ends say how.
+        let how = (missed && *status != chirpy_core::model::CallStatus::Missed)
+            .then(|| call_screen::outcome_text(self.locale, *status, CallPhase::Ended));
+        let key = self.thread.as_ref().map(|thread| thread.key.clone());
+        let can_call = key.as_ref().is_some_and(|key| {
+            self.store()
+                .chat(key)
+                .is_some_and(|chat| callable(chat.kind, self.prefs.group_calls))
+        });
+        h_flex()
+            .gap(px(10.))
+            .child(icon_of(
+                icon,
+                if missed {
+                    tokens.warning
+                } else {
+                    tokens.muted_foreground
+                },
+            ))
+            .child(
+                v_flex()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(message.content.summary_in(self.locale)),
+                    )
+                    .when_some(how, |column, how| {
+                        column.child(
+                            div()
+                                .text_size(size::META)
+                                .text_color(tokens.muted_foreground)
+                                .child(how),
+                        )
+                    }),
+            )
+            .when_some(key.filter(|_| can_call), |row, key| {
+                row.child(
+                    round(
+                        SharedString::from(format!("call-back-{}", message.id)),
+                        if video {
+                            IconName::Video
+                        } else {
+                            IconName::Phone
+                        },
+                        tokens.accent,
+                        tokens,
+                    )
+                    .tooltip({
+                        let tip = translated(self.locale, "Call back");
+                        move |window, cx| {
+                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                        }
+                    })
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            cx.stop_propagation();
+                            this.start_call(&key, video, cx);
+                        },
+                    )),
+                )
+            })
+            .into_any_element()
+    }
+}
+
+/// The icon of a call in a history: missed, made or taken.
+fn call_icon(missed: bool, from_me: bool) -> IconName {
+    match (missed, from_me) {
+        (true, false) => IconName::PhoneMissed,
+        (_, true) => IconName::PhoneOutgoing,
+        (false, false) => IconName::PhoneIncoming,
+    }
+}
+
+/// How many calls the Calls view lists.
+const CALLS_SHOWN: usize = 100;
+
+/// A round icon button.
+fn round(
+    id: impl Into<gpui::ElementId>,
+    icon: IconName,
+    color: gpui::Hsla,
+    tokens: &Tokens,
+) -> gpui::Stateful<gpui::Div> {
+    let hover = tokens.muted;
+    div()
+        .id(id)
+        .size(px(32.))
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .child(icon_of(icon, color))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_tag_names_its_number_and_chat_and_no_message_tag_reads_as_one() {
+        let account = AccountId("2".into());
+        let tag = call_tag(&account, "15550100001@s.whatsapp.net");
+        let key = read_call_tag(&tag).unwrap();
+        assert_eq!(key.account, account);
+        assert_eq!(key.chat.as_str(), "15550100001@s.whatsapp.net");
+        assert!(read_call_tag("chirpy|2|15550100001@s.whatsapp.net|m1").is_none());
+    }
+
+    #[test]
+    fn people_are_callable_groups_only_with_the_experiment_and_channels_never() {
+        assert!(callable(ChatKind::Direct, false));
+        assert!(!callable(ChatKind::Group, false));
+        assert!(callable(ChatKind::Group, true));
+        assert!(!callable(ChatKind::Broadcast, true));
+    }
+
+    #[test]
+    fn a_frame_reaches_gpui_as_bgra() {
+        let frame = chirpy_core::image::Rgba::new(1, 1, vec![10u8, 20, 30, 255]);
+        let image = render_image(&frame).unwrap();
+        assert_eq!(image.as_bytes(0).unwrap(), &[30, 20, 10, 255]);
+    }
+}

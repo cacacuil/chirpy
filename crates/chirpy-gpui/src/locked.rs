@@ -65,6 +65,12 @@ impl Shell {
     /// Lets `selection` through, or holds it until the code is given.
     /// Leaving the Locked folder hides its chats again. True when the
     /// selection may change now.
+    /// Whether `chat` is hidden behind the Locked folder's code just now:
+    /// its name reads only "Locked chat".
+    pub(crate) fn hides_chat(&self, chat: &chirpy_core::model::Chat) -> bool {
+        chat.locked && !self.locked.open
+    }
+
     pub(crate) fn pass_locked(&mut self, selection: &Selection) -> bool {
         if !is_locked_folder(selection) {
             self.locked.open = false;

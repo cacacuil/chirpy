@@ -191,6 +191,8 @@ pub enum Overlay {
     Forward,
     /// The code that opens locked chats.
     ChatCode,
+    /// Every number's calls.
+    Calls,
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -231,6 +233,8 @@ pub struct Shell {
     pub(crate) forwarding: Option<crate::forward::Forwarding>,
     /// The Locked folders, and whether their code was given.
     pub(crate) locked: crate::locked::LockedChats,
+    /// The one call across every number, and the call history.
+    pub(crate) calls: crate::calls::Calls,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -281,6 +285,7 @@ impl Shell {
         let prefs = Prefs::load(&prefs_file);
         let locale = i18n::detect();
         let lockable = prefs.app_lock.is_some();
+        chirpy_core::calls::set_group_calls(prefs.group_calls);
         theme::apply(prefs.appearance, window, cx);
         cx.observe_window_appearance(window, |this, window, cx| {
             theme::apply(this.prefs.appearance, window, cx);
@@ -347,6 +352,7 @@ impl Shell {
             storage: Default::default(),
             forwarding: None,
             locked: Default::default(),
+            calls: crate::calls::Calls::new(true),
             focused: window.is_window_active(),
             lock: None,
             lock_form: None,
@@ -375,6 +381,7 @@ impl Shell {
                     self.take_search_hits(&account, query, messages);
                 }
                 self.follow_activity(&account, &event);
+                self.follow_calls(&account, &event, cx);
                 self.follow_alerts(&account, &event, cx);
                 self.follow_storage(&account, &event);
                 self.follow_forwarding(&account, &event);
@@ -414,6 +421,7 @@ impl Shell {
     /// Unlinks `account` and deletes what it keeps here, once confirmed.
     pub(crate) fn unlink(&mut self, account: &AccountId, cx: &mut Context<Self>) {
         self.manager.remove(account);
+        self.forget_calls(account);
         self.shown.clear_account(account, cx);
         self.overlay = Some(Overlay::Settings);
         cx.notify();
@@ -560,6 +568,8 @@ impl Render for Shell {
             .overlay
             .clone()
             .map(|overlay| self.overlay(overlay, &tokens, window, cx));
+        let call_bar = self.call_bar(&tokens, cx);
+        let call_layer = self.call_layer(&tokens, cx);
         v_flex()
             .id("shell")
             .key_context("Shell")
@@ -580,6 +590,7 @@ impl Render for Shell {
             .text_color(tokens.foreground)
             .text_size(size::BODY)
             .child(self.title_bar(&tokens))
+            .when_some(call_bar, |shell, bar| shell.child(bar))
             .child(
                 h_flex()
                     .flex_1()
@@ -596,6 +607,8 @@ impl Render for Shell {
             .on_drag_move(cx.listener(Self::drag_info_edge))
             .on_drop(cx.listener(|this, _: &InfoEdge, _, _| this.save_prefs()))
             .when_some(overlay, |shell, overlay| shell.child(overlay))
+            // A call goes over everything: it rings, or it is on.
+            .when_some(call_layer, |shell, layer| shell.child(layer))
             .into_any_element()
     }
 }
@@ -653,6 +666,12 @@ impl Shell {
                 tokens,
                 cx,
             ))
+            .child(
+                row_frame("calls".into(), self.overlay == Some(Overlay::Calls), tokens)
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_calls(cx)))
+                    .child(icon_of(IconName::Phone, tokens.muted_foreground))
+                    .child(div().flex_1().child(translated(self.locale, "Calls"))),
+            )
             .child(section(translated(self.locale, "ACCOUNTS"), tokens));
 
         let now = chirpy_core::util::now();
@@ -996,6 +1015,16 @@ impl Shell {
                 tokens,
                 cx,
             ))
+            .child(
+                div()
+                    .id("rail-calls")
+                    .p(px(10.))
+                    .rounded(size::RADIUS)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_calls(cx)))
+                    .child(icon_of(IconName::Phone, tokens.foreground)),
+            )
             .child(div().w(px(24.)).h(px(1.)).bg(tokens.border));
         for profile in self.profiles() {
             let id = profile.id.clone();
@@ -1444,6 +1473,7 @@ impl Shell {
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
+            Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
             Overlay::Viewer(path, size) => {
                 let room = window.viewport_size();
@@ -1461,6 +1491,7 @@ impl Shell {
             | Overlay::Unlink(_)
             | Overlay::Poll
             | Overlay::Forward
+            | Overlay::Calls
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
@@ -1547,7 +1578,12 @@ pub fn open(
         };
         handle
             .update(cx, |_, window, cx| {
-                shell.update(cx, |shell, cx| shell.open_alert(&response.tag, window, cx));
+                shell.update(cx, |shell, cx| {
+                    let action = response.action_id.as_deref();
+                    if !shell.call_alert(&response.tag, action, window, cx) {
+                        shell.open_alert(&response.tag, window, cx);
+                    }
+                });
             })
             .ok();
     });

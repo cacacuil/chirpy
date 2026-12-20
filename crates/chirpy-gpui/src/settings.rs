@@ -159,6 +159,30 @@ impl Shell {
             )
             .child(div().pt(px(4.)).font_weight(FontWeight::MEDIUM).child(translated(
                 self.locale,
+                "Calls",
+            )))
+            .child(
+                Switch::new("group-calls")
+                    .checked(self.prefs.group_calls)
+                    .label(translated(self.locale, "Group calls (experimental)"))
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.prefs.group_calls = *checked;
+                        chirpy_core::calls::set_group_calls(*checked);
+                        this.save_prefs();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(
+                        self.locale,
+                        "Group video can freeze every few seconds. Off, a group's calls ring on your phone only.",
+                    )),
+            )
+            .child(div().pt(px(4.)).font_weight(FontWeight::MEDIUM).child(translated(
+                self.locale,
                 "App lock",
             )))
             .child(self.lock_settings(tokens, cx))

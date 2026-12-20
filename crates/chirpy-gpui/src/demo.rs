@@ -45,6 +45,8 @@ pub struct DemoClient {
     sent: Cell<u32>,
     /// Where made-up downloads are written.
     media: std::path::PathBuf,
+    /// The number's made-up call.
+    calls: RefCell<crate::demo_calls::DemoCalls>,
 }
 
 impl DemoClient {
@@ -116,6 +118,20 @@ impl DemoClient {
             older: false,
             complete: false,
         });
+    }
+
+    /// Keeps the calls among `events` in their chats' history, so a chat
+    /// opened later shows them.
+    fn file_calls(&self, events: &[Event]) {
+        for event in events {
+            if let Event::Messages { chat, messages, .. } = event {
+                let mut history = self.history.borrow_mut();
+                history
+                    .entry(chat.clone())
+                    .or_default()
+                    .extend(messages.iter().cloned());
+            }
+        }
     }
 
     /// Changes one of the demo's chats and says so, as the archive would.
@@ -233,6 +249,12 @@ const DEMO_REPLY: &str = "Got it, thanks!";
 impl WaClient for DemoClient {
     fn send(&self, command: Command) {
         let mut pending = self.pending.borrow_mut();
+        if let Some(events) = self.calls.borrow_mut().command(&command, &self.waker) {
+            self.file_calls(&events);
+            pending.extend(events);
+            self.waker.wake();
+            return;
+        }
         match command {
             Command::PairWithPhone(phone) => {
                 pending.push(Event::Link(LinkStatus::Unlinked {
@@ -418,6 +440,7 @@ impl WaClient for DemoClient {
                 quoting,
                 ..
             } => {
+                self.calls.borrow_mut().heard(&chat, &text, &self.waker);
                 let content = Content::Text {
                     text: text.clone(),
                     preview: None,
@@ -591,6 +614,9 @@ impl WaClient for DemoClient {
         if let Some(chat) = reply {
             self.reply(chat);
         }
+        let calls = self.calls.get_mut().due(&self.waker);
+        self.file_calls(&calls);
+        self.pending.get_mut().extend(calls);
         // The link comes on a poll of its own, after the code was shown.
         let due = self.links_at.get().is_some_and(|at| Instant::now() >= at);
         if due && self.pending.get_mut().is_empty() {
@@ -676,6 +702,7 @@ impl ClientFactory for DemoFactory {
             links_at: Cell::new(None),
             reply_at: RefCell::new(None),
             media: self.media.join(account.as_str()),
+            calls: RefCell::default(),
         })
     }
 

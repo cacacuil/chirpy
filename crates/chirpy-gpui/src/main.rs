@@ -7,9 +7,11 @@
 //! prints the gaps between frames on quit, both for BENCHMARKS.md.
 
 mod bubble;
+mod calls;
 mod compose;
 mod conversation;
 mod demo;
+mod demo_calls;
 mod forward;
 mod inbox;
 mod link;
@@ -127,7 +129,12 @@ fn main() {
                 if frame_times {
                     view.update(cx, |shell, _| shell.frames = Some(Default::default()));
                 }
-                view.update(cx, |shell, _| shell.demo = demo);
+                view.update(cx, |shell, _| {
+                    shell.demo = demo;
+                    if demo {
+                        shell.calls = crate::calls::Calls::new(false);
+                    }
+                });
                 window.on_next_frame(move |window, _| {
                     // The frame after the first starts once the first is
                     // presented, so this bounds the time to a visible window.
