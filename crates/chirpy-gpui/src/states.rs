@@ -6,7 +6,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -16,6 +16,7 @@ use chirpy_core::i18n;
 use chirpy_core::model::AccountId;
 use chirpy_core::store::{PhoneAway, Selection};
 
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, icon_of, translated};
@@ -128,10 +129,10 @@ impl Shell {
                 v_flex()
                     .gap(px(6.))
                     .p(px(10.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .border_1()
                     .border_color(tone)
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .child(
                         h_flex()
                             .gap(px(8.))
@@ -215,7 +216,7 @@ impl Shell {
                     ))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(translated(
                                 self.locale,

@@ -548,6 +548,8 @@ create-group-12e0eaee = Create group
 
 create-pack-f2090712 = Create pack
 
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus and Ctrl+Minus work anywhere, and Ctrl+0 resets it.
+
 current-password-8eedf1f3 = Current password
 
 custom-9525b78e = Custom
@@ -859,6 +861,8 @@ labels-eaa26caa = Labels
 labels-stay-on-this-a2fcf163 = Labels stay on this computer. They do not reach your phone or anyone you chat with.
 
 language-9a73db9b = Language
+
+larger-64cb88d2 = Larger
 
 last-seen-6bf3933c = Last seen
 
@@ -1422,6 +1426,8 @@ reset-link-dff15f70 = Reset link
 
 reset-the-invite-link-0a069311 = Reset the invite link?
 
+reset-zoom-b3fca67b = Reset zoom
+
 restart-to-update-bbbbda26 = Restart to update
 
 retry-8036af59 = Retry
@@ -1545,6 +1551,8 @@ signal-art-request-failed-6d54951a = signal.art request failed: { $error }
 silence-unknown-callers-a064d2ea = Silence unknown callers
 
 sky-blue-1b795ebe = Sky blue
+
+smaller-3dfa3cdb = Smaller
 
 smileys-emotion-81a45614 = Smileys & Emotion
 
@@ -2001,3 +2009,5 @@ your-status-audience-names-cbf9fa65 = Your status audience names someone this de
 your-vote-was-sent-8fe603a6 = Your vote was sent, but could not be saved locally.
 
 your-whatsapp-chats-in-06d16fcb = Your WhatsApp chats in a small native window, read and written by hand.
+
+zoom-62399752 = Zoom

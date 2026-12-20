@@ -37,6 +37,9 @@ pub struct Prefs {
     /// The interface language; `None` follows the system's. Named as in the
     /// egui window's settings, and read from the same tags.
     pub interface_language: Option<Locale>,
+    /// The interface zoom, 1.0 being the design's size (0.6 to 2.0, in
+    /// steps of a tenth). Named as in the egui window's settings.
+    pub zoom: f32,
     /// The filename of the selected custom palette (the themes folder's, a
     /// shared preset, or Omarchy's); `None` uses `appearance`. Named as in
     /// the egui window's settings.
@@ -222,12 +225,13 @@ impl Default for Prefs {
             sidebar_collapsed: false,
             appearance: Appearance::default(),
             interface_language: None,
+            zoom: 1.0,
             custom_theme: None,
             custom_theme_cache: None,
             system_theme_cache: None,
             on_new_message: OnNewMessage::default(),
             lock_replies: true,
-            info_width: f32::from(crate::theme::size::INFO),
+            info_width: f32::from(crate::theme::size::info()),
             notification_content: true,
             app_lock: None,
             chat_lock: None,
@@ -307,6 +311,7 @@ mod tests {
             sidebar_collapsed: true,
             appearance: Appearance::Light,
             interface_language: Some(Locale::PortugueseBrazil),
+            zoom: 1.25,
             custom_theme: Some("Nord.json".into()),
             custom_theme_cache: ff_theme::presets::themes::<Colors>()
                 .find(|theme| theme.filename == "Nord.json"),
@@ -362,6 +367,13 @@ mod tests {
         // Following the system is the absence of a choice.
         assert_eq!(read(r#"{"interface_language":null}"#), None);
         assert_eq!(read("{}"), None);
+    }
+
+    #[test]
+    fn the_zoom_reads_as_the_egui_window_wrote_it() {
+        let read = |json: &str| serde_json::from_str::<Prefs>(json).unwrap().zoom;
+        assert_eq!(read(r#"{"zoom":1.25}"#), 1.25);
+        assert_eq!(read("{}"), 1.0);
     }
 
     #[test]

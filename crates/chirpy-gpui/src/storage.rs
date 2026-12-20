@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, ParentElement, StatefulInteractiveElement as _,
-    Styled, div, px,
+    Styled, div,
 };
 use gpui_component::{h_flex, v_flex};
 
@@ -16,6 +16,7 @@ use chirpy_core::backend::{Command, Event};
 use chirpy_core::i18n;
 use chirpy_core::model::{AccountId, StorageStats};
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, translated};
@@ -108,7 +109,7 @@ impl Shell {
             .gap(px(6.))
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(translated(
                         self.locale,
@@ -196,7 +197,7 @@ impl Shell {
             .when(confirming, |column| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(i18n::fill(
                             &translated(

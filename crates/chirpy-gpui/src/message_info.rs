@@ -5,7 +5,7 @@
 
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    StatefulInteractiveElement as _, Styled, Window, div,
 };
 use gpui_component::{h_flex, v_flex};
 
@@ -14,6 +14,7 @@ use chirpy_core::messages::{has_message_info, known_time};
 use chirpy_core::model::{AccountId, ChatKind, Delivery, MessageReceipts, Recipient};
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, avatar_with, button, one_line, translated};
@@ -77,7 +78,7 @@ impl Shell {
             .and_then(|thread| thread.messages.iter().find(|message| message.id == id));
         let mut panel = v_flex().gap(px(10.)).child(
             div()
-                .text_size(size::TITLE)
+                .text_size(size::title())
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(translated(locale, "Message info")),
         );
@@ -183,7 +184,7 @@ impl Shell {
                     .child(div().font_weight(FontWeight::MEDIUM).child(label))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(when),
                     ),
@@ -289,7 +290,7 @@ impl Shell {
             return section
                 .child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(locale, "No one yet")),
                 )
@@ -313,7 +314,7 @@ impl Shell {
                     ))
                     .child(v_flex().child(div().child(name)).children(when.map(|when| {
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(when)
                     }))),

@@ -4,7 +4,9 @@
 //! The same tokens are pushed into gpui-component's theme so its buttons,
 //! inputs and scrollbars match.
 
-use gpui::{App, Global, Hsla, Pixels, Rgba, Window, WindowAppearance, px, rgb};
+use crate::scale::px;
+use gpui::{App, Global, Hsla, Pixels, Rgba, Window, WindowAppearance, rgb};
+
 use gpui_component::{Theme, ThemeMode};
 use serde::{Deserialize, Serialize};
 
@@ -150,34 +152,65 @@ impl Global for Tokens {}
 pub mod size {
     use super::*;
 
+    /// The info panel's width before the person drags it, in points.
+    pub const INFO_POINTS: f32 = 320.;
+
     /// The expanded sidebar.
-    pub const SIDEBAR: Pixels = px(240.);
+    pub fn sidebar() -> Pixels {
+        px(240.)
+    }
     /// The collapsed sidebar, a rail of avatars.
-    pub const RAIL: Pixels = px(64.);
+    pub fn rail() -> Pixels {
+        px(64.)
+    }
     /// The chat list column.
-    pub const CHAT_LIST: Pixels = px(320.);
+    pub fn chat_list() -> Pixels {
+        px(320.)
+    }
     /// The info panel, when open.
-    pub const INFO: Pixels = px(320.);
+    pub fn info() -> Pixels {
+        px(INFO_POINTS)
+    }
     /// The narrowest and widest the info panel is dragged to.
-    pub const INFO_MIN: Pixels = px(260.);
+    pub fn info_min() -> Pixels {
+        px(260.)
+    }
     /// See [`INFO_MIN`].
-    pub const INFO_MAX: Pixels = px(520.);
+    pub fn info_max() -> Pixels {
+        px(520.)
+    }
     /// The narrowest the conversation gets: the info panel gives way first.
-    pub const CONVERSATION_MIN: Pixels = px(440.);
+    pub fn conversation_min() -> Pixels {
+        px(440.)
+    }
     /// The widest a message bubble grows.
-    pub const BUBBLE: Pixels = px(560.);
+    pub fn bubble() -> Pixels {
+        px(560.)
+    }
     /// A chat row.
-    pub const ROW: Pixels = px(60.);
+    pub fn row() -> Pixels {
+        px(60.)
+    }
     /// A sidebar row.
-    pub const NAV_ROW: Pixels = px(32.);
+    pub fn nav_row() -> Pixels {
+        px(32.)
+    }
     /// Corner radius of rows, buttons and inputs.
-    pub const RADIUS: Pixels = px(8.);
+    pub fn radius() -> Pixels {
+        px(8.)
+    }
     /// Body text.
-    pub const BODY: Pixels = px(13.);
+    pub fn body() -> Pixels {
+        px(13.)
+    }
     /// Times, counts, section labels.
-    pub const META: Pixels = px(12.);
+    pub fn meta() -> Pixels {
+        px(12.)
+    }
     /// Titles.
-    pub const TITLE: Pixels = px(15.);
+    pub fn title() -> Pixels {
+        px(15.)
+    }
 }
 
 /// The tokens in use.
@@ -216,8 +249,8 @@ pub fn apply(
         cx,
     );
     Theme::update(cx, |theme| {
-        theme.font_size = size::BODY;
-        theme.radius = size::RADIUS;
+        theme.font_size = size::body();
+        theme.radius = size::radius();
         let colors = &mut theme.colors;
         colors.background = tokens.background;
         colors.foreground = tokens.foreground;

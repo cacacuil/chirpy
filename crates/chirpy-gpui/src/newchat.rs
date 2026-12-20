@@ -7,7 +7,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window,
-    div, px,
+    div,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -16,6 +16,7 @@ use chirpy_core::model::AccountId;
 use chirpy_core::store::ChatKey;
 
 use crate::inbox::pill;
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, translated};
@@ -132,7 +133,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "Chat with a number")),
             )
@@ -147,7 +148,7 @@ impl Shell {
                 column
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(translated(self.locale, "Start from")),
                     )
@@ -179,7 +180,7 @@ impl Shell {
             .when_some(note, |column, note| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.warning)
                         .child(note),
                 )

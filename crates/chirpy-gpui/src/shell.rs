@@ -14,7 +14,7 @@ use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, Focusable,
     FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, ListAlignment, ListState,
     ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
-    actions, div, list, px,
+    actions, div, list,
 };
 use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_component::{TitleBar, h_flex, v_flex};
@@ -32,6 +32,7 @@ use crate::inbox::Entry;
 use crate::link::Linking;
 use crate::palette::Palette;
 use crate::prefs::Prefs;
+use crate::scale::px;
 use crate::settings::LabelField;
 use crate::theme::{self, Tokens, size};
 use crate::widgets::{
@@ -99,6 +100,12 @@ actions!(
         FocusNext,
         /// Moves keyboard focus to the previous control.
         FocusPrevious,
+        /// Makes the interface a step larger.
+        ZoomIn,
+        /// Makes the interface a step smaller.
+        ZoomOut,
+        /// Puts the interface back to its design size.
+        ResetZoom,
     ]
 );
 
@@ -135,6 +142,13 @@ pub fn bind_keys(cx: &mut App) {
         // itself keeps it.
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
+        // The zoom, anywhere. A US layout reports + as shift and =, others
+        // as + itself, so all three spellings are bound.
+        KeyBinding::new(primary!("="), ZoomIn, None),
+        KeyBinding::new(primary!("+"), ZoomIn, None),
+        KeyBinding::new(primary!("shift-="), ZoomIn, None),
+        KeyBinding::new(primary!("-"), ZoomOut, None),
+        KeyBinding::new(primary!("0"), ResetZoom, None),
     ];
     const KEYS: [&str; 9] = [
         primary!("1"),
@@ -415,7 +429,11 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let prefs = Prefs::load(&prefs_file);
+        let mut prefs = Prefs::load(&prefs_file);
+        prefs.zoom = crate::scale::clamp(prefs.zoom);
+        // Before anything is sized, the theme's font included.
+        crate::scale::set(prefs.zoom);
+        window.set_rem_size(crate::scale::rem());
         let locale = i18n::resolve(prefs.interface_language);
         manager.set_locale(locale);
         let lockable = prefs.app_lock.is_some();
@@ -842,10 +860,13 @@ impl Render for Shell {
                 .id("shell")
                 .key_context("Shell")
                 .track_focus(&self.focus)
+                .on_action(cx.listener(Self::zoom_in))
+                .on_action(cx.listener(Self::zoom_out))
+                .on_action(cx.listener(Self::reset_zoom))
                 .size_full()
                 .bg(tokens.background)
                 .text_color(tokens.foreground)
-                .text_size(size::BODY)
+                .text_size(size::body())
                 .child(self.title_bar(&tokens))
                 .child(screen)
                 .into_any_element();
@@ -861,6 +882,9 @@ impl Render for Shell {
             .id("shell")
             .key_context("Shell")
             .track_focus(&self.focus)
+            .on_action(cx.listener(Self::zoom_in))
+            .on_action(cx.listener(Self::zoom_out))
+            .on_action(cx.listener(Self::reset_zoom))
             .on_action(cx.listener(Self::toggle_sidebar))
             .on_action(cx.listener(Self::switch_account))
             .on_action(cx.listener(Self::open_palette))
@@ -879,7 +903,7 @@ impl Render for Shell {
             .size_full()
             .bg(tokens.background)
             .text_color(tokens.foreground)
-            .text_size(size::BODY)
+            .text_size(size::body())
             .child(self.title_bar(&tokens))
             .when_some(call_bar, |shell, bar| shell.child(bar))
             .child(
@@ -918,7 +942,7 @@ impl Shell {
         TitleBar::new().child(
             h_flex()
                 .gap(px(8.))
-                .text_size(size::META)
+                .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
                 .child(translated(self.locale, "Chirpy")),
         )
@@ -936,7 +960,7 @@ impl Shell {
         let store = self.store();
         let mut column = v_flex()
             .id("sidebar")
-            .w(size::SIDEBAR)
+            .w(size::sidebar())
             .h_full()
             .flex_shrink_0()
             .bg(tokens.panel)
@@ -1015,7 +1039,7 @@ impl Shell {
                     div()
                         .pl(px(40.))
                         .pr(px(8.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.warning)
                         .child(text),
                 );
@@ -1218,7 +1242,7 @@ impl Shell {
                 .child(
                     div()
                         .truncate()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(number),
                 ),
@@ -1227,7 +1251,7 @@ impl Shell {
         .when(index < 9, |row| {
             row.child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(shortcut(&(index + 1).to_string())),
             )
@@ -1287,7 +1311,7 @@ impl Shell {
                     div()
                         .px(px(8.))
                         .py(px(4.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(format!("{numbers} · {sync}")),
                 )
@@ -1301,7 +1325,7 @@ impl Shell {
                     .child(div().flex_1().child(translated(self.locale, "Settings")))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(shortcut(",")),
                     ),
@@ -1312,7 +1336,7 @@ impl Shell {
         let store = self.store();
         let mut column = v_flex()
             .id("rail")
-            .w(size::RAIL)
+            .w(size::rail())
             .h_full()
             .flex_shrink_0()
             .items_center()
@@ -1345,7 +1369,7 @@ impl Shell {
                 div()
                     .id("rail-calls")
                     .p(px(10.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .reachable(tokens)
                     .labelled(translated(self.locale, "Calls"))
                     .cursor_pointer()
@@ -1357,7 +1381,7 @@ impl Shell {
                 div()
                     .id("rail-updates")
                     .p(px(10.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .reachable(tokens)
                     .labelled(translated(self.locale, "Updates"))
                     .cursor_pointer()
@@ -1369,7 +1393,7 @@ impl Shell {
                 div()
                     .id("rail-communities")
                     .p(px(10.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .reachable(tokens)
                     .labelled(translated(self.locale, "Communities"))
                     .cursor_pointer()
@@ -1424,7 +1448,7 @@ impl Shell {
                 div()
                     .id("rail-link")
                     .p(px(8.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .reachable(tokens)
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
@@ -1438,7 +1462,7 @@ impl Shell {
                 div()
                     .id("rail-settings")
                     .p(px(8.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .reachable(tokens)
                     .labelled(translated(self.locale, "Settings"))
                     .cursor_pointer()
@@ -1468,7 +1492,7 @@ impl Shell {
             .labelled(label)
             .relative()
             .p(px(10.))
-            .rounded(size::RADIUS)
+            .rounded(size::radius())
             .reachable_on(
                 if active {
                     tokens.selected
@@ -1536,7 +1560,7 @@ impl Shell {
         };
         let controls = self.inbox_controls(tokens, cx);
         v_flex()
-            .w(size::CHAT_LIST)
+            .w(size::chat_list())
             .h_full()
             .flex_shrink_0()
             .bg(tokens.panel)
@@ -1551,7 +1575,7 @@ impl Shell {
                         div()
                             .flex_1()
                             .truncate()
-                            .text_size(size::TITLE)
+                            .text_size(size::title())
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(self.selection_title()),
                     )
@@ -1574,7 +1598,7 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(shortcut("K")),
                     ),
@@ -1598,7 +1622,7 @@ impl Shell {
     ) -> AnyElement {
         let store = self.store();
         let Some(chat) = store.chat(&key) else {
-            return div().h(size::ROW + px(2.)).into_any_element();
+            return div().h(size::row() + px(2.)).into_any_element();
         };
         let mixed = self.inbox_tab().is_some()
             && self.inbox_number.is_none()
@@ -1654,7 +1678,7 @@ impl Shell {
         let id = SharedString::from(format!("chat-{}-{}", key.account.as_str(), key.chat));
         let picture = self.profile_picture(&key.account, &chat.id, false);
         row_frame(id, active, tokens)
-            .h(size::ROW)
+            .h(size::row())
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 this.open_chat(key.clone(), window, cx)
             }))
@@ -1700,7 +1724,7 @@ impl Shell {
                             .child(
                                 div()
                                     .flex_shrink_0()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(if chat.unread > 0 {
                                         tokens.accent
                                     } else {

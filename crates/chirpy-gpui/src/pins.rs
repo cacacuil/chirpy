@@ -5,7 +5,7 @@
 
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -17,6 +17,7 @@ use chirpy_core::model::{AccountId, Content};
 use chirpy_core::store::ChatKey;
 
 use crate::conversation::Thread;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, icon_of, one_line, translated};
@@ -172,7 +173,7 @@ impl Shell {
                         .min_w_0()
                         .truncate()
                         .font_weight(FontWeight::NORMAL)
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .child(text),
                 )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {

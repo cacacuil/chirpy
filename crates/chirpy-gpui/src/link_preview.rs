@@ -15,7 +15,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ObjectFit,
     ParentElement, RenderImage, StatefulInteractiveElement as _, Styled, StyledImage as _, div,
-    img, px,
+    img,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -26,6 +26,7 @@ use chirpy_core::safety::composer_link;
 use chirpy_core::store::ChatKey;
 
 use crate::conversation::Thread;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, icon_of, translated};
@@ -199,7 +200,7 @@ impl Shell {
                         .py(px(6.))
                         .rounded(px(6.))
                         .bg(tokens.muted)
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(self.locale, "Loading preview…"))
                         .into_any_element(),
@@ -226,7 +227,7 @@ impl Shell {
                 .border_l_2()
                 .border_color(tokens.accent)
                 .bg(tokens.muted)
-                .text_size(size::META)
+                .text_size(size::meta())
                 .when_some(picture.clone(), |card, picture| {
                     card.child(
                         img(picture)

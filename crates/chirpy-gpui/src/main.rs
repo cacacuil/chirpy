@@ -49,6 +49,7 @@ mod pins;
 mod poll_results;
 mod prefs;
 mod probe;
+mod scale;
 mod select;
 mod settings;
 mod shared_media;

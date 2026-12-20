@@ -20,7 +20,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, DragMoveEvent, Entity, ExternalPaths,
     FontWeight, InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels,
-    Render, StatefulInteractiveElement, Styled, Subscription, Window, div, list, px,
+    Render, StatefulInteractiveElement, Styled, Subscription, Window, div, list,
 };
 use gpui_component::input::{Escape, InputEvent, MoveDown, MoveUp, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
@@ -32,6 +32,7 @@ use chirpy_core::model::{AccountId, ChatActivity, ChatKind, Message};
 use chirpy_core::store::{ChatKey, is_unread};
 
 use crate::calls::round;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{
@@ -850,7 +851,7 @@ impl Shell {
         v_flex()
             .id("conversation")
             .flex_1()
-            .min_w(size::CONVERSATION_MIN)
+            .min_w(size::conversation_min())
             .h_full()
             // Files dropped anywhere on the chat wait in the composer.
             .drag_over::<ExternalPaths>({
@@ -889,7 +890,7 @@ impl Shell {
                             .child(
                                 div()
                                     .truncate()
-                                    .text_size(size::TITLE)
+                                    .text_size(size::title())
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(chat.name.clone()),
                             )
@@ -897,7 +898,7 @@ impl Shell {
                                 title.child(
                                     div()
                                         .truncate()
-                                        .text_size(size::META)
+                                        .text_size(size::meta())
                                         .text_color(tokens.accent)
                                         .child(line),
                                 )
@@ -910,7 +911,7 @@ impl Shell {
                                     title.child(
                                         div()
                                             .truncate()
-                                            .text_size(size::META)
+                                            .text_size(size::meta())
                                             .text_color(tokens.muted_foreground)
                                             .child(line),
                                     )
@@ -1019,7 +1020,7 @@ impl Shell {
                         .border_l_2()
                         .border_color(tokens.accent)
                         .bg(tokens.muted)
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .child(
                             v_flex()
                                 .flex_1()
@@ -1086,7 +1087,7 @@ impl Shell {
                 column.child(
                     h_flex()
                         .gap(px(8.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.warning)
                         .child(icon_of(IconName::TriangleAlert, tokens.warning))
                         .child(div().flex_1().min_w_0().child(text)),
@@ -1102,7 +1103,7 @@ impl Shell {
                             .h(px(32.))
                             .gap(px(6.))
                             .flex_shrink_0()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .when(can_switch, |chip| {
                                 chip.reachable(tokens).cursor_pointer().on_click(
@@ -1171,13 +1172,13 @@ impl Shell {
         // in a wider window shrinks to fit, down to its least.
         h_flex()
             .h_full()
-            .w(px(self.prefs.info_width) + EDGE)
-            .min_w(size::INFO_MIN + EDGE)
+            .w(px(self.prefs.info_width) + edge())
+            .min_w(size::info_min() + edge())
             .flex_shrink(1.)
             .child(
                 div()
                     .id("info-edge")
-                    .w(EDGE)
+                    .w(edge())
                     .h_full()
                     .cursor_col_resize()
                     .bg(border)
@@ -1246,7 +1247,7 @@ impl Shell {
                                 |panel, line| {
                                     panel.child(
                                         div()
-                                            .text_size(size::META)
+                                            .text_size(size::meta())
                                             .text_color(tokens.muted_foreground)
                                             .child(line),
                                     )
@@ -1267,7 +1268,7 @@ impl Shell {
                             h_flex()
                                 .gap(px(6.))
                                 .pt(px(8.))
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(translated(self.locale, "In"))
                                 .child(account_chip(
@@ -1288,11 +1289,13 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let width = window.viewport_size().width - event.event.position.x;
-        let width = width.clamp(size::INFO_MIN, size::INFO_MAX);
-        self.prefs.info_width = f32::from(width);
+        let width = width.clamp(size::info_min(), size::info_max());
+        self.prefs.info_width = crate::scale::points(width);
         cx.notify();
     }
 }
 
 /// The grip between the conversation and the info panel.
-const EDGE: Pixels = px(5.);
+fn edge() -> Pixels {
+    px(5.)
+}

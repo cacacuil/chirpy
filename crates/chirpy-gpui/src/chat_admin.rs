@@ -10,7 +10,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Anchor, AnyElement, ClickEvent, Context, FontWeight, IntoElement, ParentElement,
-    StatefulInteractiveElement as _, Styled, WeakEntity, div, px,
+    StatefulInteractiveElement as _, Styled, WeakEntity, div,
 };
 use gpui_component::Disableable as _;
 use gpui_component::button::{Button, ButtonVariants as _};
@@ -27,6 +27,7 @@ use chirpy_core::store::ChatKey;
 
 use crate::blocked::BlockItem;
 use crate::group_info::Leave;
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, translated};
@@ -105,7 +106,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
@@ -219,7 +220,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "Export chat")),
             )
@@ -250,7 +251,7 @@ impl Shell {
             .when_some(running, |column, (_, counts)| {
                 column
                     .child(translated(self.locale, "Exporting…"))
-                    .child(div().text_size(size::META).text_color(muted).child(i18n::fill(
+                    .child(div().text_size(size::meta()).text_color(muted).child(i18n::fill(
                         &translated(
                             self.locale,
                             "{messages} messages, {files} attachments; {missing} unavailable",

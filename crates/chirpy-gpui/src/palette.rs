@@ -14,7 +14,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FontWeight, Hsla,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, Window, actions, div, px,
+    StatefulInteractiveElement, Styled, Window, actions, div,
 };
 use gpui_component::IndexPath;
 use gpui_component::command::{Command as CommandList, CommandGroup, CommandItem, CommandState};
@@ -26,6 +26,7 @@ use chirpy_core::model::{AccountId, ChatKind, Message};
 use chirpy_core::store::{ChatKey, Selection, is_unread};
 use chirpy_core::util::search_key;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{self, size};
 use crate::widgets::{Reachable as _, account_chip, icon_of, one_line, translated};
@@ -716,7 +717,7 @@ impl Shell {
                                         column.child(
                                             div()
                                                 .truncate()
-                                                .text_size(size::META)
+                                                .text_size(size::meta())
                                                 .text_color(tokens.muted_foreground)
                                                 .child(detail.clone()),
                                         )
@@ -815,7 +816,7 @@ impl Shell {
             .child(list)
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(hint),
             )
@@ -886,7 +887,7 @@ fn chip_toggle(
         .border_1()
         .border_color(if active { tokens.accent } else { tokens.border })
         .when(active, |chip| chip.bg(tokens.selected))
-        .text_size(size::META)
+        .text_size(size::meta())
         .hover(|style| style.bg(tokens.muted))
         .reachable_on(
             if active {

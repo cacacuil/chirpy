@@ -17,7 +17,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, ImageSource, InteractiveElement as _, IntoElement, ObjectFit,
     ParentElement as _, RenderImage, SharedString, StatefulInteractiveElement as _, Styled as _,
-    StyledImage as _, div, img, px,
+    StyledImage as _, div, img,
 };
 use gpui_component::h_flex;
 use gpui_kit_assets::IconName;
@@ -25,6 +25,7 @@ use gpui_kit_assets::IconName;
 use chirpy_core::model::Message;
 use chirpy_core::video::{Notice, State};
 
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, icon_of};
@@ -250,7 +251,7 @@ impl Shell {
                     .rounded(px(4.))
                     .bg(gpui::black().opacity(0.55))
                     .text_color(gpui::white())
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .child(shown_clock.clone()),
             );
         }
@@ -315,7 +316,7 @@ impl Shell {
             .pt(px(14.))
             .gap(px(6.))
             .items_center()
-            .text_size(size::META)
+            .text_size(size::meta())
             .text_color(gpui::white())
             .bg(gpui::black().opacity(0.0))
             // Clicks on the bar are the bar's, not a pause.

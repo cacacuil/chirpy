@@ -6,7 +6,6 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
     IntoElement, ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div,
-    px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -17,6 +16,7 @@ use chirpy_core::i18n;
 use chirpy_core::model::{ChatId, FORWARD_LIMIT};
 use chirpy_core::store::{ChatKey, Folder, Selection};
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
@@ -230,7 +230,7 @@ impl Shell {
             .gap(px(10.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "Forward to…")),
             )
@@ -248,7 +248,7 @@ impl Shell {
                     .child(
                         div()
                             .flex_1()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(count),
                     )

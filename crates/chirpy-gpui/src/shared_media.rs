@@ -17,7 +17,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FocusHandle, FontWeight, Image, ImageFormat,
     InteractiveElement as _, IntoElement, KeyDownEvent, ObjectFit, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, StyledImage as _, Window, div, img, px,
+    StatefulInteractiveElement as _, Styled, StyledImage as _, Window, div, img,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -27,6 +27,7 @@ use chirpy_core::backend::{Command, Event};
 use chirpy_core::model::{AccountId, ChatMedia, MediaItem};
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::video::Stage;
@@ -390,7 +391,7 @@ impl Shell {
         }
         let mut panel = v_flex().gap(px(12.)).child(
             div()
-                .text_size(size::TITLE)
+                .text_size(size::title())
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(translated(locale, "Media")),
         );
@@ -510,7 +511,7 @@ impl Shell {
         let locale = self.locale;
         let note = |text: SharedString| {
             div()
-                .text_size(size::META)
+                .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
                 .child(text)
                 .into_any_element()
@@ -655,7 +656,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .child(translated(self.locale, hint)),
             )
             .into_any_element()
@@ -702,7 +703,7 @@ impl Shell {
                     .child(
                         div()
                             .truncate()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(detail.to_owned()),
                     ),
@@ -726,8 +727,8 @@ impl Shell {
         let item = &tile.item;
         let viewport = window.viewport_size();
         let room = (
-            f32::from(viewport.width) - 260.,
-            f32::from(viewport.height) - 300.,
+            crate::scale::points(viewport.width) - 260.,
+            crate::scale::points(viewport.height) - 300.,
         );
         let waiting = item.path.is_none();
         let stage = if item.video {
@@ -835,7 +836,7 @@ impl Shell {
                     .child(div().flex_1())
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(format!(
                                 "{} · {}",

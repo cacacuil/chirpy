@@ -6,7 +6,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement, StatefulInteractiveElement as _, Styled, Window, div, px,
+    ParentElement, StatefulInteractiveElement as _, Styled, Window, div,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -16,6 +16,7 @@ use chirpy_core::i18n;
 use chirpy_core::messages::{add_range, can_select, selection_can_revoke};
 
 use crate::conversation::Thread;
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
@@ -320,7 +321,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )

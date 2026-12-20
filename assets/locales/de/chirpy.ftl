@@ -711,3 +711,13 @@ next-dce2da08 = Weiter
 remove-name-feab7316 = { $name } entfernen
 
 language-9a73db9b = Sprache
+
+zoom-62399752 = Zoom
+
+smaller-3dfa3cdb = Kleiner
+
+larger-64cb88d2 = Größer
+
+ctrl-plus-and-ctrl-c755ee4e = Strg+Plus und Strg+Minus funktionieren überall, Strg+0 setzt zurück.
+
+reset-zoom-b3fca67b = Zoom zurücksetzen

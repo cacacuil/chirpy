@@ -10,7 +10,7 @@ use std::path::Path;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, WeakEntity, Window, div, px,
+    StatefulInteractiveElement as _, Styled, WeakEntity, Window, div,
 };
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use gpui_component::{h_flex, v_flex};
@@ -21,6 +21,7 @@ use chirpy_core::model::{AccountId, NotificationSound};
 use chirpy_core::notification_sound;
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, row_frame, translated};
@@ -116,7 +117,7 @@ impl Shell {
             .when(kind == Kind::Mention, |column| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(
                             locale,

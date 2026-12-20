@@ -127,6 +127,9 @@ where a good default exists, there is no switch.
 - **Language**: **System** follows the desktop's language, or pick any of the
   languages Chirpy is translated into, each named in itself. It applies at
   once.
+- **Zoom**: **Smaller**, **Larger** and **Reset zoom** change the size of the
+  whole window from 60% to 200%, and the level is kept. `Ctrl+Plus`,
+  `Ctrl+Minus` and `Ctrl+0` do the same anywhere (Command on macOS).
 - **Wallpaper**: **Add doodles** turns the pattern over the chat background on
   or off, and the colour swatches pick the background colour, separately for
   the light and the dark palette (**Theme** follows the window).
@@ -218,8 +221,8 @@ into the GIF tab, and where the window was left (its size, position and
 whether it was maximized; Wayland gives no position, so only the size returns
 there).
 
-Chirpy has no setting for zoom, and none for sending with Enter, typing
-indicators, or automatic downloads: Enter sends and Shift+Enter adds a line,
+Chirpy has no setting for sending with Enter, typing indicators, or automatic
+downloads: Enter sends and Shift+Enter adds a line,
 and attachments up to 64 MiB download as they come into view (larger ones, and
 videos, on a click).
 

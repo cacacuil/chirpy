@@ -939,3 +939,13 @@ download-update-9046b11a = Update downloaden
 edited-6df599e8 = bewerkt
 
 language-9a73db9b = Taal
+
+zoom-62399752 = Zoom
+
+smaller-3dfa3cdb = Kleiner
+
+larger-64cb88d2 = Groter
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus en Ctrl+Minus werken overal; Ctrl+0 herstelt de standaardzoom.
+
+reset-zoom-b3fca67b = Zoom herstellen

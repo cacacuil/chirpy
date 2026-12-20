@@ -907,3 +907,13 @@ download-update-9046b11a = Güncellemeyi indir
 edited-6df599e8 = düzenlendi
 
 language-9a73db9b = Dil
+
+zoom-62399752 = Yakınlaştırma
+
+smaller-3dfa3cdb = Daha küçük
+
+larger-64cb88d2 = Daha büyük
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Artı ve Ctrl+Eksi her yerde çalışır, Ctrl+0 ise sıfırlar.
+
+reset-zoom-b3fca67b = Yakınlaştırmayı sıfırla

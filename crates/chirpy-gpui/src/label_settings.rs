@@ -6,7 +6,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div,
 };
 use gpui_component::input::{Input, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -21,6 +21,7 @@ use chirpy_core::label_edit::{
 use chirpy_core::model::AccountId;
 
 use crate::number_settings::limited_input;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, hex, icon_of, translated};
@@ -219,7 +220,7 @@ impl Shell {
             .child(div().font_weight(FontWeight::MEDIUM).child(translated(locale, "Labels")))
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(translated(
                         locale,
@@ -228,7 +229,7 @@ impl Shell {
             )
             .when(full, |column| {
                 column.child(
-                    div().text_size(size::META).text_color(tokens.warning).child(
+                    div().text_size(size::meta()).text_color(tokens.warning).child(
                         i18n::fill(
                             &translated(locale, "You have {limit} labels, the most Chirpy keeps."),
                             &[("limit", &chirpy_core::archive::LABEL_LIMIT.to_string())],
@@ -270,7 +271,7 @@ impl Shell {
             .when(labels.is_empty(), |column| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(
                             locale,
@@ -313,7 +314,7 @@ impl Shell {
                                 div()
                                     .id("label-next-color")
                                     .p(px(4.))
-                                    .rounded(size::RADIUS)
+                                    .rounded(size::radius())
                                     .reachable(tokens)
                                     .labelled(translated(locale, "Next colour"))
                                     .cursor_pointer()
@@ -366,7 +367,7 @@ impl Shell {
                         )
                         .child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(
                                     i18n::ngettext(locale, "{} chat", "{} chats", worn as u32)
@@ -377,7 +378,7 @@ impl Shell {
                             div()
                                 .id(SharedString::from(format!("label-rename-{}", label.id)))
                                 .p(px(4.))
-                                .rounded(size::RADIUS)
+                                .rounded(size::radius())
                                 .reachable(tokens)
                                 .labelled(translated(locale, "Rename or recolour"))
                                 .cursor_pointer()
@@ -391,7 +392,7 @@ impl Shell {
                             div()
                                 .id(SharedString::from(format!("label-delete-{}", label.id)))
                                 .p(px(4.))
-                                .rounded(size::RADIUS)
+                                .rounded(size::radius())
                                 .reachable(tokens)
                                 .labelled(translated(
                                     locale,

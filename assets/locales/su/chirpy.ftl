@@ -2000,3 +2000,13 @@ number-settings-f1e2dd4d = Setélan nomer
 account-privacy-aa841a14 = Privasi akun
 
 language-9a73db9b = Basa
+
+zoom-62399752 = Zoom
+
+smaller-3dfa3cdb = Leuwih leutik
+
+larger-64cb88d2 = Leuwih gede
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus jeung Ctrl+Minus jalan di mana wae, sarta Ctrl+0 malikkeunana.
+
+reset-zoom-b3fca67b = Setél deui zoom

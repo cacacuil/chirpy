@@ -10,11 +10,12 @@ use std::ops::Range;
 
 use gpui::{
     AnyElement, ElementId, FontStyle, FontWeight, HighlightStyle, InteractiveText, IntoElement,
-    SharedString, StrikethroughStyle, StyledText, UnderlineStyle, px,
+    SharedString, StrikethroughStyle, StyledText, UnderlineStyle,
 };
 
 use chirpy_core::text_markup::{Mention, parse};
 
+use crate::scale::px;
 use crate::theme::Tokens;
 
 /// A message body, laid out.

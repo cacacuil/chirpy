@@ -6,7 +6,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, InteractiveElement, IntoElement,
-    ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div, px,
+    ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div,
 };
 use gpui_component::input::{Escape, Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -17,12 +17,15 @@ use chirpy_core::model::{AccountId, Message};
 use chirpy_core::util::{self, Date};
 
 use crate::conversation::Thread;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, icon_of, one_line, translated};
 
 /// One day of the picker.
-const DAY_CELL: gpui::Pixels = px(32.);
+fn day_cell() -> gpui::Pixels {
+    px(32.)
+}
 
 /// How many matches the list shows tall before it scrolls.
 const LIST_HEIGHT: f32 = 260.;
@@ -213,7 +216,7 @@ impl Shell {
         div()
             .id("chat-search-day")
             .p(px(6.))
-            .rounded(size::RADIUS)
+            .rounded(size::radius())
             .reachable(tokens)
             .labelled(translated(self.locale, "Filter by date"))
             .cursor_pointer()
@@ -246,7 +249,7 @@ impl Shell {
                     .py(px(2.))
                     .rounded_full()
                     .bg(tokens.muted)
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .child(util::long_date(self.locale, day)),
             )
             .child(
@@ -301,7 +304,7 @@ impl Shell {
         let lead =
             usize::try_from(month.first_of_month().weekday().to_monday_zero_offset()).unwrap_or(0);
         let mut cells: Vec<AnyElement> = (0..lead)
-            .map(|_| div().size(DAY_CELL).into_any_element())
+            .map(|_| div().size(day_cell()).into_any_element())
             .collect();
         for number in 1..=month.days_in_month() {
             let Ok(date) = Date::new(month.year(), month.month(), number) else {
@@ -311,12 +314,12 @@ impl Shell {
             let selected = picked == Some(date);
             let cell = div()
                 .id(("chat-search-pick", usize::try_from(number).unwrap_or(0)))
-                .size(DAY_CELL)
+                .size(day_cell())
                 .flex()
                 .items_center()
                 .justify_center()
                 .rounded_full()
-                .text_size(size::META)
+                .text_size(size::meta())
                 .when(selected, |cell| {
                     cell.bg(tokens.accent).text_color(tokens.accent_foreground)
                 })
@@ -342,10 +345,10 @@ impl Shell {
         let mut grid = v_flex().gap(px(2.)).child(h_flex().children(
             util::weekday_headings(locale).into_iter().map(|name| {
                 div()
-                    .w(DAY_CELL)
+                    .w(day_cell())
                     .flex()
                     .justify_center()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(name)
             }),
@@ -356,7 +359,7 @@ impl Shell {
         }
         v_flex()
             .id("chat-search-calendar")
-            .w(DAY_CELL * 7.)
+            .w(day_cell() * 7.)
             .gap(px(4.))
             .child(
                 h_flex()
@@ -427,7 +430,7 @@ impl Shell {
                     .hover(|style| style.bg(tokens.muted))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(if who.is_empty() {
                                 when
@@ -502,7 +505,7 @@ impl Shell {
                 .when_some(note, |column, note| {
                     column.child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(note),
                     )

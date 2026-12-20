@@ -21,7 +21,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FocusHandle, FontWeight, Hsla,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, Subscription, Window, div, img, px,
+    StatefulInteractiveElement as _, Styled, Subscription, Window, div, img,
 };
 use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
@@ -34,6 +34,7 @@ use chirpy_core::util;
 
 use crate::calls::round;
 use crate::inbox::pill;
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 
@@ -526,7 +527,7 @@ impl Shell {
             .child(
                 div()
                     .flex_1()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
@@ -613,7 +614,7 @@ impl Shell {
                     .gap(px(12.))
                     .px(px(8.))
                     .py(px(6.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .reachable(tokens)
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
@@ -651,14 +652,14 @@ impl Shell {
                             .child(
                                 div()
                                     .truncate()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(group.summary(locale)),
                             ),
                     )
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(if unseen {
                                 tokens.accent
                             } else {
@@ -906,7 +907,7 @@ impl Shell {
                             )
                             .child(
                                 div()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(util::chat_stamp(locale, status.timestamp)),
                             ),

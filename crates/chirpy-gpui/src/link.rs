@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AppContext as _, ClickEvent, Context, Entity, FontWeight, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, Subscription, Task, Window, div, px,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, Task, Window, div,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::switch::Switch;
@@ -24,6 +24,7 @@ use chirpy_core::model::AccountId;
 use chirpy_core::store::Folder;
 use chirpy_core::store::Selection;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, icon_of, qr, row_frame, translated};
@@ -252,7 +253,7 @@ impl Shell {
         let tabs = h_flex()
             .gap(px(4.))
             .p(px(4.))
-            .rounded(size::RADIUS)
+            .rounded(size::radius())
             .bg(tokens.muted)
             .children(
                 [
@@ -302,7 +303,7 @@ impl Shell {
             .gap(px(14.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "Link a number")),
             )
@@ -316,7 +317,7 @@ impl Shell {
                     .gap(px(6.))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(translated(self.locale, "Label")),
                     )
@@ -338,10 +339,10 @@ impl Shell {
                     .gap(px(10.))
                     .items_start()
                     .p(px(12.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .border_1()
                     .border_color(tokens.warning)
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .child(icon_of(IconName::TriangleAlert, tokens.warning))
                     .child(div().flex_1().min_w_0().child(translated(
                         self.locale,
@@ -392,7 +393,7 @@ impl Shell {
             .child(match code {
                 Some(code) => div()
                     .p(px(4.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .bg(gpui::white())
                     .child(code)
                     .into_any_element(),
@@ -402,7 +403,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .bg(tokens.muted)
                     .text_color(tokens.muted_foreground)
                     .child(translated(self.locale, "Waiting for a code…"))
@@ -428,7 +429,7 @@ impl Shell {
                         column.child(
                             div()
                                 .pt(px(8.))
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(text),
                         )
@@ -455,7 +456,7 @@ impl Shell {
             .gap(px(10.))
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(translated(self.locale, "Your number with its country code")),
             )

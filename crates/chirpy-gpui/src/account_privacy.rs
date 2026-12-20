@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, div, px,
+    StatefulInteractiveElement as _, Styled, div,
 };
 use gpui_component::{h_flex, v_flex};
 
@@ -21,6 +21,7 @@ use chirpy_core::backend::{Command, Event, LinkStatus};
 use chirpy_core::model::{AccountId, ChatKind, Delivery};
 use chirpy_core::privacy::{AccountPrivacy, PrivacyChoice, PrivacyKind, display_delivery};
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, translated};
@@ -127,7 +128,7 @@ impl Shell {
             )
             .children(note.map(|note| {
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(note)
             }))
@@ -155,7 +156,7 @@ impl Shell {
                                 .when(!hint.is_empty(), |text| {
                                     text.child(
                                         div()
-                                            .text_size(size::META)
+                                            .text_size(size::meta())
                                             .text_color(tokens.muted_foreground)
                                             .child(hint),
                                     )

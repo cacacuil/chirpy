@@ -7,7 +7,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Subscription,
-    Window, div, px,
+    Window, div,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -17,6 +17,7 @@ use chirpy_core::backend::Command;
 use chirpy_core::i18n;
 use chirpy_core::model::{AccountId, ChatKind};
 
+use crate::scale::px;
 use crate::settings::heading;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
@@ -206,14 +207,14 @@ impl Shell {
                     .gap(px(6.))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(translated(self.locale, "Your name")),
                     )
                     .child(Input::new(&edit.name))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(i18n::pgettext(self.locale, "profile", "About").into_owned()),
                     )
@@ -277,7 +278,7 @@ impl Shell {
                                         editing.as_str()
                                     )))
                                     .p(px(4.))
-                                    .rounded(size::RADIUS)
+                                    .rounded(size::radius())
                                     .reachable(tokens)
                                     .labelled(pencil)
                                     .cursor_pointer()
@@ -292,14 +293,14 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(phone),
                     )
                     .when_some(state.about.clone(), |column, about| {
                         column.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(about),
                         )

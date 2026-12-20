@@ -10,13 +10,14 @@ use std::ops::Range;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
 use gpui_component::h_flex;
 
 use chirpy_core::model::AccountId;
 use chirpy_core::store::{ChatKey, InboxTab, Recency, Selection, Store, recency};
 
+use crate::scale::px;
 use crate::shell::{NextUnread, PreviousUnread, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, count_text, translated};
@@ -258,7 +259,7 @@ impl Shell {
                 .px(px(8.))
                 .pt(px(if index == 0 { 0. } else { 10. }))
                 .pb(px(4.))
-                .text_size(size::META)
+                .text_size(size::meta())
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(tokens.muted_foreground)
                 .child(match day {
@@ -283,7 +284,7 @@ pub(crate) fn pill(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Sta
         .border_1()
         .border_color(if active { tokens.accent } else { tokens.border })
         .when(active, |pill| pill.bg(tokens.selected))
-        .text_size(size::META)
+        .text_size(size::meta())
         .hover(|style| style.bg(tokens.muted))
         .reachable_on(
             if active {

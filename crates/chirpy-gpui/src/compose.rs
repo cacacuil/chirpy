@@ -11,7 +11,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, ClipboardEntry, ClipboardItem, Context, Entity,
     FontWeight, InteractiveElement, IntoElement, ObjectFit, ParentElement, RenderImage,
-    SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, Window, div, img, px,
+    SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, Window, div, img,
 };
 use gpui_component::input::{Input, InputState};
 use gpui_component::switch::Switch;
@@ -23,6 +23,7 @@ use chirpy_core::backend::Command;
 use chirpy_core::model::{PollDraft, PollRefusal};
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
@@ -189,7 +190,7 @@ impl Shell {
             .child(div().size(px(8.)).rounded_full().bg(tokens.danger))
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(if listening {
                         clock
@@ -381,7 +382,7 @@ impl Shell {
             .gap(px(10.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "New poll")),
             )
@@ -416,7 +417,7 @@ impl Shell {
             .when_some(form.problem, |column, problem| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.warning)
                         .child(problem.said(self.locale).into_owned()),
                 )
@@ -674,7 +675,7 @@ impl Shell {
                     .max_w(px(240.))
                     .rounded(px(6.))
                     .bg(tokens.muted)
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .child(match thread.attached.thumbnails.get(path) {
                         Some(thumbnail) => img(thumbnail.preview())
                             .size(px(28.))

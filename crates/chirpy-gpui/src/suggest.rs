@@ -10,7 +10,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    StatefulInteractiveElement as _, Styled, Window, div,
 };
 use gpui_component::{h_flex, v_flex};
 
@@ -18,6 +18,7 @@ use chirpy_core::model::{ChatKind, ComposerMention};
 use chirpy_core::{emoji_set, mentions};
 
 use crate::conversation::Thread;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, avatar, translated};
@@ -268,7 +269,7 @@ impl Shell {
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(4.))
-                .rounded(size::RADIUS)
+                .rounded(size::radius())
                 .cursor_pointer()
                 .when(active, |row| row.bg(tokens.selected))
                 .hover(|style| style.bg(tokens.muted))
@@ -305,7 +306,7 @@ impl Shell {
                             text.child(
                                 div()
                                     .truncate()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(row.detail.clone()),
                             )
@@ -320,7 +321,7 @@ impl Shell {
                 .id("suggestions")
                 .aria_label(translated(self.locale, "Suggestions"))
                 .p(px(4.))
-                .rounded(size::RADIUS)
+                .rounded(size::radius())
                 .border_1()
                 .border_color(tokens.border)
                 .bg(tokens.panel)

@@ -8,7 +8,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
-    Subscription, Window, div, px,
+    Subscription, Window, div,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -16,6 +16,7 @@ use gpui_component::{h_flex, v_flex};
 use chirpy_core::emoji_set;
 
 use crate::conversation::Thread;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, translated};
@@ -386,7 +387,7 @@ impl Shell {
                 .id("picker")
                 .gap(px(6.))
                 .p(px(8.))
-                .rounded(size::RADIUS)
+                .rounded(size::radius())
                 .border_1()
                 .border_color(tokens.border)
                 .bg(tokens.panel)

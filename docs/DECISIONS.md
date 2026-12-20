@@ -67,6 +67,24 @@ each section.
   container); the rpm names, the flake and the Flatpak were edited by
   reading, not by building.
 
+### Parity: the interface language and zoom come back (2026-12-20)
+
+- **Both keep egui's `window.json` fields** (`interface_language`, as the
+  locale tags `pt-BR` and `zh-Hans`, and `zoom`), so a person's old choice is
+  read as it was. Language is Settings > Appearance, System by default, and
+  applies at once (also to every number's worker, which spoke the language
+  detected at start). Both are settings the egui window already had and the
+  Phase 7 report listed as the first next steps; neither is a new setting.
+- **Zoom is a multiplier inside the crate's own `px`, not the window's rem
+  size.** Every size in the window is a `px(..)`; GPUI's rem size scales only
+  what is sized in rems (parts of gpui-component), so on its own it moves
+  almost nothing. `scale::px` multiplies by the zoom in use, the design's
+  sizes became functions, and the rem size follows. The alternative, a
+  rem-based rewrite of some 700 sizes, was not worth the risk. Cost: a length
+  taken back from the screen must go through `scale::points`, and a new
+  `use gpui::px` in a layout file would silently ignore the zoom; GPUI's `px`
+  stays for the window's own size and place.
+
 ### Parity: custom themes through a vendored ff-theme (2026-12-20)
 
 - **`fastframe-theme` is vendored as `vendor/ff-theme`, without egui.** The

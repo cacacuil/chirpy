@@ -11,7 +11,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Anchor, AnyElement, AppContext as _, ClickEvent, ClipboardItem, Context, Entity, FontWeight,
     InteractiveElement as _, IntoElement, ParentElement, StatefulInteractiveElement as _, Styled,
-    Subscription, Window, div, px,
+    Subscription, Window, div,
 };
 use gpui_component::Disableable as _;
 use gpui_component::button::{Button, ButtonVariants as _};
@@ -26,6 +26,7 @@ use chirpy_core::group_admin::{self, LinkState, MemberChange, Permission, Roles}
 use chirpy_core::model::{AccountId, Chat, ChatId, ChatKind};
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, avatar_with, button, icon_of, row_frame, translated};
@@ -290,7 +291,7 @@ impl Shell {
                     .gap(px(6.))
                     .child(
                         div()
-                            .text_size(size::TITLE)
+                            .text_size(size::title())
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(chat.name.clone()),
                     )
@@ -299,7 +300,7 @@ impl Shell {
                             div()
                                 .id("group-name-edit")
                                 .p(px(4.))
-                                .rounded(size::RADIUS)
+                                .rounded(size::radius())
                                 .reachable(tokens)
                                 .labelled(translated(self.locale, "Edit group name"))
                                 .cursor_pointer()
@@ -349,7 +350,7 @@ impl Shell {
             .items_center()
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(chat.name.clone()),
             )
@@ -458,7 +459,7 @@ impl Shell {
                         column
                             .child(
                                 div()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(tokens.muted_foreground)
                                     .child(translated(self.locale, "Description")),
@@ -631,7 +632,7 @@ impl Shell {
                     column.child(
                         div()
                             .pt(px(6.))
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(tokens.muted_foreground)
                             .child(heading),
@@ -647,7 +648,7 @@ impl Shell {
                                 .child(div().font_weight(FontWeight::MEDIUM).child(label.clone()))
                                 .child(
                                     div()
-                                        .text_size(size::META)
+                                        .text_size(size::meta())
                                         .text_color(tokens.muted_foreground)
                                         .child(permission.description(self.locale)),
                                 ),
@@ -675,7 +676,7 @@ impl Shell {
             .gap(px(10.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "Group permissions")),
             )
@@ -683,7 +684,7 @@ impl Shell {
             .when(saving, |column| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(self.locale, "Saving…")),
                 )
@@ -794,7 +795,7 @@ impl Shell {
             .pt(px(8.))
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(tokens.muted_foreground)
                     .child(
@@ -1026,15 +1027,15 @@ impl Shell {
             )
             .child(match &state {
                 LinkState::Loading => div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(translated(self.locale, "Getting the link…")),
                 LinkState::Known(link) => div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(link.as_str().to_owned()),
                 LinkState::Failed(failure) => div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.warning)
                     .child(failure.link_message(self.locale)),
             })
@@ -1174,7 +1175,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
@@ -1262,7 +1263,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(question),
             )

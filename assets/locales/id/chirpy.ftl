@@ -2000,3 +2000,13 @@ number-settings-f1e2dd4d = Pengaturan nomor
 account-privacy-aa841a14 = Privasi akun
 
 language-9a73db9b = Bahasa
+
+zoom-62399752 = Zoom
+
+smaller-3dfa3cdb = Lebih kecil
+
+larger-64cb88d2 = Lebih besar
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus dan Ctrl+Minus berfungsi di mana saja, dan Ctrl+0 untuk meresetnya.
+
+reset-zoom-b3fca67b = Atur ulang zoom

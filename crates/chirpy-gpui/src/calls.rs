@@ -17,7 +17,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, ImageSource, InteractiveElement as _,
     IntoElement, ObjectFit, ParentElement as _, RenderImage, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledImage as _, SystemNotification,
-    SystemNotificationAction, Window, div, img, px,
+    SystemNotificationAction, Window, div, img,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -30,6 +30,7 @@ use chirpy_core::i18n;
 use chirpy_core::model::{AccountId, ChatKind, Content, Message};
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{
@@ -505,7 +506,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(locale, "Join the call?")),
             )
@@ -709,7 +710,7 @@ impl Shell {
                 .gap(px(8.))
                 .bg(tokens.accent)
                 .text_color(tokens.primary_foreground)
-                .text_size(size::META)
+                .text_size(size::meta())
                 .reachable_on(tokens.accent, tokens)
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
@@ -761,7 +762,7 @@ impl Shell {
             ))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(name),
             )
@@ -775,7 +776,7 @@ impl Shell {
                 card.child(
                     h_flex()
                         .gap(px(6.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(self.locale, "Ringing on"))
                         .child(account_chip(number, tint, tokens)),
@@ -856,7 +857,7 @@ impl Shell {
             .into_iter()
             .map(|note| {
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.warning)
                     .child(note)
             });
@@ -893,19 +894,22 @@ impl Shell {
                 .child(div().text_color(status_color).child(status.clone()))
                 .when(call.video_requested, |face| {
                     // The camera button below answers it.
-                    face.child(div().text_size(size::META).text_color(tokens.accent).child(
-                        translated(
-                            self.locale,
-                            "Wants to switch to video: turn on your camera to answer",
-                        ),
-                    ))
+                    face.child(
+                        div()
+                            .text_size(size::meta())
+                            .text_color(tokens.accent)
+                            .child(translated(
+                                self.locale,
+                                "Wants to switch to video: turn on your camera to answer",
+                            )),
+                    )
                 })
                 .when(
                     call.video && call.phase == CallPhase::Active && !call.remote_video,
                     |face| {
                         face.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(translated(self.locale, "Their camera is off")),
                         )
@@ -1166,10 +1170,10 @@ impl Shell {
             tiles.push(Tile::More(rest));
         }
         let viewport = window.viewport_size();
-        let width = f32::from(viewport.width) - 48.0;
+        let width = crate::scale::points(viewport.width) - 48.0;
         let picker = if self.calls.picking { 200.0 } else { 0.0 };
         // The top bar is 48 points and the controls 88, with room between.
-        let height = f32::from(viewport.height) - 48.0 - 88.0 - 24.0 - picker;
+        let height = crate::scale::points(viewport.height) - 48.0 - 88.0 - 24.0 - picker;
         let rects = tile_grid(tiles.len(), width, height, TILE_GAP);
         let camera = (call.video && call.camera_on)
             .then(|| self.calls.local.clone())
@@ -1201,7 +1205,7 @@ impl Shell {
                 .py(px(2.))
                 .rounded(px(6.))
                 .bg(tokens.background.opacity(0.7))
-                .text_size(size::META)
+                .text_size(size::meta())
                 .child(name)
         };
         let photo = |picture: Option<std::path::PathBuf>, name: &str| {
@@ -1216,7 +1220,7 @@ impl Shell {
                         .max_w_full()
                         .px(px(8.))
                         .truncate()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .child(name.to_owned()),
                 )
         };
@@ -1365,7 +1369,7 @@ impl Shell {
                     .gap(px(2.))
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(tokens.muted_foreground)
                             .child(title),
@@ -1378,7 +1382,7 @@ impl Shell {
                             .gap(px(6.))
                             .px(px(8.))
                             .py(px(4.))
-                            .rounded(size::RADIUS)
+                            .rounded(size::radius())
                             .cursor_pointer()
                             .hover(|style| style.bg(tokens.muted))
                             .child(div().w(px(16.)).when(picked, |mark| {
@@ -1408,7 +1412,7 @@ impl Shell {
         let mut column = v_flex().gap(px(2.)).child(
             div()
                 .pb(px(8.))
-                .text_size(size::TITLE)
+                .text_size(size::title())
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(translated(self.locale, "Calls")),
         );
@@ -1455,7 +1459,7 @@ impl Shell {
                     .gap(px(10.))
                     .px(px(8.))
                     .py(px(6.))
-                    .rounded(size::RADIUS)
+                    .rounded(size::radius())
                     .reachable(tokens)
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
@@ -1493,7 +1497,7 @@ impl Shell {
                             .child(
                                 div()
                                     .truncate()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(format!(
                                         "{} · {} {}",
@@ -1578,7 +1582,7 @@ impl Shell {
                     .when_some(how, |column, how| {
                         column.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(how),
                         )

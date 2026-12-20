@@ -6,7 +6,7 @@ use gpui::AppContext as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div, px,
+    ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -16,6 +16,7 @@ use chirpy_core::backend::Command;
 use chirpy_core::geo;
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
@@ -93,7 +94,7 @@ impl Shell {
         let here = geo::spot(&written);
         let hint = |text: &'static str| {
             div()
-                .text_size(size::META)
+                .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
                 .child(translated(self.locale, text))
         };
@@ -106,7 +107,7 @@ impl Shell {
                     .child(icon_of(IconName::MapPin, tokens.accent))
                     .child(
                         div()
-                            .text_size(size::TITLE)
+                            .text_size(size::title())
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(translated(self.locale, "Send location")),
                     ),
@@ -114,13 +115,13 @@ impl Shell {
             .child(Input::new(&form.field))
             .map(|column| match here {
                 Some(here) => column
-                    .child(div().text_size(size::META).child(here.text()))
+                    .child(div().text_size(size::meta()).child(here.text()))
                     .child(
                         div()
                             .id("location-map")
                             .reachable(tokens)
                             .cursor_pointer()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.accent)
                             .child(translated(self.locale, "Open in a map"))
                             .on_click(move |_: &ClickEvent, _, cx| {

@@ -21,7 +21,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, ImageSource, InteractiveElement, IntoElement,
     ObjectFit, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
-    StyledImage as _, Window, div, img, px,
+    StyledImage as _, Window, div, img,
 };
 use gpui_component::input::Input;
 use gpui_component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
@@ -35,6 +35,7 @@ use chirpy_core::sticker_search;
 use crate::animation::Drawn;
 use crate::conversation::Thread;
 use crate::picker::Tab;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
@@ -663,7 +664,7 @@ impl Shell {
                     .py(px(5.))
                     .rounded(px(6.))
                     .cursor_pointer()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .flex_shrink_0()
                     .when(active, |tab| tab.bg(tokens.selected))
                     .hover(|style| style.bg(tokens.muted))
@@ -719,7 +720,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_size(size::META)
+                .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
                 .child(hint)
                 .into_any_element()
@@ -788,7 +789,7 @@ impl Shell {
                     div()
                         .id("sticker-pack-send")
                         .p(px(6.))
-                        .rounded(size::RADIUS)
+                        .rounded(size::radius())
                         .reachable(tokens)
                         .labelled(translated(locale, "Send this pack to the chat"))
                         .cursor_pointer()
@@ -804,7 +805,7 @@ impl Shell {
                     div()
                         .id("sticker-pack-remove")
                         .p(px(6.))
-                        .rounded(size::RADIUS)
+                        .rounded(size::radius())
                         .reachable(tokens)
                         .labelled(translated(locale, "Remove this pack"))
                         .cursor_pointer()
@@ -866,7 +867,7 @@ impl Shell {
         let locale = self.locale;
         let note = |text: SharedString| {
             div()
-                .text_size(size::META)
+                .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
                 .child(text)
         };
@@ -958,7 +959,7 @@ impl Shell {
                         |column, error| {
                             column.child(
                                 div()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.warning)
                                     .child(error.message.clone()),
                             )
@@ -971,7 +972,7 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(translated(
                                 locale,
@@ -1080,7 +1081,7 @@ impl Shell {
                 .when_some(status, |column, status| {
                     column.child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(if gifs.error.is_some() {
                                 tokens.warning
                             } else {

@@ -9,7 +9,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, Bounds, ClickEvent, Context, Corners, Hsla, InteractiveElement as _, IntoElement,
     ObjectFit, ParentElement, RenderImage, Rgba, SharedString, StatefulInteractiveElement as _,
-    Styled, StyledImage as _, Window, canvas, div, img, point, px, size,
+    Styled, StyledImage as _, Window, canvas, div, img, point, size,
 };
 use gpui_component::switch::Switch;
 use gpui_component::{h_flex, v_flex};
@@ -19,6 +19,7 @@ use chirpy_core::backend::{Command, Event};
 use chirpy_core::model::AccountId;
 use chirpy_core::wallpaper::{Tile, WallpaperColor, doodle_tint, rasterize_tile};
 
+use crate::scale::px;
 use crate::settings::heading;
 use crate::shell::Shell;
 use crate::theme::Tokens;

@@ -14,7 +14,6 @@ use gpui::{
     AnyElement, Bounds, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     Point, RenderImage, StatefulInteractiveElement as _, Styled, Window, canvas, div, hsla, img,
-    px,
 };
 use gpui_component::{h_flex, v_flex};
 
@@ -24,6 +23,7 @@ use chirpy_core::model::{
 };
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::Tokens;
 use crate::widgets::{Look, button, translated};
@@ -505,8 +505,8 @@ impl Shell {
         let origin = move |position: Point<Pixels>| {
             let bounds = recorded.get();
             Point::new(
-                f32::from(position.x - bounds.origin.x),
-                f32::from(position.y - bounds.origin.y),
+                crate::scale::points(position.x - bounds.origin.x),
+                crate::scale::points(position.y - bounds.origin.y),
             )
         };
         let (down_origin, move_origin) = (origin.clone(), origin);

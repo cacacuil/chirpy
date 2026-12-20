@@ -687,3 +687,13 @@ next-dce2da08 = 下一步
 remove-name-feab7316 = 移除 { $name }
 
 language-9a73db9b = 语言
+
+zoom-62399752 = 缩放
+
+smaller-3dfa3cdb = 缩小
+
+larger-64cb88d2 = 放大
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+加号和 Ctrl+减号在任何界面都有效，Ctrl+0 恢复默认。
+
+reset-zoom-b3fca67b = 重置缩放

@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, IntoElement,
-    ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div, px,
+    ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -22,6 +22,7 @@ use chirpy_core::app_lock::{MIN_PASSWORD_CHARS, verifier, verifies, wait_after};
 use chirpy_core::i18n;
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, translated};
@@ -251,7 +252,7 @@ impl Shell {
                     .gap(px(14.))
                     .child(
                         div()
-                            .text_size(size::TITLE)
+                            .text_size(size::title())
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(translated(self.locale, "Chirpy is locked")),
                     )
@@ -261,7 +262,7 @@ impl Shell {
                     )))
                     .child(Input::new(&lock.field))
                     .when_some(note, |column, note| {
-                        column.child(div().text_size(size::META).text_color(note_color).child(note))
+                        column.child(div().text_size(size::meta()).text_color(note_color).child(note))
                     })
                     .child(
                         h_flex().justify_end().child(
@@ -271,7 +272,7 @@ impl Shell {
                                 })),
                         ),
                     )
-                    .child(div().text_size(size::META).text_color(tokens.muted_foreground).child(
+                    .child(div().text_size(size::meta()).text_color(tokens.muted_foreground).child(
                         translated(
                             self.locale,
                             "Forgot it? Unlinking every number from your phone and linking again starts over.",
@@ -426,7 +427,7 @@ impl Shell {
                     .when_some(form.problem, |column, problem| {
                         column.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.warning)
                                 .child(problem.text(self.locale)),
                         )

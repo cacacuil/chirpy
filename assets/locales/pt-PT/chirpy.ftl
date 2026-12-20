@@ -939,3 +939,13 @@ download-update-9046b11a = Transferir atualização
 edited-6df599e8 = editada
 
 language-9a73db9b = Idioma
+
+zoom-62399752 = Zoom
+
+smaller-3dfa3cdb = Menor
+
+larger-64cb88d2 = Maior
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Mais e Ctrl+Menos funcionam em qualquer lado, e Ctrl+0 repõe-no.
+
+reset-zoom-b3fca67b = Repor zoom

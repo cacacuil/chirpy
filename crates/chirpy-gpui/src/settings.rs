@@ -10,8 +10,9 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Anchor, AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight,
     InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    StatefulInteractiveElement, Styled, Subscription, Window, div,
 };
+use gpui_component::Disableable as _;
 use gpui_component::button::Button;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -25,7 +26,8 @@ use chirpy_core::model::AccountId;
 use chirpy_core::store::PhoneAway;
 
 use crate::prefs::OnNewMessage;
-use crate::shell::{Overlay, Shell};
+use crate::scale::px;
+use crate::shell::{Overlay, ResetZoom, Shell, ZoomIn, ZoomOut};
 use crate::theme::{Appearance, Tokens, size};
 use crate::widgets::{
     Look, Reachable as _, account_avatar, button, icon_of, link_status, row_frame, translated,
@@ -57,7 +59,7 @@ impl Render for DraggedNumber {
         div()
             .px(px(12.))
             .py(px(6.))
-            .rounded(size::RADIUS)
+            .rounded(size::radius())
             .bg(self.tokens.panel)
             .border_1()
             .border_color(self.tokens.border)
@@ -128,7 +130,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "Settings")),
             )
@@ -137,6 +139,7 @@ impl Shell {
             .child(self.theme_choices(tokens, cx))
             .child(self.wallpaper_choices(tokens, cx))
             .child(self.language_row(tokens, cx))
+            .child(self.zoom_row(tokens, cx))
             .child(
                 h_flex()
                     .pt(px(8.))
@@ -166,7 +169,7 @@ impl Shell {
             .when(self.manager.roster().accounts.len() > 1, |panel| {
                 panel.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(
                             self.locale,
@@ -211,7 +214,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(translated(
                         self.locale,
@@ -252,7 +255,7 @@ impl Shell {
             .child(
                 div()
                     .pt(px(8.))
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(translated(
                         self.locale,
@@ -274,7 +277,7 @@ impl Shell {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(match &custom {
                         Some(folder) => folder.display().to_string(),
@@ -359,7 +362,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(description),
             )
@@ -410,7 +413,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(translated(
                         self.locale,
@@ -431,7 +434,7 @@ impl Shell {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(self.log_file.display().to_string()),
             )
@@ -526,7 +529,7 @@ impl Shell {
             .when_some(detail, |column, detail| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(detail),
                 )
@@ -600,6 +603,119 @@ impl Shell {
                         )
                     }),
             )
+    }
+
+    /// The interface zoom: smaller and larger buttons around the level, and
+    /// a reset. The keyboard does the same anywhere.
+    fn zoom_row(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let locale = self.locale;
+        let zoom = self.prefs.zoom;
+        let step =
+            |id: &'static str, icon: IconName, label: SharedString, delta: i32, enabled: bool| {
+                Button::new(id)
+                    .outline()
+                    .icon(icon)
+                    .disabled(!enabled)
+                    .tooltip(label.clone())
+                    .accessibility_label(label)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.zoom_to(crate::scale::stepped(this.prefs.zoom, delta), window, cx)
+                    }))
+            };
+        v_flex()
+            .gap(px(4.))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(translated(locale, "Zoom")),
+                    )
+                    .child(step(
+                        "zoom-out",
+                        IconName::Minus,
+                        translated(locale, "Smaller"),
+                        -1,
+                        zoom > crate::scale::MIN,
+                    ))
+                    .child(
+                        div()
+                            .min_w(px(48.))
+                            .flex()
+                            .justify_center()
+                            .child(zoom_label(zoom)),
+                    )
+                    .child(step(
+                        "zoom-in",
+                        IconName::Plus,
+                        translated(locale, "Larger"),
+                        1,
+                        zoom < crate::scale::MAX,
+                    ))
+                    .child(
+                        button(
+                            "zoom-reset",
+                            translated(locale, "Reset zoom"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| this.zoom_to(1., window, cx),
+                        )),
+                    ),
+            )
+            .when(!cfg!(target_os = "macos"), |column| {
+                column.child(
+                    div()
+                        .text_size(size::meta())
+                        .text_color(tokens.muted_foreground)
+                        .child(translated(
+                            locale,
+                            "Ctrl+Plus and Ctrl+Minus work anywhere, and Ctrl+0 resets it.",
+                        )),
+                )
+            })
+    }
+
+    pub(crate) fn zoom_in(&mut self, _: &ZoomIn, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_to(crate::scale::stepped(self.prefs.zoom, 1), window, cx);
+    }
+
+    pub(crate) fn zoom_out(&mut self, _: &ZoomOut, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_to(crate::scale::stepped(self.prefs.zoom, -1), window, cx);
+    }
+
+    pub(crate) fn reset_zoom(
+        &mut self,
+        _: &ResetZoom,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.zoom_to(1., window, cx);
+    }
+
+    /// Zooms to `zoom` (kept inside its limits), remembers it and draws
+    /// everything again at the new size.
+    pub(crate) fn zoom_to(&mut self, zoom: f32, window: &mut Window, cx: &mut Context<Self>) {
+        let zoom = crate::scale::clamp(zoom);
+        if zoom == self.prefs.zoom {
+            return;
+        }
+        self.prefs.zoom = zoom;
+        self.save_prefs();
+        crate::scale::set(zoom);
+        window.set_rem_size(crate::scale::rem());
+        // The theme holds the body size and the corner radius.
+        self.apply_theme(window, cx);
+        // Rows and bubbles are measured again at the new size.
+        self.rows.remeasure();
+        if let Some(thread) = &self.thread {
+            thread.list.remeasure();
+        }
+        window.refresh();
+        cx.notify();
     }
 
     /// Chooses the interface language (`None` follows the system's) and
@@ -710,7 +826,7 @@ impl Shell {
             .id(SharedString::from(format!("number-{}", account.as_str())))
             .gap(px(10.))
             .p(px(12.))
-            .rounded(size::RADIUS)
+            .rounded(size::radius())
             .border_1()
             .border_color(tokens.border)
             .bg(tokens.background)
@@ -749,7 +865,7 @@ impl Shell {
                             .child(
                                 div()
                                     .truncate()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(facts.join(" · ")),
                             ),
@@ -760,7 +876,7 @@ impl Shell {
                 row.child(
                     h_flex()
                         .gap(px(8.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.warning)
                         .child(icon_of(IconName::TriangleAlert, tokens.warning))
                         .child(div().flex_1().min_w_0().child(text)),
@@ -933,7 +1049,7 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(translated(
                                 self.locale,
@@ -965,7 +1081,7 @@ impl Shell {
             .gap(px(12.))
             .child(
                 div()
-                    .text_size(size::TITLE)
+                    .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
@@ -1005,6 +1121,11 @@ impl Shell {
     }
 }
 
+/// The zoom as a percentage, "125%".
+fn zoom_label(zoom: f32) -> String {
+    format!("{:.0}%", zoom * 100.)
+}
+
 /// The unlink warning for a phone away this long, if it is worth one.
 fn warning(locale: i18n::Locale, away: PhoneAway) -> Option<String> {
     let PhoneAway::Days(days) = away else {
@@ -1024,7 +1145,7 @@ fn warning(locale: i18n::Locale, away: PhoneAway) -> Option<String> {
 
 pub(crate) fn heading(text: SharedString, tokens: &Tokens) -> impl IntoElement {
     div()
-        .text_size(size::META)
+        .text_size(size::meta())
         .font_weight(FontWeight::MEDIUM)
         .text_color(tokens.muted_foreground)
         .child(text)
@@ -1057,6 +1178,13 @@ mod tests {
                 assert_ne!(word, "Language", "{locale:?} has no word for it");
             }
         }
+    }
+
+    #[test]
+    fn the_zoom_reads_as_a_percentage() {
+        assert_eq!(zoom_label(1.), "100%");
+        assert_eq!(zoom_label(0.6), "60%");
+        assert_eq!(zoom_label(1.25), "125%");
     }
 
     /// A choice made in one language is read back as that language, and

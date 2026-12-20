@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    StatefulInteractiveElement, Styled, Window, div,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -22,6 +22,7 @@ use chirpy_core::updates::{
     Answer, CHECK_INTERVAL, DownloadState, Installation, Release, Source, Task, Tasks,
 };
 
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, icon_of, translated};
@@ -313,10 +314,10 @@ impl Shell {
             v_flex()
                 .gap(px(6.))
                 .p(px(10.))
-                .rounded(size::RADIUS)
+                .rounded(size::radius())
                 .border_1()
                 .border_color(tokens.accent)
-                .text_size(size::META)
+                .text_size(size::meta())
                 .child(
                     h_flex()
                         .gap(px(8.))

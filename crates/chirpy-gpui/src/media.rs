@@ -19,7 +19,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, Image, ImageFormat, ImageSource,
     InteractiveElement, IntoElement, ObjectFit, ParentElement, SharedString,
-    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img, px,
+    StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img,
 };
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -30,6 +30,7 @@ use chirpy_core::model::{
     AccountId, Content, InteractiveAction, InteractiveCard, MediaState, Message, PollState,
 };
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, icon_of, translated};
@@ -203,7 +204,7 @@ impl Shell {
                                 .rounded(px(4.))
                                 .bg(gpui::black().opacity(0.55))
                                 .text_color(gpui::white())
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .child(label),
                         )
                     })
@@ -728,7 +729,7 @@ impl Shell {
         let failed = matches!(media.state, MediaState::Failed(_));
         Some(
             div()
-                .text_size(size::META)
+                .text_size(size::meta())
                 .text_color(if failed {
                     tokens.warning
                 } else {
@@ -781,7 +782,7 @@ impl Shell {
                     .when(!detail.is_empty(), |column| {
                         column.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(detail),
                         )
@@ -885,7 +886,7 @@ impl Shell {
                 v_flex().flex_1().gap(px(2.)).child(wave).child(
                     h_flex()
                         .gap(px(8.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(shown_clock)
                         .when(status.state != State::Idle, |row| {
@@ -1030,14 +1031,14 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(address.unwrap_or(coordinates)),
                     )
                     .when_some(note, |column, note| {
                         column.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(note),
                         )
@@ -1067,7 +1068,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(if state.selectable == 1 {
                         translated(self.locale, "Select one")
@@ -1105,7 +1106,7 @@ impl Shell {
                             .child(div().flex_1().child(option.clone()))
                             .child(
                                 div()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(count.to_string()),
                             ),
@@ -1133,7 +1134,7 @@ impl Shell {
         column
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(voters),
             )
@@ -1310,7 +1311,7 @@ impl Shell {
         let mut column = v_flex().gap(px(4.)).child(
             div()
                 .pb(px(6.))
-                .text_size(size::TITLE)
+                .text_size(size::title())
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(found.label.clone()),
         );
@@ -1321,7 +1322,7 @@ impl Shell {
                 column = column.child(
                     div()
                         .pt(px(8.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(option.section.clone()),
                 );
@@ -1344,7 +1345,7 @@ impl Shell {
                     .when(!option.description.is_empty(), |row| {
                         row.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(option.description.clone()),
                         )
@@ -1363,7 +1364,10 @@ impl Shell {
         size: Option<(Option<u32>, Option<u32>)>,
         room: gpui::Size<gpui::Pixels>,
     ) -> AnyElement {
-        let room = (f32::from(room.width), f32::from(room.height));
+        let room = (
+            crate::scale::points(room.width),
+            crate::scale::points(room.height),
+        );
         let (width, height) = size.unwrap_or_default();
         let (width, height) = fitted(width, height, room);
         h_flex()
@@ -1414,7 +1418,7 @@ fn contact_card(name: &str, vcard: &str, tokens: &Tokens) -> AnyElement {
                 .when(!number.is_empty(), |column| {
                     column.child(
                         div()
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(number),
                     )
@@ -1427,7 +1431,7 @@ fn contact_card(name: &str, vcard: &str, tokens: &Tokens) -> AnyElement {
 fn phone_only(text: SharedString, tokens: &Tokens) -> AnyElement {
     h_flex()
         .gap(px(6.))
-        .text_size(size::META)
+        .text_size(size::meta())
         .text_color(tokens.muted_foreground)
         .child(icon_of(IconName::Smartphone, tokens.muted_foreground))
         .child(text)

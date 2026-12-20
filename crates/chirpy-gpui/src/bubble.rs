@@ -12,7 +12,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
 };
 use gpui_component::menu::{ContextMenuExt, PopupMenuItem};
 use gpui_component::{h_flex, v_flex};
@@ -24,6 +24,7 @@ use chirpy_core::text_markup::Mention;
 
 use crate::conversation::Reply;
 use crate::markup::Body;
+use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::Reachable as _;
@@ -167,7 +168,7 @@ impl Shell {
                     })
                     .child(
                         v_flex()
-                            .max_w(size::BUBBLE)
+                            .max_w(size::bubble())
                             .px(px(10.))
                             .py(px(6.))
                             .gap(px(2.))
@@ -176,7 +177,7 @@ impl Shell {
                             .when(named, |bubble| {
                                 bubble.child(
                                     div()
-                                        .text_size(size::META)
+                                        .text_size(size::meta())
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(name_color)
                                         .child(name_of(
@@ -188,7 +189,7 @@ impl Shell {
                             .when(message.forwarded, |bubble| {
                                 bubble.child(
                                     div()
-                                        .text_size(size::META)
+                                        .text_size(size::meta())
                                         .italic()
                                         .text_color(tokens.muted_foreground)
                                         .child(translated(self.locale, "Forwarded")),
@@ -206,7 +207,7 @@ impl Shell {
                                         .bg(tokens.muted)
                                         .reachable(tokens)
                                         .cursor_pointer()
-                                        .text_size(size::META)
+                                        .text_size(size::meta())
                                         .on_click(cx.listener(
                                             move |this, _: &ClickEvent, _, cx| {
                                                 this.go_to_message(&quoted, cx)
@@ -329,7 +330,7 @@ impl Shell {
                             .border_1()
                             .border_color(if ours { tokens.accent } else { tokens.border })
                             .bg(tokens.background)
-                            .text_size(size::META)
+                            .text_size(size::meta())
                             .reachable(tokens)
                             .cursor_pointer()
                             .child(emoji)
@@ -647,7 +648,7 @@ fn link_card(id: &str, preview: &LinkPreview, tokens: &Tokens) -> impl IntoEleme
         .bg(tokens.muted)
         .reachable(tokens)
         .cursor_pointer()
-        .text_size(size::META)
+        .text_size(size::meta())
         .on_click(move |_: &ClickEvent, window, cx| crate::invite::open_url(&url, window, cx))
         .when_some(preview.title.clone(), |card, title| {
             card.child(
@@ -676,7 +677,7 @@ fn divider(text: impl Into<SharedString>, tokens: &Tokens) -> impl IntoElement {
             .py(px(2.))
             .rounded_full()
             .bg(tokens.muted)
-            .text_size(size::META)
+            .text_size(size::meta())
             .text_color(tokens.muted_foreground)
             .child(text.into()),
     )

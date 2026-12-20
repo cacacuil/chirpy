@@ -711,3 +711,13 @@ next-dce2da08 = Siguiente
 remove-name-feab7316 = Quitar a { $name }
 
 language-9a73db9b = Idioma
+
+zoom-62399752 = Zoom
+
+smaller-3dfa3cdb = Más pequeño
+
+larger-64cb88d2 = Más grande
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Más y Ctrl+Menos funcionan en cualquier lugar, y Ctrl+0 lo restablece.
+
+reset-zoom-b3fca67b = Restablecer zoom

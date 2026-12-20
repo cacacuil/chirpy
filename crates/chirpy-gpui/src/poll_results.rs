@@ -6,7 +6,7 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, IntoElement, ParentElement,
-    StatefulInteractiveElement as _, Styled, div, px,
+    StatefulInteractiveElement as _, Styled, div,
 };
 use gpui_component::{h_flex, v_flex};
 
@@ -14,6 +14,7 @@ use chirpy_core::i18n;
 use chirpy_core::model::{ChatKind, Content};
 use chirpy_core::store::ChatKey;
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, avatar_with, button, translated};
@@ -43,7 +44,7 @@ impl Shell {
             .filter(|thread| &thread.key == key)
             .and_then(|thread| thread.messages.iter().find(|message| message.id == id));
         let title = div()
-            .text_size(size::TITLE)
+            .text_size(size::title())
             .font_weight(FontWeight::SEMIBOLD)
             .child(translated(locale, "Poll results"));
         let Some((question, options, state)) = message.and_then(|message| match &message.content {
@@ -77,7 +78,7 @@ impl Shell {
             .when(!state.history_complete, |column| {
                 column.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(translated(
                             locale,
@@ -106,7 +107,7 @@ impl Shell {
                             )
                             .child(
                                 div()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(
                                         i18n::ngettext(locale, "{} vote", "{} votes", count as u32)
@@ -131,7 +132,7 @@ impl Shell {
                             .child(
                                 v_flex().child(name).child(
                                     div()
-                                        .text_size(size::META)
+                                        .text_size(size::meta())
                                         .text_color(tokens.muted_foreground)
                                         .child(chirpy_core::util::moment_stamp(
                                             locale,
@@ -143,7 +144,7 @@ impl Shell {
                     .when(!state.hide_voter_names && voters.len() < count, |column| {
                         column.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(translated(
                                     locale,

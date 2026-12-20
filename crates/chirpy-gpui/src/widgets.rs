@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     BoxShadow, FontWeight, Hsla, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role,
-    SharedString, StatefulInteractiveElement, Styled, StyledImage as _, div, img, point, px,
+    SharedString, StatefulInteractiveElement, Styled, StyledImage as _, div, img, point,
 };
 use gpui_component::{Icon, h_flex};
 use gpui_kit_assets::IconName;
@@ -14,6 +14,7 @@ use chirpy_core::backend::LinkStatus;
 use chirpy_core::i18n::{self, Locale};
 use chirpy_core::model::ChatKind;
 
+use crate::scale::px;
 use crate::theme::{Tokens, size};
 
 /// `source` in the interface language. Named as the egui window's helper
@@ -77,10 +78,10 @@ pub fn row_frame(id: SharedString, active: bool, tokens: &Tokens) -> gpui::State
             },
             tokens,
         )
-        .min_h(size::NAV_ROW)
+        .min_h(size::nav_row())
         .px(px(8.))
         .gap(px(10.))
-        .rounded(size::RADIUS)
+        .rounded(size::radius())
         .cursor_pointer()
         .when(active, |row| row.bg(tokens.selected))
         .when(!active, |row| row.hover(|style| style.bg(tokens.muted)))
@@ -106,7 +107,7 @@ pub fn icon_of(name: IconName, color: Hsla) -> Icon {
 
 pub fn count_text(count: usize, tokens: &Tokens) -> impl IntoElement {
     div()
-        .text_size(size::META)
+        .text_size(size::meta())
         .text_color(tokens.muted_foreground)
         .child(count.to_string())
 }
@@ -173,7 +174,7 @@ pub fn avatar_with(
         .flex()
         .items_center()
         .justify_center()
-        .text_size(size::META)
+        .text_size(size::meta())
         .font_weight(FontWeight::SEMIBOLD)
         .map(|avatar| match (picture, kind) {
             (Some(path), _) => avatar.child(picture_fill(path)),
@@ -295,7 +296,7 @@ pub fn button(
         .px(px(12.))
         .flex_shrink_0()
         .justify_center()
-        .rounded(size::RADIUS)
+        .rounded(size::radius())
         .border_1()
         .border_color(border)
         .bg(background)

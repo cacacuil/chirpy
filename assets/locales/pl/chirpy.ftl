@@ -1545,3 +1545,13 @@ pin-d4479a34 = Przypnij
 members-68921daf = Członkowie ({ $arg })
 
 language-9a73db9b = Język
+
+zoom-62399752 = Powiększenie
+
+smaller-3dfa3cdb = Mniejsze
+
+larger-64cb88d2 = Większe
+
+reset-zoom-b3fca67b = Resetuj powiększenie
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus i Ctrl+Minus działają wszędzie, a Ctrl+0 przywraca domyślne powiększenie.

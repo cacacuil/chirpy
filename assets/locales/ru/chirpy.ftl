@@ -717,3 +717,13 @@ next-dce2da08 = Далее
 remove-name-feab7316 = Убрать: { $name }
 
 language-9a73db9b = Язык
+
+zoom-62399752 = Масштаб
+
+smaller-3dfa3cdb = Мельче
+
+larger-64cb88d2 = Крупнее
+
+ctrl-plus-and-ctrl-c755ee4e = Ctrl+Плюс и Ctrl+Минус работают везде, Ctrl+0 сбрасывает масштаб.
+
+reset-zoom-b3fca67b = Сбросить масштаб

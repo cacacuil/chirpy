@@ -9,7 +9,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Anchor, AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight,
     InteractiveElement as _, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, Subscription, Window, div, px,
+    StatefulInteractiveElement as _, Styled, Subscription, Window, div,
 };
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -23,6 +23,7 @@ use chirpy_core::model::{AccountId, Chat, ChatId, CommunityInfo, CommunitySubgro
 use chirpy_core::store::ChatKey;
 use chirpy_core::util::{groups_count_label, members_count_label, search_key, search_matches};
 
+use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{
@@ -207,7 +208,7 @@ impl Shell {
                 .child(
                     div()
                         .flex_1()
-                        .text_size(size::TITLE)
+                        .text_size(size::title())
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(translated(locale, "Communities")),
                 )
@@ -383,7 +384,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(meta.join(" · ")),
             )
@@ -391,7 +392,7 @@ impl Shell {
                 card.child(
                     div()
                         .pt(px(2.))
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(text),
                 )
@@ -458,7 +459,7 @@ impl Shell {
             .gap(px(10.))
             .px(px(8.))
             .py(px(6.))
-            .rounded(size::RADIUS)
+            .rounded(size::radius())
             .items_center()
             .child(
                 v_flex()
@@ -468,7 +469,7 @@ impl Shell {
                     .when_some(members, |column, members| {
                         column.child(
                             div()
-                                .text_size(size::META)
+                                .text_size(size::meta())
                                 .text_color(tokens.muted_foreground)
                                 .child(members),
                         )
@@ -671,7 +672,7 @@ impl Shell {
                 .gap(px(8.))
                 .px(px(6.))
                 .py(px(5.))
-                .rounded(size::RADIUS)
+                .rounded(size::radius())
                 .items_center()
                 .reachable(tokens)
                 .cursor_pointer()
@@ -696,7 +697,7 @@ impl Shell {
             .w_full()
             .gap(px(4.))
             .p(px(10.))
-            .rounded(size::RADIUS)
+            .rounded(size::radius())
             .border_1()
             .border_color(tokens.border)
             .child(
@@ -721,7 +722,7 @@ impl Shell {
                             )
                             .child(
                                 div()
-                                    .text_size(size::META)
+                                    .text_size(size::meta())
                                     .text_color(tokens.muted_foreground)
                                     .child(meta.join(" · ")),
                             ),
@@ -730,7 +731,7 @@ impl Shell {
             .when_some(community.description.clone(), |card, text| {
                 card.child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .text_color(tokens.muted_foreground)
                         .child(text),
                 )
@@ -761,7 +762,7 @@ impl Shell {
             card = card.child(
                 div()
                     .pt(px(4.))
-                    .text_size(size::META)
+                    .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(format!(
                         "{} ({})",
@@ -808,7 +809,7 @@ impl Shell {
                 .gap(px(4.))
                 .child(
                     div()
-                        .text_size(size::META)
+                        .text_size(size::meta())
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(tokens.muted_foreground)
                         .child(translated(locale, "Community")),
