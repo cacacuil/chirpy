@@ -1253,7 +1253,7 @@ fn call_icon(missed: bool, from_me: bool) -> IconName {
 const CALLS_SHOWN: usize = 100;
 
 /// A round icon button.
-fn round(
+pub(crate) fn round(
     id: impl Into<gpui::ElementId>,
     icon: IconName,
     color: gpui::Hsla,

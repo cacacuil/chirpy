@@ -292,6 +292,62 @@ impl WaClient for DemoClient {
                     complete: start == 0,
                 });
             }
+            // As the worker does: everything from the message through the
+            // page already loaded, in one older page.
+            Command::LoadUntil { chat, id, before } => {
+                let history = self.history.borrow();
+                let all = history.get(&chat).map_or(&[][..], Vec::as_slice);
+                let from = all.iter().position(|message| message.id == id);
+                let end = all
+                    .iter()
+                    .position(|message| (message.timestamp, &message.id) >= (before.0, &before.1))
+                    .unwrap_or(all.len());
+                match from {
+                    Some(from) if from < end => pending.push(Event::Messages {
+                        chat: chat.clone(),
+                        messages: all[from..end].to_vec(),
+                        older: true,
+                        complete: false,
+                    }),
+                    _ => pending.push(Event::HistoryUnavailable {
+                        chat: chat.clone(),
+                        error: "This message is not stored on this computer".into(),
+                    }),
+                }
+            }
+            // As the archive does: ignoring case and accents, newest first.
+            Command::SearchChatMessages {
+                chat,
+                query,
+                from,
+                until,
+            } => {
+                let key = chirpy_core::util::search_key(query.trim());
+                let mut messages: Vec<Message> = self
+                    .history
+                    .borrow()
+                    .get(&chat)
+                    .into_iter()
+                    .flatten()
+                    .filter(|message| {
+                        chirpy_core::util::search_key(&message.summary()).contains(&key)
+                            && from.is_none_or(|from| message.timestamp >= from)
+                            && until.is_none_or(|until| message.timestamp <= until)
+                    })
+                    .cloned()
+                    .collect();
+                messages.sort_by_key(|message| std::cmp::Reverse(message.timestamp));
+                let truncated = messages.len() > SEARCH_LIMIT;
+                messages.truncate(SEARCH_LIMIT);
+                pending.push(Event::ChatHits {
+                    chat,
+                    query,
+                    from,
+                    until,
+                    messages,
+                    truncated,
+                });
+            }
             Command::MarkRead { chat, .. } => self.change_chat(&chat, &mut pending, |chat| {
                 chat.unread = 0;
                 chat.marked_unread = false;
@@ -1331,6 +1387,87 @@ mod tests {
         let key = chirpy_core::store::ChatKey::new(account, chat);
         assert!(manager.store().chat(&key).is_none());
         let _ = std::fs::remove_dir_all(media);
+    }
+
+    #[test]
+    fn the_demo_searches_one_chat_and_loads_back_to_a_message() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let store = manager.store();
+        let chat = store
+            .account(&account)
+            .unwrap()
+            .chats
+            .values()
+            .find(|chat| chat.name == "Mara Okafor")
+            .unwrap()
+            .id
+            .clone();
+        manager.send(
+            &account,
+            Command::SearchChatMessages {
+                chat: chat.clone(),
+                query: " SEE you ".into(),
+                from: None,
+                until: None,
+            },
+        );
+        let hits = manager.poll();
+        let Some(Event::ChatHits { messages, .. }) = hits
+            .iter()
+            .map(|(_, event)| event)
+            .find(|event| matches!(event, Event::ChatHits { .. }))
+        else {
+            panic!("no answer");
+        };
+        assert!(!messages.is_empty());
+        assert!(
+            messages
+                .windows(2)
+                .all(|pair| pair[0].timestamp >= pair[1].timestamp)
+        );
+        // History back to the oldest message comes as one older page.
+        manager.send(
+            &account,
+            Command::LoadChat {
+                chat: chat.clone(),
+                before: None,
+            },
+        );
+        let loaded = manager.poll();
+        let first = loaded
+            .iter()
+            .find_map(|(_, event)| match event {
+                Event::Messages { messages, .. } => messages.last().cloned(),
+                _ => None,
+            })
+            .unwrap();
+        manager.send(
+            &account,
+            Command::LoadUntil {
+                chat,
+                id: "no-such-message".into(),
+                before: (first.timestamp, first.id),
+            },
+        );
+        assert!(
+            manager
+                .poll()
+                .iter()
+                .any(|(_, event)| matches!(event, Event::HistoryUnavailable { .. }))
+        );
     }
 
     #[test]

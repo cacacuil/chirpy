@@ -189,7 +189,7 @@ impl Shell {
                                         .text_size(size::META)
                                         .on_click(cx.listener(
                                             move |this, _: &ClickEvent, _, cx| {
-                                                this.reveal(&quoted, cx)
+                                                this.go_to_message(&quoted, cx)
                                             },
                                         ))
                                         .child(
@@ -379,15 +379,14 @@ impl Shell {
         thread.messages.iter().find(|message| message.id == id)
     }
 
-    /// Scrolls the message `id` into view, when it is loaded.
-    fn reveal(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(thread) = &self.thread else {
-            return;
-        };
-        if let Some(at) = thread.messages.iter().position(|message| message.id == id) {
-            thread.list.scroll_to_reveal_item(at);
-            cx.notify();
+    /// Takes the open chat to the message `id`, loading older history
+    /// toward it when it is not on screen yet.
+    pub(crate) fn go_to_message(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.pending_reveal = Some(id.to_owned());
+        if let Some(thread) = &mut self.thread {
+            thread.until_asked = None;
         }
+        self.reveal_pending(cx);
     }
 
     /// Quotes `id` in the next message.

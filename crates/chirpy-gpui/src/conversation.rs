@@ -30,6 +30,7 @@ use chirpy_core::i18n;
 use chirpy_core::model::{AccountId, ChatActivity, ChatKind, Message};
 use chirpy_core::store::{ChatKey, is_unread};
 
+use crate::calls::round;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{
@@ -48,8 +49,8 @@ pub struct Thread {
     pub key: ChatKey,
     pub(crate) messages: Vec<Message>,
     /// The archive has nothing older.
-    complete: bool,
-    loading_older: bool,
+    pub(crate) complete: bool,
+    pub(crate) loading_older: bool,
     /// The phone was asked for older history since the chat opened.
     phone_asked: bool,
     pub(crate) list: ListState,
@@ -74,6 +75,11 @@ pub struct Thread {
     composing_at: Option<Instant>,
     /// The chat's attachments: what was asked for and what waits.
     pub(crate) media: crate::media::Media,
+    /// The search bar, while it is open.
+    pub(crate) search: Option<crate::chat_search::ChatSearch>,
+    /// The message a jump asked history for, and the oldest one loaded then:
+    /// asking again from the same place would find nothing new.
+    pub(crate) until_asked: Option<(String, String)>,
     _subscription: Subscription,
 }
 
@@ -175,6 +181,8 @@ impl Shell {
             first_unread: None,
             composing_at: None,
             media: Default::default(),
+            search: None,
+            until_asked: None,
             _subscription: subscription,
         });
         self.mark_read(&key);
@@ -771,11 +779,31 @@ impl Shell {
                                 )
                             }),
                     )
+                    .child(
+                        round(
+                            "chat-search-open",
+                            IconName::Search,
+                            tokens.muted_foreground,
+                            tokens,
+                        )
+                        .labelled(translated(self.locale, "Search in this chat"))
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| {
+                                // The header's own click opens the info panel.
+                                cx.stop_propagation();
+                                this.toggle_chat_search(window, cx)
+                            },
+                        )),
+                    )
                     .when_some(
                         self.call_buttons(&thread.key, chat.kind, tokens, cx),
                         |header, buttons| header.child(buttons),
                     )
                     .child(self.chat_menu_button(&thread.key, chat.locked, cx)),
+            )
+            .when_some(
+                self.chat_search_bar(thread, group, tokens, cx),
+                |column, bar| column.child(bar),
             )
             .child(body)
             .child(self.composer(thread, tokens, cx))

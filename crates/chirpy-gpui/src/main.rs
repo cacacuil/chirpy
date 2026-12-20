@@ -9,6 +9,7 @@
 mod bubble;
 mod calls;
 mod chat_admin;
+mod chat_search;
 mod compose;
 mod conversation;
 mod demo;

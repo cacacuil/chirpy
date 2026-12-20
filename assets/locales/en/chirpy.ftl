@@ -2362,6 +2362,8 @@ search-for-a-gif-8c1ce8f9 = Search for a GIF or browse trending results.
 
 search-gifs-via-giphy-9761c69f = Search GIFs via GIPHY
 
+search-in-this-chat-81c0ca32 = Search in this chat
+
 search-messages-7bf8a493 = Search messages
 
 search-messages-with-fe4db94b = Search messages with { $arg }
@@ -2507,6 +2509,8 @@ show-votes-03d7ea91 = Show votes
 show-when-you-are-a79b6f10 = Show when you are typing
 
 show-who-wrote-and-02596a0d = Show who wrote and what in notifications
+
+showing-only-the-newest-ed82b169 = Showing only the newest matches. Type more to narrow them down.
 
 signal-art-request-failed-6d54951a = signal.art request failed: { $error }
 

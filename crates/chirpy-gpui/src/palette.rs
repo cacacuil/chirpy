@@ -822,12 +822,14 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Scrolls the open chat to the message a search picked, once loaded.
+    /// Scrolls the open chat to the message a search picked. One that is not
+    /// loaded is asked for through the archive, back from the oldest message
+    /// on screen; when that brings nothing new the message is not stored here.
     pub(crate) fn reveal_pending(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.pending_reveal.clone() else {
             return;
         };
-        let Some(thread) = &self.thread else {
+        let Some(thread) = &mut self.thread else {
             self.pending_reveal = None;
             return;
         };
@@ -835,7 +837,37 @@ impl Shell {
             thread.list.scroll_to_reveal_item(at);
             self.pending_reveal = None;
             cx.notify();
+            return;
         }
+        // Wait for the page being loaded, or for the first one.
+        let Some(first) = thread.messages.first() else {
+            if thread.complete {
+                self.pending_reveal = None;
+            }
+            return;
+        };
+        if thread.loading_older {
+            return;
+        }
+        let before = (first.timestamp, first.id.clone());
+        let asked = Some((id.clone(), before.1.clone()));
+        if thread.complete || thread.until_asked == asked {
+            self.pending_reveal = None;
+            let text = translated(self.locale, "This message is not stored on this computer");
+            self.toast(text, cx);
+            return;
+        }
+        thread.until_asked = asked;
+        thread.loading_older = true;
+        let key = thread.key.clone();
+        self.manager.send_in_chat(
+            &key,
+            Command::LoadUntil {
+                chat: key.chat.clone(),
+                id,
+                before,
+            },
+        );
     }
 }
 

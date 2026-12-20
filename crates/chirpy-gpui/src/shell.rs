@@ -429,6 +429,7 @@ impl Shell {
                 self.follow_storage(&account, &event);
                 self.follow_forwarding(&account, &event);
                 self.follow_chat_admin(&account, &event, cx);
+                self.follow_chat_search(&account, &event);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
@@ -593,6 +594,7 @@ impl Render for Shell {
         {
             window.focus(&self.focus, cx);
         }
+        self.focus_chat_search(window, cx);
         let tokens = *theme::tokens(cx);
         if let Some(lock) = &self.lock {
             let screen = self.lock_screen(lock, &tokens, cx);

@@ -3255,3 +3255,7 @@ chat-menu-d28ec226 = Menu obrolan
 clear-chat-a63f7644 = Bersihan obrolan…
 
 delete-chat-803d927c = Hapus obrolan…
+
+search-in-this-chat-81c0ca32 = Pilari dina obrolan ieu
+
+showing-only-the-newest-ed82b169 = Ukur nembongkeun hasil panganyarna. Ketik leuwih loba pikeun ngerucutkeun.

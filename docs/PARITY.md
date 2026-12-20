@@ -75,7 +75,7 @@ features away from people.
 | Link previews while typing | ❌ | `FetchLinkPreview` |
 | Emoji picker | ❌ | Emoji typed or pasted send and show |
 | Disappearing messages timer | ❌ | `SetDisappearingTimer` |
-| Search inside one chat | ❌ | `SearchChatMessages` |
+| Search inside one chat | 🟡 | The 🔍 in the conversation header opens a bar with the archive's matches, newest first; a match takes the chat to its message, loading older history toward it (`LoadUntil`), which also makes quote and palette jumps reach old messages. The egui window's by-day filter is not there |
 | Copy with the phone's transcript format | ❌ | Copy text of one message only |
 
 ## Media

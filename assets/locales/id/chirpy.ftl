@@ -3255,3 +3255,7 @@ chat-menu-d28ec226 = Menu chat
 clear-chat-a63f7644 = Kosongkan chat…
 
 delete-chat-803d927c = Hapus chat…
+
+search-in-this-chat-81c0ca32 = Cari di chat ini
+
+showing-only-the-newest-ed82b169 = Hanya menampilkan hasil terbaru. Ketik lebih banyak untuk mempersempit.
