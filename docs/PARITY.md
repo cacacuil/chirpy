@@ -129,7 +129,7 @@ features away from people.
 | Dock and taskbar badge | ✅ | fastframe-dock |
 | App lock: password, idle lock, lock now | ✅ | Same PBKDF2 verifier as egui |
 | Keep running in the tray when the window closes | 🟡 | Closing keeps Chirpy running while a panel shows the tray item (always on macOS), and the tray's Show or a second launch brings the window back. GPUI cannot rebuild a window around the running accounts, so the window is minimized (hidden with the app on macOS) rather than destroyed, and a Wayland compositor may refuse to restore a minimized window. egui's "keep running" setting is not carried over: fewer settings, and with no tray item closing quits. Not tried on a desktop with a tray |
-| Notification and chat sounds | ❌ | `PickNotificationSound`, `SetChatSound` |
+| Notification and chat sounds | 🟡 | Settings: Message sound and Mention sound (Pidgin, Pidgin alert, System default, None, or a file, with Play; kept in the window's preferences, default System default as before) and a chat's own "Notification sound" submenu in both chat menus (`sounds.rs`); `chirpy_core::notification_sound` (choose, play, Pidgin's sounds) moved from egui. Chirpy plays the choice itself when a notification shows; GPUI's system notification gives no say over the desktop's own sound, so None and a chat's "No sound" silence only Chirpy's sound, and a Pidgin or file sound plays beside the desktop's. Not carried over: the "Play sounds for group messages" setting (group messages always sound) |
 
 ## Groups
 

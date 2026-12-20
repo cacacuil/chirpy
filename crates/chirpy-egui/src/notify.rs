@@ -379,10 +379,6 @@ impl Notifications {
     }
 }
 
-/// Pidgin's message and alert sounds (GPL-2.0, see `assets/sounds/README.md`).
-const RECEIVE: &[u8] = include_bytes!("../../../assets/sounds/receive.wav");
-const ALERT: &[u8] = include_bytes!("../../../assets/sounds/alert.wav");
-
 /// Whether the notification itself plays the sound, instead of Chirpy. On
 /// macOS a sound the notification plays is silenced along with the banner by
 /// Do Not Disturb, Focus, and the app's notification settings, so Pidgin's
@@ -412,49 +408,7 @@ fn native_sound(sound: &NotificationSound) -> fastframe_notifications::Sound {
     }
 }
 
-/// Plays a notification sound on its own thread, for notifications and
-/// their preview in Settings. System sounds and silence play nothing here.
-pub fn play_sound(sound: NotificationSound) {
-    let source: Box<dyn Fn() -> std::io::Result<Box<dyn ReadSeek>> + Send> = match sound {
-        NotificationSound::Receive => Box::new(|| Ok(Box::new(std::io::Cursor::new(RECEIVE)))),
-        NotificationSound::Alert => Box::new(|| Ok(Box::new(std::io::Cursor::new(ALERT)))),
-        NotificationSound::Custom(path) => Box::new(move || {
-            Ok(Box::new(std::io::BufReader::new(std::fs::File::open(
-                &path,
-            )?)))
-        }),
-        NotificationSound::System | NotificationSound::None => return,
-    };
-    let spawned = std::thread::Builder::new()
-        .name("notification-sound".into())
-        .spawn(move || {
-            let played = (|| -> Result<(), String> {
-                let reader = source().map_err(|error| error.to_string())?;
-                let decoder = rodio::Decoder::new(reader).map_err(|error| error.to_string())?;
-                let device = crate::audio::open_output(None)?;
-                let player = rodio::Player::connect_new(device.mixer());
-                player.append(decoder);
-                // Not `sleep_until_end`: a stream that keeps failing plays nothing, so the
-                // sound would never end and the stream would stay open (#507).
-                while !player.empty() {
-                    if device.failed() {
-                        return Err("the sound output failed".to_owned());
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(50));
-                }
-                Ok(())
-            })();
-            if let Err(error) = played {
-                log::debug!("notification sound not played: {error}");
-            }
-        });
-    if let Err(error) = spawned {
-        log::debug!("no thread for a notification sound: {error}");
-    }
-}
-
-trait ReadSeek: std::io::Read + std::io::Seek + Send + Sync {}
-impl<T: std::io::Read + std::io::Seek + Send + Sync> ReadSeek for T {}
+pub use chirpy_core::notification_sound::play as play_sound;
 
 /// The title and body of a notification while the app lock is on, or with
 /// notification content turned off, which name neither the chat nor the

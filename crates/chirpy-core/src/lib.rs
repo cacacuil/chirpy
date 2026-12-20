@@ -34,6 +34,7 @@ pub mod messages;
 pub mod model;
 pub mod mp4_video;
 pub mod new_group;
+pub mod notification_sound;
 pub mod opener;
 pub mod paths;
 pub mod platform;

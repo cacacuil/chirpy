@@ -205,6 +205,7 @@ impl Shell {
         else {
             return;
         };
+        self.play_alert_sound(&key, message, seen.locked || !seen.content);
         self.shown.add(&key, alert.tag.clone());
         cx.show_system_notification(SystemNotification {
             tag: SharedString::from(alert.tag),

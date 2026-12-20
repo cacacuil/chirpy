@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use chirpy_core::model::NotificationSound;
+
 use crate::theme::Appearance;
 
 /// What a new message in a number not on screen does.
@@ -58,6 +60,11 @@ pub struct Prefs {
     /// The emoji last picked, newest first: the picker's Recent tab and the
     /// first `:` completions. Not a setting; the window keeps it.
     pub recent_emoji: Vec<String>,
+    /// The sound of a new message's notification. `System` leaves it to the
+    /// desktop, as the window always did.
+    pub message_sound: NotificationSound,
+    /// The sound for a mention of us or a reply to us in a group.
+    pub mention_sound: NotificationSound,
     /// The GIPHY key pasted into the GIF tab; empty uses the build's, if any.
     pub giphy_key: String,
 }
@@ -79,6 +86,8 @@ impl Default for Prefs {
             proxy: String::new(),
             recent_emoji: Vec::new(),
             giphy_key: String::new(),
+            message_sound: NotificationSound::System,
+            mention_sound: NotificationSound::System,
         }
     }
 }
@@ -139,6 +148,8 @@ mod tests {
             proxy: "socks5h://127.0.0.1:9050".into(),
             recent_emoji: vec!["🚀".into()],
             giphy_key: "abc".into(),
+            message_sound: NotificationSound::Custom("/sounds/ding.wav".into()),
+            mention_sound: NotificationSound::None,
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);

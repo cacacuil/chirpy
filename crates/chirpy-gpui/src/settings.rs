@@ -171,6 +171,11 @@ impl Shell {
             })
             .children(self.number_settings(tokens, cx))
             .child(div().pt(px(8.)).child(heading(
+                translated(self.locale, "Notifications"),
+                tokens,
+            )))
+            .child(self.sound_settings(tokens, cx))
+            .child(div().pt(px(8.)).child(heading(
                 translated(self.locale, "Privacy"),
                 tokens,
             )))

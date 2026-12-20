@@ -49,6 +49,7 @@ mod settings;
 mod shared_media;
 mod shell;
 mod showcase;
+mod sounds;
 mod states;
 mod stickers;
 mod storage;

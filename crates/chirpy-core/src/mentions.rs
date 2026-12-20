@@ -41,6 +41,19 @@ pub fn names_us(mention: &MentionRef, ours: &[&str]) -> bool {
             .any(|id| id.split('@').next() == Some(mention.user.as_str()))
 }
 
+/// Whether a message mentions us or quotes one of ours: `ours` is the phone
+/// number and the privacy id we go by.
+pub fn addresses_us(message: &crate::model::Message, ours: &[&str]) -> bool {
+    message
+        .mentions
+        .iter()
+        .any(|mention| names_us(mention, ours))
+        || message
+            .quoted
+            .as_ref()
+            .is_some_and(|quoted| ours.contains(&quoted.sender.as_str()))
+}
+
 /// Appends the everyone mention once.
 pub fn push_everyone(mentions: &mut Vec<MentionRef>) {
     if !mentions.iter().any(is_everyone) {

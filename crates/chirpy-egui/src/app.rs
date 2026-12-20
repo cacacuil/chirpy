@@ -2776,16 +2776,7 @@ impl App {
             .into_iter()
             .flatten()
             .collect();
-        let is_us = |id: &str| ours.contains(&id);
-        let mentioned = message
-            .mentions
-            .iter()
-            .any(|mention| crate::mentions::names_us(mention, &ours));
-        mentioned
-            || message
-                .quoted
-                .as_ref()
-                .is_some_and(|quoted| is_us(&quoted.sender))
+        crate::mentions::addresses_us(message, &ours)
     }
 
     /// Binds attachment paste to the new window's existing Wayland data device.
@@ -13512,12 +13503,14 @@ fn notification_sound(
     is_group: bool,
     for_us: bool,
 ) -> NotificationSound {
-    match chat_sound {
-        Some(sound) => sound,
-        None if for_us => settings.mention_sound.clone(),
-        None if is_group && !settings.group_sounds => NotificationSound::None,
-        None => settings.message_sound.clone(),
-    }
+    chirpy_core::notification_sound::choose(
+        &settings.message_sound,
+        &settings.mention_sound,
+        settings.group_sounds,
+        chat_sound,
+        is_group,
+        for_us,
+    )
 }
 
 /// What may still happen while the app lock is on: the lock screen's own

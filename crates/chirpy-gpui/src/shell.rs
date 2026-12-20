@@ -536,6 +536,7 @@ impl Shell {
                 self.follow_crops(&account, &event, cx);
                 self.follow_calls(&account, &event, cx);
                 self.follow_alerts(&account, &event, cx);
+                self.follow_sounds(&account, &event, cx);
                 self.follow_storage(&account, &event);
                 self.follow_forwarding(&account, &event);
                 self.follow_chat_admin(&account, &event, cx);
@@ -1769,7 +1770,8 @@ impl Shell {
         let locked = chat.locked;
         let leave = self.leave_kind(&key, chat);
         let block = self.block_item(&key);
-        move |menu, _, _| {
+        let sound = chat.notification_sound.clone();
+        move |menu, window, cx| {
             let menu = choices.iter().fold(menu, |menu, (label, change)| {
                 menu.item(PopupMenuItem::new(label.clone()).on_click(send(&shell, &key, change)))
             });
@@ -1787,15 +1789,16 @@ impl Shell {
                     },
                 )
             };
-            crate::chat_admin::admin_items(
+            let menu = crate::sounds::sound_items(
                 menu.separator(),
+                window,
+                cx,
                 &shell,
                 &key,
-                locked,
-                leave,
-                block,
+                sound.clone(),
                 locale,
-            )
+            );
+            crate::chat_admin::admin_items(menu, &shell, &key, locked, leave, block, locale)
         }
     }
 

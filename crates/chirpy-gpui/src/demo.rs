@@ -605,6 +605,25 @@ impl WaClient for DemoClient {
                 ));
                 self.change_chat(&id, &mut pending, |chat| chat.name = full_name);
             }
+            // The picker answers at once with a file made up for the demo,
+            // which plays nothing.
+            Command::PickNotificationSound { mention } => {
+                pending.push(Event::NotificationSoundPicked {
+                    mention,
+                    path: self.media.join("demo-chime.wav"),
+                });
+            }
+            Command::PickChatSound(chat) => {
+                pending.push(Event::ChatSoundPicked {
+                    chat,
+                    path: self.media.join("demo-chime.wav"),
+                });
+            }
+            Command::SetChatSound { chat, sound } => {
+                self.change_chat(&chat, &mut pending, |found| {
+                    found.notification_sound = sound
+                });
+            }
             Command::SetGroupDescription { chat, description } => {
                 self.edit_group(&chat, &mut pending, |group| {
                     group.group_description = Some(description);
@@ -2728,6 +2747,34 @@ mod tests {
             group
                 .group_settings
                 .is_some_and(|settings| settings.members_add)
+        );
+    }
+
+    #[test]
+    fn the_demo_keeps_a_chats_own_sound() {
+        use chirpy_core::model::NotificationSound;
+        let (mut manager, account) = started("chat-sound");
+        let key = chirpy_core::store::ChatKey::new(account.clone(), "15550100012@s.whatsapp.net");
+        manager.send(&account, Command::PickChatSound(key.chat.clone()));
+        let picked = manager
+            .poll()
+            .iter()
+            .find_map(|(_, event)| match event {
+                Event::ChatSoundPicked { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .expect("a file is picked");
+        manager.send(
+            &account,
+            Command::SetChatSound {
+                chat: key.chat.clone(),
+                sound: Some(NotificationSound::Custom(picked.clone())),
+            },
+        );
+        manager.poll();
+        assert_eq!(
+            manager.store().chat(&key).expect("chat").notification_sound,
+            Some(NotificationSound::Custom(picked))
         );
     }
 

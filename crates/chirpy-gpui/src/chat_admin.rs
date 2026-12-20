@@ -305,6 +305,7 @@ impl Shell {
         let locked = chat.locked;
         let leave = self.leave_kind(&key, chat);
         let block = self.block_item(&key);
+        let sound = chat.notification_sound.clone();
         // A channel or a chat we left has no timer to set, and a group's
         // belongs to those who may edit its info.
         let eligible = chat.kind != ChatKind::Broadcast && !chat.left;
@@ -327,6 +328,15 @@ impl Shell {
                     }
                     None => menu,
                 };
+                let menu = crate::sounds::sound_items(
+                    menu,
+                    window,
+                    cx,
+                    &shell,
+                    &key,
+                    sound.clone(),
+                    locale,
+                );
                 admin_items(menu, &shell, &key, locked, leave, block, locale)
             })
             .into_any_element()
