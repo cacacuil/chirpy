@@ -605,6 +605,7 @@ music in other apps while you record or play sound, where the platform allows.
 | `Alt+Down`, `Alt+Up` | Open the next or the previous unread chat |
 | `Escape` | Close the open dialog or page, drop a quote or an edit |
 | `Ctrl+Q` | Quit |
+| `Ctrl+Plus`, `Ctrl+Minus`, `Ctrl+0` | Zoom in, zoom out, reset the zoom |
 | `Enter`, `Shift+Enter` | Send; add a line |
 | `Ctrl+V` | Paste text, or stage a copied picture or files |
 | `Shift+F10` | Open a message's menu from the keyboard |

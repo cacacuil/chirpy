@@ -68,8 +68,6 @@ Chirpy does not currently support:
 - Interactive forms, payments, shopping flows, or carousel selections. Use these in WhatsApp Web or on your phone. Embedded
   videos, documents, and templates without readable text
   also need another client.
-- A setting for the interface language or zoom: Chirpy follows the system
-  language.
 
 When reporting [an issue](https://github.com/cacacuil/chirpy/issues), include
 what happened, what you expected, and when it happened. This helps match the

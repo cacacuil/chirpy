@@ -152,3 +152,12 @@ the egui crate stays, this addendum replaces them.
 3. Bring back the interface language and zoom settings, the two accepted differences most people will notice.
 4. Rewrite the docs site's guide pages for the GPUI window, with new figures from the demo.
 5. Build and install each package (deb, rpm, AppImage, Flatpak, AUR, Nix) once before a release.
+
+## Follow-up (2026-12-20): next steps 1, 3, 4 and part of 5
+
+- **Windows, cross-compiled.** With the `x86_64-pc-windows-gnu` target and mingw-w64 (posix threads), `cargo check` and `cargo clippy --all-targets --all-features -- -D warnings` for `chirpy-gpui` and everything under it pass, C build scripts included (SQLCipher, Opus, openh264). The first run found one lint only Windows sees (`is_same_file` in the worker, fixed). This is the GNU target, not MSVC, and nothing was linked or run: CI's `windows-latest` job remains the first real build. macOS still has no compile here (no Apple SDK in this container).
+- **Interface language and zoom are back** (Settings > Appearance; `interface_language` and `zoom` in `window.json`, the egui window's field names). See PARITY.md and DECISIONS.md.
+- **The docs site's guide and reference pages** now describe the GPUI window; egui screenshots no page uses were deleted.
+- **Linux packages, built and installed once.** `packaging/linux/package.sh` with the pinned nfpm 2.43.0 and appimagetool 1.9.1 (checksums verified) made the tarball, .deb, .rpm and AppImage from the release build. `apt-get install ./chirpy-v0.1.0-x86_64-unknown-linux-gnu.deb` resolved every dependency on Ubuntu, `chirpy --version` and the AppImage's `--version` printed `chirpy 0.1.0`, and the installed `/usr/bin/chirpy --demo` drew its first frame in 665 ms under Xvfb. The .rpm was built but not installed (no rpm-based system here); Flatpak, AUR and Nix were not built.
+
+Still open: CI on macOS and Windows (needs the branch on `main` or a pull request), burner numbers for presence, wake and memory with real accounts, code signing, and the Flatpak, AUR and Nix builds.
