@@ -132,7 +132,7 @@ warning survives a restart.
   calls for `--demo`.
 - `notify.rs` turns `Event::Incoming` into system notifications and opens
   the message a click names; `tray.rs` is the tray or menu-bar icon and the
-  dock badge (fastframe-tray, fastframe-dock).
+  dock badge (ff-tray, ff-dock, vendored from fastframe).
 - `lock.rs` is the app lock (password, idle lock, lock screen);
   `locked.rs` the Locked folders and their code. Both keep only a
   `chirpy_core::app_lock` verifier.

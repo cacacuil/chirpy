@@ -1,5 +1,5 @@
 //! The macOS bundle carries the launch agent that starts Chirpy hidden at
-//! login, exactly as fastframe-autostart registers it.
+//! login, exactly as ff-autostart registers it.
 use std::fs;
 use std::path::PathBuf;
 
@@ -21,7 +21,7 @@ fn the_bundle_carries_the_agent_that_starts_hidden() {
     assert!(packaging("Info.plist").contains(&format!("<string>{id}</string>")));
     assert_eq!(
         packaging("autostart.plist"),
-        fastframe_autostart::macos_agent_plist(id, fastframe_autostart::START_HIDDEN),
+        ff_autostart::macos_agent_plist(id, ff_autostart::START_HIDDEN),
         "the committed agent is the one the crate expects"
     );
     let bundle = packaging("bundle.sh");
@@ -31,6 +31,6 @@ fn the_bundle_carries_the_agent_that_starts_hidden() {
             r#""$here/autostart.plist" "$app/Contents/Library/LaunchAgents/$identifier.autostart.plist""#
         ),
         "bundle.sh copies it where SMAppService looks: {}",
-        fastframe_autostart::macos_agent_plist_name(id)
+        ff_autostart::macos_agent_plist_name(id)
     );
 }

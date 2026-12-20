@@ -16,7 +16,7 @@ use crate::widgets::translated;
 /// nothing from the machine and changes nothing on it.
 pub(crate) struct System {
     /// Sleep and wake as the system reports them.
-    power: fastframe_power::Power,
+    power: ff_power::Power,
     /// The read or change of the login item running on its thread.
     login: crate::autostart::LoginItem,
     /// Whether Chirpy starts at login, where this installation can; `None`
@@ -38,7 +38,7 @@ pub(crate) struct System {
 impl Default for System {
     fn default() -> Self {
         Self {
-            power: fastframe_power::Power::fixed(Default::default()),
+            power: ff_power::Power::fixed(Default::default()),
             login: Default::default(),
             start_at_login: None,
             media: None,
@@ -117,7 +117,7 @@ impl Shell {
     /// item as the platform has it, and the window's place.
     pub(crate) fn start_outside(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let waker = self.waker.clone();
-        self.system.power = fastframe_power::Power::spawn(move || waker.wake());
+        self.system.power = ff_power::Power::spawn(move || waker.wake());
         let waker = self.waker.clone();
         self.system.login.read(move || waker.wake());
         self.system.live = true;
@@ -181,12 +181,11 @@ impl Shell {
     fn follow_power(&mut self) {
         for event in self.system.power.events() {
             match event {
-                fastframe_power::Event::Suspending(ack)
-                | fastframe_power::Event::EndingSession(ack) => {
+                ff_power::Event::Suspending(ack) | ff_power::Event::EndingSession(ack) => {
                     self.save_window();
                     ack.done();
                 }
-                fastframe_power::Event::Resumed => self.manager.resumed(),
+                ff_power::Event::Resumed => self.manager.resumed(),
                 _ => {}
             }
         }
@@ -211,8 +210,7 @@ impl Shell {
         match outcome.state {
             Ok(state) => {
                 self.system.start_at_login = crate::autostart::switch(state);
-                if outcome.changed && matches!(state, fastframe_autostart::State::NeedsApproval(_))
-                {
+                if outcome.changed && matches!(state, ff_autostart::State::NeedsApproval(_)) {
                     let text = i18n::gettext(
                         self.locale,
                         "Allow Chirpy in System Settings, under Login Items.",

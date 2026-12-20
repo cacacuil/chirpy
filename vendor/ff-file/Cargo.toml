@@ -1,0 +1,40 @@
+# Vendored from fastframe v0.19.0 (https://github.com/crmne/fastframe,
+# crates/fastframe-file, MIT, Copyright (c) 2026 Carmine Paolino; see LICENSE).
+# Renamed so Chirpy names no external fastframe crate (vendor/README.md).
+# Changes are kept to the rename.
+[package]
+publish = false
+name = "ff-file"
+description = "Replace a file on disk without ever leaving it half written: a temporary file beside it, flushed, then moved over it"
+version = "0.19.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+authors = ["Carmine Paolino <carmine@paolino.me>"]
+repository = "https://github.com/crmne/fastframe"
+readme = "README.md"
+keywords = ["atomic", "file", "atomic-write", "permissions", "save"]
+categories = ["filesystem"]
+
+[dependencies]
+# Failed background writes, and a durable write on the UI thread in a release
+# build. Already in every app's tree.
+log = { version = "0.4", features = ["std"] }
+
+[target.'cfg(windows)'.dependencies]
+# MoveFileExW with write-through, so the move itself reaches the disk. Already
+# in every app's tree, at this version.
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+# Files in throwaway directories.
+tempfile = "3"
+
+# The workspace forbids unsafe code. Moving a file with write-through is one
+# Win32 call, so this crate carries the workspace's lints with `unsafe_code`
+# lowered to `deny`, allowed only in `windows.rs`, with a SAFETY note.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }

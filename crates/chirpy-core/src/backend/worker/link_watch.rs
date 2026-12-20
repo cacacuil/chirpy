@@ -7,7 +7,7 @@
 //! finished, so a wedged write silences the keepalive and its dead-socket
 //! watchdog alike: no error, no disconnect, no reconnect (issue #177).
 //!
-//! On Linux and Windows the system says when it woke up (fastframe-power's
+//! On Linux and Windows the system says when it woke up (ff-power's
 //! `Event::Resumed`, which the app hands every account as
 //! `Command::Resumed`), and the worker reconnects then. The worker's tick
 //! also asks this watch and reconnects through the library when it says so:
@@ -70,7 +70,7 @@ impl Default for LinkWatch {
     }
 }
 
-/// Whether fastframe-power reports the wake on this platform.
+/// Whether ff-power reports the wake on this platform.
 const RESUME_REPORTED: bool = cfg!(any(target_os = "linux", target_os = "windows"));
 
 impl LinkWatch {

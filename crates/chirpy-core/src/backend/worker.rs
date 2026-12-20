@@ -3104,7 +3104,7 @@ impl Worker {
     }
 
     /// Reconnects a connected link after the machine woke up, as the system
-    /// reports it (fastframe-power's `Resumed`, on Linux and Windows). See
+    /// reports it (ff-power's `Resumed`, on Linux and Windows). See
     /// `link_watch`.
     fn resumed(&mut self) {
         let Some(client) = self

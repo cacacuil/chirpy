@@ -1,0 +1,49 @@
+# Vendored from fastframe v0.19.0 (https://github.com/crmne/fastframe,
+# crates/fastframe-instance, MIT, Copyright (c) 2026 Carmine Paolino; see LICENSE).
+# Renamed so Chirpy names no external fastframe crate (vendor/README.md).
+# Changes are kept to the rename.
+[package]
+publish = false
+name = "ff-instance"
+description = "Single instance for egui apps: one running copy per user, a crash-safe lock, and a private channel a second launch hands its request over"
+version = "0.19.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+authors = ["Carmine Paolino <carmine@paolino.me>"]
+repository = "https://github.com/crmne/fastframe"
+readme = "README.md"
+keywords = ["single-instance", "singleton", "ipc", "desktop", "egui"]
+categories = ["os"]
+
+[dependencies]
+# The per-user runtime (or local data) directory a slot lives in.
+directories = "6"
+# A warning when the lock or the channel cannot be set up.
+log = { version = "0.4", features = ["std"] }
+
+
+[target.'cfg(not(unix))'.dependencies]
+# The token that guards the loopback channel on Windows. This version is
+# already in ZapFast's, Spotifast's and fastframe's trees.
+getrandom = "0.4"
+
+[dev-dependencies]
+# Slots in throwaway directories.
+tempfile = "3"
+# The token's tests run on every platform.
+getrandom = "0.4"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+print_stdout = "warn"
+print_stderr = "warn"

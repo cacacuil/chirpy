@@ -45,6 +45,7 @@ each section.
   `chirpy-gpui`; its binary is `chirpy`.
 - **fastframe-autostart and fastframe-power come from git at v0.19.0**, like
   fastframe-tray: neither depends on egui, so there is nothing to vendor.
+  (Superseded on 2026-12-20: every fastframe crate is now vendored, below.)
   `ff-log`, `ff-desktop` and `ff-theme` stay vendored for the window, and
   `ff-audio`, `ff-update` and the `ff-dirs` it reads for the core.
 - **The demo tour and its screenshot flags are not rebuilt.** They drove
@@ -582,6 +583,18 @@ each section.
   Linux on pull requests, Linux + macOS + Windows on `main`. Upstream's Nix,
   Debian 12 and Windows-arm64 check jobs were dropped with Linux packaging.
   Caching uses `Swatinem/rust-cache` instead of upstream's `mbx`.
+
+## 2026-12-20: Every fastframe crate is vendored
+
+- **fastframe-tray, -dock, -instance, -autostart and -power are vendored as
+  `vendor/ff-*`, with fastframe-file (`ff-file`), which ff-autostart writes
+  with.** The aim is fewer outside dependencies, not only no egui: a git
+  dependency on another project's repository changes when that project moves
+  a tag or deletes a crate, and Chirpy follows its own line now. They are
+  copied unchanged from the commit the other vendored crates came from
+  (`f90acaa`, v0.19.0), renamed, with their LICENSE and an origin header
+  (vendor/README.md). Cargo.lock names no fastframe crate any more. Fixes
+  worth having upstream still go to crmne/fastframe.
 
 ## Open questions
 

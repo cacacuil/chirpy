@@ -1,4 +1,4 @@
-//! One running Chirpy per user, through fastframe-instance.
+//! One running Chirpy per user, through ff-instance (vendored fastframe-instance).
 //!
 //! The first launch holds the slot in the per-user runtime directory (the
 //! same slot and wire names every Chirpy has used, so an older copy and this
@@ -104,7 +104,7 @@ pub(crate) type Queue = Arc<Mutex<Vec<Request>>>;
 /// Marks this process as the running copy until it exits.
 pub(crate) struct Guard {
     pub(crate) requests: Queue,
-    _claim: fastframe_instance::Guard,
+    _claim: ff_instance::Guard,
 }
 
 /// What became of a launch that found Chirpy already running: the line for
@@ -122,7 +122,7 @@ pub(crate) fn acquire(
     request: &Request,
     waker: &chirpy_core::Waker,
 ) -> Result<Guard, Handed> {
-    let slot = fastframe_instance::Slot::at(runtime, NAME);
+    let slot = ff_instance::Slot::at(runtime, NAME);
     let requests = Queue::default();
     let (queue, wake) = (Arc::clone(&requests), waker.clone());
     match slot.claim(&request.verb(), move |verb| {
@@ -136,11 +136,11 @@ pub(crate) fn acquire(
         }
         Some(OK.to_owned())
     }) {
-        fastframe_instance::Claim::First(claim) => Ok(Guard {
+        ff_instance::Claim::First(claim) => Ok(Guard {
             requests,
             _claim: claim,
         }),
-        fastframe_instance::Claim::Running(_) => Err(Handed {
+        ff_instance::Claim::Running(_) => Err(Handed {
             message: match request {
                 Request::Show => "Chirpy is already running; asked it to show its window",
                 Request::Open(_) => "Chirpy is already running; asked it to open the chat",
@@ -157,7 +157,7 @@ pub(crate) fn acquire(
             code: 0,
         }),
         // A copy too old for a control request is left as it is.
-        fastframe_instance::Claim::Declined if request.is_control() => Err(Handed {
+        ff_instance::Claim::Declined if request.is_control() => Err(Handed {
             message: match request {
                 Request::Quit => {
                     "The running Chirpy is too old to quit from the command line; \
@@ -170,7 +170,7 @@ pub(crate) fn acquire(
         }),
         // A copy that does not know the request still holds the archive, so
         // it is at most brought forward.
-        fastframe_instance::Claim::Declined => {
+        ff_instance::Claim::Declined => {
             let _ = slot.send("show");
             Err(Handed {
                 message: "Chirpy is already running, but that copy cannot open the link; \

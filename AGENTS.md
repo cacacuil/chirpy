@@ -561,10 +561,10 @@ protocol. These notes are for coding agents and new contributors.
   running accounts, so closing to the tray minimizes the window (hides the
   app on macOS) instead of destroying it, and only while something can bring
   it back: `tray::closing_keeps_running` (always on macOS, elsewhere while a
-  panel shows the tray item). The tray item is fastframe-tray (ksni on
+  panel shows the tray item). The tray item is ff-tray (ksni on
   Linux, tray-icon on Windows and macOS) and the Dock and launcher badge
-  fastframe-dock; the unread-chat count comes from the store.
-  `instance.rs` claims fastframe-instance's slot in the runtime directory
+  ff-dock; the unread-chat count comes from the store.
+  `instance.rs` claims ff-instance's slot in the runtime directory
   (`Slot::at(runtime, "chirpy")`, so requests and replies are `chirpy:show`
   and `chirpy:ok`); a second launch hands over its request (show, open a
   chat, show an invite, `reload-themes`, `quit`; `ping` for a start at
@@ -572,8 +572,8 @@ protocol. These notes are for coding agents and new contributors.
   desktop notifications for live messages from others when the reader is
   away from that chat; a click carries the chat and the message id.
   `system.rs` holds what is owed outside the window: sleep and wake
-  (fastframe-power; every number gets `Command::Resumed` after a wake), the
-  login item (`autostart.rs`, fastframe-autostart, `--start-hidden`),
+  (ff-power; every number gets `Command::Resumed` after a wake), the
+  login item (`autostart.rs`, ff-autostart, `--start-hidden`),
   presence (`Shell::report_presence`: only the number being looked at is
   online), other apps' media (`chirpy_core::media_pause`), the macOS
   application menu, and the window's remembered place. Preferences

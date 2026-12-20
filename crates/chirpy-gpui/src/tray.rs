@@ -6,7 +6,7 @@
 //! count unread chats across every number, leaving out archived, muted and
 //! locked ones ([`chirpy_core::store::Store::badge_count`]).
 
-use fastframe_tray::{Config, Event, MenuItem, Tray};
+use ff_tray::{Config, Event, MenuItem, Tray};
 use gpui::{Context, Window};
 
 use chirpy_core::app_icon;
@@ -22,7 +22,7 @@ const QUIT: &str = "quit";
 /// What the window shows outside itself.
 pub(crate) struct Presence {
     tray: Option<Tray>,
-    badge: fastframe_dock::Badge,
+    badge: ff_dock::Badge,
     /// The count the icon and badge last showed.
     count: Option<u32>,
 }
@@ -52,7 +52,7 @@ impl Presence {
         };
         Self {
             tray: Tray::spawn(config, wake),
-            badge: fastframe_dock::Badge::new(ff_desktop::desktop_entry("chirpy")),
+            badge: ff_dock::Badge::new(ff_desktop::desktop_entry("chirpy")),
             count: None,
         }
     }

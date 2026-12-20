@@ -38,18 +38,18 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 async-channel = "2.5"
 # The tray item with its menu (StatusNotifierItem, notification area, menu
 # bar) and the unread count on the Dock, the launcher or the taskbar. Both
-# are toolkit-free.
-fastframe-tray = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
+# are toolkit-free. Vendored like the rest of fastframe (vendor/README.md).
+ff-tray = { path = "../../vendor/ff-tray" }
 # One running Chirpy per user, and the channel a second launch hands its
 # request over.
-fastframe-instance = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
-fastframe-dock = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
+ff-instance = { path = "../../vendor/ff-instance" }
+ff-dock = { path = "../../vendor/ff-dock" }
 # Starting at login, hidden in the tray: XDG autostart or the background
 # portal, a macOS login item, the Windows Run key. Toolkit-free.
-fastframe-autostart = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
+ff-autostart = { path = "../../vendor/ff-autostart" }
 # Sleep and wake as the system reports them, so every number reconnects
 # after a wake and the preferences are on disk before a sleep.
-fastframe-power = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
+ff-power = { path = "../../vendor/ff-power" }
 # The log file bug reports attach, with panics recorded and private data kept out.
 ff-log = { path = "../../vendor/ff-log" }
 # Palette files, the shared presets and Omarchy following, without egui (the

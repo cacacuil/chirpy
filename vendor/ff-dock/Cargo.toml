@@ -1,0 +1,49 @@
+# Vendored from fastframe v0.19.0 (https://github.com/crmne/fastframe,
+# crates/fastframe-dock, MIT, Copyright (c) 2026 Carmine Paolino; see LICENSE).
+# Renamed so Chirpy names no external fastframe crate (vendor/README.md).
+# Changes are kept to the rename.
+[package]
+publish = false
+name = "ff-dock"
+description = "The macOS Dock icon and its visibility, and unread badges on the Dock, the Linux launcher and the Windows taskbar"
+version = "0.19.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+authors = ["Carmine Paolino <carmine@paolino.me>"]
+repository = "https://github.com/crmne/fastframe"
+readme = "README.md"
+keywords = ["macos", "dock", "badge", "unread", "egui"]
+categories = ["gui", "os"]
+
+[dependencies]
+log = { version = "0.4", features = ["std"] }
+# Existing app window handles, without depending on a windowing toolkit.
+raw-window-handle = "0.6"
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+zbus = { version = "5.19", default-features = false, features = ["blocking-api", "tokio"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSGraphicsContext", "NSResponder", "NSRunningApplication", "NSDockTile", "NSImage"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDate", "NSGeometry", "NSObjCRuntime", "NSRunLoop", "NSString", "NSBundle", "NSData"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# The same bindings ZapFast uses for its shipped taskbar overlay.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_UI_Controls", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+# AppKit and Win32 need unsafe calls, restricted to their native modules.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+print_stdout = "warn"
+print_stderr = "warn"

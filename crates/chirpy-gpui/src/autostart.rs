@@ -1,5 +1,5 @@
 //! Starting Chirpy in the tray when the person logs in, through
-//! fastframe-autostart.
+//! ff-autostart (vendored fastframe-autostart).
 //!
 //! The platform's own login-item record is the only state: Settings reads it
 //! back rather than keeping a copy that could disagree with it. Every read and
@@ -8,7 +8,7 @@
 
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use fastframe_autostart::{Autostart, Start, State};
+use ff_autostart::{Autostart, Start, State};
 
 fn autostart() -> Autostart {
     Autostart::new("chirpy", "Chirpy")

@@ -9,13 +9,11 @@ The sections below come from ZapFast's own notices and apply to Chirpy.
 
 ## fastframe
 
-`vendor/ff-log`, `ff-audio`, `ff-desktop`, `ff-update`, `ff-dirs` and
-`ff-theme` are copied from fastframe v0.19.0
+`vendor/ff-log`, `ff-audio`, `ff-desktop`, `ff-update`, `ff-dirs`,
+`ff-theme`, `ff-tray`, `ff-dock`, `ff-instance`, `ff-autostart`, `ff-power`
+and `ff-file` are copied from fastframe v0.19.0
 (<https://github.com/crmne/fastframe>) by Carmine Paolino, under the MIT
-License; each keeps fastframe's `LICENSE`. The window uses five more
-fastframe crates as dependencies (`fastframe-tray`, `fastframe-dock`,
-`fastframe-instance`, `fastframe-autostart`, `fastframe-power`), under the
-same license.
+License; each keeps fastframe's `LICENSE`.
 
 ## GPUI and GPUI Kit
 

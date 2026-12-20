@@ -245,7 +245,7 @@ fn main() {
             // made and its first callback panics ("platform ivar is missing").
             #[cfg(target_os = "macos")]
             if let Err(error) =
-                fastframe_dock::set_icon(include_bytes!("../../../packaging/macos/icon-1024.png"))
+                ff_dock::set_icon(include_bytes!("../../../packaging/macos/icon-1024.png"))
             {
                 log::warn!("could not set the Dock icon: {error}");
             }
@@ -640,7 +640,7 @@ mod cli_tests {
 
     #[test]
     fn a_start_at_login_asks_nothing_of_a_running_copy() {
-        let cli = run(&[fastframe_autostart::START_HIDDEN]);
+        let cli = run(&[ff_autostart::START_HIDDEN]);
         assert!(cli.start_hidden);
         assert_eq!(cli.request(), instance::Request::Ping);
         // A link beside it is still handed over.
