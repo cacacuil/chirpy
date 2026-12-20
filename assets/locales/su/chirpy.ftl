@@ -1998,3 +1998,5 @@ leave-group-4a2d189d = Kaluar tina grup…
 number-settings-f1e2dd4d = Setélan nomer
 
 account-privacy-aa841a14 = Privasi akun
+
+language-9a73db9b = Basa

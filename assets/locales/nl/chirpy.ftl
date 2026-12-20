@@ -937,3 +937,5 @@ preparing-to-restart-db68b959 = Herstart wordt voorbereid…
 download-update-9046b11a = Update downloaden
 
 edited-6df599e8 = bewerkt
+
+language-9a73db9b = Taal

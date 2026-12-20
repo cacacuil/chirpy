@@ -858,6 +858,8 @@ labels-eaa26caa = Labels
 
 labels-stay-on-this-a2fcf163 = Labels stay on this computer. They do not reach your phone or anyone you chat with.
 
+language-9a73db9b = Language
+
 last-seen-6bf3933c = Last seen
 
 last-seen-date-f14e9a08 = last seen { $date }

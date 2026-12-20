@@ -365,6 +365,8 @@ pub struct AccountManager<F: ClientFactory> {
 struct Shared {
     download_folder: Option<PathBuf>,
     proxy: String,
+    /// The interface's language, once the interface has said it.
+    locale: Option<crate::i18n::Locale>,
 }
 
 impl<F: ClientFactory> AccountManager<F> {
@@ -396,6 +398,9 @@ impl<F: ClientFactory> AccountManager<F> {
         if !self.shared.proxy.is_empty() {
             client.send(Command::SetProxy(self.shared.proxy.clone()));
         }
+        if let Some(locale) = self.shared.locale {
+            client.send(Command::SetLocale(locale));
+        }
         self.clients.insert(profile.id.clone(), client);
         self.roster.accounts.push(profile);
         Ok(())
@@ -422,6 +427,19 @@ impl<F: ClientFactory> AccountManager<F> {
             client.send(Command::SetProxy(proxy.to_owned()));
         }
         self.shared.proxy = proxy.to_owned();
+    }
+
+    /// The interface's language, for every account's own words (what it
+    /// says of a call, a group, a failed send). Also the choice of accounts
+    /// added later.
+    pub fn set_locale(&mut self, locale: crate::i18n::Locale) {
+        if self.shared.locale == Some(locale) {
+            return;
+        }
+        for client in self.clients.values() {
+            client.send(Command::SetLocale(locale));
+        }
+        self.shared.locale = Some(locale);
     }
 
     /// Tells every account the machine woke from sleep, so each checks its

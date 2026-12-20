@@ -715,3 +715,5 @@ add-group-members-993723d8 = Добавить участников группы
 next-dce2da08 = Далее
 
 remove-name-feab7316 = Убрать: { $name }
+
+language-9a73db9b = Язык

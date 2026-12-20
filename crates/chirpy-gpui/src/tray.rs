@@ -57,6 +57,16 @@ impl Presence {
         }
     }
 
+    /// Says the menu in `locale`; the tooltip follows with the next count.
+    pub(crate) fn relabel(&mut self, locale: Locale) {
+        if let Some(tray) = &mut self.tray {
+            tray.set_label(SHOW, translated(locale, "Show Chirpy").to_string());
+            tray.set_label(LOCK, translated(locale, "Lock Chirpy").to_string());
+            tray.set_label(QUIT, translated(locale, "Quit").to_string());
+        }
+        self.count = None;
+    }
+
     /// Whether a panel shows the tray item now, so that something can bring
     /// the window back.
     fn tray_shown(&self) -> bool {

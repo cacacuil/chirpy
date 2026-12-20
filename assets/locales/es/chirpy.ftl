@@ -709,3 +709,5 @@ add-group-members-993723d8 = Añadir miembros al grupo
 next-dce2da08 = Siguiente
 
 remove-name-feab7316 = Quitar a { $name }
+
+language-9a73db9b = Idioma

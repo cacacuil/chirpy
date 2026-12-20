@@ -937,3 +937,5 @@ preparing-to-restart-db68b959 = A preparar o reinício…
 download-update-9046b11a = Transferir atualização
 
 edited-6df599e8 = editada
+
+language-9a73db9b = Idioma

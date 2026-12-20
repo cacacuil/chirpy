@@ -8,11 +8,13 @@
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
-    IntoElement, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Window, div, px,
+    Anchor, AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight,
+    InteractiveElement, IntoElement, ParentElement, Render, SharedString,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
+use gpui_component::button::Button;
 use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_component::switch::Switch;
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -134,6 +136,7 @@ impl Shell {
             .child(self.appearance_choices(tokens, cx))
             .child(self.theme_choices(tokens, cx))
             .child(self.wallpaper_choices(tokens, cx))
+            .child(self.language_row(tokens, cx))
             .child(
                 h_flex()
                     .pt(px(8.))
@@ -551,6 +554,84 @@ impl Shell {
             )
     }
 
+    /// The interface language: the system's, or one of the shipped catalogs,
+    /// each named in its own language. It applies at once.
+    fn language_row(&self, _tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let locale = self.locale;
+        let chosen = self.prefs.interface_language;
+        let current = match chosen {
+            Some(choice) => SharedString::from(choice.label()),
+            None => translated(locale, "System"),
+        };
+        let shell = cx.entity().downgrade();
+        h_flex()
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(translated(locale, "Language")),
+            )
+            .child(
+                Button::new("interface-language")
+                    .outline()
+                    .label(current)
+                    .icon(IconName::ChevronDown)
+                    .accessibility_label(translated(locale, "Language"))
+                    .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                        let choices = std::iter::once((None, translated(locale, "System")))
+                            .chain(
+                                i18n::Locale::ALL
+                                    .into_iter()
+                                    .map(|one| (Some(one), SharedString::from(one.label()))),
+                            );
+                        choices.fold(
+                            menu.scrollable(true).max_h(px(360.)),
+                            |menu, (choice, label)| {
+                                let shell = shell.clone();
+                                menu.item(PopupMenuItem::new(label).checked(chosen == choice).on_click(
+                                    move |_: &ClickEvent, window: &mut Window, cx: &mut gpui::App| {
+                                        let _ = shell.update(cx, |shell, cx| {
+                                            shell.set_interface_language(choice, window, cx);
+                                        });
+                                    },
+                                ))
+                            },
+                        )
+                    }),
+            )
+    }
+
+    /// Chooses the interface language (`None` follows the system's) and
+    /// says everything in it from the next frame: the window, the tray's
+    /// menu, the macOS menu bar and every number's own words.
+    pub(crate) fn set_interface_language(
+        &mut self,
+        choice: Option<i18n::Locale>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.prefs.interface_language = choice;
+        self.save_prefs();
+        self.apply_locale(i18n::resolve(choice), window, cx);
+    }
+
+    fn apply_locale(&mut self, locale: i18n::Locale, window: &mut Window, cx: &mut Context<Self>) {
+        self.locale = locale;
+        self.manager.set_locale(locale);
+        self.outside.relabel(locale);
+        if cfg!(target_os = "macos") {
+            crate::system::set_menus(locale, cx);
+        }
+        // Rows and bubbles measured in the old words are measured again.
+        self.rows.remeasure();
+        if let Some(thread) = &self.thread {
+            thread.list.remeasure();
+        }
+        window.refresh();
+        cx.notify();
+    }
+
     fn appearance_choices(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         h_flex().gap(px(8.)).children(
             [
@@ -947,4 +1028,45 @@ pub(crate) fn heading(text: SharedString, tokens: &Tokens) -> impl IntoElement {
         .font_weight(FontWeight::MEDIUM)
         .text_color(tokens.muted_foreground)
         .child(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The picker offers a language for every catalog the app ships, and
+    /// every one of them says "Language" in its own words.
+    #[test]
+    fn the_language_picker_offers_every_shipped_catalog() {
+        let shipped = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/locales");
+        let mut folders: Vec<String> = std::fs::read_dir(shipped)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        let mut offered: Vec<String> = i18n::Locale::ALL
+            .iter()
+            .map(|locale| locale.tag().to_owned())
+            .collect();
+        folders.sort();
+        offered.sort();
+        assert_eq!(offered, folders);
+        for locale in i18n::Locale::ALL {
+            let word = translated(locale, "Language");
+            assert!(!word.is_empty() && !locale.label().is_empty());
+            if locale != i18n::Locale::English {
+                assert_ne!(word, "Language", "{locale:?} has no word for it");
+            }
+        }
+    }
+
+    /// A choice made in one language is read back as that language, and
+    /// following the system is the absence of a choice.
+    #[test]
+    fn a_stored_choice_wins_over_the_system() {
+        assert_eq!(
+            i18n::resolve(Some(i18n::Locale::Polish)),
+            i18n::Locale::Polish
+        );
+        assert_eq!(i18n::resolve(None), i18n::detect());
+    }
 }

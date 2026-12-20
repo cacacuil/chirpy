@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use chirpy_core::i18n::Locale;
 use chirpy_core::model::NotificationSound;
 use chirpy_core::wallpaper::WallpaperColor;
 
@@ -33,6 +34,9 @@ pub struct Prefs {
     pub sidebar_collapsed: bool,
     /// The palette.
     pub appearance: Appearance,
+    /// The interface language; `None` follows the system's. Named as in the
+    /// egui window's settings, and read from the same tags.
+    pub interface_language: Option<Locale>,
     /// The filename of the selected custom palette (the themes folder's, a
     /// shared preset, or Omarchy's); `None` uses `appearance`. Named as in
     /// the egui window's settings.
@@ -217,6 +221,7 @@ impl Default for Prefs {
         Self {
             sidebar_collapsed: false,
             appearance: Appearance::default(),
+            interface_language: None,
             custom_theme: None,
             custom_theme_cache: None,
             system_theme_cache: None,
@@ -301,6 +306,7 @@ mod tests {
         let prefs = Prefs {
             sidebar_collapsed: true,
             appearance: Appearance::Light,
+            interface_language: Some(Locale::PortugueseBrazil),
             custom_theme: Some("Nord.json".into()),
             custom_theme_cache: ff_theme::presets::themes::<Colors>()
                 .find(|theme| theme.filename == "Nord.json"),
@@ -336,6 +342,26 @@ mod tests {
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);
+    }
+
+    #[test]
+    fn the_interface_language_reads_as_the_egui_window_wrote_it() {
+        let read = |json: &str| {
+            serde_json::from_str::<Prefs>(json)
+                .unwrap()
+                .interface_language
+        };
+        assert_eq!(
+            read(r#"{"interface_language":"pt-BR"}"#),
+            Some(Locale::PortugueseBrazil)
+        );
+        assert_eq!(
+            read(r#"{"interface_language":"zh-Hant"}"#),
+            Some(Locale::ChineseTraditional)
+        );
+        // Following the system is the absence of a choice.
+        assert_eq!(read(r#"{"interface_language":null}"#), None);
+        assert_eq!(read("{}"), None);
     }
 
     #[test]

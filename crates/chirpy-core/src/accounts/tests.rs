@@ -649,3 +649,26 @@ fn the_download_folder_and_proxy_reach_every_account_including_later_ones() {
     let added = manager.add("New").unwrap();
     assert_eq!(counts(&manager, added.as_str()), (1, 1));
 }
+
+#[test]
+fn the_interface_language_reaches_every_account_including_later_ones() {
+    use crate::i18n::Locale;
+    let mut manager = two_accounts();
+    manager.set_locale(Locale::Dutch);
+    // Saying it again changes nothing, so nothing is sent twice.
+    manager.set_locale(Locale::Dutch);
+    let told = |manager: &AccountManager<Mocks>, account: &str| {
+        let line = line(manager, account);
+        let line = line.borrow();
+        line.sent
+            .iter()
+            .filter(|command| matches!(command, Command::SetLocale(Locale::Dutch)))
+            .count()
+    };
+    assert_eq!(told(&manager, "1"), 1);
+    assert_eq!(told(&manager, "2"), 1);
+    let added = manager.add("New").unwrap();
+    assert_eq!(told(&manager, added.as_str()), 1);
+    manager.set_locale(Locale::German);
+    assert_eq!(told(&manager, "1"), 1);
+}

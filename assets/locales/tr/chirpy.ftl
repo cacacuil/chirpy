@@ -905,3 +905,5 @@ preparing-to-restart-db68b959 = Yeniden başlatmaya hazırlanıyor…
 download-update-9046b11a = Güncellemeyi indir
 
 edited-6df599e8 = düzenlendi
+
+language-9a73db9b = Dil

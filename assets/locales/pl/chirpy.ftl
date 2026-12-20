@@ -1543,3 +1543,5 @@ add-to-contacts-7b67433e = Dodaj do kontaktów
 pin-d4479a34 = Przypnij
 
 members-68921daf = Członkowie ({ $arg })
+
+language-9a73db9b = Język

@@ -1998,3 +1998,5 @@ leave-group-4a2d189d = Keluar dari grup…
 number-settings-f1e2dd4d = Pengaturan nomor
 
 account-privacy-aa841a14 = Privasi akun
+
+language-9a73db9b = Bahasa

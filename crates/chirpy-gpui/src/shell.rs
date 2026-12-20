@@ -416,7 +416,8 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Self {
         let prefs = Prefs::load(&prefs_file);
-        let locale = i18n::detect();
+        let locale = i18n::resolve(prefs.interface_language);
+        manager.set_locale(locale);
         let lockable = prefs.app_lock.is_some();
         chirpy_core::calls::set_group_calls(prefs.group_calls);
         // Process-wide: the updater reads the proxy here, every backend gets
