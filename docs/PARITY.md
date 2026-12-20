@@ -160,7 +160,7 @@ features away from people.
 | Feature | GPUI | Notes |
 |---|---|---|
 | Light, dark, follow the system | ✅ | Every text colour meets WCAG AA on every surface in both (a test checks) |
-| Custom themes and Omarchy | ❌ | fastframe-theme catalog |
+| Custom themes and Omarchy | 🟡 | Blocked, nothing carried over yet: `fastframe-theme` (the catalog, JSON palettes and the Omarchy follower) depends on `egui` 0.38, whose `epaint` needs `unicode-properties ^0.1.5`, while `gpui_platform_web 0.3.0` (through `gpui_platform`) pins `unicode-properties =0.1.3`, so `cargo` cannot resolve the GPUI workspace with it (checked by adding `fastframe-theme` at the tag egui uses, v0.19.0). The same conflict is why the GPUI crate is a workspace of its own. Ways out: a fastframe-theme without the egui dependency (the palette parsing, catalog and Omarchy watching are not egui specific; a change for the maintainer to carry in `github.com/crmne/fastframe`), or `gpui_platform` loosening its pin. Until then the GPUI window has only Light, Dark and System |
 | Wallpapers | ❌ | |
 | Translations | ✅ | Same catalogs; new strings in English first |
 | One instance; a second launch shows the first | ✅ | `instance.rs`: same fastframe-instance slot as egui's, so the two never run at once; demos are exempt. `reload-themes` is declined (a copy that declines is asked to show its window); `invite <code>` opens the group invite dialog |
