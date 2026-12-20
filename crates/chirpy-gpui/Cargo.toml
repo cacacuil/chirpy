@@ -41,6 +41,9 @@ async-channel = "2.5"
 # bar) and the unread count on the Dock, the launcher or the taskbar. Both
 # are toolkit-free, so the GPUI window uses the egui window's.
 fastframe-tray = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
+# One running Chirpy per user, and the channel a second launch hands its
+# request over.
+fastframe-instance = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
 fastframe-dock = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
 # The desktop entry a Flatpak exports, for the launcher's badge.
 ff-desktop = { path = "../../vendor/ff-desktop" }

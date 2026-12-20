@@ -14,6 +14,7 @@ mod demo;
 mod demo_calls;
 mod forward;
 mod inbox;
+mod instance;
 mod link;
 mod lock;
 mod locked;
@@ -61,10 +62,36 @@ fn main() {
         .unwrap_or(3);
     let frame_times = std::env::args().any(|arg| arg == "--frame-times");
 
+    let target = match launch_target() {
+        Ok(target) => target,
+        Err(argument) => {
+            eprintln!("Chirpy cannot read a phone number from {argument}");
+            std::process::exit(2);
+        }
+    };
     let dirs = AppDirs::discover();
     let (wake_tx, wakes) = async_channel::unbounded();
     let waker = Waker::new(ChannelWake(wake_tx));
     let window_waker = waker.clone();
+    // One Chirpy per person: a second launch hands over what it was asked
+    // (to show the window, or to open a chat) and exits. Demos and the
+    // start-up measurement run beside a real one.
+    let instance = if demo || measure {
+        None
+    } else {
+        let request = match &target {
+            Some(chat) => instance::Request::Open(chat.clone()),
+            None => instance::Request::Show,
+        };
+        match instance::acquire(&dirs.runtime, &request, &window_waker) {
+            Ok(guard) => Some(guard),
+            Err(message) => {
+                eprintln!("{message}");
+                return;
+            }
+        }
+    };
+    let requests = instance.as_ref().map(|guard| guard.requests.clone());
     let (clients, roster, saved) = if demo {
         let now = chirpy_core::util::now();
         (
@@ -133,6 +160,7 @@ fn main() {
                     view.update(cx, |shell, _| shell.frames = Some(Default::default()));
                 }
                 view.update(cx, |shell, _| {
+                    shell.requests = requests;
                     shell.demo = demo;
                     if demo {
                         shell.calls = crate::calls::Calls::new(false);
@@ -150,8 +178,27 @@ fn main() {
                         }
                     });
                 });
+                if let Some(chat) = target {
+                    view.update(cx, |shell, cx| shell.open_link(chat, window, cx));
+                }
                 cx.new(|cx| Root::new(view, window, cx))
             })
             .detach_and_log_err(cx);
         });
+}
+
+/// The chat a number or link on the command line names, if one is given.
+/// `Err` carries an argument that is not one.
+fn launch_target() -> Result<Option<chirpy_core::target::Request>, String> {
+    let mut args = std::env::args().skip(1);
+    while let Some(argument) = args.next() {
+        if argument == "--demo-numbers" {
+            args.next();
+        } else if !argument.starts_with("--") {
+            return chirpy_core::target::parse(&argument)
+                .map(Some)
+                .ok_or(argument);
+        }
+    }
+    Ok(None)
 }

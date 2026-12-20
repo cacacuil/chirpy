@@ -492,6 +492,30 @@ impl<F: ClientFactory> AccountManager<F> {
         }
     }
 
+    /// Makes the chat `chat` of `account` exist before its first message: the
+    /// account's archive files it, and the store lists it at once. Does
+    /// nothing when the chat is already known; false when there is no such
+    /// account. Sends nothing to anyone.
+    pub fn ensure_chat(&mut self, account: &AccountId, chat: &str, name: &str) -> bool {
+        let key = ChatKey::new(account.clone(), chat);
+        if self.store.chat(&key).is_some() {
+            return true;
+        }
+        let sent = self.send(
+            account,
+            Command::EnsureChat {
+                chat: chat.into(),
+                name: name.into(),
+            },
+        );
+        if sent {
+            let event =
+                Event::ChatUpdated(Box::new(crate::model::Chat::new(chat.into(), name.into())));
+            self.store.apply(account, &event);
+        }
+        sent
+    }
+
     /// Sends `command`, which concerns the chat `key`, through the account
     /// that owns the chat. False when that account is gone: the command is
     /// then dropped, never sent from another account.

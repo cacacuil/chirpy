@@ -42,6 +42,8 @@ pub(crate) struct Lock {
     checking: bool,
     /// A clicked notification's chat and message, opened once unlocked.
     pub waiting: Option<(ChatKey, String)>,
+    /// A chat a second launch named, opened once unlocked.
+    pub link: Option<chirpy_core::target::Request>,
     _submit: Subscription,
 }
 
@@ -118,6 +120,7 @@ impl Shell {
             retry_at: None,
             checking: false,
             waiting: None,
+            link: None,
             _submit: submit,
         });
         cx.notify();
@@ -190,13 +193,19 @@ impl Shell {
             cx.notify();
             return;
         }
-        let waiting = self.lock.take().and_then(|lock| lock.waiting);
+        let (waiting, link) = match self.lock.take() {
+            Some(lock) => (lock.waiting, lock.link),
+            None => (None, None),
+        };
         self.touched();
         window.focus(&self.focus, cx);
         if let Some((key, message)) = waiting
             && self.store().chat(&key).is_some()
         {
             self.show_chat(key, Some(message), window, cx);
+        }
+        if let Some(link) = link {
+            self.open_link(link, window, cx);
         }
         cx.notify();
     }

@@ -579,3 +579,24 @@ fn the_badge_counts_unread_chats_that_are_not_set_aside() {
         assert_eq!(store.badge_count(0), base + index + 1);
     }
 }
+
+#[test]
+fn a_new_chat_is_filed_and_listed_once() {
+    let mut manager = two_accounts();
+    let number = "15550100999@s.whatsapp.net";
+    let key = ChatKey::new(id("2"), number);
+    assert!(manager.store().chat(&key).is_none());
+    assert!(manager.ensure_chat(&id("2"), number, "+1 555 0100 999"));
+    assert!(manager.store().chat(&key).is_some());
+    // A second ask changes nothing and sends nothing more.
+    assert!(manager.ensure_chat(&id("2"), number, "+1 555 0100 999"));
+    let line = line(&manager, "2");
+    let sent = line.borrow();
+    let ensured = sent
+        .sent
+        .iter()
+        .filter(|command| matches!(command, Command::EnsureChat { .. }))
+        .count();
+    assert_eq!(ensured, 1);
+    assert!(!manager.ensure_chat(&id("9"), number, "x"));
+}

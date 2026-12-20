@@ -162,8 +162,8 @@ features away from people.
 | Custom themes and Omarchy | ❌ | fastframe-theme catalog |
 | Wallpapers | ❌ | |
 | Translations | ✅ | Same catalogs; new strings in English first |
-| One instance; a second launch shows the first | ❌ | fastframe-instance |
-| Open a chat from a `chirpy <number>` or `wa.me` link | ❌ | |
+| One instance; a second launch shows the first | ✅ | `instance.rs`: same fastframe-instance slot as egui's, so the two never run at once; demos are exempt. `invite` and `reload-themes` are declined (a copy that declines is asked to show its window) |
+| Open a chat from a `chirpy <number>` or `wa.me` link | ✅ | `chirpy_core::target`; opens on the number that has the chat, else the one on screen, else the first; `text=` fills an empty composer and is never sent; waits for the app lock |
 | Opt-in update check | ❌ | The egui window's; the signed-release side is ready (PACKAGING.md) |
 | Keyboard: palette, numbers, next unread, sidebar, info | ✅ | |
 | Keyboard focus: Tab reaches every control, with a visible ring | ✅ | Enter or Space presses it |

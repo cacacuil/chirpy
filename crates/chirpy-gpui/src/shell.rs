@@ -255,6 +255,8 @@ pub struct Shell {
     pub(crate) shown: crate::notify::Shown,
     /// The tray item and the unread badge.
     pub(crate) outside: crate::tray::Presence,
+    /// What later launches asked: to show the window, or open a chat.
+    pub(crate) requests: Option<crate::instance::Queue>,
     /// A voice note being recorded.
     pub(crate) recording: Option<crate::compose::Recording>,
     /// The poll being written.
@@ -350,6 +352,7 @@ impl Shell {
                 let waker = waker.clone();
                 move || waker.wake()
             }),
+            requests: None,
             recording: None,
             poll_form: None,
             demo: false,
@@ -1608,6 +1611,7 @@ pub fn open(
                 let alive = this.update_in(cx, |shell, window, cx| {
                     shell.pump(cx);
                     shell.follow_tray(window, cx);
+                    shell.follow_instance(window, cx);
                 });
                 if alive.is_err() {
                     break;

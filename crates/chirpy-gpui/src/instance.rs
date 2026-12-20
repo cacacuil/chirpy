@@ -1,0 +1,226 @@
+//! One running Chirpy per user, through fastframe-instance.
+//!
+//! The first launch holds the slot in the per-user runtime directory (the
+//! same slot and wire names as the egui window, so the two never run side by
+//! side on one archive) and queues what later launches ask: to show the
+//! window, or to open the chat a number or link names. A request only ever
+//! shows a chat to the person; nothing it carries is sent.
+
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use gpui::{Context, Window};
+
+use chirpy_core::model::AccountId;
+use chirpy_core::store::{ChatKey, Selection};
+use chirpy_core::target::Request as Chat;
+
+use crate::shell::Shell;
+
+/// Wire identity: every request and reply starts with `chirpy:`.
+const NAME: &str = "chirpy";
+/// What the running copy answers a request it takes.
+const OK: &str = "ok";
+
+/// What a launch asks of the running copy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Request {
+    /// Brings the window forward.
+    Show,
+    /// Opens the chat a number or link named, with its optional text.
+    Open(Chat),
+}
+
+impl Request {
+    /// The wire form of the request.
+    fn verb(&self) -> String {
+        match self {
+            Self::Show => "show".to_owned(),
+            Self::Open(chat) => chat.verb(),
+        }
+    }
+
+    /// Reads a request from another launch; one this copy does not know is
+    /// declined. `ping` is answered and changes nothing.
+    fn parse(verb: &str) -> Option<Option<Self>> {
+        if let Some(chat) = verb.strip_prefix("open ") {
+            return Chat::from_verb(chat).map(|chat| Some(Self::Open(chat)));
+        }
+        match verb {
+            "show" => Some(Some(Self::Show)),
+            "ping" => Some(None),
+            _ => None,
+        }
+    }
+}
+
+/// Requests queued by later launches, for the window to take.
+pub(crate) type Queue = Arc<Mutex<Vec<Request>>>;
+
+/// Marks this process as the running copy until it exits.
+pub(crate) struct Guard {
+    pub(crate) requests: Queue,
+    _claim: fastframe_instance::Guard,
+}
+
+/// Becomes the running copy, or hands `request` to the one already running
+/// and answers what to tell the person (the process then exits).
+pub(crate) fn acquire(
+    runtime: &Path,
+    request: &Request,
+    waker: &chirpy_core::Waker,
+) -> Result<Guard, String> {
+    let slot = fastframe_instance::Slot::at(runtime, NAME);
+    let requests = Queue::default();
+    let (queue, wake) = (Arc::clone(&requests), waker.clone());
+    match slot.claim(&request.verb(), move |verb| {
+        let parsed = Request::parse(verb)?;
+        if let Some(request) = parsed {
+            queue
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(request);
+            wake.wake();
+        }
+        Some(OK.to_owned())
+    }) {
+        fastframe_instance::Claim::First(claim) => Ok(Guard {
+            requests,
+            _claim: claim,
+        }),
+        fastframe_instance::Claim::Running(_) => Err(format!(
+            "Chirpy is already running; asked it to {}",
+            match request {
+                Request::Show => "show its window",
+                Request::Open(_) => "open the chat",
+            }
+        )),
+        // A copy that does not know the request still holds the archive, so
+        // it is at most brought forward.
+        fastframe_instance::Claim::Declined => {
+            let _ = slot.send("show");
+            Err(
+                "Chirpy is already running, but that copy cannot open the link; \
+                 asked it to show its window instead"
+                    .to_owned(),
+            )
+        }
+        _ => Err("Chirpy is already running but did not answer".to_owned()),
+    }
+}
+
+impl Shell {
+    /// Does what later launches asked.
+    pub(crate) fn follow_instance(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(queue) = &self.requests else {
+            return;
+        };
+        let requests = std::mem::take(&mut *queue.lock().unwrap_or_else(|p| p.into_inner()));
+        for request in requests {
+            window.activate_window();
+            if let Request::Open(chat) = request {
+                self.open_link(chat, window, cx);
+            }
+        }
+    }
+
+    /// Opens the chat a link named, as the person's own click would. Behind
+    /// the app lock it waits for the unlock.
+    pub(crate) fn open_link(&mut self, link: Chat, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(lock) = &mut self.lock {
+            lock.link = Some(link);
+            cx.notify();
+            return;
+        }
+        let Some(key) = self.link_chat(&link) else {
+            return;
+        };
+        let store = self.manager.store();
+        // A locked chat opens only from its own folder.
+        if store.chat(&key).is_some_and(|chat| chat.locked) {
+            return;
+        }
+        let account = key.account.clone();
+        let name = link.display_name();
+        self.manager.ensure_chat(&account, &key.chat, &name);
+        self.show_chat(key.clone(), None, window, cx);
+        // The text is a start, only where nothing is written yet.
+        if let (Some(text), Some(thread)) = (link.text, &self.thread)
+            && thread.key == key
+        {
+            thread.composer.update(cx, |composer, cx| {
+                if composer.value().trim().is_empty() {
+                    composer.set_value(text, window, cx);
+                }
+            });
+        }
+    }
+
+    /// The chat `link` opens: on the number that has it, else on the number
+    /// on screen, else the first.
+    fn link_chat(&self, link: &Chat) -> Option<ChatKey> {
+        let store = self.manager.store();
+        let account = store
+            .accounts()
+            .map(|(id, _)| id)
+            .find(|id| {
+                store
+                    .chat(&ChatKey::new((*id).clone(), link.chat.clone()))
+                    .is_some()
+            })
+            .cloned()
+            .or_else(|| self.number_on_screen())
+            .or_else(|| store.accounts().next().map(|(id, _)| id.clone()))?;
+        Some(ChatKey::new(account, link.chat.clone()))
+    }
+
+    /// The number the window is showing, when it shows one.
+    fn number_on_screen(&self) -> Option<AccountId> {
+        self.open_key()
+            .map(|key| key.account.clone())
+            .or_else(|| match &self.selection {
+                Selection::Account { id, .. } => Some(id.clone()),
+                _ => None,
+            })
+            .or_else(|| self.inbox_number.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_our_own_verbs_are_understood() {
+        assert_eq!(Request::parse("show"), Some(Some(Request::Show)));
+        assert_eq!(Request::parse("ping"), Some(None));
+        let chat = Chat {
+            chat: "20123456789@s.whatsapp.net".into(),
+            text: Some("Hello there".into()),
+        };
+        assert_eq!(
+            Request::parse(&Request::Open(chat.clone()).verb()),
+            Some(Some(Request::Open(chat)))
+        );
+        // A chat this copy would not have opened is declined.
+        assert_eq!(Request::parse("open 20123456789@lid"), None);
+        assert_eq!(Request::parse("invite AbCdEf1234567890XyZ"), None);
+        assert_eq!(Request::parse("GET / HTTP/1.1"), None);
+        assert_eq!(Request::parse(""), None);
+    }
+
+    #[test]
+    fn a_second_launch_hands_its_request_to_the_first() {
+        let home = tempfile::tempdir().unwrap();
+        let waker = chirpy_core::Waker::default();
+        let first = acquire(home.path(), &Request::Show, &waker).ok().unwrap();
+        let chat = Chat {
+            chat: "20123456789@s.whatsapp.net".into(),
+            text: None,
+        };
+        let second = acquire(home.path(), &Request::Open(chat.clone()), &waker);
+        assert!(second.err().unwrap().contains("open the chat"));
+        let queued = first.requests.lock().unwrap().clone();
+        assert_eq!(queued, vec![Request::Open(chat)]);
+    }
+}
