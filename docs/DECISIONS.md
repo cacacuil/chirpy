@@ -5,6 +5,51 @@ each section.
 
 ## Taken
 
+### Phase 9: polish, accessibility, translations, packaging (2026-12-20)
+
+- **The welcome replaces the link dialog at first run.** With no number the
+  window says what Chirpy is and offers Link a number; cancelling a first
+  link brings the welcome back. The dialog no longer opens unasked.
+- **Trouble is a banner per number, over the list it affects.** Failed and
+  unlinked (red) before offline and phone away (amber), one banner per
+  number in view, the worst first. "Version too old" from the spec has no
+  state of its own: the core files WhatsApp's `ClientOutdated` as a failed
+  link reading "WhatsApp rejected this version of Chirpy. Update the app",
+  and the failed banner shows it.
+- **Light colours moved to the -700 shades.** The design's -600 accents
+  were 3.2 to 3.8:1 against the panels; WCAG AA wants 4.5. A test holds
+  every text colour to it in both palettes, and 3:1 on a selected row.
+- **Focus rings are an outer shadow over the control's own fill.** A
+  border would shift the layout on focus, and GPUI's shadows fill whatever
+  is under them (an inset one did too, under llvmpipe), so the focused
+  control repaints its fill over the shadow's inside.
+- **Reduced motion follows the desktop, with no setting of ours.** Read
+  once at startup: GNOME's or KDE's animation setting, macOS's Reduce
+  motion, Windows' animation effects. GPUI then holds animations and
+  animated images still.
+- **Indonesian, Javanese and Sundanese are complete but machine-assisted.**
+  Every string is there, each id, placeable and plural checked against the
+  English; a native speaker's review is still owed, Javanese and Sundanese
+  most.
+- **cargo-deny replaces cargo audit.** One `deny.toml` for both workspaces:
+  the licenses the graph carries, advisories, unknown sources refused.
+  SQLCipher's build keeps SQLite's blessing and libtomcrypt's WTFPL as a
+  crate exception.
+- **Linux packages from nfpm and appimagetool, not native-packages.**
+  Upstream's shared workflow is tied to its signing account and hosted
+  repositories; a script of our own makes the tarball, .deb, .rpm and
+  AppImage from the one binary and runs here as in CI. The AppImage
+  carries no libraries, as upstream's did not.
+- **Release files take the updater's names.** The MSIs were named by
+  architecture and the checksums `SHA256SUMS.txt`, so no update could ever
+  be found; both now follow `ff-update`'s contract.
+- **The updater's signing step is in place, its key is not.** Making the
+  key is the maintainer's, on their own machine; until then releases
+  publish unsigned and the opt-in updater refuses them.
+- **Stores get filled manifests, not submissions.** Homebrew (a tap) and
+  winget need the maintainer's accounts and, for the main repositories,
+  signed builds.
+
 ### Phase 8: calls (2026-12-20)
 
 - **The window's call logic moved to the core.** `call_screen.rs` holds
@@ -410,16 +455,19 @@ each section.
   site, `zapfast.rocks`), IndexNow, funding and triage automation were
   removed; Linux packaging returns in Phase 9. The product guides in
   `docs/_guide` and `docs/_reference` stay, now as plain Markdown.
-- **CI.** fmt, clippy (`-D warnings`), rustdoc, tests and `cargo audit`;
+- **CI.** fmt, clippy (`-D warnings`), rustdoc, tests and `cargo audit`
+  (cargo-deny since Phase 9);
   Linux on pull requests, Linux + macOS + Windows on `main`. Upstream's Nix,
   Debian 12 and Windows-arm64 check jobs were dropped with Linux packaging.
   Caching uses `Swatinem/rust-cache` instead of upstream's `mbx`.
 
 ## Open questions
 
-1. **Update signing key.** Generate an Ed25519 key for Chirpy, store the
-   private half as a release secret, replace `assets/update-public-key*.hex`,
-   and add the signing step to `release.yml`? Until then the updater is inert.
+1. **Update signing key.** The signing step is in `release.yml` (Phase 9);
+   the key is still to make: an Ed25519 key on the maintainer's machine, its
+   private half in the `release-signing` environment, its public half in
+   `assets/update-public-key.hex` (`packaging/UPDATE_SIGNING.md`). Until
+   then the updater is inert.
 2. **Code signing.** Deferred (2026-12-19): no Apple Developer ID or Windows
    signing certificate yet; both are paid and will be bought later. Until
    then releases ship unsigned: the macOS bundle is ad-hoc signed (Gatekeeper

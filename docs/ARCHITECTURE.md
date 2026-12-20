@@ -145,7 +145,14 @@ warning survives a restart.
   Privacy (notification content, app lock), Storage (`storage.rs`: each
   number's media cache, measured and cleared) and the window's behaviour
   across numbers.
-- `widgets.rs` holds the small pieces every view shares.
+- `states.rs` is the first-run welcome (no number yet) and the banners
+  over the chat list for a number that failed, was unlinked, is offline or
+  whose phone has been away; an unlinked one links again through the same
+  dialog (`link.rs`, `Command::Relink`).
+- `widgets.rs` holds the small pieces every view shares, among them
+  `Reachable`: what makes a control a tab stop with a focus ring, a button
+  role and, for an icon, an accessible name. `motion.rs` reads the
+  desktop's reduced-motion setting for GPUI.
 - `theme.rs` holds every colour and size; `prefs.rs` the window's
   remembered choices (`config/window.json`); `demo.rs` the synthetic
   accounts. Per-number choices live in the account roster

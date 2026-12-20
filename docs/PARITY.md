@@ -158,15 +158,18 @@ features away from people.
 
 | Feature | GPUI | Notes |
 |---|---|---|
-| Light, dark, follow the system | ✅ | |
+| Light, dark, follow the system | ✅ | Every text colour meets WCAG AA on every surface in both (a test checks) |
 | Custom themes and Omarchy | ❌ | fastframe-theme catalog |
 | Wallpapers | ❌ | |
 | Translations | ✅ | Same catalogs; new strings in English first |
 | One instance; a second launch shows the first | ❌ | fastframe-instance |
 | Open a chat from a `chirpy <number>` or `wa.me` link | ❌ | |
-| Opt-in update check | ❌ | Phase 9 |
+| Opt-in update check | ❌ | The egui window's; the signed-release side is ready (PACKAGING.md) |
 | Keyboard: palette, numbers, next unread, sidebar, info | ✅ | |
-| Screen readers | ❌ | Not checked in GPUI yet |
+| Keyboard focus: Tab reaches every control, with a visible ring | ✅ | Enter or Space presses it |
+| Reduced motion | ✅ | The desktop's setting, read at startup |
+| First-run welcome; offline, phone away, unlinked and failed banners | ✅ | An unlinked number links again in place |
+| Screen readers | 🟡 | Controls carry roles and icon-only ones their names (AccessKit, through GPUI); not yet tried with a screen reader |
 | Open the log | ❌ | `OpenLog` |
 
 ## Left out on purpose
