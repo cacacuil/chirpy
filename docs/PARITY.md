@@ -127,7 +127,7 @@ features away from people.
 | Tray or menu-bar icon with the unread count | ✅ | fastframe-tray |
 | Dock and taskbar badge | ✅ | fastframe-dock |
 | App lock: password, idle lock, lock now | ✅ | Same PBKDF2 verifier as egui |
-| Keep running in the tray when the window closes | ❌ | Closing the window quits for now |
+| Keep running in the tray when the window closes | 🟡 | Closing keeps Chirpy running while a panel shows the tray item (always on macOS), and the tray's Show or a second launch brings the window back. GPUI cannot rebuild a window around the running accounts, so the window is minimized (hidden with the app on macOS) rather than destroyed, and a Wayland compositor may refuse to restore a minimized window. egui's "keep running" setting is not carried over: fewer settings, and with no tray item closing quits. Not tried on a desktop with a tray |
 | Notification and chat sounds | ❌ | `PickNotificationSound`, `SetChatSound` |
 
 ## Groups

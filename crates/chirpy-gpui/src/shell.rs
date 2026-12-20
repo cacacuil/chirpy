@@ -1599,6 +1599,13 @@ pub fn open(
     cx: &mut App,
 ) -> Entity<Shell> {
     let shell = cx.new(|cx| Shell::new(manager, prefs_file, waker, window, cx));
+    let closing = shell.downgrade();
+    window.on_window_should_close(cx, move |window, cx| {
+        let Some(shell) = closing.upgrade() else {
+            return true;
+        };
+        shell.update(cx, |shell, cx| shell.close_window(window, cx))
+    });
     shell.update(cx, |shell, cx| {
         shell.manager.start();
         shell.pump(cx);

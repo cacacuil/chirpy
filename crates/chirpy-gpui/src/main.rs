@@ -139,7 +139,8 @@ fn main() {
             // The Windows AppUserModelID and the name notifications carry;
             // the same id as the desktop entry and the macOS bundle.
             cx.set_app_identity(APP_ID, "Chirpy");
-            // One window: closing it quits, which stops the accounts.
+            // One window: closing it quits (which stops the accounts) unless the
+            // tray keeps Chirpy running (`Shell::close_window`).
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();
