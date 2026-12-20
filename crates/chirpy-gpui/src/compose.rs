@@ -272,6 +272,16 @@ impl Shell {
             )
             .child(
                 tool(
+                    "compose-location",
+                    IconName::MapPin,
+                    translated(self.locale, "Send location"),
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    this.open_location_form(window, cx)
+                })),
+            )
+            .child(
+                tool(
                     "compose-voice",
                     IconName::Mic,
                     translated(self.locale, "Record a voice note"),

@@ -112,7 +112,7 @@ features away from people.
 | Polls: create | ✅ | Checked by core's `PollDraft` |
 | Polls: who voted for what | ❌ | The results dialog |
 | Locations (static) | ✅ | A card that opens OpenStreetMap in the browser |
-| Send a location | ❌ | `SendLocation` |
+| Send a location | ✅ | A map-pin button in the composer opens "Send location": paste a map link or coordinates, the spot read is shown with "Open in a map" before Send (short links are refused, as in egui). Fixed pins only, no live location |
 | Contact cards | ✅ | |
 | Save a shared contact | ❌ | `SaveContact` |
 

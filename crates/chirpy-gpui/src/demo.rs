@@ -979,6 +979,21 @@ impl WaClient for DemoClient {
                 let summary = content.summary();
                 self.send_own(chat, content, summary, quoting, false, &mut pending);
             }
+            Command::SendLocation {
+                chat,
+                latitude,
+                longitude,
+                quoting,
+            } => {
+                let content = Content::Location {
+                    latitude,
+                    longitude,
+                    name: None,
+                    address: None,
+                };
+                let summary = content.summary();
+                self.send_own(chat, content, summary, quoting, false, &mut pending);
+            }
             // Two pages of made-up GIFs, stills only.
             Command::SearchGifs {
                 query,

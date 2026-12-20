@@ -19,6 +19,7 @@ mod inbox;
 mod instance;
 mod link;
 mod link_preview;
+mod location;
 mod lock;
 mod locked;
 mod markup;

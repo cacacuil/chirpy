@@ -195,6 +195,8 @@ pub enum Overlay {
     Viewer(PathBuf, Option<(Option<u32>, Option<u32>)>),
     /// Writing a poll.
     Poll,
+    /// Writing a location.
+    Location,
     /// Picking the chats a message is forwarded to.
     Forward,
     /// Starting a chat with a number.
@@ -286,6 +288,8 @@ pub struct Shell {
     pub(crate) recording: Option<crate::compose::Recording>,
     /// The poll being written.
     pub(crate) poll_form: Option<crate::compose::PollForm>,
+    /// The location being written.
+    pub(crate) location_form: Option<crate::location::LocationForm>,
     /// Runs on made-up numbers: the microphone is simulated.
     pub(crate) demo: bool,
     /// Wakes the window from other threads.
@@ -391,6 +395,7 @@ impl Shell {
             log_file: PathBuf::new(),
             recording: None,
             poll_form: None,
+            location_form: None,
             demo: false,
             player: chirpy_core::audio::Player::new(waker.clone()),
             waker,
@@ -1625,6 +1630,7 @@ impl Shell {
             Overlay::Link => self.link_panel(tokens, cx),
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
+            Overlay::Location => self.location_panel(tokens, cx),
             Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
@@ -1650,6 +1656,7 @@ impl Shell {
             Overlay::Palette
             | Overlay::Unlink(_)
             | Overlay::Poll
+            | Overlay::Location
             | Overlay::Forward
             | Overlay::NewChat
             | Overlay::ConfirmChat(..)
