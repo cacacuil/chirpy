@@ -66,8 +66,8 @@ pub(crate) struct Calls {
     /// Our camera and the peer's picture, as last sent.
     local: Option<Arc<RenderImage>>,
     remote: Option<Arc<RenderImage>>,
-    /// Whose picture `remote` is, on a group call.
-    remote_from: Option<String>,
+    /// The latest picture of each member of a group call, by their chat id.
+    members: HashMap<String, Arc<RenderImage>>,
     /// Each number's call history, newest first.
     logs: HashMap<AccountId, Vec<Message>>,
     /// The call screen is being redrawn on a timer.
@@ -84,7 +84,7 @@ impl Calls {
             picking: false,
             local: None,
             remote: None,
-            remote_from: None,
+            members: HashMap::new(),
             logs: HashMap::new(),
             ticking: false,
         }
@@ -148,13 +148,13 @@ impl Shell {
                     self.calls.local = render_image(frame);
                     drop_image(old, cx);
                 }
-                // A group call shows one member's picture, the first to
-                // send one, until the window has a tile per member.
-                if from.is_some() && self.calls.remote_from.is_none() {
-                    self.calls.remote_from.clone_from(from);
-                }
-                let shown = from.is_none() || self.calls.remote_from == *from;
-                if let Some(frame) = remote.as_ref().filter(|_| shown) {
+                // A group call keeps a picture per member for their tile.
+                if let (Some(member), Some(frame)) = (from, remote) {
+                    if let Some(image) = render_image(frame) {
+                        let old = self.calls.members.insert(member.clone(), image);
+                        drop_image(old, cx);
+                    }
+                } else if let Some(frame) = remote {
                     let old = self.calls.remote.take();
                     self.calls.remote = render_image(frame);
                     drop_image(old, cx);
@@ -245,7 +245,9 @@ impl Shell {
     }
 
     fn forget_pictures(&mut self, cx: &mut Context<Self>) {
-        self.calls.remote_from = None;
+        for (_, image) in self.calls.members.drain() {
+            drop_image(Some(image), cx);
+        }
         drop_image(self.calls.local.take(), cx);
         drop_image(self.calls.remote.take(), cx);
     }
@@ -667,14 +669,19 @@ impl Shell {
 
     /// What a call puts over the window: the prompt of a call that rings,
     /// the call screen, or the bar that brings it back.
-    pub(crate) fn call_layer(&self, tokens: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn call_layer(
+        &self,
+        tokens: &Tokens,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let call = self.calls.screen.call()?;
         let account = self.calls.screen.account()?;
         if call.phase == CallPhase::Incoming {
             return Some(self.ringing(call, account, tokens, cx));
         }
         if self.calls.screen.open() {
-            return Some(self.call_screen(call, account, tokens, cx));
+            return Some(self.call_screen(call, account, tokens, window, cx));
         }
         None
     }
@@ -813,10 +820,17 @@ impl Shell {
         call: &CallUpdate,
         account: &AccountId,
         tokens: &Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let name = self.call_name(account, &call.chat);
         let live = call.phase.is_live();
+        // A group call that is up shows a tile for each person on it.
+        let grid = call
+            .group
+            .as_ref()
+            .filter(|_| live)
+            .map(|group| self.group_grid(call, group, account, window, tokens));
         let number = self
             .call_number(account)
             .zip(self.manager.roster().profile(account))
@@ -830,7 +844,7 @@ impl Shell {
             .calls
             .remote
             .clone()
-            .filter(|_| call.video && live)
+            .filter(|_| call.video && live && grid.is_none())
             .map(|frame| {
                 img(ImageSource::Render(frame))
                     .size_full()
@@ -848,7 +862,7 @@ impl Shell {
             });
         // With the peer's picture up, who and how long go in the top bar
         // and the picture takes the rest; without it, the face is the call.
-        let title = picture.is_some().then(|| {
+        let title = (picture.is_some() || grid.is_some()).then(|| {
             h_flex()
                 .gap(px(8.))
                 .min_w_0()
@@ -860,7 +874,7 @@ impl Shell {
                 )
                 .child(div().text_color(status_color).child(status.clone()))
         });
-        let face = picture.is_none().then(|| {
+        let face = (picture.is_none() && grid.is_none()).then(|| {
             v_flex()
                 .items_center()
                 .gap(px(10.))
@@ -902,7 +916,7 @@ impl Shell {
             .calls
             .local
             .clone()
-            .filter(|_| call.camera_on && live)
+            .filter(|_| call.camera_on && live && grid.is_none())
             .map(|frame| {
                 div()
                     .absolute()
@@ -975,6 +989,7 @@ impl Shell {
                                 .child(picture),
                         )
                     })
+                    .when_some(grid, |area, grid| area.child(grid))
                     .when_some(face, |area, face| area.child(face))
                     .children(notes)
                     .when_some(own, |area, own| area.child(own)),
@@ -1103,6 +1118,184 @@ impl Shell {
     }
 
     /// The microphone, speaker and camera the call uses, for this call only.
+    /// A group call's tiles: those on the call first, then ourselves (our
+    /// camera while it runs, else our photo, with a muted sign), then those
+    /// only asked to it; past [`MAX_TILES`] the last tile counts the rest.
+    /// A member whose camera is on fills their tile; anyone else keeps their
+    /// photo. A locked chat's call names nobody. The room is the window less
+    /// the top bar and the controls, as laid out below.
+    fn group_grid(
+        &self,
+        call: &CallUpdate,
+        group: &chirpy_core::calls::GroupCall,
+        account: &AccountId,
+        window: &Window,
+        tokens: &Tokens,
+    ) -> AnyElement {
+        use call_screen::{MAX_TILES, TILE_GAP, tile_grid};
+        enum Tile {
+            Person { id: String, joined: bool },
+            Us,
+            More(usize),
+        }
+        let hidden = self
+            .store()
+            .chat(&ChatKey::new(account.clone(), call.chat.as_str()))
+            .is_some_and(|chat| self.hides_chat(chat));
+        let mut tiles: Vec<Tile> = Vec::new();
+        if !hidden {
+            let person = |joined: bool| {
+                group
+                    .participants
+                    .iter()
+                    .filter(move |person| person.joined == joined)
+                    .map(move |person| Tile::Person {
+                        id: person.id.clone(),
+                        joined,
+                    })
+            };
+            tiles.extend(person(true));
+            tiles.push(Tile::Us);
+            tiles.extend(person(false));
+        } else {
+            tiles.push(Tile::Us);
+        }
+        if tiles.len() > MAX_TILES {
+            let rest = tiles.len() - (MAX_TILES - 1);
+            tiles.truncate(MAX_TILES - 1);
+            tiles.push(Tile::More(rest));
+        }
+        let viewport = window.viewport_size();
+        let width = f32::from(viewport.width) - 48.0;
+        let picker = if self.calls.picking { 200.0 } else { 0.0 };
+        // The top bar is 48 points and the controls 88, with room between.
+        let height = f32::from(viewport.height) - 48.0 - 88.0 - 24.0 - picker;
+        let rects = tile_grid(tiles.len(), width, height, TILE_GAP);
+        let camera = (call.video && call.camera_on)
+            .then(|| self.calls.local.clone())
+            .flatten();
+        let own = self
+            .store()
+            .account(account)
+            .and_then(|state| state.me.clone());
+        let you = translated(self.locale, "You");
+        let tile_frame = |rect: &call_screen::TileRect| {
+            div()
+                .absolute()
+                .left(px(rect.x))
+                .top(px(rect.y))
+                .w(px(rect.width))
+                .h(px(rect.height))
+                .rounded(px(14.))
+                .overflow_hidden()
+                .bg(tokens.panel)
+                .border_1()
+                .border_color(tokens.border)
+        };
+        let label = |name: SharedString| {
+            div()
+                .absolute()
+                .left(px(10.))
+                .bottom(px(10.))
+                .px(px(8.))
+                .py(px(2.))
+                .rounded(px(6.))
+                .bg(tokens.background.opacity(0.7))
+                .text_size(size::META)
+                .child(name)
+        };
+        let photo = |picture: Option<std::path::PathBuf>, name: &str| {
+            v_flex()
+                .size_full()
+                .items_center()
+                .justify_center()
+                .gap(px(8.))
+                .child(avatar_with(picture, name, ChatKind::Direct, tokens))
+                .child(
+                    div()
+                        .max_w_full()
+                        .px(px(8.))
+                        .truncate()
+                        .text_size(size::META)
+                        .child(name.to_owned()),
+                )
+        };
+        let mut grid = div()
+            .relative()
+            .flex_shrink_0()
+            .w(px(width.max(0.0)))
+            .h(px(height.max(0.0)));
+        for (tile, rect) in tiles.into_iter().zip(&rects) {
+            let element = match tile {
+                Tile::Person { id, joined } => {
+                    let name = self.person(account, &id);
+                    let video = group
+                        .participants
+                        .iter()
+                        .any(|person| person.id == id && person.video)
+                        .then(|| self.calls.members.get(&id).cloned())
+                        .flatten();
+                    let frame = tile_frame(rect).id(SharedString::from(format!("tile-{id}")));
+                    match video {
+                        Some(image) => frame
+                            .child(
+                                img(ImageSource::Render(image))
+                                    .size_full()
+                                    .object_fit(ObjectFit::Cover),
+                            )
+                            .child(label(name.into())),
+                        None => frame
+                            .child(photo(self.profile_picture(account, &id, false), &name))
+                            .when(!joined, |tile| tile.opacity(0.5)),
+                    }
+                }
+                Tile::Us => {
+                    let frame = tile_frame(rect).id("tile-you");
+                    let frame = match camera.clone() {
+                        Some(image) => frame
+                            .child(
+                                img(ImageSource::Render(image))
+                                    .size_full()
+                                    .object_fit(ObjectFit::Cover),
+                            )
+                            .child(label(you.clone())),
+                        None => frame.child(photo(
+                            own.as_deref()
+                                .and_then(|me| self.profile_picture(account, me, false)),
+                            &you,
+                        )),
+                    };
+                    frame.when(call.muted, |tile| {
+                        tile.child(
+                            div()
+                                .absolute()
+                                .top(px(10.))
+                                .right(px(10.))
+                                .size(px(30.))
+                                .rounded_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .bg(tokens.danger)
+                                .child(icon_of(IconName::MicOff, gpui::white())),
+                        )
+                    })
+                }
+                Tile::More(rest) => tile_frame(rect)
+                    .id("tile-more")
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(24.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(tokens.muted_foreground)
+                    .child(format!("+{rest}")),
+            };
+            grid = grid.child(element);
+        }
+        grid.into_any_element()
+    }
+
     fn device_picker(
         &self,
         call: &CallUpdate,

@@ -69,6 +69,9 @@ impl DemoCalls {
                     let mut call = CallUpdate::placing(*generation, chat.to_string(), *video);
                     call.phase = CallPhase::Dialing;
                     call.camera_on = *video;
+                    if ChatKind::from_id(chat) == ChatKind::Group {
+                        call.group = Some(GroupCall::default());
+                    }
                     self.call = Some(call.clone());
                     self.schedule(TO_RING, Step::Ring, chat.clone(), waker);
                     self.schedule(TO_ANSWER, Step::Answer, chat.clone(), waker);
@@ -99,6 +102,7 @@ impl DemoCalls {
                     call.phase = CallPhase::Active;
                     call.started = Some(Instant::now());
                     call.camera_on = call.video;
+                    join_roster(call);
                     events.push(Event::Call(Box::new(call.clone())));
                     self.tick(waker);
                 }
@@ -213,6 +217,7 @@ impl DemoCalls {
         } else {
             call.phase = CallPhase::Active;
             call.started = Some(now);
+            join_roster(call);
         }
         let update = Event::Call(Box::new(call.clone()));
         if step == Step::Answer {
@@ -221,14 +226,17 @@ impl DemoCalls {
         Some(update)
     }
 
-    /// The next frame of the test picture, when a video call is up and one is due.
-    fn frame(&mut self, now: Instant) -> Option<Event> {
-        let call = self.call.as_ref()?;
+    /// The next frame of the test picture, when a video call is up and one is due:
+    /// one per member with a camera on a group call.
+    fn frame(&mut self, now: Instant) -> Vec<Event> {
+        let Some(call) = self.call.as_ref() else {
+            return Vec::new();
+        };
         if !call.video || call.phase != CallPhase::Active {
-            return None;
+            return Vec::new();
         }
         if self.last_frame.is_some_and(|last| now - last < FRAME_GAP) {
-            return None;
+            return Vec::new();
         }
         self.last_frame = Some(now);
         self.frame = self.frame.wrapping_add(1);
@@ -242,11 +250,34 @@ impl DemoCalls {
                 [196, 140, 72],
             ))
         });
-        Some(Event::CallVideo {
+        let Some(group) = call.group.as_ref() else {
+            return vec![Event::CallVideo {
+                local,
+                remote: Some(Arc::new(remote)),
+                from: None,
+            }];
+        };
+        let mut events = vec![Event::CallVideo {
             local,
-            remote: Some(Arc::new(remote)),
+            remote: None,
             from: None,
-        })
+        }];
+        for (index, person) in group.participants.iter().enumerate() {
+            if person.video {
+                let tint = [[72, 132, 196], [90, 170, 110], [190, 110, 150]][index % 3];
+                events.push(Event::CallVideo {
+                    local: None,
+                    remote: Some(Arc::new(test_picture(
+                        width,
+                        height,
+                        self.frame.wrapping_add(index as u32 * 5),
+                        tint,
+                    ))),
+                    from: Some(person.id.clone()),
+                });
+            }
+        }
+        events
     }
 
     /// Wakes the window for every frame while a video call is up.
@@ -377,6 +408,27 @@ pub fn test_picture(width: usize, height: usize, tick: u32, tint: [u8; 3]) -> Rg
     Rgba::new(width, height, pixels)
 }
 
+/// A group call's roster once it is up: three made-up members, the first with
+/// a camera, the last only asked to the call, as the library lists them.
+fn join_roster(call: &mut CallUpdate) {
+    if let Some(group) = call
+        .group
+        .as_mut()
+        .filter(|group| !group.link && group.participants.is_empty())
+    {
+        group.caller = Some(crate::demo::MEMBERS[0].0.to_owned());
+        group.participants = crate::demo::MEMBERS
+            .iter()
+            .enumerate()
+            .map(|(index, (id, _))| chirpy_core::calls::Participant {
+                id: (*id).to_owned(),
+                joined: index < 2,
+                video: call.video && index == 0,
+            })
+            .collect();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -450,6 +502,46 @@ mod tests {
         )));
         calls.command(&Command::HangupCall, &Waker::default());
         assert!(calls.ticking.is_none());
+    }
+
+    #[test]
+    fn a_group_video_call_lists_its_roster_and_sends_a_picture_per_member() {
+        let mut calls = DemoCalls::default();
+        let command = Command::StartCall {
+            chat: "120363000000000001@g.us".into(),
+            video: true,
+            generation: 8,
+            cancel: Arc::default(),
+        };
+        calls.command(&command, &Waker::default()).unwrap();
+        let due = make_due(&mut calls);
+        let Some(Event::Call(call)) = due
+            .iter()
+            .find(|event| phase(event) == Some(CallPhase::Active))
+        else {
+            panic!("the call is answered");
+        };
+        let group = call.group.as_ref().expect("a group call");
+        assert_eq!(group.participants.len(), 3);
+        assert_eq!(group.joined().count(), 2);
+        assert!(group.participants[0].video && !group.participants[1].video);
+        let from: Vec<_> = due
+            .iter()
+            .filter_map(|event| match event {
+                Event::CallVideo {
+                    from: Some(from),
+                    remote: Some(_),
+                    ..
+                } => Some(from.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            from,
+            [crate::demo::MEMBERS[0].0],
+            "only a member with a camera on"
+        );
+        calls.command(&Command::HangupCall, &Waker::default());
     }
 
     #[test]

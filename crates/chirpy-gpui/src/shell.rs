@@ -833,7 +833,7 @@ impl Render for Shell {
             .clone()
             .map(|overlay| self.overlay(overlay, &tokens, window, cx));
         let call_bar = self.call_bar(&tokens, cx);
-        let call_layer = self.call_layer(&tokens, cx);
+        let call_layer = self.call_layer(&tokens, window, cx);
         v_flex()
             .id("shell")
             .key_context("Shell")

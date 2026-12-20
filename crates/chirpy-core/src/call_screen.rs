@@ -630,3 +630,133 @@ mod tests {
         assert!(screen.call().is_none());
     }
 }
+
+/// The most tiles a group call lays out; the rest are counted on the last.
+pub const MAX_TILES: usize = 12;
+/// The gap between tiles.
+pub const TILE_GAP: f32 = 10.0;
+/// The narrowest a tile may be, 3:4, and (see [`TILE_ASPECT_MAX`]) the widest. A tile fills its cell between
+/// the two, and each picture covers its tile from its middle: a phone's
+/// upright picture and a computer's wide one both fit, and the grid no longer
+/// leaves most of the room empty around 4:3 tiles, as a three-person call did.
+pub const TILE_ASPECT_MIN: f32 = 3.0 / 4.0;
+/// See [`TILE_ASPECT_MIN`]: the widest, 16:9.
+pub const TILE_ASPECT_MAX: f32 = 16.0 / 9.0;
+
+/// Lays out `count` tiles in `area`, as large as they fit: each fills its
+/// cell within [`TILE_ASPECT_MIN`] and [`TILE_ASPECT_MAX`], the column count
+/// that leaves the biggest tile wins, the grid sits in the middle, and a short
+/// last row is centred under the others.
+pub fn tile_grid(count: usize, width: f32, height: f32, gap: f32) -> Vec<TileRect> {
+    if count == 0 || width <= 0.0 || height <= 0.0 {
+        return Vec::new();
+    }
+    let mut best: Option<(usize, (f32, f32))> = None;
+    for columns in 1..=count {
+        let rows = count.div_ceil(columns);
+        let cell = (
+            (width - gap * (columns - 1) as f32) / columns as f32,
+            (height - gap * (rows - 1) as f32) / rows as f32,
+        );
+        if cell.0 <= 0.0 || cell.1 <= 0.0 {
+            continue;
+        }
+        let aspect = cell.0 / cell.1;
+        let tile = if aspect > TILE_ASPECT_MAX {
+            (cell.1 * TILE_ASPECT_MAX, cell.1)
+        } else if aspect < TILE_ASPECT_MIN {
+            (cell.0, cell.0 / TILE_ASPECT_MIN)
+        } else {
+            cell
+        };
+        if best.is_none_or(|(_, size)| tile.0 * tile.1 > size.0 * size.1) {
+            best = Some((columns, tile));
+        }
+    }
+    let Some((columns, tile)) = best else {
+        return Vec::new();
+    };
+    let rows = count.div_ceil(columns);
+    let used = rows as f32 * tile.1 + gap * (rows - 1) as f32;
+    let top = (height - used) / 2.0;
+    (0..count)
+        .map(|index| {
+            let (row, column) = (index / columns, index % columns);
+            let in_row = if row == rows - 1 {
+                count - row * columns
+            } else {
+                columns
+            };
+            let row_width = in_row as f32 * tile.0 + gap * (in_row - 1) as f32;
+            let left = (width - row_width) / 2.0;
+            TileRect {
+                x: left + column as f32 * (tile.0 + gap),
+                y: top + row as f32 * (tile.1 + gap),
+                width: tile.0,
+                height: tile.1,
+            }
+        })
+        .collect()
+}
+
+/// One tile's place in the grid, from the grid's top left corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TileRect {
+    /// Distance from the grid's left edge.
+    pub x: f32,
+    /// Distance from the grid's top edge.
+    pub y: f32,
+    /// The tile's width.
+    pub width: f32,
+    /// The tile's height.
+    pub height: f32,
+}
+
+#[cfg(test)]
+mod tile_tests {
+    use super::*;
+
+    #[test]
+    fn tiles_fill_the_room_without_overlapping() {
+        let (width, height) = (1200.0, 600.0);
+        for count in 1..=MAX_TILES {
+            let tiles = tile_grid(count, width, height, TILE_GAP);
+            assert_eq!(tiles.len(), count);
+            for (index, tile) in tiles.iter().enumerate() {
+                assert!(
+                    tile.x >= -0.5
+                        && tile.y >= -0.5
+                        && tile.x + tile.width <= width + 0.5
+                        && tile.y + tile.height <= height + 0.5,
+                    "{count} tiles: {tile:?} leaves the room"
+                );
+                let aspect = tile.width / tile.height;
+                assert!((TILE_ASPECT_MIN - 0.01..=TILE_ASPECT_MAX + 0.01).contains(&aspect));
+                for other in &tiles[index + 1..] {
+                    let apart = tile.x + tile.width <= other.x + 1.0
+                        || other.x + other.width <= tile.x + 1.0
+                        || tile.y + tile.height <= other.y + 1.0
+                        || other.y + other.height <= tile.y + 1.0;
+                    assert!(apart, "{count} tiles overlap");
+                }
+            }
+        }
+        // Two people on a wide window sit side by side, as large as fits.
+        let two = tile_grid(2, width, height, TILE_GAP);
+        assert!((two[0].y - two[1].y).abs() < 0.5);
+        // Five are three over two, the short row centred.
+        let five = tile_grid(5, width, height, TILE_GAP);
+        let middle = (five[3].x + five[4].x + five[4].width) / 2.0;
+        assert!((middle - width / 2.0).abs() < 0.5);
+        assert!(tile_grid(0, width, height, TILE_GAP).is_empty());
+    }
+
+    /// Three people in a call screen beside the chat list: the tiles take the
+    /// room's height instead of shrinking to 4:3 strips across its middle.
+    #[test]
+    fn three_tiles_use_most_of_the_room() {
+        let tiles = tile_grid(3, 800.0, 700.0, TILE_GAP);
+        let used: f32 = tiles.iter().map(|tile| tile.width * tile.height).sum();
+        assert!(used > 800.0 * 700.0 * 0.7, "{used}");
+    }
+}

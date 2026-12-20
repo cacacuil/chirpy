@@ -748,69 +748,16 @@ fn faces(ui: &mut egui::Ui, palette: &Palette, people: &[&CallPerson]) {
     }
 }
 
-/// The most tiles a group call lays out; the rest are counted on the last.
-const MAX_TILES: usize = 12;
-/// The gap between tiles.
-const TILE_GAP: f32 = 10.0;
-/// The narrowest and the widest a tile may be. A tile fills its cell between
-/// the two, and each picture covers its tile from its middle: a phone's
-/// upright picture and a computer's wide one both fit, and the grid no longer
-/// leaves most of the room empty around 4:3 tiles, as a three-person call did.
-const TILE_ASPECT_MIN: f32 = 3.0 / 4.0;
-const TILE_ASPECT_MAX: f32 = 16.0 / 9.0;
+pub(crate) use chirpy_core::call_screen::{MAX_TILES, TILE_GAP};
 
-/// Lays out `count` tiles in `area`, as large as they fit: each fills its
-/// cell within [`TILE_ASPECT_MIN`] and [`TILE_ASPECT_MAX`], the column count
-/// that leaves the biggest tile wins, the grid sits in the middle, and a short
-/// last row is centred under the others.
+/// Lays out `count` tiles in `area` (see [`chirpy_core::call_screen::tile_grid`]).
 pub(crate) fn tile_grid(count: usize, area: Rect, gap: f32) -> Vec<Rect> {
-    if count == 0 || area.width() <= 0.0 || area.height() <= 0.0 {
-        return Vec::new();
-    }
-    let mut best: Option<(usize, Vec2)> = None;
-    for columns in 1..=count {
-        let rows = count.div_ceil(columns);
-        let cell = vec2(
-            (area.width() - gap * (columns - 1) as f32) / columns as f32,
-            (area.height() - gap * (rows - 1) as f32) / rows as f32,
-        );
-        if cell.x <= 0.0 || cell.y <= 0.0 {
-            continue;
-        }
-        let aspect = cell.x / cell.y;
-        let tile = if aspect > TILE_ASPECT_MAX {
-            vec2(cell.y * TILE_ASPECT_MAX, cell.y)
-        } else if aspect < TILE_ASPECT_MIN {
-            vec2(cell.x, cell.x / TILE_ASPECT_MIN)
-        } else {
-            cell
-        };
-        if best.is_none_or(|(_, size)| tile.x * tile.y > size.x * size.y) {
-            best = Some((columns, tile));
-        }
-    }
-    let Some((columns, tile)) = best else {
-        return Vec::new();
-    };
-    let rows = count.div_ceil(columns);
-    let height = rows as f32 * tile.y + gap * (rows - 1) as f32;
-    let top = area.center().y - height / 2.0;
-    (0..count)
-        .map(|index| {
-            let (row, column) = (index / columns, index % columns);
-            let in_row = if row == rows - 1 {
-                count - row * columns
-            } else {
-                columns
-            };
-            let width = in_row as f32 * tile.x + gap * (in_row - 1) as f32;
-            let left = area.center().x - width / 2.0;
+    chirpy_core::call_screen::tile_grid(count, area.width(), area.height(), gap)
+        .into_iter()
+        .map(|tile| {
             Rect::from_min_size(
-                egui::pos2(
-                    left + column as f32 * (tile.x + gap),
-                    top + row as f32 * (tile.y + gap),
-                ),
-                tile,
+                area.min + vec2(tile.x, tile.y),
+                vec2(tile.width, tile.height),
             )
         })
         .collect()
@@ -1202,47 +1149,6 @@ pub(crate) fn call_texture(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn tiles_fill_the_room_without_overlapping() {
-        let area = Rect::from_min_size(egui::pos2(0.0, 0.0), vec2(1200.0, 600.0));
-        for count in 1..=MAX_TILES {
-            let tiles = tile_grid(count, area, TILE_GAP);
-            assert_eq!(tiles.len(), count);
-            for (index, tile) in tiles.iter().enumerate() {
-                assert!(
-                    area.expand(0.5).contains_rect(*tile),
-                    "{count} tiles: {tile:?} leaves the room"
-                );
-                let aspect = tile.width() / tile.height();
-                assert!((TILE_ASPECT_MIN - 0.01..=TILE_ASPECT_MAX + 0.01).contains(&aspect));
-                for other in &tiles[index + 1..] {
-                    assert!(
-                        !tile.shrink(0.5).intersects(other.shrink(0.5)),
-                        "{count} tiles overlap"
-                    );
-                }
-            }
-        }
-        // Two people on a wide window sit side by side, as large as fits.
-        let two = tile_grid(2, area, TILE_GAP);
-        assert!((two[0].center().y - two[1].center().y).abs() < 0.5);
-        // Five are three over two, the short row centred.
-        let five = tile_grid(5, area, TILE_GAP);
-        let middle = (five[3].left() + five[4].right()) / 2.0;
-        assert!((middle - area.center().x).abs() < 0.5);
-        assert!(tile_grid(0, area, TILE_GAP).is_empty());
-    }
-
-    /// Three people in a call screen beside the chat list: the tiles take the
-    /// room's height instead of shrinking to 4:3 strips across its middle.
-    #[test]
-    fn three_tiles_use_most_of_the_room() {
-        let area = Rect::from_min_size(egui::pos2(0.0, 0.0), vec2(800.0, 700.0));
-        let tiles = tile_grid(3, area, TILE_GAP);
-        let used: f32 = tiles.iter().map(|tile| tile.area()).sum();
-        assert!(used > area.area() * 0.7, "{used} of {}", area.area());
-    }
 
     #[test]
     fn a_members_picture_covers_their_tile_from_its_middle() {

@@ -1902,7 +1902,7 @@ const LINES: [&str; 8] = [
 ];
 
 /// Made-up people who speak in groups.
-const MEMBERS: [(&str, &str); 3] = [
+pub(crate) const MEMBERS: [(&str, &str); 3] = [
     ("15550100901@s.whatsapp.net", "Jonas"),
     ("15550100902@s.whatsapp.net", "Kai"),
     ("15550100903@s.whatsapp.net", "Rosa"),
