@@ -12,10 +12,14 @@ use std::collections::HashMap;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, ClickEvent, Context, IntoElement, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, div,
+    Anchor, AnyElement, App, ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled,
+    Window, div,
 };
+use gpui_component::Disableable as _;
+use gpui_component::button::Button;
+use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::{Command, Event, LinkStatus};
 use chirpy_core::model::{AccountId, ChatKind, Delivery};
@@ -24,7 +28,7 @@ use chirpy_core::privacy::{AccountPrivacy, PrivacyChoice, PrivacyKind, display_d
 use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, button, translated};
+use crate::widgets::translated;
 
 /// Every number's privacy, and whether Settings asked for it this visit.
 #[derive(Default)]
@@ -162,48 +166,54 @@ impl Shell {
                                     )
                                 }),
                         )
-                        .child(
-                            h_flex()
-                                .gap(px(6.))
-                                .when(!live, |choices| choices.opacity(0.6))
-                                .children(
-                                    // The value the account holds is shown even
-                                    // when it is one the picker does not offer.
-                                    std::iter::once(current)
-                                        .filter(|current| !kind.choices().contains(current))
-                                        .chain(kind.choices().iter().copied())
-                                        .map(|choice| {
-                                            let account = account.clone();
-                                            let offered = kind.choices().contains(&choice);
-                                            let look = if choice == current {
-                                                Look::Primary
-                                            } else {
-                                                Look::Plain
-                                            };
-                                            button(
-                                                SharedString::from(format!(
-                                                    "privacy-{}-{}-{choice:?}",
-                                                    account.as_str(),
-                                                    kind.wire_name()
-                                                )),
-                                                choice.label(locale).into_owned().into(),
-                                                look,
-                                                tokens,
-                                            )
-                                            .on_click(
-                                                cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                                    if offered {
-                                                        this.set_privacy(&account, kind, choice);
-                                                        cx.notify();
-                                                    }
-                                                }),
-                                            )
-                                        }),
-                                ),
-                        ),
+                        .child(self.privacy_choice(account, kind, current, live, cx)),
                 )
             }))
             .into_any_element()
+    }
+
+    /// One category's value as a dropdown of the values it takes. The value
+    /// the account holds shows even when the menu does not offer it (Except,
+    /// chosen on the phone).
+    fn privacy_choice(
+        &self,
+        account: &AccountId,
+        kind: PrivacyKind,
+        current: PrivacyChoice,
+        live: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let locale = self.locale;
+        let shell = cx.entity().downgrade();
+        let account = account.clone();
+        let label = kind.label(locale).into_owned();
+        Button::new(SharedString::from(format!(
+            "privacy-{}-{}",
+            account.as_str(),
+            kind.wire_name()
+        )))
+        .outline()
+        .label(current.label(locale).into_owned())
+        .icon(IconName::ChevronDown)
+        .accessibility_label(label)
+        .disabled(!live)
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            kind.choices().iter().copied().fold(menu, |menu, choice| {
+                let shell = shell.clone();
+                let account = account.clone();
+                menu.item(
+                    PopupMenuItem::new(choice.label(locale).into_owned())
+                        .checked(choice == current)
+                        .on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                            let _ = shell.update(cx, |shell, cx| {
+                                shell.set_privacy(&account, kind, choice);
+                                cx.notify();
+                            });
+                        }),
+                )
+            })
+        })
+        .into_any_element()
     }
 
     /// Writes one category on the phone: only while connected, with a
