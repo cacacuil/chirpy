@@ -1222,7 +1222,7 @@ impl Shell {
                         panel
                             // Large: the panel has the room, and the full picture,
                             // with air above it so it does not meet the edge.
-                            .child(div().pt(px(16.)).child(
+                            .child(div().pt(px(48.)).child(
                                 crate::widgets::avatar_sized(
                                     self.profile_picture(&key.account, &chat.id, true).or_else(
                                         || self.profile_picture(&key.account, &chat.id, false),
