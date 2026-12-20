@@ -141,36 +141,12 @@ impl Shell {
         let Some(selection) = &thread.selection else {
             return;
         };
-        let store = self.manager.store();
-        let account = &thread.key.account;
-        let me = store.account(account).and_then(|state| state.me.clone());
-        let you = translated(self.locale, "You").to_string();
-        let unknown = translated(self.locale, "Unknown").to_string();
-        let mention_names = |id: &str| {
-            if id == chirpy_core::mentions::ALL_ID {
-                chirpy_core::mentions::ALL_USER.to_owned()
-            } else if me.as_deref() == Some(id) {
-                you.clone()
-            } else {
-                store
-                    .person_name(account, id, None)
-                    .unwrap_or_else(|| unknown.clone())
-            }
-        };
-        let names_or = |id: &str, hint: Option<&str>| {
-            if me.as_deref() == Some(id) {
-                you.clone()
-            } else {
-                store
-                    .person_name(account, id, hint)
-                    .unwrap_or_else(|| unknown.clone())
-            }
-        };
-        let Some(text) = chirpy_core::transcript::selected_text(
+        let Some(text) = transcript_text(
+            self.manager.store(),
+            &thread.key.account,
             &thread.messages,
             &selection.ids,
-            &names_or,
-            &mention_names,
+            self.locale,
         ) else {
             return;
         };
@@ -382,5 +358,103 @@ impl Shell {
                     ),
             )
             .into_any_element()
+    }
+}
+
+/// The phone's sharing format for the ticked messages. A line of ours is
+/// headed by our profile name, as the phone's own export does; only a quoted
+/// sender of ours says "You".
+fn transcript_text(
+    store: &chirpy_core::store::Store,
+    account: &chirpy_core::model::AccountId,
+    messages: &[chirpy_core::model::Message],
+    ids: &[String],
+    locale: i18n::Locale,
+) -> Option<String> {
+    let state = store.account(account);
+    let me = state.and_then(|state| state.me.clone());
+    let you = translated(locale, "You").to_string();
+    let own =
+        chirpy_core::transcript::own_name(state.and_then(|state| state.name.as_deref()), &you);
+    let unknown = translated(locale, "Unknown").to_string();
+    let mention_names = |id: &str| {
+        if id == chirpy_core::mentions::ALL_ID {
+            chirpy_core::mentions::ALL_USER.to_owned()
+        } else if me.as_deref() == Some(id) {
+            own.clone()
+        } else {
+            store
+                .person_name(account, id, None)
+                .unwrap_or_else(|| unknown.clone())
+        }
+    };
+    let names_or = |id: &str, hint: Option<&str>| {
+        if me.as_deref() == Some(id) {
+            you.clone()
+        } else {
+            store
+                .person_name(account, id, hint)
+                .unwrap_or_else(|| unknown.clone())
+        }
+    };
+    chirpy_core::transcript::selected_text(messages, ids, &names_or, &mention_names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chirpy_core::backend::Event;
+    use chirpy_core::model::{AccountId, Content, Message};
+    use chirpy_core::store::Store;
+
+    #[test]
+    fn our_lines_are_headed_by_our_profile_name_not_you() {
+        let account = AccountId::from("1");
+        let mut store = Store::new();
+        store.add_account(account.clone());
+        let me = "15550100001@s.whatsapp.net";
+        let apply = |store: &mut Store, name: Option<&str>| {
+            store.apply(
+                &account,
+                &Event::Me {
+                    id: me.into(),
+                    lid: None,
+                    name: name.map(str::to_owned),
+                    about: None,
+                },
+            )
+        };
+        let ours = Message {
+            id: "a".into(),
+            chat: "chat".into(),
+            sender: me.into(),
+            sender_name: None,
+            from_me: true,
+            timestamp: 1_700_000_000,
+            history_order: None,
+            content: Content::text("hi"),
+            status: chirpy_core::model::Delivery::None,
+            delivered_at: None,
+            read_at: None,
+            quoted: None,
+            reactions: Vec::new(),
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail: None,
+        };
+        let ids = ["a".to_owned()];
+        apply(&mut store, Some("Alex Rivera"));
+        let text = transcript_text(
+            &store,
+            &account,
+            &[ours.clone()],
+            &ids,
+            i18n::Locale::English,
+        );
+        assert!(text.unwrap().ends_with("] Alex Rivera: hi"));
+        apply(&mut store, None);
+        let text = transcript_text(&store, &account, &[ours], &ids, i18n::Locale::English);
+        assert!(text.unwrap().ends_with("] You: hi"));
     }
 }

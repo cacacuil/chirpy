@@ -59,6 +59,15 @@ pub fn line(
     line
 }
 
+/// How a copied transcript names us: our profile name, or `you` (the
+/// interface's word) while we have none.
+pub fn own_name(profile_name: Option<&str>, you: &str) -> String {
+    profile_name
+        .filter(|name| !name.is_empty())
+        .unwrap_or(you)
+        .to_owned()
+}
+
 /// The header, marker, reactions and quote of `message`. `names_or` names a
 /// person from their id and the name the message carried; `mention_names`
 /// names an id inside text, our own included.
@@ -213,6 +222,13 @@ mod tests {
             forwarded: false,
             thumbnail: None,
         }
+    }
+
+    #[test]
+    fn a_copied_transcript_names_us_by_profile_name_else_you() {
+        assert_eq!(own_name(Some("Alex Rivera"), "You"), "Alex Rivera");
+        assert_eq!(own_name(Some(""), "You"), "You");
+        assert_eq!(own_name(None, "You"), "You");
     }
 
     #[test]

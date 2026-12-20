@@ -3239,11 +3239,10 @@ impl App {
             return crate::mentions::ALL_USER.to_owned();
         }
         if self.me.as_deref() == Some(id) {
-            return self
-                .me_name
-                .clone()
-                .filter(|name| !name.is_empty())
-                .unwrap_or_else(|| crate::i18n::gettext(self.locale, "You").into_owned());
+            return chirpy_core::transcript::own_name(
+                self.me_name.as_deref(),
+                &crate::i18n::gettext(self.locale, "You"),
+            );
         }
         self.person_name(id, None)
     }
