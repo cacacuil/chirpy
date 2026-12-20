@@ -177,7 +177,7 @@ impl Shell {
         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
             this.dismiss(&crate::shell::Dismiss, window, cx)
         }));
-        let profiles = &self.manager.roster().accounts;
+        let profiles: Vec<_> = self.manager.roster().shown().collect();
         let numbers = (profiles.len() > 1).then(|| {
             let code = joining.invite.code.clone();
             v_flex()

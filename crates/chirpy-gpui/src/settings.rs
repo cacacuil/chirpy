@@ -103,9 +103,13 @@ impl Shell {
                 continue;
             }
             let label = profile.label.clone();
+            // An empty label names the number by its WhatsApp name.
+            let placeholder = self
+                .whatsapp_name(&profile.id)
+                .map_or_else(|| translated(self.locale, "Label"), SharedString::from);
             let input = cx.new(|cx| {
                 InputState::new(window, cx)
-                    .placeholder(translated(self.locale, "Label"))
+                    .placeholder(placeholder)
                     .default_value(label)
             });
             let account = profile.id.clone();
@@ -819,8 +823,12 @@ impl Shell {
             tokens: *tokens,
         };
         let drop_on = account.clone();
-        let (for_notify, for_receipts, for_remove) =
-            (account.clone(), account.clone(), account.clone());
+        let (for_notify, for_receipts, for_hide, for_remove) = (
+            account.clone(),
+            account.clone(),
+            account.clone(),
+            account.clone(),
+        );
 
         v_flex()
             .id(SharedString::from(format!("number-{}", account.as_str())))
@@ -905,6 +913,14 @@ impl Shell {
                                 this.manager
                                     .edit(&for_receipts, |profile| profile.read_receipts = checked);
                                 cx.notify();
+                            })),
+                    )
+                    .child(
+                        Switch::new(SharedString::from(format!("hidden-{}", account.as_str())))
+                            .checked(profile.hidden)
+                            .label(translated(self.locale, "Hidden"))
+                            .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                                this.set_account_hidden(&for_hide, *checked, cx);
                             })),
                     )
                     .child(div().flex_1())

@@ -15,10 +15,14 @@ The sidebar lists:
 - **Inbox**, the chats of every linked number together, newest first, and
   **Mentions**, the chats where someone mentioned you.
 - **Calls**, **Updates** and **Communities**, each a page of its own.
-- **ACCOUNTS**: each linked number, with its picture, label, number, link
-  state and unread count. Choosing a
+- **ACCOUNTS**: each linked number, with its picture, name, number, link
+  state and unread count. The name is your label for the number, else your
+  WhatsApp profile name. Choosing a
   number shows its folders: **Chats**, **Groups**, **Archived**, **Starred**
   (your favourite chats), and **Locked** while you have locked chats.
+  Double-click a number to rename it there (Enter keeps the name, Escape
+  leaves it, an empty name goes back to the WhatsApp name), or right-click it
+  for **Rename**, **Number settings** and **Hide number**.
   **Link a number** adds another.
 - **LABELS**, once you have made labels: choosing one lists the chats that wear
   it.

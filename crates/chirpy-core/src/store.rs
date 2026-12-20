@@ -12,7 +12,7 @@
 //! through the account that owns the chat ([`Store::reply_owner`]), never
 //! another.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
 
@@ -180,6 +180,9 @@ pub enum PhoneAway {
 #[derive(Clone, Debug, Default)]
 pub struct Store {
     accounts: IndexMap<AccountId, AccountState>,
+    /// Accounts kept out of sight: their chats leave the inbox, mentions
+    /// and counts.
+    hidden: HashSet<AccountId>,
 }
 
 impl Store {
@@ -196,6 +199,22 @@ impl Store {
     /// Forgets `account` and its chats.
     pub fn remove_account(&mut self, account: &AccountId) {
         self.accounts.shift_remove(account);
+        self.hidden.remove(account);
+    }
+
+    /// Keeps `account` out of the inbox, mentions and counts, or lets it
+    /// back in.
+    pub fn set_hidden(&mut self, account: &AccountId, hidden: bool) {
+        if hidden {
+            self.hidden.insert(account.clone());
+        } else {
+            self.hidden.remove(account);
+        }
+    }
+
+    /// Whether `account` is kept out of sight.
+    pub fn is_hidden(&self, account: &AccountId) -> bool {
+        self.hidden.contains(account)
     }
 
     /// Puts the accounts in `order`; accounts it leaves out keep their
@@ -405,6 +424,7 @@ impl Store {
     fn every(&self, keep: impl Fn(&Chat) -> bool) -> Vec<(&AccountId, &Chat)> {
         self.accounts
             .iter()
+            .filter(|(id, _)| !self.is_hidden(id))
             .flat_map(|(id, state)| state.chats.values().map(move |chat| (id, chat)))
             .filter(|(_, chat)| !chat.locked && !chat.is_parent_group && keep(chat))
             .collect()
@@ -421,13 +441,17 @@ impl Store {
         })
     }
 
-    /// How many visible chats are unread across every account.
+    /// How many visible chats are unread across every shown account.
     pub fn unread_everywhere(&self) -> usize {
-        self.accounts.keys().map(|id| self.unread_chats(id)).sum()
+        self.accounts
+            .keys()
+            .filter(|id| !self.is_hidden(id))
+            .map(|id| self.unread_chats(id))
+            .sum()
     }
 
     /// The count on the Dock, launcher and tray: unread chats that are
-    /// neither archived, muted nor locked, across every account. WhatsApp
+    /// neither archived, muted nor locked, across every shown account. WhatsApp
     /// counts chats here, not the messages inside them.
     pub fn badge_count(&self, now: i64) -> usize {
         self.every(|chat| !chat.archived && !chat.muted(now) && is_unread(chat))

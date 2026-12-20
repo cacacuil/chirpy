@@ -57,7 +57,8 @@ pub(crate) fn alert(
     now: i64,
     locale: Locale,
 ) -> Option<Alert> {
-    if message.from_me || !profile.notifications {
+    // A hidden number stays silent: a notification would show it.
+    if message.from_me || !profile.notifications || profile.hidden {
         return None;
     }
     if seen.focused && seen.open == Some(key) {
@@ -301,6 +302,10 @@ mod tests {
         };
         assert!(!quiet(&store, &profile, message(false), away));
         profile.notifications = false;
+        assert!(quiet(&store, &profile, message(false), seen(None)));
+        // A hidden number is silent even with its notifications on.
+        profile.notifications = true;
+        profile.hidden = true;
         assert!(quiet(&store, &profile, message(false), seen(None)));
         let (muted, key, profile) = self::store(true, false);
         assert!(

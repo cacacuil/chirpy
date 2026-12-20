@@ -207,6 +207,11 @@ pub struct Profile {
     /// Whether reading its chats sends read receipts.
     #[serde(default = "yes")]
     pub read_receipts: bool,
+    /// Whether it is kept out of sight: out of the sidebar, the inbox, the
+    /// counts and search, and silent. It stays linked and keeps syncing;
+    /// Settings brings it back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
 }
 
 fn yes() -> bool {
@@ -223,6 +228,7 @@ impl Profile {
             tint,
             notifications: true,
             read_receipts: true,
+            hidden: false,
         }
     }
 }
@@ -330,6 +336,11 @@ impl Roster {
             .unwrap_or(Tint::ALL[self.accounts.len() % Tint::ALL.len()])
     }
 
+    /// The accounts not hidden, in order: the ones the window lists.
+    pub fn shown(&self) -> impl Iterator<Item = &Profile> {
+        self.accounts.iter().filter(|profile| !profile.hidden)
+    }
+
     /// An account's profile.
     pub fn profile(&self, id: &AccountId) -> Option<&Profile> {
         self.accounts.iter().find(|profile| &profile.id == id)
@@ -392,6 +403,7 @@ impl<F: ClientFactory> AccountManager<F> {
     fn open(&mut self, profile: Profile) -> std::io::Result<()> {
         let client = self.factory.spawn(&profile.id)?;
         self.store.add_account(profile.id.clone());
+        self.store.set_hidden(&profile.id, profile.hidden);
         if let Some(folder) = &self.shared.download_folder {
             client.send(Command::SetDownloadFolder(Some(folder.clone())));
         }
@@ -493,6 +505,8 @@ impl<F: ClientFactory> AccountManager<F> {
         if let Some(profile) = self.roster.profile_mut(account) {
             change(profile);
             profile.id = account.clone();
+            let hidden = profile.hidden;
+            self.store.set_hidden(account, hidden);
             self.save();
         }
     }
@@ -501,6 +515,11 @@ impl<F: ClientFactory> AccountManager<F> {
     pub fn set_label(&mut self, account: &AccountId, label: impl Into<String>) {
         let label = label.into();
         self.edit(account, |profile| profile.label = label);
+    }
+
+    /// Hides `account` from sight, or shows it again.
+    pub fn set_hidden(&mut self, account: &AccountId, hidden: bool) {
+        self.edit(account, |profile| profile.hidden = hidden);
     }
 
     /// Recolours `account` in the roster.

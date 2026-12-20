@@ -13,7 +13,7 @@ On Linux:
 | What | Where | Notes |
 | --- | --- | --- |
 | Preferences | `~/.config/chirpy/window.json` | JSON: the palette, wallpaper, sidebar, info panel width, window size and place, download folder, proxy, sounds, and the other switches under [Settings](#settings). The app lock password and the locked-chats code are kept only as salted verifiers |
-| Linked numbers | `~/.config/chirpy/roster.json` | Which numbers are linked here, in what order, and each one's label, colour, notification switch and read-receipt switch. A `accounts.json` from an older install gives the first order |
+| Linked numbers | `~/.config/chirpy/roster.json` | Which numbers are linked here, in what order, and each one's label, colour, notification, read-receipt and hidden switches. A `accounts.json` from an older install gives the first order |
 | Themes | `~/.config/chirpy/themes/` | Your own palettes. See [Making a theme](themes.md) |
 | Session keys | `~/.local/state/chirpy/accounts/<id>/session.db` | Deleting it unlinks that number |
 | Message archive | `~/.local/state/chirpy/accounts/<id>/archive.db` | Encrypted; the only copy of history WhatsApp will not send again |
@@ -138,8 +138,17 @@ where a good default exists, there is no switch.
 
 Each linked number has a row with its label, a colour, a **Notifications**
 switch (desktop notifications for that number), a **Read receipts** switch
-(whether Chirpy sends read receipts for that number), its link state, and
-**Unlink…**, which asks first and deletes that number's local data. **Link a
+(whether Chirpy sends read receipts for that number), a **Hidden** switch, its
+link state, and **Unlink…**, which asks first and deletes that number's local
+data. An empty label shows the number's WhatsApp profile name.
+
+A hidden number stays linked and keeps syncing, but leaves the sidebar, the
+Inbox and Mentions, the unread counts on the Dock, launcher and tray, search,
+the Calls and Updates pages, and its notifications and ringing stop (a call
+to it still opens the call screen, silently). Turn
+**Hidden** off here to bring it back. It hides the number from view, not its
+data: anyone who can open Settings can show it again, so lock the app too
+(**App lock**) if that matters. **Link a
 number** adds another. Drag a row to change the number's place in the sidebar.
 
 Beneath the list, **Number settings** shows one number at a time (pick it with

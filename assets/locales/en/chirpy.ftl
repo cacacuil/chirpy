@@ -794,6 +794,10 @@ hang-up-29b02b2e = Hang up
 
 hang-up-the-current-537f0e2a = Hang up the current call first
 
+hidden-3c2dfe59 = Hidden
+
+hide-number-9f8199d6 = Hide number
+
 hours-h-8b8e1b5c = { $hours } h
 
 hours-h-minutes-min-31c95005 = { $hours } h { $minutes } min
@@ -1199,6 +1203,8 @@ notify-only-5b45eb4e = Notify only
 november-3ea53a3f = November
 
 november-ed7199e5 = November
+
+number-hidden-settings-shows-49749840 = Number hidden. Settings shows it again.
 
 number-settings-f1e2dd4d = Number settings
 

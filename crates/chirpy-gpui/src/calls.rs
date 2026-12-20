@@ -178,7 +178,7 @@ impl Shell {
                     .manager
                     .roster()
                     .profile(account)
-                    .is_some_and(|profile| profile.notifications)
+                    .is_some_and(|profile| profile.notifications && !profile.hidden)
         });
         let applied = self
             .calls
@@ -605,8 +605,7 @@ impl Shell {
     fn profiles_ids(&self) -> Vec<AccountId> {
         self.manager
             .roster()
-            .accounts
-            .iter()
+            .shown()
             .map(|profile| profile.id.clone())
             .collect()
     }
@@ -1397,18 +1396,21 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Every number's calls, newest first, each with a way to call back.
+    /// Every shown number's calls, newest first, each with a way to call
+    /// back.
     pub(crate) fn calls_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let store = self.store();
         let mut entries: Vec<(&AccountId, &Message)> = self
             .calls
             .logs
             .iter()
+            .filter(|(account, _)| !store.is_hidden(account))
             .flat_map(|(account, messages)| messages.iter().map(move |message| (account, message)))
             .filter(|(_, message)| matches!(message.content, Content::Call { .. }))
             .collect();
         entries.sort_by_key(|entry| std::cmp::Reverse(entry.1.timestamp));
         entries.truncate(CALLS_SHOWN);
-        let several = self.manager.roster().accounts.len() > 1;
+        let several = self.manager.roster().shown().count() > 1;
         let mut column = v_flex().gap(px(2.)).child(
             div()
                 .pb(px(8.))

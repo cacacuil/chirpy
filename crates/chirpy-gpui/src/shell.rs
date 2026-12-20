@@ -12,10 +12,11 @@ use std::time::{Duration, Instant};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, ClickEvent, Context, Entity, FocusHandle, Focusable,
-    FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, ListAlignment, ListState,
-    ParentElement, Render, SharedString, StatefulInteractiveElement, Styled, Subscription, Window,
-    actions, div, list,
+    FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, ListAlignment,
+    ListState, ParentElement, Render, SharedString, StatefulInteractiveElement, Styled,
+    Subscription, Window, actions, div, list,
 };
+use gpui_component::input::Input;
 use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_component::{TitleBar, h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -401,6 +402,8 @@ pub struct Shell {
     pub(crate) overlay: Option<Overlay>,
     pub(crate) linking: Option<Linking>,
     pub(crate) label_fields: Vec<LabelField>,
+    /// The number being renamed in the sidebar.
+    pub(crate) renaming: Option<crate::account_menu::Renaming>,
     /// The number the per-number settings show, once one was picked.
     pub(crate) settings_number: Option<AccountId>,
     /// The name and About text being edited in settings.
@@ -565,6 +568,7 @@ impl Shell {
             overlay: None,
             linking: None,
             label_fields: Vec::new(),
+            renaming: None,
             settings_number: None,
             profile_edit: None,
             new_label: None,
@@ -722,7 +726,7 @@ impl Shell {
     }
 
     fn switch_account(&mut self, action: &SwitchAccount, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(profile) = self.manager.roster().accounts.get(action.0 - 1) else {
+        let Some(profile) = self.profiles().get(action.0 - 1).copied() else {
             return;
         };
         let id = profile.id.clone();
@@ -952,8 +956,9 @@ impl Shell {
         self.manager.store()
     }
 
-    fn profiles(&self) -> &[Profile] {
-        &self.manager.roster().accounts
+    /// The numbers the window lists: every one not hidden, in order.
+    fn profiles(&self) -> Vec<&Profile> {
+        self.manager.roster().shown().collect()
     }
 
     fn sidebar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -1018,7 +1023,7 @@ impl Shell {
             .child(section(translated(self.locale, "ACCOUNTS"), tokens));
 
         let now = chirpy_core::util::now();
-        for (index, profile) in self.profiles().iter().enumerate() {
+        for (index, profile) in self.profiles().into_iter().enumerate() {
             let Some(state) = store.account(&profile.id) else {
                 continue;
             };
@@ -1124,7 +1129,7 @@ impl Shell {
 
         let labels: Vec<(LabelKey, String, Option<Hsla>)> = self
             .profiles()
-            .iter()
+            .into_iter()
             .filter_map(|profile| store.account(&profile.id).map(|state| (profile, state)))
             .flat_map(|(profile, state)| {
                 state.labels.iter().map(move |label| {
@@ -1212,13 +1217,40 @@ impl Shell {
         let unread = store.unread_chats(&profile.id);
         let status = state.map(|state| &state.link);
         let id = profile.id.clone();
+        let renaming = self
+            .renaming
+            .as_ref()
+            .filter(|renaming| renaming.account == profile.id)
+            .map(|renaming| renaming.input.clone());
+        // The number under the name, unless the name is the number.
+        let number = (number != name).then_some(number);
+        let title = match renaming {
+            Some(input) => div()
+                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.finish_renaming(false, cx);
+                    }
+                }))
+                .child(Input::new(&input))
+                .into_any_element(),
+            None => div()
+                .truncate()
+                .font_weight(FontWeight::MEDIUM)
+                .child(name.clone())
+                .into_any_element(),
+        };
         row_frame(
             SharedString::from(format!("account-{}", profile.id.as_str())),
             active,
             tokens,
         )
         .h(px(44.))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+        .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+            if event.click_count() >= 2 {
+                this.start_renaming(&id, window, cx);
+                return;
+            }
             this.select(
                 Selection::Account {
                     id: id.clone(),
@@ -1227,6 +1259,7 @@ impl Shell {
                 cx,
             )
         }))
+        .context_menu(self.account_menu(profile, cx))
         .child(account_avatar(
             &name,
             self.own_picture(&profile.id),
@@ -1238,14 +1271,16 @@ impl Shell {
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
-                .child(
-                    div()
-                        .truncate()
-                        .text_size(size::meta())
-                        .text_color(tokens.muted_foreground)
-                        .child(number),
-                ),
+                .child(title)
+                .when_some(number, |column, number| {
+                    column.child(
+                        div()
+                            .truncate()
+                            .text_size(size::meta())
+                            .text_color(tokens.muted_foreground)
+                            .child(number),
+                    )
+                }),
         )
         .when(unread > 0, |row| row.child(badge(unread, tokens)))
         .when(index < 9, |row| {
@@ -1258,22 +1293,36 @@ impl Shell {
         })
     }
 
+    /// What the window calls a number: the person's label for it, else
+    /// its WhatsApp profile name, else the number itself.
     pub(crate) fn account_name(&self, profile: &Profile) -> String {
         if !profile.label.is_empty() {
             return profile.label.clone();
         }
-        self.store()
-            .account(&profile.id)
-            .and_then(|state| state.me.clone())
-            .map(|me| chirpy_core::util::phone(me.split('@').next().unwrap_or_default()))
+        self.whatsapp_name(&profile.id)
             .unwrap_or_else(|| translated(self.locale, "New number").to_string())
+    }
+
+    /// A number's own name on WhatsApp, else the number, once linked.
+    pub(crate) fn whatsapp_name(&self, account: &AccountId) -> Option<String> {
+        let state = self.store().account(account)?;
+        state
+            .name
+            .clone()
+            .filter(|name| !name.trim().is_empty())
+            .or_else(|| {
+                state
+                    .me
+                    .as_deref()
+                    .map(|me| chirpy_core::util::phone(me.split('@').next().unwrap_or_default()))
+            })
     }
 
     fn sidebar_footer(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let store = self.store();
-        let total = store.accounts().count();
-        let behind = store
-            .accounts()
+        let shown = || store.accounts().filter(|(id, _)| !store.is_hidden(id));
+        let total = shown().count();
+        let behind = shown()
             // A number still waiting to be linked is not behind, only new.
             .filter(|(_, state)| {
                 !matches!(

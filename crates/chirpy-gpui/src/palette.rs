@@ -208,8 +208,7 @@ impl Shell {
             .and_then(|palette| palette.number.clone());
         self.manager
             .roster()
-            .accounts
-            .iter()
+            .shown()
             .map(|profile| profile.id.clone())
             .filter(|id| number.as_ref().is_none_or(|number| number == id))
             .collect()
@@ -619,8 +618,7 @@ impl Shell {
             let rows = self
                 .manager
                 .roster()
-                .accounts
-                .iter()
+                .shown()
                 .filter_map(|profile| {
                     let name = self.account_name(profile);
                     rank(&query, &name)?;
@@ -770,7 +768,7 @@ impl Shell {
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.set_scope(choice, cx)))
             .child(name)
         });
-        let profiles = &self.manager.roster().accounts;
+        let profiles: Vec<_> = self.manager.roster().shown().collect();
         let numbers = (profiles.len() > 1).then(|| {
             let every = chip_toggle("palette-every".into(), chosen.is_none(), &tokens)
                 .on_click(

@@ -8,6 +8,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod account_menu;
 mod account_privacy;
 mod animation;
 mod autostart;

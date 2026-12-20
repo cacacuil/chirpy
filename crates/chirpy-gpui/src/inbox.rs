@@ -207,7 +207,7 @@ impl Shell {
                 .when(count > 0, |pill| pill.child(count_text(count, tokens))),
             );
         }
-        let profiles = &self.manager.roster().accounts;
+        let profiles: Vec<_> = self.manager.roster().shown().collect();
         let mut numbers = h_flex().px(px(12.)).pb(px(8.)).gap(px(4.)).flex_wrap();
         if profiles.len() > 1 {
             numbers = numbers.child(
@@ -215,7 +215,7 @@ impl Shell {
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.set_number(None, cx)))
                     .child(translated(self.locale, "Every number")),
             );
-            for profile in profiles {
+            for profile in &profiles {
                 let id = profile.id.clone();
                 let active = self.inbox_number.as_ref() == Some(&id);
                 numbers = numbers.child(

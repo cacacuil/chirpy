@@ -193,7 +193,7 @@ impl Shell {
     /// The page: a title with Refresh, then each number's communities.
     pub(crate) fn communities_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let locale = self.locale;
-        let several = self.manager.roster().accounts.len() > 1;
+        let several = self.manager.roster().shown().count() > 1;
         let loading = !self.communities.loading.is_empty();
         let needle = self
             .communities
@@ -248,7 +248,7 @@ impl Shell {
         }
         let mut shown = 0;
         let mut any = false;
-        for profile in &self.manager.roster().accounts {
+        for profile in self.manager.roster().shown() {
             let account = &profile.id;
             let Some(list) = self.communities.lists.get(account) else {
                 continue;

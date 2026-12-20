@@ -672,3 +672,65 @@ fn the_interface_language_reaches_every_account_including_later_ones() {
     manager.set_locale(Locale::German);
     assert_eq!(told(&manager, "1"), 1);
 }
+
+#[test]
+fn a_hidden_account_leaves_the_inbox_and_counts_but_keeps_its_folder() {
+    let mut manager = two_accounts();
+    manager.set_hidden(&id("2"), true);
+    let store = manager.store();
+    assert!(store.is_hidden(&id("2")));
+    assert_eq!(
+        manager
+            .roster()
+            .shown()
+            .map(|p| p.id.clone())
+            .collect::<Vec<_>>(),
+        [id("1")]
+    );
+    // Only Personal's chats and counts remain in the shared views.
+    assert!(
+        store
+            .chats(&Selection::Inbox)
+            .iter()
+            .all(|key| key.account == id("1"))
+    );
+    assert_eq!(store.unread_everywhere(), 2);
+    assert_eq!(store.mentions_everywhere(), 0);
+    assert!(store.chats(&Selection::Mentions).is_empty());
+    assert_eq!(
+        store.badge_count(0),
+        store.unread_chats(&id("1")) - 1,
+        "the archived chat stays off the badge"
+    );
+    // Its own folder still answers, for Settings and a chat link.
+    assert_eq!(store.unread_chats(&id("2")), 2);
+
+    manager.set_hidden(&id("2"), false);
+    assert_eq!(manager.store().unread_everywhere(), 4);
+}
+
+#[test]
+fn hidden_survives_a_restart_and_older_rosters_read_it_as_shown() {
+    let root = tempfile::tempdir().unwrap();
+    let dirs = AppDirs::under(root.path());
+    std::fs::create_dir_all(&dirs.config).unwrap();
+    std::fs::write(
+        Roster::file(&dirs),
+        r#"{"next_id":3,"accounts":[{"id":"1"},{"id":"2"}]}"#,
+    )
+    .unwrap();
+    let roster = Roster::load(&dirs).unwrap();
+    assert!(roster.accounts.iter().all(|p| !p.hidden));
+
+    let mut manager = AccountManager::new(Mocks::default(), roster, Some(dirs.clone())).unwrap();
+    manager.set_hidden(&id("1"), true);
+    let saved = Roster::load(&dirs).unwrap();
+    assert!(saved.profile(&id("1")).unwrap().hidden);
+    // A shown number writes no flag, so older builds read the file as it was.
+    let text = std::fs::read_to_string(Roster::file(&dirs)).unwrap();
+    assert_eq!(text.matches("hidden").count(), 1);
+
+    let reopened = AccountManager::new(Mocks::default(), saved, None).unwrap();
+    assert!(reopened.store().is_hidden(&id("1")));
+    assert!(!reopened.store().is_hidden(&id("2")));
+}

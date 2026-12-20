@@ -174,9 +174,14 @@ impl Shell {
             .statuses
             .account
             .clone()
-            .filter(|account| self.store().account(account).is_some())
+            .filter(|account| {
+                self.store().account(account).is_some() && !self.store().is_hidden(account)
+            })
             .or_else(|| self.number_on_screen())
-            .or_else(|| self.manager.roster().order().into_iter().next());
+            .or_else(|| {
+                let mut shown = self.manager.roster().shown();
+                shown.next().map(|profile| profile.id.clone())
+            });
         self.stop_video(cx);
         self.statuses.leave();
         self.overlay = Some(Overlay::Updates);
@@ -536,7 +541,7 @@ impl Shell {
     fn status_list(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let locale = self.locale;
         let groups = status_feed::grouped(self.statuses.statuses());
-        let profiles = &self.manager.roster().accounts;
+        let profiles: Vec<_> = self.manager.roster().shown().collect();
         let mut column = v_flex().gap(px(4.)).child(
             self.status_header(translated(locale, "Updates"), false, tokens, cx)
                 .child(

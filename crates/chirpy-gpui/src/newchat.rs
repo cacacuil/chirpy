@@ -118,7 +118,7 @@ impl Shell {
         let Some(form) = &self.new_chat else {
             return div().into_any_element();
         };
-        let profiles = &self.manager.roster().accounts;
+        let profiles: Vec<_> = self.manager.roster().shown().collect();
         let note = form.problem.map(|problem| match problem {
             Problem::NotANumber => translated(
                 self.locale,
