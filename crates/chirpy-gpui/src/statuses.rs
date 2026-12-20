@@ -272,6 +272,11 @@ impl Shell {
         match event.keystroke.key.as_str() {
             "left" => self.step_status(false, cx),
             "right" => self.step_status(true, cx),
+            // As over a clip anywhere: S cycles 1x, 1.5x and 2x.
+            "s" if self.video.player.message().is_some() => {
+                self.video.player.cycle_speed();
+                cx.notify();
+            }
             _ => return,
         }
         cx.stop_propagation();

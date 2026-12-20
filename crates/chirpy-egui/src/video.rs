@@ -170,17 +170,9 @@ pub fn square_uv(width: f32, height: f32) -> egui::Rect {
 /// Points along a circle from twelve o'clock clockwise, covering `fraction`
 /// of it: the progress ring around a video note.
 pub fn arc(center: egui::Pos2, radius: f32, fraction: f32) -> Vec<egui::Pos2> {
-    let fraction = fraction.clamp(0.0, 1.0);
-    // About one point every three degrees.
-    let steps = ((fraction * 120.0).ceil() as usize).max(1);
-    (0..=steps)
-        .map(|step| {
-            let angle = std::f32::consts::TAU * fraction * step as f32 / steps as f32;
-            egui::pos2(
-                center.x + radius * angle.sin(),
-                center.y - radius * angle.cos(),
-            )
-        })
+    chirpy_core::video::ring_offsets(radius, fraction)
+        .into_iter()
+        .map(|(x, y)| egui::pos2(center.x + x, center.y + y))
         .collect()
 }
 

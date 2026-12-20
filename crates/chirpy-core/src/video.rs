@@ -79,6 +79,20 @@ impl Status {
     }
 }
 
+/// Offsets from a circle's centre along it, from twelve o'clock clockwise,
+/// covering `fraction` of it: the progress ring around a video note.
+pub fn ring_offsets(radius: f32, fraction: f32) -> Vec<(f32, f32)> {
+    let fraction = fraction.clamp(0.0, 1.0);
+    // About one point every three degrees.
+    let steps = ((fraction * 120.0).ceil() as usize).max(1);
+    (0..=steps)
+        .map(|step| {
+            let angle = std::f32::consts::TAU * fraction * step as f32 / steps as f32;
+            (radius * angle.sin(), -radius * angle.cos())
+        })
+        .collect()
+}
+
 /// What [`Player::poll`] asks of the view.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Poll {
@@ -1405,6 +1419,18 @@ fn picture(yuv: &openh264::decoder::DecodedYUV<'_>, turns: u8, side: u32) -> Opt
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_ring_runs_clockwise_from_the_top_and_closes_when_full() {
+        let quarter = ring_offsets(50.0, 0.25);
+        let (first, last) = (quarter[0], *quarter.last().unwrap());
+        assert!(first.0.abs() < 1e-3 && (first.1 + 50.0).abs() < 1e-3);
+        assert!((last.0 - 50.0).abs() < 1e-3 && last.1.abs() < 1e-3);
+        let full = ring_offsets(50.0, 1.0);
+        let end = *full.last().unwrap();
+        assert!((end.0 - full[0].0).abs() < 1e-3 && (end.1 - full[0].1).abs() < 1e-3);
+        assert_eq!(ring_offsets(50.0, 0.0).len(), 2, "an empty ring is a dot");
+    }
+
     use super::*;
 
     const SAMPLE: &str = concat!(

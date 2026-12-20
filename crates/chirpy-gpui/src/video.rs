@@ -77,6 +77,42 @@ pub(crate) struct Stage {
     pub(crate) size: (f32, f32),
 }
 
+/// The ring round a started video note: a faint track, and the played part
+/// from twelve o'clock clockwise (`chirpy_core::video::ring_offsets`).
+fn progress_ring(fraction: f32, tokens: &Tokens) -> AnyElement {
+    let (track, played) = (tokens.muted_foreground.opacity(0.35), tokens.accent);
+    gpui::canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let center = bounds.center();
+            let radius = f32::from(bounds.size.width.min(bounds.size.height)) / 2. - 2.;
+            let stroke = |fraction: f32, color: gpui::Hsla, window: &mut gpui::Window| {
+                let mut points = chirpy_core::video::ring_offsets(radius, fraction)
+                    .into_iter()
+                    .map(|(x, y)| gpui::point(center.x + px(x), center.y + px(y)));
+                let Some(first) = points.next() else {
+                    return;
+                };
+                let mut path = gpui::PathBuilder::stroke(px(3.));
+                path.move_to(first);
+                for point in points {
+                    path.line_to(point);
+                }
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+            };
+            stroke(1., track, window);
+            stroke(fraction, played, window);
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+    .into_any_element()
+}
+
 /// `m:ss`.
 fn clock(duration: Duration) -> String {
     let seconds = duration.as_secs();
@@ -220,6 +256,9 @@ impl Shell {
         }
         if status.is_some() {
             stage = stage.child(self.video_bar(id, fraction, &shown_clock, note, cx));
+            if note {
+                stage = stage.child(progress_ring(fraction, tokens));
+            }
         }
         stage.into_any_element()
     }
