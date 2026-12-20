@@ -4,7 +4,7 @@ members = ["crates/chirpy-core", "crates/chirpy-gpui", "crates/chirpy-l10n", "ve
 default-members = ["crates/chirpy-core", "crates/chirpy-gpui", "crates/chirpy-l10n"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.0-beta.1"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT"
