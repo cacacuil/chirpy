@@ -1860,6 +1860,8 @@ not-sent-the-message-8340e77d = Not sent: the message youâ€™re replying to isnâ€
 
 not-sent-view-once-6abf0f11 = Not sent: view-once mode is available for one photo at a time.
 
+not-yet-458dd27c = Not yet
+
 nothing-archived-82278ca8 = Nothing archived
 
 nothing-found-4a09827a = Nothing found

@@ -3263,3 +3263,4 @@ showing-only-the-newest-ed82b169 = Mung nuduhake asil paling anyar. Ketik luwih 
 media-d10fcaa3 = Media
 
 show-older-3554b182 = Tuduhake sing luwih lawas
+not-yet-458dd27c = Durung

@@ -165,7 +165,7 @@ impl Shell {
         let when = match (reached, known_time(at)) {
             (true, Some(at)) => chirpy_core::util::moment_stamp(self.locale, at),
             (true, None) => translated(self.locale, "Time not recorded").to_string(),
-            (false, _) => "—".to_owned(),
+            (false, _) => translated(self.locale, "Not yet").to_string(),
         };
         h_flex()
             .gap(px(10.))
