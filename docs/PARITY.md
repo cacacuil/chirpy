@@ -152,7 +152,7 @@ features away from people.
 | Ring and ringback tones | ✅ | `chirpy_core::call_tones`, silent in the demo |
 | Group calls | 🟡 | Behind Settings > Calls, off by default. One member's picture is shown; egui's tile per member, the roster and our own tile are not drawn yet |
 | Call links in messages | ✅ | A `/voice/`, `/audio/` or `/video/` call link clicked in a message, preview or button (`safety::call_link`, through `invite::open_url`) asks "Join the call?" and joins with `JoinCallLink` from the number on screen (`CallScreen::place_link`, moved to the core). The call has no chat, shows as "Call link" with no picture, and its Calls row records the call and opens nothing. While group calls are off a click only toasts `CALL_LINKS_OFF`. Seen in the demo: toast, dialog, connecting, active, hang up, Calls row |
-| Turning a voice call into video, its request | ❌ | `video_requested` is not drawn |
+| Turning a voice call into video, its request | ✅ | A one-to-one voice call's camera button reads "Start video" and sends `SetCallCamera`, enabled once connected; the peer's `video_requested` shows "Wants to switch to video: turn on your camera to answer", and a video call with the peer's camera off says so. A group's voice call offers no camera, as the library refuses it. Seen in the demo (sending "add video" in a call makes the peer ask) |
 | Status updates: view and post | ❌ | `LoadStatuses`, `SendStatusText`, `SendStatusImage` |
 
 ## The app

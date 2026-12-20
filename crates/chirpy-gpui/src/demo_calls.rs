@@ -1,7 +1,8 @@
 //! Made-up calls for `--demo`, with no network, microphone or camera. A
 //! placed call rings and is answered a few seconds later; a message that
 //! says "call me" (or "video call me") brings a call to us three seconds
-//! after it is sent. A video call shows a moving test picture both ways.
+//! after it is sent, and "add video" sent during a call makes the peer ask
+//! to switch to video. A video call shows a moving test picture both ways.
 //! Each call is filed in its chat and in the Calls view, as the worker
 //! files real ones.
 
@@ -33,7 +34,11 @@ const PICTURE: (usize, usize) = (320, 180);
 enum Step {
     Ring,
     Answer,
-    CallUs { video: bool },
+    CallUs {
+        video: bool,
+    },
+    /// The peer asks to turn the voice call into video.
+    AskVideo,
 }
 
 /// One demo number's call.
@@ -112,7 +117,19 @@ impl DemoCalls {
                 events.extend(self.end(outcome));
             }
             Command::SetCallMuted(muted) => self.change(&mut events, |call| call.muted = *muted),
-            Command::SetCallCamera(on) => self.change(&mut events, |call| call.camera_on = *on),
+            Command::SetCallCamera(on) => {
+                // Turning the camera on in a voice call makes it a video call.
+                self.change(&mut events, |call| {
+                    call.camera_on = *on;
+                    if *on {
+                        call.video = true;
+                        call.video_requested = false;
+                    }
+                });
+                if *on {
+                    self.tick(waker);
+                }
+            }
             Command::SetCallMicrophone(id) => {
                 self.change(&mut events, |call| call.microphone.clone_from(id));
             }
@@ -134,6 +151,9 @@ impl DemoCalls {
     /// A message we sent: "call me" brings a call from its chat.
     pub fn heard(&mut self, chat: &ChatId, text: &str, waker: &Waker) {
         let text = text.to_lowercase();
+        if text.contains("add video") || text.contains("switch to video") {
+            self.schedule(TO_CALL_US, Step::AskVideo, chat.clone(), waker);
+        }
         if text.contains("call me") {
             let video = text.contains("video");
             self.schedule(TO_CALL_US, Step::CallUs { video }, chat.clone(), waker);
@@ -181,6 +201,13 @@ impl DemoCalls {
             .call
             .as_mut()
             .filter(|call| call.chat == chat.as_str() && call.phase.is_live())?;
+        if step == Step::AskVideo {
+            if call.video {
+                return None;
+            }
+            call.video_requested = true;
+            return Some(Event::Call(Box::new(call.clone())));
+        }
         if step == Step::Ring {
             call.phase = CallPhase::Ringing;
         } else {
@@ -448,6 +475,23 @@ mod tests {
         assert!(matches!(&ended[1], Event::CallLog(log)
             if log.len() == 1 && log[0].chat == chirpy_core::model::CALL_LINK_CHAT));
         assert_eq!(ended.len(), 2, "no message is filed in any chat");
+    }
+
+    #[test]
+    fn a_voice_call_gains_video_when_the_camera_goes_on_and_the_peer_may_ask_first() {
+        let mut calls = DemoCalls::default();
+        let chat: ChatId = "15550100001@s.whatsapp.net".into();
+        start(&mut calls, false);
+        make_due(&mut calls);
+        calls.heard(&chat, "Can we add video?", &Waker::default());
+        let asked = make_due(&mut calls);
+        assert!(matches!(&asked[0], Event::Call(call) if call.video_requested && !call.video));
+        let on = calls
+            .command(&Command::SetCallCamera(true), &Waker::default())
+            .unwrap();
+        assert!(matches!(&on[0], Event::Call(call)
+            if call.video && call.camera_on && !call.video_requested));
+        calls.command(&Command::HangupCall, &Waker::default());
     }
 
     #[test]

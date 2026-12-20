@@ -877,6 +877,26 @@ impl Shell {
                         .child(name.clone()),
                 )
                 .child(div().text_color(status_color).child(status.clone()))
+                .when(call.video_requested, |face| {
+                    // The camera button below answers it.
+                    face.child(div().text_size(size::META).text_color(tokens.accent).child(
+                        translated(
+                            self.locale,
+                            "Wants to switch to video: turn on your camera to answer",
+                        ),
+                    ))
+                })
+                .when(
+                    call.video && call.phase == CallPhase::Active && !call.remote_video,
+                    |face| {
+                        face.child(
+                            div()
+                                .text_size(size::META)
+                                .text_color(tokens.muted_foreground)
+                                .child(translated(self.locale, "Their camera is off")),
+                        )
+                    },
+                )
         });
         let own = self
             .calls
@@ -977,6 +997,10 @@ impl Shell {
         let locale = self.locale;
         let muted = call.muted;
         let camera_on = call.camera_on;
+        let connected = call.phase.is_connected();
+        // A group call takes video only when it began as one: the library
+        // refuses to turn a group's voice call into video.
+        let camera = call.group.is_none() || call.video;
         let control = |id: &'static str, icon: IconName, tip: SharedString, on: bool| {
             round(
                 id,
@@ -1017,25 +1041,29 @@ impl Shell {
                     this.call_command(Command::SetCallMuted(!muted), cx)
                 })),
             )
-            .when(call.video, |row| {
+            .when(camera, |row| {
                 row.child(
                     control(
                         "call-camera",
-                        if camera_on {
+                        if camera_on || !call.video {
                             IconName::Video
                         } else {
                             IconName::VideoOff
                         },
-                        if camera_on {
+                        if !call.video {
+                            translated(locale, "Start video")
+                        } else if camera_on {
                             translated(locale, "Turn camera off")
                         } else {
                             translated(locale, "Turn camera on")
                         },
-                        camera_on,
+                        camera_on || !call.video,
                     )
                     .on_click(cx.listener(
                         move |this, _: &ClickEvent, _, cx| {
-                            this.call_command(Command::SetCallCamera(!camera_on), cx)
+                            if connected {
+                                this.call_command(Command::SetCallCamera(!camera_on), cx)
+                            }
                         },
                     )),
                 )
