@@ -159,19 +159,23 @@ jobs:
   linux:
     name: linux (${{ matrix.arch }})
     needs: version
-    # Ubuntu 22.04's glibc (2.35) is the oldest the packages ask for.
+    # Builds run in Debian 12, as ZapFast's did: the binary needs glibc 2.35
+    # or newer, and bookworm's libpipewire (0.3.65) has the SPA headers
+    # libspa 0.10 binds, which Ubuntu 22.04's (0.3.48) lacks. The packages
+    # install on Debian 12, Ubuntu 22.10, Fedora 37 and newer.
     runs-on: ${{ matrix.os }}
+    container: debian:12
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             arch: x86_64
             nfpm: nfpm_2.43.0_Linux_x86_64.tar.gz
             nfpm_sha256: a80d5f724ed70b192ffa8a2bde469c013cef559c8afa3441eb51dd9a918beb6b
             appimagetool_sha256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
-          - os: ubuntu-22.04-arm
+          - os: ubuntu-24.04-arm
             arch: aarch64
             nfpm: nfpm_2.43.0_Linux_arm64.tar.gz
             nfpm_sha256: cfafa3bee852c45a52f2ebbfb063d715235f934d082dc64301a1b9957f3a4032
@@ -182,12 +186,17 @@ jobs:
       # unpack themselves to run.
       APPIMAGE_EXTRACT_AND_RUN: 1
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      # Before checkout and rustup: the bare image has no curl, git or
+      # certificates. Steps run as root, without sudo.
       - name: Build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config file \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev \
+            libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
       - run: cargo build --locked --release
       - name: Packaging tools (pinned, checked)
         run: |
@@ -205,7 +214,7 @@ jobs:
       - name: Install the .deb and start it
         if: matrix.arch == 'x86_64'
         run: |
-          sudo apt-get install -y ./dist/chirpy-${TAG}-x86_64-unknown-linux-gnu.deb
+          apt-get install -y ./dist/chirpy-${TAG}-x86_64-unknown-linux-gnu.deb
           chirpy --version
           ./dist/chirpy-${TAG#v}-x86_64.AppImage --version
       - uses: actions/upload-artifact@v7
