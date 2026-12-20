@@ -28,17 +28,24 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  audit:
-    name: Dependency advisories
+  deny:
+    # Licenses, advisories, bans and sources for both workspaces, from the
+    # one deny.toml at the root (the GPUI workspace finds it by walking up).
+    name: cargo-deny (${{ matrix.workspace }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [., crates/chirpy-gpui]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --version 0.22.2 --locked --no-default-features
-      - name: Audit all locked dependencies
-        run: cargo audit
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.22.3 --locked
+      - name: Check licenses, advisories, bans and sources
+        working-directory: ${{ matrix.workspace }}
+        run: cargo deny check licenses advisories bans sources
 
   quality:
     name: quality

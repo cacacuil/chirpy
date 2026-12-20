@@ -25,7 +25,7 @@ CHIRPY_GIPHY_KEY=your-key cargo build --release
 
 
 
-CI checks the complete lockfile against RustSec advisories with `cargo audit`.
+CI checks both lockfiles with `cargo deny` (RustSec advisories, licenses, sources).
 Candidate-specific manual checks and results are tracked in the release PR.
 
 ## Recording a demo
