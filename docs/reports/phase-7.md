@@ -163,3 +163,15 @@ the egui crate stays, this addendum replaces them.
 - **Not built:** the Flatpak (its runtimes come from dl.flathub.org, which this container cannot reach). There are no AUR recipes in this repository: AGENTS.md's `packaging/arch/` is ZapFast's and was never carried over.
 
 Still open: CI on macOS and Windows (needs the branch on `main` or a pull request), burner numbers for presence, wake and memory with real accounts, code signing, the Flatpak build, and AUR recipes if they are wanted.
+
+## Follow-up (2026-12-20): first CI on macOS and Windows, and the 0.1.0-beta.1 release
+
+With the work on `main`, CI ran on all three systems for the first time. It found three problems, each fixed on `main`:
+
+- **macOS crashed at start** (`chirpy --demo` panicked in `gpui_platform_macos`, "platform ivar is missing"): the Dock icon was set before GPUI started, which made a plain `NSApplication` in place of GPUI's subclass. It is now set inside GPUI's run closure.
+- **Windows tests** failed on the vendored crates' fixtures checked out with CRLF; `vendor/.gitattributes` keeps them LF, as fastframe's own rule does.
+- **The release's Linux builds** failed to compile libspa 0.10 against Ubuntu 22.04's libpipewire; they run in Debian 12 again, as ZapFast's did.
+
+Then CI passed on Linux, macOS (tests and the demo's start) and Windows, and a hand-run release workflow built every package: the macOS universal `.dmg`, the Windows x64 and Arm MSI and ZIP, Linux x86_64 and aarch64 tarballs, `.deb`, `.rpm` and AppImages (the `.deb` installed and `chirpy --version` run in Debian 12), and the Flatpak bundle.
+
+The release commit (`Release 0.1.0-beta.1`, notes in `packaging/release-notes/v0.1.0-beta.1.md`) is on `main`. A hyphenated tag makes a draft prerelease, so nothing is public until a maintainer publishes it. Still not done by a person: running the macOS and Windows builds by hand, and linking a real number.
