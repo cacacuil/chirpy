@@ -787,12 +787,13 @@ impl WaClient for DemoClient {
                 chat,
                 text,
                 quoting,
+                preview,
                 ..
             } => {
                 self.calls.borrow_mut().heard(&chat, &text, &self.waker);
                 let content = Content::Text {
                     text: text.clone(),
-                    preview: None,
+                    preview: preview.map(|composed| composed.preview),
                 };
                 self.send_own(chat, content, text, quoting, false, &mut pending);
             }
@@ -895,6 +896,18 @@ impl WaClient for DemoClient {
                     );
                 }
             }
+            // Every page in the demo is the same made-up one.
+            Command::FetchLinkPreview { url } => pending.push(Event::LinkPreview {
+                preview: Some(chirpy_core::model::ComposedPreview {
+                    preview: LinkPreview {
+                        url: url.clone(),
+                        title: Some("Weekend album".into()),
+                        description: Some("42 photos from the coast, shared for the crew".into()),
+                    },
+                    thumbnail: Some(crate::showcase::gallery_thumbnail(3)),
+                }),
+                url,
+            }),
             // A pasted picture is saved where the worker would put it.
             Command::SendImage {
                 chat,

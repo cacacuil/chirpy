@@ -55,6 +55,12 @@ pub fn preview_url(value: &str) -> Option<String> {
     (matches!(url.scheme(), "http" | "https") && url.host_str().is_some()).then(|| url.to_string())
 }
 
+/// The link in the composer's `text` that a preview would be made for: the
+/// first web address, when it is one a preview may be fetched for.
+pub fn composer_link(text: &str) -> Option<String> {
+    first_link(text).filter(|url| preview_url(url).is_some())
+}
+
 /// The first web address in `text`, without the punctuation around it.
 pub fn first_link(text: &str) -> Option<String> {
     text.split_whitespace().find_map(|token| {
@@ -260,6 +266,15 @@ pub fn can_open_attachment(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_composer_previews_only_a_link_that_may_be_fetched() {
+        assert_eq!(
+            composer_link("see https://example.com/a, ok").as_deref(),
+            Some("https://example.com/a")
+        );
+        assert_eq!(composer_link("no link here"), None);
+    }
 
     #[test]
     fn file_names_cannot_hide_their_extension() {

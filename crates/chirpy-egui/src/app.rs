@@ -425,10 +425,7 @@ pub enum LinkPreviewState {
     Dismissed,
 }
 
-/// The composer's link that a preview would be made for.
-fn composer_link(text: &str) -> Option<String> {
-    crate::safety::first_link(text).filter(|url| crate::safety::preview_url(url).is_some())
-}
+use crate::safety::composer_link;
 
 /// One chat in the list of every account's unread chats, written in its
 /// own account's names.

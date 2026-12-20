@@ -69,6 +69,9 @@ pub struct Thread {
     /// The people picked from the `@` list, whose names the send turns into
     /// mentions.
     pub(crate) mentions: Vec<chirpy_core::model::ComposerMention>,
+    /// The preview of the link being typed, and which pause it belongs to.
+    pub(crate) preview: Option<crate::link_preview::Preview>,
+    pub(crate) preview_pause: u64,
     /// The emoji panel above the composer, while it is open.
     pub(crate) picker: Option<crate::picker::Picker>,
     /// The list above the composer completing what is typed.
@@ -160,6 +163,7 @@ impl Shell {
                     InputEvent::Change => {
                         this.composing(cx);
                         this.refresh_suggestions(cx);
+                        this.watch_link_preview(cx);
                     }
                     _ => {}
                 },
@@ -198,6 +202,8 @@ impl Shell {
             editing: None,
             attached: Default::default(),
             mentions: Vec::new(),
+            preview: None,
+            preview_pause: 0,
             picker: None,
             suggest: None,
             stars: HashSet::new(),
@@ -599,6 +605,9 @@ impl Shell {
         }
         let chat = thread.key.chat.clone();
         let quoting = thread.reply.as_ref().map(|reply| reply.id.clone().into());
+        // Only a preview ready for this very text goes with it; one still
+        // loading is not waited for.
+        let preview = thread.preview_for(&text);
         let (text, mentions) = self.encoded(thread, text);
         // The caption and the quote go with the first thing sent, as
         // WhatsApp sends them.
@@ -643,7 +652,7 @@ impl Shell {
                 text,
                 quoting,
                 mentions,
-                preview: None,
+                preview,
             }),
         }
         // The owner unless the person explicitly picked another number.
@@ -661,6 +670,8 @@ impl Shell {
             thread.attached = Default::default();
             thread.mentions.clear();
             thread.suggest = None;
+            // Whatever is typed next is watched afresh, the same link included.
+            thread.preview = None;
             thread.composing_at = None;
             thread
                 .composer
@@ -995,6 +1006,10 @@ impl Shell {
             .when_some(self.picker_panel(thread, tokens, cx), |column, panel| {
                 column.child(panel)
             })
+            .when_some(
+                self.link_preview_card(thread, tokens, cx),
+                |column, card| column.child(card),
+            )
             .when(!thread.attached.is_empty(), |column| {
                 column.child(self.attached_strip(thread, tokens, cx))
             })

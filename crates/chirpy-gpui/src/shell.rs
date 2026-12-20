@@ -293,6 +293,8 @@ pub struct Shell {
     pub(crate) thread: Option<Thread>,
     /// Unsent text of the chats not on screen.
     pub(crate) drafts: HashMap<ChatKey, String>,
+    /// The numbers whose phone has link previews off.
+    pub(crate) previews_off: std::collections::HashSet<AccountId>,
     /// Who is typing or recording in which chat, and since when.
     pub(crate) typing: HashMap<ChatKey, Vec<Typist>>,
     /// Whether each person is online and when they were last seen, as
@@ -411,6 +413,7 @@ impl Shell {
             shown: Default::default(),
             thread: None,
             drafts: HashMap::new(),
+            previews_off: Default::default(),
             typing: HashMap::new(),
             presence: HashMap::new(),
             info_open: false,
@@ -436,6 +439,7 @@ impl Shell {
                     self.set_download_folder(Some(path.clone()), cx);
                 }
                 self.follow_activity(&account, &event);
+                self.follow_link_previews(&account, &event, cx);
                 self.follow_calls(&account, &event, cx);
                 self.follow_alerts(&account, &event, cx);
                 self.follow_storage(&account, &event);
