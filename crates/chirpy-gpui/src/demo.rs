@@ -397,6 +397,19 @@ impl WaClient for DemoClient {
                 pending.push(Event::DownloadFolderPicked(self.media.join("Downloads")));
             }
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
+            // A made-up picture for two people in three; the rest have none,
+            // so the initials show.
+            Command::FetchAvatar { id, full, .. } => {
+                let seed = id.bytes().fold(0u8, |sum, byte| sum.wrapping_add(byte));
+                let path = (seed % 3 != 0)
+                    .then(|| {
+                        let side = if full { 256 } else { 96 };
+                        let name = format!("avatar-{seed}-{side}.png");
+                        demo_art(&self.media.join("avatars"), &name, seed, side)
+                    })
+                    .flatten();
+                pending.push(Event::Avatar { id, full, path });
+            }
             // As the worker does: the change waits on WhatsApp's answer, which
             // the demo gives at once, and lands in the group.
             Command::SetGroupName { chat, name } => {

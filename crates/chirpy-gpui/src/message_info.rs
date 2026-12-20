@@ -16,7 +16,7 @@ use chirpy_core::store::ChatKey;
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, avatar, button, one_line, translated};
+use crate::widgets::{Look, avatar_with, button, one_line, translated};
 
 impl Shell {
     /// Opens "Message info" for our message `id` in the open chat.
@@ -298,7 +298,12 @@ impl Shell {
                 h_flex()
                     .gap(px(10.))
                     .items_center()
-                    .child(avatar(&name, ChatKind::Direct, tokens))
+                    .child(avatar_with(
+                        self.profile_picture(&key.account, &recipient.id, false),
+                        &name,
+                        ChatKind::Direct,
+                        tokens,
+                    ))
                     .child(v_flex().child(div().child(name)).children(when.map(|when| {
                         div()
                             .text_size(size::META)

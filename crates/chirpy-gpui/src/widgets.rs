@@ -1,9 +1,11 @@
 //! Small pieces every view shares: rows, badges, avatars, buttons, the QR.
 
+use std::path::PathBuf;
+
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    BoxShadow, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, Role,
-    SharedString, StatefulInteractiveElement, Styled, div, point, px,
+    BoxShadow, FontWeight, Hsla, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role,
+    SharedString, StatefulInteractiveElement, Styled, StyledImage as _, div, img, point, px,
 };
 use gpui_component::{Icon, h_flex};
 use gpui_kit_assets::IconName;
@@ -149,6 +151,17 @@ pub fn shortcut(key: &str) -> String {
 }
 
 pub fn avatar(name: &str, kind: ChatKind, tokens: &Tokens) -> impl IntoElement {
+    avatar_with(None, name, kind, tokens)
+}
+
+/// An avatar showing `picture` when there is one, else the initials (or a
+/// group's icon) on a colour of the name's own.
+pub fn avatar_with(
+    picture: Option<PathBuf>,
+    name: &str,
+    kind: ChatKind,
+    tokens: &Tokens,
+) -> impl IntoElement {
     // The core gives degrees; gpui wants a turn.
     let hue = chirpy_core::util::hue(name) / 360.;
     let background = gpui::hsla(hue, 0.35, if tokens.dark { 0.28 } else { 0.86 }, 1.);
@@ -162,14 +175,24 @@ pub fn avatar(name: &str, kind: ChatKind, tokens: &Tokens) -> impl IntoElement {
         .justify_center()
         .text_size(size::META)
         .font_weight(FontWeight::SEMIBOLD)
-        .map(|avatar| match kind {
-            ChatKind::Group => avatar.child(icon_of(IconName::Users, tokens.foreground)),
-            _ => avatar.child(chirpy_core::util::initials(name)),
+        .map(|avatar| match (picture, kind) {
+            (Some(path), _) => avatar.child(picture_fill(path)),
+            (None, ChatKind::Group) => avatar.child(icon_of(IconName::Users, tokens.foreground)),
+            (None, _) => avatar.child(chirpy_core::util::initials(name)),
         })
+}
+
+/// A profile picture filling its round frame.
+fn picture_fill(path: PathBuf) -> impl IntoElement {
+    img(path)
+        .size_full()
+        .rounded_full()
+        .object_fit(ObjectFit::Cover)
 }
 
 pub fn account_avatar(
     name: &str,
+    picture: Option<PathBuf>,
     tint: Hsla,
     status: Option<&LinkStatus>,
     tokens: &Tokens,
@@ -194,7 +217,10 @@ pub fn account_avatar(
         .justify_center()
         .text_size(px(11.))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(chirpy_core::util::initials(name))
+        .map(|avatar| match picture {
+            Some(path) => avatar.child(picture_fill(path)),
+            None => avatar.child(chirpy_core::util::initials(name)),
+        })
         .when_some(status_color, |avatar, color| {
             avatar.child(
                 div()

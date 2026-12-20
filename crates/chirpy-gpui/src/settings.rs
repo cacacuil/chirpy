@@ -539,6 +539,7 @@ impl Shell {
                     )
                     .child(account_avatar(
                         &name,
+                        self.own_picture(&profile.id),
                         tokens.tint(profile.tint),
                         state.map(|state| &state.link),
                         tokens,

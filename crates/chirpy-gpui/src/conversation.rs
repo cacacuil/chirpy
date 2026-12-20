@@ -35,7 +35,7 @@ use crate::calls::round;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{
-    Look, Reachable as _, account_chip, avatar, button, icon_of, one_line, translated,
+    Look, Reachable as _, account_chip, avatar_with, button, icon_of, one_line, translated,
 };
 
 /// How far past the visible rows the message list lays out.
@@ -185,6 +185,13 @@ impl Shell {
             },
         );
         self.load_pins(&key);
+        self.avatars.revalidate(
+            &self.manager,
+            &key.account,
+            &key.chat,
+            false,
+            std::time::Instant::now(),
+        );
         composer.update(cx, |composer, cx| composer.focus(window, cx));
         let unread_at_open = self
             .manager
@@ -858,7 +865,12 @@ impl Shell {
                         this.forget_group_panel();
                         cx.notify();
                     }))
-                    .child(avatar(&chat.name, chat.kind, tokens))
+                    .child(avatar_with(
+                        self.profile_picture(&thread.key.account, &chat.id, false),
+                        &chat.name,
+                        chat.kind,
+                        tokens,
+                    ))
                     .child(
                         v_flex()
                             .flex_1()
@@ -1140,7 +1152,15 @@ impl Shell {
                     .when_some(chat, |panel, (key, chat)| {
                         let group = chat.is_group();
                         panel
-                            .child(avatar(&chat.name, chat.kind, tokens))
+                            .child(avatar_with(
+                                self.profile_picture(&key.account, &chat.id, true)
+                                    .or_else(|| {
+                                        self.profile_picture(&key.account, &chat.id, false)
+                                    }),
+                                &chat.name,
+                                chat.kind,
+                                tokens,
+                            ))
                             .when(group, |panel| {
                                 panel.child(self.group_head(key, chat, tokens, cx))
                             })

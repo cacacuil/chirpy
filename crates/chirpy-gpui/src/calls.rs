@@ -32,7 +32,9 @@ use chirpy_core::store::ChatKey;
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, Reachable as _, account_chip, avatar, button, icon_of, translated};
+use crate::widgets::{
+    Look, Reachable as _, account_chip, avatar_with, button, icon_of, translated,
+};
 
 /// How often a call on screen is redrawn: its timer, its farewell.
 const CALL_TICK: Duration = Duration::from_millis(500);
@@ -613,7 +615,12 @@ impl Shell {
             .border_color(tokens.border)
             .rounded(px(12.))
             .shadow_lg()
-            .child(avatar(&name, kind, tokens))
+            .child(avatar_with(
+                self.profile_picture(account, &call.chat, false),
+                &name,
+                kind,
+                tokens,
+            ))
             .child(
                 div()
                     .text_size(size::TITLE)
@@ -726,7 +733,12 @@ impl Shell {
             v_flex()
                 .items_center()
                 .gap(px(10.))
-                .child(avatar(&name, ChatKind::from_id(&call.chat), tokens))
+                .child(avatar_with(
+                    self.profile_picture(account, &call.chat, false),
+                    &name,
+                    ChatKind::from_id(&call.chat),
+                    tokens,
+                ))
                 .child(
                     div()
                         .text_size(px(22.))

@@ -27,7 +27,7 @@ use chirpy_core::store::ChatKey;
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, Reachable as _, avatar, button, icon_of, row_frame, translated};
+use crate::widgets::{Look, Reachable as _, avatar_with, button, icon_of, row_frame, translated};
 
 /// How many members the panel lists before View all.
 const MEMBERS_SHOWN: usize = 20;
@@ -163,6 +163,9 @@ impl Shell {
             Editing::Name(field) => Some(field.clone()),
             Editing::Description(_) => None,
         });
+        let has_photo = self
+            .profile_picture(&key.account, &key.chat, false)
+            .is_some();
         let photo_key = key.clone();
         let remove_key = key.clone();
         let edit_key = key.clone();
@@ -190,25 +193,27 @@ impl Shell {
                                 },
                             )),
                         )
-                        .child(
-                            button(
-                                "group-photo-remove",
-                                translated(self.locale, "Remove photo"),
-                                Look::Plain,
-                                tokens,
+                        .when(has_photo, |row| {
+                            row.child(
+                                button(
+                                    "group-photo-remove",
+                                    translated(self.locale, "Remove photo"),
+                                    Look::Plain,
+                                    tokens,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _: &ClickEvent, _, _| {
+                                        this.manager.send_in_chat(
+                                            &remove_key,
+                                            Command::SetGroupPicture {
+                                                chat: remove_key.chat.clone(),
+                                                jpeg: None,
+                                            },
+                                        );
+                                    },
+                                )),
                             )
-                            .on_click(cx.listener(
-                                move |this, _: &ClickEvent, _, _| {
-                                    this.manager.send_in_chat(
-                                        &remove_key,
-                                        Command::SetGroupPicture {
-                                            chat: remove_key.chat.clone(),
-                                            jpeg: None,
-                                        },
-                                    );
-                                },
-                            )),
-                        ),
+                        }),
                 )
             })
             .child(match name_field {
@@ -741,7 +746,12 @@ impl Shell {
             .gap(px(10.))
             .px(px(4.))
             .py(px(4.))
-            .child(avatar(name, ChatKind::Direct, tokens))
+            .child(avatar_with(
+                self.profile_picture(&key.account, &member, false),
+                name,
+                ChatKind::Direct,
+                tokens,
+            ))
             .child(div().flex_1().min_w_0().truncate().child(name.to_owned()))
             .when(admin, |row| {
                 row.child(

@@ -26,7 +26,7 @@ use chirpy_core::store::{ChatKey, Store};
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, Reachable as _, avatar, button, icon_of, translated};
+use crate::widgets::{Look, Reachable as _, avatar_with, button, icon_of, translated};
 
 /// How many people the list shows at once; the search finds the rest.
 const SHOWN: usize = 60;
@@ -475,7 +475,12 @@ impl Shell {
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .child(check(on, tokens))
-                    .child(avatar(&name, ChatKind::Direct, tokens))
+                    .child(avatar_with(
+                        self.profile_picture(&form.from, &id, false),
+                        &name,
+                        ChatKind::Direct,
+                        tokens,
+                    ))
                     .child(div().flex_1().min_w_0().truncate().child(shown))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.toggle_member(&id, window, cx)

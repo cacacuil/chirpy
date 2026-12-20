@@ -35,8 +35,8 @@ use crate::prefs::Prefs;
 use crate::settings::LabelField;
 use crate::theme::{self, Appearance, Tokens, size};
 use crate::widgets::{
-    Reachable as _, account_avatar, account_chip, avatar, badge, count_text, dot, hex, icon_of,
-    one_line, row_frame, section, shortcut, translated,
+    Reachable as _, account_avatar, account_chip, avatar_with, badge, count_text, dot, hex,
+    icon_of, one_line, row_frame, section, shortcut, translated,
 };
 
 /// A change a chat row's menu makes.
@@ -303,6 +303,8 @@ pub struct Shell {
     /// The one call across every number, and the call history.
     pub(crate) calls: crate::calls::Calls,
     pub(crate) communities: crate::communities::Communities,
+    /// Every number's profile pictures.
+    pub(crate) avatars: crate::avatars::Avatars,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -465,6 +467,7 @@ impl Shell {
             message_receipts: None,
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
+            avatars: Default::default(),
             communities: crate::communities::Communities::default(),
             focused: window.is_window_active(),
             lock: None,
@@ -498,6 +501,7 @@ impl Shell {
                 if let chirpy_core::backend::Event::DownloadFolderPicked(path) = &event {
                     self.set_download_folder(Some(path.clone()), cx);
                 }
+                self.follow_avatars(&account, &event, cx);
                 self.follow_activity(&account, &event);
                 self.follow_link_previews(&account, &event, cx);
                 self.follow_picker(&account, &event, cx);
@@ -523,6 +527,35 @@ impl Shell {
             self.follow_locked(cx);
             self.reveal_pending(cx);
             cx.notify();
+        }
+    }
+
+    /// `id`'s profile picture on `account`, asked for when not yet known.
+    pub(crate) fn profile_picture(
+        &self,
+        account: &AccountId,
+        id: &str,
+        full: bool,
+    ) -> Option<PathBuf> {
+        self.avatars.get(&self.manager, account, id, full)
+    }
+
+    /// The number's own profile picture.
+    pub(crate) fn own_picture(&self, account: &AccountId) -> Option<PathBuf> {
+        let me = self.store().account(account)?.me.clone()?;
+        self.profile_picture(account, &me, false)
+    }
+
+    /// Keeps a profile picture that arrived, and lets the window forget the
+    /// picture of the same name it drew before.
+    fn follow_avatars(
+        &mut self,
+        account: &AccountId,
+        event: &chirpy_core::backend::Event,
+        cx: &mut Context<Self>,
+    ) {
+        for path in self.avatars.apply(account, event) {
+            gpui::ImageSource::from(path).remove_asset(cx);
         }
     }
 
@@ -553,6 +586,7 @@ impl Shell {
         self.manager.remove(account);
         self.forget_calls(account);
         self.communities.forget(account);
+        self.avatars.forget(account);
         self.shown.clear_account(account, cx);
         self.overlay = Some(Overlay::Settings);
         cx.notify();
@@ -1075,6 +1109,7 @@ impl Shell {
         }))
         .child(account_avatar(
             &name,
+            self.own_picture(&profile.id),
             tokens.tint(profile.tint),
             status,
             tokens,
@@ -1268,6 +1303,7 @@ impl Shell {
                     }))
                     .child(account_avatar(
                         &self.account_name(profile),
+                        self.own_picture(&profile.id),
                         tokens.tint(profile.tint),
                         status,
                         tokens,
@@ -1508,6 +1544,7 @@ impl Shell {
         let menu = self.chat_menu(&key, chat, cx);
         let unread = is_unread(chat);
         let id = SharedString::from(format!("chat-{}-{}", key.account.as_str(), key.chat));
+        let picture = self.profile_picture(&key.account, &chat.id, false);
         row_frame(id, active, tokens)
             .h(size::ROW)
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
@@ -1517,7 +1554,7 @@ impl Shell {
                 div()
                     .relative()
                     .flex_shrink_0()
-                    .child(avatar(&chat.name, chat.kind, tokens))
+                    .child(avatar_with(picture, &chat.name, chat.kind, tokens))
                     // Which number the chat is on, at a glance.
                     .when_some(chip.as_ref().map(|(_, tint)| *tint), |avatar, tint| {
                         avatar.child(
