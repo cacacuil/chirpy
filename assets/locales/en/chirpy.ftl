@@ -120,6 +120,8 @@ all-accounts-6d624270 = All accounts
 
 all-c2e7e516 = all
 
+all-communities-24b8d0e5 = All communities
+
 all-contacts-f2c256b9 = All contacts
 
 all-shortcuts-aee7fdb6 = All shortcuts ({ $arg })

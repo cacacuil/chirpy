@@ -4,6 +4,8 @@
 
 all-c2e7e516 = semua
 
+all-communities-24b8d0e5 = Semua komunitas
+
 enter-a-name-for-bca58798 = Masukkan nama untuk grup.
 
 a-group-name-can-555b4c07 = Nama grup paling banyak { $count } karakter.

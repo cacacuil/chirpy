@@ -3088,32 +3088,12 @@ impl App {
 
     /// The WhatsApp Community that `chat` belongs to, if any.
     pub fn community_of_chat(&self, chat: &Chat) -> Option<&crate::model::CommunityInfo> {
-        if !chat.is_group() {
-            return None;
-        }
-        if let Some(parent) = chat.parent_group_jid.as_deref()
-            && let Some(community) = self.community(parent)
-        {
-            return Some(community);
-        }
-        self.communities
-            .iter()
-            .find(|c| c.subgroups.iter().any(|sg| sg.id == chat.id))
+        crate::model::CommunityInfo::of_chat(&self.communities, chat)
     }
 
     /// Whether `chat` is a community's default Announcements subgroup.
     pub fn is_community_announcements(&self, chat: &Chat) -> bool {
-        if !chat.is_group() {
-            return false;
-        }
-        if chat.is_default_sub_group {
-            return true;
-        }
-        self.communities.iter().any(|c| {
-            c.subgroups
-                .iter()
-                .any(|sg| sg.id == chat.id && sg.is_default_sub_group)
-        })
+        crate::model::CommunityInfo::is_announcements(&self.communities, chat)
     }
 
     /// Whether `chat` is a WhatsApp Community parent shell (hidden from regular Chats).

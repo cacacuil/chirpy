@@ -976,7 +976,7 @@ impl Shell {
                     self.overlay == Some(Overlay::Communities),
                     tokens,
                 )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_communities(cx)))
+                .on_click(Self::communities_click(cx))
                 .child(icon_of(IconName::Building2, tokens.muted_foreground))
                 .child(div().flex_1().child(translated(self.locale, "Communities"))),
             )
@@ -1363,7 +1363,7 @@ impl Shell {
                     .labelled(translated(self.locale, "Communities"))
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_communities(cx)))
+                    .on_click(Self::communities_click(cx))
                     .child(icon_of(IconName::Building2, tokens.foreground)),
             )
             .child(div().w(px(24.)).h(px(1.)).bg(tokens.border));

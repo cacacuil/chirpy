@@ -901,7 +901,21 @@ impl Shell {
                                         .text_color(tokens.accent)
                                         .child(line),
                                 )
-                            }),
+                            })
+                            .when_some(
+                                group
+                                    .then(|| self.community_line(&thread.key.account, chat))
+                                    .flatten(),
+                                |title, line| {
+                                    title.child(
+                                        div()
+                                            .truncate()
+                                            .text_size(size::META)
+                                            .text_color(tokens.muted_foreground)
+                                            .child(line),
+                                    )
+                                },
+                            ),
                     )
                     .child(
                         round(
@@ -918,6 +932,12 @@ impl Shell {
                                 this.toggle_chat_search(window, cx)
                             },
                         )),
+                    )
+                    .when_some(
+                        self.community_of(&thread.key.account, chat).cloned(),
+                        |header, community| {
+                            header.child(self.community_switcher(&thread.key, &community, cx))
+                        },
                     )
                     .when_some(
                         self.call_buttons(&thread.key, chat.kind, tokens, cx),
@@ -1231,6 +1251,12 @@ impl Shell {
                                             .child(line),
                                     )
                                 },
+                            )
+                            .when_some(
+                                group
+                                    .then(|| self.community_info_section(key, chat, tokens, cx))
+                                    .flatten(),
+                                |panel, section| panel.child(section),
                             )
                             .when(group, |panel| {
                                 panel.child(self.group_body(key, chat, tokens, cx))

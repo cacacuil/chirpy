@@ -789,30 +789,7 @@ impl WaClient for DemoClient {
                         .insert(COMMUNITY_NEWS.into(), news.clone());
                     pending.push(Event::ChatUpdated(Box::new(news)));
                 }
-                let group = |id: &str, name: &str, count, news, hidden| {
-                    chirpy_core::model::CommunitySubgroup {
-                        id: id.into(),
-                        name: name.into(),
-                        participant_count: Some(count),
-                        is_default_sub_group: news,
-                        is_general_chat: false,
-                        is_hidden_group: hidden,
-                    }
-                };
-                pending.push(Event::Communities(vec![
-                    chirpy_core::model::CommunityInfo {
-                        id: COMMUNITY.into(),
-                        name: "Riverside neighbours".into(),
-                        description: Some("Everything for the streets by the river.".into()),
-                        participant_count: Some(212),
-                        subgroups: vec![
-                            group(COMMUNITY_NEWS, "Announcements", 212, true, false),
-                            group(COMMUNITY_CLIMBING, "Climbing crew", 9, false, false),
-                            group(COMMUNITY_BOOKS, "Book club", 31, false, false),
-                            group(COMMUNITY_HIDDEN, "Committee", 5, false, true),
-                        ],
-                    },
-                ]));
+                pending.push(Event::Communities(demo_communities()));
             }
             // The group is filed, and we are in it.
             Command::JoinCommunitySubgroup {
@@ -2083,6 +2060,30 @@ fn demo_qr(account: &AccountId) -> String {
     )
 }
 
+/// The made-up community, as the worker lists it once it is known.
+fn demo_communities() -> Vec<chirpy_core::model::CommunityInfo> {
+    let group = |id: &str, name: &str, count, news, hidden| chirpy_core::model::CommunitySubgroup {
+        id: id.into(),
+        name: name.into(),
+        participant_count: Some(count),
+        is_default_sub_group: news,
+        is_general_chat: false,
+        is_hidden_group: hidden,
+    };
+    vec![chirpy_core::model::CommunityInfo {
+        id: COMMUNITY.into(),
+        name: "Riverside neighbours".into(),
+        description: Some("Everything for the streets by the river.".into()),
+        participant_count: Some(212),
+        subgroups: vec![
+            group(COMMUNITY_NEWS, "Announcements", 212, true, false),
+            group(COMMUNITY_CLIMBING, "Climbing crew", 9, false, false),
+            group(COMMUNITY_BOOKS, "Book club", 31, false, false),
+            group(COMMUNITY_HIDDEN, "Committee", 5, false, true),
+        ],
+    }]
+}
+
 fn script(account: &str, now: i64) -> Vec<Event> {
     if !matches!(account, "1" | "2" | "3") {
         return vec![Event::Link(LinkStatus::Unlinked {
@@ -2241,6 +2242,16 @@ fn script(account: &str, now: i64) -> Vec<Event> {
         chats[1].labels = vec!["1".into()];
         chats[3].archived = true;
     }
+    // The climbing group belongs to the community, whose parent shell the
+    // phone also lists as a chat: lists must leave it out.
+    if account == "1" {
+        chats[1].parent_group_jid = Some(COMMUNITY.into());
+        let mut shell = Chat::new(COMMUNITY.into(), "Riverside neighbours".into());
+        shell.kind = ChatKind::Group;
+        shell.is_parent_group = true;
+        shell.last_activity = now - 5 * MINUTE;
+        chats.push(shell);
+    }
     // The first chat's person is online; in Personal they are typing too.
     let first = chats[0].id.clone();
     let mut activity = vec![Event::Presence {
@@ -2276,6 +2287,9 @@ fn script(account: &str, now: i64) -> Vec<Event> {
         },
     ];
     events.extend(activity);
+    if account == "1" {
+        events.push(Event::Communities(demo_communities()));
+    }
     events
 }
 
@@ -2530,15 +2544,8 @@ mod tests {
         manager.start();
         manager.poll();
         let account = manager.roster().order()[0].clone();
-        let chat = manager
-            .store()
-            .account(&account)
-            .unwrap()
-            .chats
-            .keys()
-            .next()
-            .unwrap()
-            .clone();
+        // A chat with history (the community's parent shell has none).
+        let chat: ChatId = "15550100011@s.whatsapp.net".into();
         // An export is refused until the window allows it.
         manager.send(
             &account,
@@ -2992,6 +2999,39 @@ mod tests {
         manager.poll();
         let group = manager.store().chat(&key).unwrap();
         assert!(group.left && group.archived);
+    }
+
+    #[test]
+    fn the_demo_keeps_the_community_shell_out_of_every_list() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-shell"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let shell = chirpy_core::store::ChatKey::new(account.clone(), COMMUNITY);
+        assert!(manager.store().chat(&shell).is_some());
+        let store = manager.store();
+        for selection in [
+            Selection::Inbox,
+            Selection::Account {
+                id: account.clone(),
+                folder: chirpy_core::store::Folder::Groups,
+            },
+        ] {
+            assert!(!store.chats(&selection).contains(&shell));
+        }
+        let climbing = chirpy_core::store::ChatKey::new(account, COMMUNITY_CLIMBING);
+        let chat = store.chat(&climbing).unwrap();
+        assert_eq!(chat.parent_group_jid.as_deref(), Some(COMMUNITY));
     }
 
     #[test]

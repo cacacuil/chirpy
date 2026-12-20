@@ -317,7 +317,9 @@ impl Store {
                 .get_key_value(&label.account)
                 .into_iter()
                 .flat_map(|(id, state)| state.chats.values().map(move |chat| (id, chat)))
-                .filter(|(_, chat)| !chat.locked && chat.labels.contains(&label.id))
+                .filter(|(_, chat)| {
+                    !chat.locked && !chat.is_parent_group && chat.labels.contains(&label.id)
+                })
                 .collect(),
             Selection::Account { id, folder } => self
                 .accounts
@@ -404,7 +406,7 @@ impl Store {
         self.accounts
             .iter()
             .flat_map(|(id, state)| state.chats.values().map(move |chat| (id, chat)))
-            .filter(|(_, chat)| !chat.locked && keep(chat))
+            .filter(|(_, chat)| !chat.locked && !chat.is_parent_group && keep(chat))
             .collect()
     }
 
@@ -414,7 +416,7 @@ impl Store {
             state
                 .chats
                 .values()
-                .filter(|chat| !chat.locked && is_unread(chat))
+                .filter(|chat| !chat.locked && !chat.is_parent_group && is_unread(chat))
                 .count()
         })
     }
@@ -461,6 +463,11 @@ pub fn is_unread(chat: &Chat) -> bool {
 }
 
 fn in_folder(chat: &Chat, folder: Folder) -> bool {
+    // A community's parent shell is not a conversation: the Communities
+    // page lists it.
+    if chat.is_parent_group {
+        return false;
+    }
     if chat.locked {
         return folder == Folder::Locked;
     }
@@ -527,5 +534,35 @@ mod tests {
         assert_eq!(name(unknown, Some("Rosa")).as_deref(), Some("~Rosa"));
         assert_eq!(name(unknown, None), Some(crate::util::phone("15550100013")));
         assert_eq!(store.person_name(&AccountId::from("9"), saved, None), None);
+    }
+
+    #[test]
+    fn a_community_parent_shell_is_listed_nowhere() {
+        let account = AccountId::from("1");
+        let mut store = Store::new();
+        store.add_account(account.clone());
+        let mut parent = Chat::new("120363000000000900@g.us".into(), "Riverside".into());
+        parent.kind = ChatKind::Group;
+        parent.is_parent_group = true;
+        parent.unread = 3;
+        let mut group = Chat::new("120363000000000901@g.us".into(), "News".into());
+        group.kind = ChatKind::Group;
+        store.apply(&account, &Event::Chats(vec![parent, group]));
+        let listed = |selection| store.chats(&selection);
+        let folder = |folder| Selection::Account {
+            id: account.clone(),
+            folder,
+        };
+        for selection in [
+            Selection::Inbox,
+            folder(Folder::Chats),
+            folder(Folder::Groups),
+        ] {
+            let keys = listed(selection);
+            assert_eq!(keys.len(), 1);
+            assert_eq!(keys[0].chat, "120363000000000901@g.us");
+        }
+        assert_eq!(store.unread_chats(&account), 0);
+        assert!(store.inbox(InboxTab::Unread, None, None).is_empty());
     }
 }

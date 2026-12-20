@@ -221,6 +221,33 @@ impl CommunityInfo {
     pub fn announcements(&self) -> Option<&CommunitySubgroup> {
         self.subgroups.iter().find(|sg| sg.is_default_sub_group)
     }
+
+    /// The community of `list` that `chat` belongs to, if any.
+    pub fn of_chat<'a>(list: &'a [CommunityInfo], chat: &Chat) -> Option<&'a CommunityInfo> {
+        if !chat.is_group() {
+            return None;
+        }
+        if let Some(parent) = chat.parent_group_jid.as_deref()
+            && let Some(community) = list.iter().find(|community| community.id == parent)
+        {
+            return Some(community);
+        }
+        list.iter()
+            .find(|community| community.subgroups.iter().any(|sg| sg.id == chat.id))
+    }
+
+    /// Whether `chat` is the default Announcements subgroup of a community
+    /// in `list`.
+    pub fn is_announcements(list: &[CommunityInfo], chat: &Chat) -> bool {
+        chat.is_group()
+            && (chat.is_default_sub_group
+                || list.iter().any(|community| {
+                    community
+                        .subgroups
+                        .iter()
+                        .any(|sg| sg.id == chat.id && sg.is_default_sub_group)
+                }))
+    }
 }
 
 /// Chat-list filter chosen from the chips under the search field.
@@ -3438,6 +3465,41 @@ mod tests {
     }
 
     use super::StickerCrop;
+
+    #[test]
+    fn a_group_finds_its_community_by_parent_or_by_listing() {
+        use super::{Chat, ChatKind, CommunityInfo, CommunitySubgroup};
+        let subgroup = |id: &str, news| CommunitySubgroup {
+            id: id.into(),
+            name: id.into(),
+            is_default_sub_group: news,
+            ..CommunitySubgroup::default()
+        };
+        let list = vec![CommunityInfo {
+            id: "c@g.us".into(),
+            name: "Riverside".into(),
+            subgroups: vec![subgroup("news@g.us", true), subgroup("books@g.us", false)],
+            ..CommunityInfo::default()
+        }];
+        let group = |id: &str| {
+            let mut chat = Chat::new(id.into(), id.into());
+            chat.kind = ChatKind::Group;
+            chat
+        };
+        let mut by_parent = group("other@g.us");
+        by_parent.parent_group_jid = Some("c@g.us".into());
+        assert!(CommunityInfo::of_chat(&list, &by_parent).is_some());
+        assert!(CommunityInfo::of_chat(&list, &group("books@g.us")).is_some());
+        assert!(CommunityInfo::of_chat(&list, &group("stranger@g.us")).is_none());
+        assert!(CommunityInfo::is_announcements(&list, &group("news@g.us")));
+        assert!(!CommunityInfo::is_announcements(
+            &list,
+            &group("books@g.us")
+        ));
+        let mut person = Chat::new("1@s.whatsapp.net".into(), "P".into());
+        person.parent_group_jid = Some("c@g.us".into());
+        assert!(CommunityInfo::of_chat(&list, &person).is_none());
+    }
 
     #[test]
     fn a_preview_comes_from_the_line_the_query_matched() {
