@@ -7,12 +7,11 @@
 //! [`crate::calls::CallUpdate`], which the worker fills from the protocol's
 //! own events. This module draws them and pushes [`Action`]s.
 
-use std::time::Instant;
-
 use egui::{Align, Color32, CornerRadius, Frame, Layout, Margin, Rect, TextureOptions, Vec2, vec2};
 
 use crate::app::{App, CallPerson};
-use crate::calls::{CallOutcome, CallPhase, CallUpdate, PeerAudio, SilenceReason};
+pub(crate) use crate::call_screen::{incoming_text, status};
+use crate::calls::{CallPhase, CallUpdate};
 use crate::i18n::{Locale, gettext};
 use crate::model::Action;
 use crate::theme::{self, Icon, Palette};
@@ -366,52 +365,6 @@ fn bottom_row(ui: &mut egui::Ui, area: Rect, height: f32, add: impl FnOnce(&mut 
     rect
 }
 
-/// The line under the peer's name, from the backend's phase and nothing else.
-pub(crate) fn status(locale: Locale, call: &CallUpdate) -> String {
-    match call.phase {
-        // The button was pressed and the offer is still on its way out.
-        CallPhase::Placing => gettext(locale, "Connecting…").into_owned(),
-        // The offer is out; no device of the peer's has said it rings yet.
-        CallPhase::Dialing => gettext(locale, "Calling…").into_owned(),
-        // The peer's phone rings: its preaccept arrived.
-        CallPhase::Ringing => gettext(locale, "Ringing…").into_owned(),
-        // Answered, and the media is still coming up.
-        CallPhase::Connecting | CallPhase::Accepted => gettext(locale, "Connecting…").into_owned(),
-        // The length runs from when the media came up, not from the button.
-        CallPhase::Active => call
-            .started
-            .map(elapsed)
-            .unwrap_or_else(|| gettext(locale, "Connecting…").into_owned()),
-        CallPhase::Ended | CallPhase::Failed => call
-            .outcome
-            .map(|outcome| outcome_text(locale, outcome, call.phase))
-            .unwrap_or_else(|| gettext(locale, "Call ended").into_owned()),
-        CallPhase::Incoming => incoming_text(locale, call, None),
-    }
-}
-
-/// How a call that is over reads.
-fn outcome_text(locale: Locale, outcome: CallOutcome, phase: CallPhase) -> String {
-    match outcome {
-        CallOutcome::Answered => gettext(locale, "Call ended").into_owned(),
-        CallOutcome::Missed => gettext(locale, "Missed call").into_owned(),
-        CallOutcome::Declined => gettext(locale, "Declined").into_owned(),
-        CallOutcome::Busy => gettext(locale, "Busy").into_owned(),
-        CallOutcome::Failed => gettext(locale, "Could not connect").into_owned(),
-        CallOutcome::NoAnswer => gettext(locale, "No answer").into_owned(),
-        CallOutcome::ConnectionLost if phase == CallPhase::Ended => {
-            gettext(locale, "Connection lost").into_owned()
-        }
-        CallOutcome::ConnectionLost => gettext(locale, "Could not connect").into_owned(),
-        CallOutcome::AnsweredElsewhere => {
-            gettext(locale, "Answered on another device").into_owned()
-        }
-        CallOutcome::DeclinedElsewhere => {
-            gettext(locale, "Declined on another device").into_owned()
-        }
-    }
-}
-
 fn status_color(call: &CallUpdate, palette: &Palette) -> Color32 {
     match call.phase {
         CallPhase::Failed => palette.danger,
@@ -423,57 +376,10 @@ fn status_color(call: &CallUpdate, palette: &Palette) -> Color32 {
 /// What moved under the call: a device that went away, or the peer's audio
 /// not arriving, said rather than swallowed.
 fn notes(ui: &mut egui::Ui, locale: Locale, call: &CallUpdate, palette: &Palette) {
-    for lost in &call.lost_devices {
+    for note in crate::call_screen::notes(locale, call) {
         ui.add_space(4.0);
-        let template = match lost.kind {
-            crate::calls::DeviceKind::Microphone => gettext(
-                locale,
-                "Microphone “{name}” is not available; using the system default",
-            ),
-            crate::calls::DeviceKind::Speaker => gettext(
-                locale,
-                "Speaker “{name}” is not available; using the system default",
-            ),
-            crate::calls::DeviceKind::Camera => gettext(locale, "Camera “{name}” is not available"),
-        };
-        theme::text(
-            ui,
-            template.replace("{name}", &lost.name),
-            theme::medium(12.5),
-            palette.warning,
-        );
+        theme::text(ui, note, theme::medium(12.5), palette.warning);
     }
-    if let Some(audio) = call.peer_audio {
-        ui.add_space(4.0);
-        theme::text(
-            ui,
-            peer_audio_text(locale, audio),
-            theme::medium(12.5),
-            palette.warning,
-        );
-    }
-}
-
-/// What the engine says about the peer's audio, in the reader's language.
-fn peer_audio_text(locale: Locale, audio: PeerAudio) -> String {
-    match audio {
-        PeerAudio::Stalled => gettext(locale, "No audio is arriving from this call").into_owned(),
-        PeerAudio::Silent(SilenceReason::NoDecoder) => {
-            gettext(locale, "This call's audio cannot be decoded").into_owned()
-        }
-        PeerAudio::Silent(
-            SilenceReason::AuthenticationFailing
-            | SilenceReason::UnexpectedPayloadType
-            | SilenceReason::CodecRejectingFrames
-            | SilenceReason::CodecFlapping
-            | SilenceReason::Unknown,
-        ) => gettext(locale, "The other side's audio is not getting through").into_owned(),
-    }
-}
-
-/// `m:ss`, or `h:mm:ss` past an hour.
-fn elapsed(started: Instant) -> String {
-    crate::util::call_duration(started.elapsed().as_secs())
 }
 
 /// One round control; a control that does not apply yet still reads as one.
@@ -723,24 +629,6 @@ struct Who<'a> {
     people: &'a [CallPerson],
     /// Ourselves, as our own tile on a group call shows us.
     me: Option<&'a CallPerson>,
-}
-
-/// What a ringing call says it is: a one-to-one call its kind, a group call
-/// also who is calling, as WhatsApp's own prompt does. The desktop
-/// notification says the same.
-pub(crate) fn incoming_text(locale: Locale, call: &CallUpdate, caller: Option<&str>) -> String {
-    match (call.group.is_some(), caller, call.video) {
-        (false, _, false) => gettext(locale, "Incoming voice call").into_owned(),
-        (false, _, true) => gettext(locale, "Incoming video call").into_owned(),
-        (true, Some(name), false) => {
-            gettext(locale, "Group voice call from {name}").replace("{name}", name)
-        }
-        (true, Some(name), true) => {
-            gettext(locale, "Group video call from {name}").replace("{name}", name)
-        }
-        (true, None, false) => gettext(locale, "Incoming group voice call").into_owned(),
-        (true, None, true) => gettext(locale, "Incoming group video call").into_owned(),
-    }
 }
 
 /// A call that rings: who it is, and the two answers.

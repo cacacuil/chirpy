@@ -122,7 +122,7 @@ impl Playing {
                     let device = match crate::audio::open_output(None) {
                         Ok(device) => device,
                         Err(error) => {
-                            log::debug!("call tone not played: {error}");
+                            tracing::debug!("call tone not played: {error}");
                             return;
                         }
                     };
@@ -162,7 +162,7 @@ impl Playing {
         match spawned {
             Ok(_) => Some(Self { _stop: stop }),
             Err(error) => {
-                log::debug!("no thread for a call tone: {error}");
+                tracing::debug!("no thread for a call tone: {error}");
                 None
             }
         }

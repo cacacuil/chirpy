@@ -1648,14 +1648,27 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
-/// Whether group calls are on: [`GROUP_CALLS_ENABLED`], or in a test what
-/// `override_group_calls` set.
+/// The process's own setting, which starts at [`GROUP_CALLS_ENABLED`]: an
+/// interface that offers group calls as an experiment sets it from its
+/// settings with [`set_group_calls`].
+static GROUP_CALLS: AtomicBool = AtomicBool::new(GROUP_CALLS_ENABLED);
+
+/// Turns group calls on or off for every number in this process, from now
+/// on. Off, a group has no call button and an offer to a group rings on the
+/// phone only, as when [`GROUP_CALLS_ENABLED`] is false.
+pub fn set_group_calls(enabled: bool) {
+    GROUP_CALLS.store(enabled, Ordering::Relaxed);
+}
+
+/// Whether group calls are on: the process's setting ([`set_group_calls`],
+/// else [`GROUP_CALLS_ENABLED`]), or in a test what `override_group_calls`
+/// set.
 pub fn group_calls_enabled() -> bool {
     #[cfg(any(test, feature = "test-support"))]
     if let Some(enabled) = GROUP_CALLS_OVERRIDE.with(std::cell::Cell::get) {
         return enabled;
     }
-    GROUP_CALLS_ENABLED
+    GROUP_CALLS.load(Ordering::Relaxed)
 }
 
 /// Sets group calls on or off on this thread, whatever [`GROUP_CALLS_ENABLED`] says, until the

@@ -29,7 +29,7 @@ pub mod backdrop;
 pub mod bidi;
 pub mod bitmap;
 pub mod bounded_image;
-pub mod call_tones;
+pub use chirpy_core::{call_screen, call_tones};
 #[cfg(target_os = "linux")]
 pub mod clipboard;
 #[cfg(any(test, feature = "demo"))]
