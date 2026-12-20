@@ -5460,40 +5460,12 @@ pub(super) fn selected_text(app: &App) -> Option<String> {
         return None;
     }
     let conversation = app.conversations.get(chat)?;
-    let selected: HashSet<&str> = selected.iter().map(String::as_str).collect();
-    let names_or = |id: &str, hint: Option<&str>| app.display_name_or(id, hint);
-    let mention_names = |id: &str| app.mention_name(id);
-    let lines: Vec<String> = conversation
-        .messages
-        .iter()
-        .filter(|message| selected.contains(message.id.as_str()))
-        .map(|message| {
-            let text = match &message.content {
-                Content::Text { text, .. } | Content::Interactive { text, .. } => text.as_str(),
-                Content::Image { caption, .. }
-                | Content::Video { caption, .. }
-                | Content::Document { caption, .. }
-                | Content::StickerPack { caption, .. } => caption.as_deref().unwrap_or_default(),
-                _ => "",
-            };
-            let mentions: Vec<markup::Mention> = message
-                .mentions
-                .iter()
-                .map(|mention| markup::Mention {
-                    user: mention.user.clone(),
-                    name: mention_names(&mention.id),
-                })
-                .collect();
-            let body = markup::plain(text, &mentions);
-            let mut row = message_copy_row(message, body, Vec::new(), &names_or, &mention_names);
-            // Content without a transcript marker still needs a useful label.
-            if row.body.is_empty() && row.marker.is_none() {
-                row.body = message.content.full_summary();
-            }
-            row.line(&row.body)
-        })
-        .collect();
-    (!lines.is_empty()).then(|| lines.join("\n"))
+    chirpy_core::transcript::selected_text(
+        &conversation.messages,
+        selected,
+        &|id, hint| app.display_name_or(id, hint),
+        &|id| app.mention_name(id),
+    )
 }
 
 /// Builds shared transcript metadata for drawn text and whole-message exports.
@@ -5504,84 +5476,14 @@ fn message_copy_row(
     names_or: &dyn Fn(&str, Option<&str>) -> String,
     mention_names: &dyn Fn(&str) -> String,
 ) -> crate::transcript::Row {
-    let who = if message.from_me {
-        mention_names(&message.sender)
-    } else {
-        names_or(&message.sender, message.sender_name.as_deref())
-    };
-    let marker = match &message.content {
-        Content::Image { .. } => Some("[photo]".to_owned()),
-        Content::Video { gif: true, .. } => Some("[GIF]".to_owned()),
-        Content::Video { .. } => Some("[video]".to_owned()),
-        Content::Audio {
-            voice_note: true,
-            seconds,
-            ..
-        } => Some(match seconds {
-            Some(seconds) => format!("[voice message, {}]", crate::util::duration(*seconds)),
-            None => "[voice message]".to_owned(),
-        }),
-        Content::Audio { .. } => Some("[audio]".to_owned()),
-        Content::Document { file_name, .. } => Some(format!("[document: {file_name}]")),
-        Content::Sticker { .. } => Some("[sticker]".to_owned()),
-        Content::Location { .. } => Some("[location]".to_owned()),
-        Content::LiveLocation { ended, .. } => Some(
-            if *ended {
-                "[live location ended]"
-            } else {
-                "[live location]"
-            }
-            .to_owned(),
-        ),
-        Content::Contact { display_name, .. } => Some(format!("[contact: {display_name}]")),
-        Content::StickerPack { name, .. } => Some(format!("[sticker pack: {name}]")),
-        Content::Poll { question, .. } => Some(format!("[poll: {question}]")),
-        Content::Interactive {
-            card: Some(card), ..
-        } if card.image.is_some() || card.carousel.iter().any(|card| card.image.is_some()) => {
-            Some("[photo]".to_owned())
-        }
-        _ => None,
-    };
-    let reactions = if message.reactions.is_empty() {
-        String::new()
-    } else {
-        let listed: Vec<String> = message
-            .reactions
-            .iter()
-            .map(|reaction| format!("{} {}", reaction.emoji, names_or(&reaction.sender, None)))
-            .collect();
-        format!(" ({})", listed.join(", "))
-    };
-    let quote = message.quoted.as_ref().map(|quoted| {
-        let name = quoted
-            .sender_name
-            .clone()
-            .unwrap_or_else(|| names_or(&quoted.sender, None));
-        let mentions: Vec<markup::Mention> = quoted
-            .mentions
-            .iter()
-            .map(|mention| markup::Mention {
-                user: mention.user.clone(),
-                name: mention_names(&mention.id),
-            })
-            .collect();
-        let summary = markup::plain(&quoted.summary, &mentions);
-        let short: String = summary.chars().take(48).collect();
-        let cut = if summary.chars().count() > 48 {
-            "…"
-        } else {
-            ""
-        };
-        format!("(replying to {name}: \"{short}{cut}\")")
-    });
+    let parts = chirpy_core::transcript::parts(message, names_or, mention_names);
     crate::transcript::Row {
-        header: format!("[{}] {}: ", crate::util::copy_stamp(message.timestamp), who),
+        header: parts.header,
         body,
         placements,
-        marker,
-        reactions,
-        quote,
+        marker: parts.marker,
+        reactions: parts.reactions,
+        quote: parts.quote,
     }
 }
 

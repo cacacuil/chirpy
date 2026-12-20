@@ -49,20 +49,13 @@ pub struct Row {
 impl Row {
     /// Formats one transcript line from its available parts.
     pub(crate) fn line(&self, body: &str) -> String {
-        let mut line = self.header.clone();
-        if let Some(quote) = &self.quote {
-            line.push_str(quote);
-            line.push(' ');
-        }
-        if let Some(marker) = &self.marker {
-            line.push_str(marker);
-            if !body.is_empty() {
-                line.push(' ');
-            }
-        }
-        line.push_str(body);
-        line.push_str(&self.reactions);
-        line
+        chirpy_core::transcript::line(
+            &self.header,
+            self.quote.as_deref(),
+            self.marker.as_deref(),
+            body,
+            &self.reactions,
+        )
     }
 
     /// Returns the body from `start` with emoji placeholders restored.

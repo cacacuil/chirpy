@@ -132,6 +132,52 @@ impl Shell {
             .unwrap_or_default()
     }
 
+    /// Copies the ticked messages in the phone's sharing format, a line
+    /// each: `[time, date] Name: text`.
+    fn copy_selection(&mut self, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let Some(selection) = &thread.selection else {
+            return;
+        };
+        let store = self.manager.store();
+        let account = &thread.key.account;
+        let me = store.account(account).and_then(|state| state.me.clone());
+        let you = translated(self.locale, "You").to_string();
+        let unknown = translated(self.locale, "Unknown").to_string();
+        let mention_names = |id: &str| {
+            if id == chirpy_core::mentions::ALL_ID {
+                chirpy_core::mentions::ALL_USER.to_owned()
+            } else if me.as_deref() == Some(id) {
+                you.clone()
+            } else {
+                store
+                    .person_name(account, id, None)
+                    .unwrap_or_else(|| unknown.clone())
+            }
+        };
+        let names_or = |id: &str, hint: Option<&str>| {
+            if me.as_deref() == Some(id) {
+                you.clone()
+            } else {
+                store
+                    .person_name(account, id, hint)
+                    .unwrap_or_else(|| unknown.clone())
+            }
+        };
+        let Some(text) = chirpy_core::transcript::selected_text(
+            &thread.messages,
+            &selection.ids,
+            &names_or,
+            &mention_names,
+        ) else {
+            return;
+        };
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        self.toast(translated(self.locale, "Copied"), cx);
+    }
+
     fn forward_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids = self.selected_ids();
         self.start_forward_many(ids, window, cx);
@@ -218,6 +264,11 @@ impl Shell {
                     })),
             )
             .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(count))
+            .child(
+                action("selection-copy", "Copy", Look::Plain, any).when(any, |one| {
+                    one.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.copy_selection(cx)))
+                }),
+            )
             .child(
                 action("selection-forward", "Forward…", Look::Primary, any).when(any, |one| {
                     one.on_click(cx.listener(|this, _: &ClickEvent, window, cx| {

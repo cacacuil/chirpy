@@ -46,6 +46,7 @@ pub mod store;
 pub mod target;
 pub mod text_markup;
 pub mod timestretch;
+pub mod transcript;
 pub mod transport;
 pub mod updates;
 pub mod util;
