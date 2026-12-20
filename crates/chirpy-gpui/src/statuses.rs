@@ -8,7 +8,9 @@
 //! can see it: the viewer is open on it in a focused, unlocked window, and
 //! the receipt follows the number's read-receipt setting. A picture
 //! downloads on arrival; a video once the viewer reaches it, and plays in
-//! the system's player, since the window draws no video yet. Posting goes
+//! the card through the chats' player, by itself once per visit to its
+//! post (a clip that ended waits for a click). The arrow keys step through
+//! a run. Posting goes
 //! to the audience the phone's status privacy names; the worker refuses a
 //! post it cannot address and says why, which shows as a toast.
 
@@ -17,8 +19,8 @@ use std::path::PathBuf;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, Hsla,
-    InteractiveElement as _, IntoElement, ParentElement, SharedString,
+    AnyElement, AppContext as _, ClickEvent, Context, Entity, FocusHandle, FontWeight, Hsla,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement, SharedString,
     StatefulInteractiveElement as _, Styled, Subscription, Window, div, img, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
@@ -84,6 +86,10 @@ pub(crate) struct Statuses {
     draft: Option<Draft>,
     attempt: u64,
     pick_token: u64,
+    /// The post whose video started by itself in this visit.
+    auto: Option<String>,
+    /// Takes the arrow keys while a run is open.
+    focus: Option<FocusHandle>,
 }
 
 impl Statuses {
@@ -99,6 +105,7 @@ impl Statuses {
 
     /// Puts the page back to its list, with no draft.
     pub(crate) fn leave(&mut self) {
+        self.auto = None;
         self.view = View::List;
         self.draft = None;
         self.pick_token += 1;
@@ -190,6 +197,8 @@ impl Shell {
 
     /// Opens a poster's run on its first post.
     fn open_status_sender(&mut self, sender: ChatId, cx: &mut Context<Self>) {
+        self.statuses.auto = None;
+        self.statuses.focus.get_or_insert_with(|| cx.focus_handle());
         self.statuses.view = View::Viewing { sender, index: 0 };
         self.status_reached(cx);
         cx.notify();
@@ -197,7 +206,6 @@ impl Shell {
 
     /// Steps through the run.
     fn step_status(&mut self, forward: bool, cx: &mut Context<Self>) {
-        self.stop_video(cx);
         let Some((group, index)) = self.statuses.shown() else {
             return;
         };
@@ -206,6 +214,12 @@ impl Shell {
         } else {
             index.saturating_sub(1)
         };
+        // At either end there is nowhere to go, and the post stays as it is.
+        if next == index {
+            return;
+        }
+        self.stop_video(cx);
+        self.statuses.auto = None;
         self.statuses.view = View::Viewing {
             sender: group.sender,
             index: next,
@@ -236,6 +250,31 @@ impl Shell {
                 },
             );
         }
+        // A clip that is here starts by itself, once in this visit.
+        if let Content::Video { media, .. } = &status.content
+            && let Some(path) = media.path.clone().filter(|_| status_media_ready(status))
+            && self.overlay == Some(Overlay::Updates)
+            && autoplays(status, self.statuses.auto.as_deref())
+        {
+            let id = status.id.clone();
+            self.statuses.auto = Some(id.clone());
+            if self.video.player.message() != Some(id.as_str()) {
+                self.play_video(&id, &path, cx);
+            }
+        }
+    }
+
+    /// The arrow keys over a poster's run step through it.
+    fn status_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        match event.keystroke.key.as_str() {
+            "left" => self.step_status(false, cx),
+            "right" => self.step_status(true, cx),
+            _ => return,
+        }
+        cx.stop_propagation();
     }
 
     /// Marks the post on screen seen, here and with WhatsApp, but only
@@ -431,10 +470,22 @@ impl Shell {
     }
 
     /// The page: the list, a poster's run, or the composer.
-    pub(crate) fn statuses_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn statuses_panel(
+        &self,
+        tokens: &Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         match &self.statuses.view {
             View::List => self.status_list(tokens, cx),
-            View::Viewing { .. } => self.status_viewer(tokens, cx),
+            View::Viewing { .. } => {
+                if let Some(focus) = &self.statuses.focus
+                    && !focus.contains_focused(window, cx)
+                {
+                    window.focus(focus, cx);
+                }
+                self.status_viewer(tokens, cx)
+            }
             View::Composing => self.status_composer(tokens, cx),
         }
     }
@@ -803,6 +854,13 @@ impl Shell {
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.step_status(true, cx))),
             );
         v_flex()
+            .key_context("Status")
+            .when_some(self.statuses.focus.clone(), |column, focus| {
+                column.track_focus(&focus)
+            })
+            .on_key_down(
+                cx.listener(|this, event: &KeyDownEvent, _, cx| this.status_key(event, cx)),
+            )
             .gap(px(10.))
             .child(
                 h_flex()
@@ -818,6 +876,8 @@ impl Shell {
                         .labelled(translated(locale, "Back"))
                         .on_click(cx.listener(
                             |this, _: &ClickEvent, _, cx| {
+                                this.stop_video(cx);
+                                this.statuses.auto = None;
                                 this.statuses.view = View::List;
                                 cx.notify();
                             },
@@ -998,6 +1058,12 @@ fn seeable(page_open: bool, focused: bool, locked: bool) -> bool {
     page_open && focused && !locked
 }
 
+/// Whether `status`'s video starts by itself: it is a video, and it has not
+/// started by itself already in this visit to its post.
+fn autoplays(status: &StatusUpdate, started: Option<&str>) -> bool {
+    matches!(status.content, Content::Video { .. }) && started != Some(status.id.as_str())
+}
+
 /// Whether a post's media is on this computer.
 fn status_media_ready(status: &StatusUpdate) -> bool {
     match &status.content {
@@ -1042,6 +1108,28 @@ mod tests {
             },
         );
         page
+    }
+
+    #[test]
+    fn a_video_starts_by_itself_once_per_visit() {
+        let mut video = status("a", "1@s.whatsapp.net", false);
+        video.content = Content::Video {
+            caption: None,
+            media: crate::showcase::media("video/mp4", 100, Some(64), Some(64)),
+            seconds: Some(3),
+            gif: false,
+            note: false,
+        };
+        assert!(autoplays(&video, None));
+        assert!(
+            autoplays(&video, Some("b")),
+            "another post's start is not its"
+        );
+        assert!(
+            !autoplays(&video, Some("a")),
+            "a clip that ended waits for a click"
+        );
+        assert!(!autoplays(&status("c", "1@s.whatsapp.net", false), None));
     }
 
     #[test]

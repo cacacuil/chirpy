@@ -1899,7 +1899,7 @@ impl Shell {
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
-            Overlay::Updates => self.statuses_panel(tokens, cx),
+            Overlay::Updates => self.statuses_panel(tokens, window, cx),
             Overlay::ConfirmBlock {
                 key,
                 blocked,
