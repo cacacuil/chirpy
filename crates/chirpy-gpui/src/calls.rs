@@ -46,6 +46,15 @@ const CALL_TAG: &str = "chirpy-call";
 const ANSWER: &str = "answer";
 const DECLINE: &str = "decline";
 
+/// A call link clicked in a message, a link preview or a button: asks
+/// before joining, since joining turns the microphone on.
+#[derive(Clone, Debug, PartialEq, gpui::Action)]
+#[action(namespace = chirpy, no_json)]
+pub struct OpenCallLink {
+    pub token: String,
+    pub video: bool,
+}
+
 /// The window's side of calls.
 pub(crate) struct Calls {
     pub(crate) screen: CallScreen,
@@ -244,6 +253,9 @@ impl Shell {
     /// The name a call shows: the chat's, or only "Locked chat" while its
     /// folder is shut.
     fn call_name(&self, account: &AccountId, chat: &str) -> String {
+        if chat.is_empty() || chat == chirpy_core::model::CALL_LINK_CHAT {
+            return translated(self.locale, "Call link").to_string();
+        }
         let key = ChatKey::new(account.clone(), chat);
         match self.store().chat(&key) {
             Some(found) if self.hides_chat(found) => {
@@ -252,6 +264,12 @@ impl Shell {
             Some(found) => found.name.clone(),
             None => chirpy_core::util::phone(chat.split('@').next().unwrap_or_default()),
         }
+    }
+
+    /// The picture of whoever the call is with; a call link has no chat
+    /// and no picture.
+    fn call_picture(&self, account: &AccountId, chat: &str) -> Option<std::path::PathBuf> {
+        (!chat.is_empty()).then(|| self.profile_picture(account, chat, false))?
     }
 
     /// The number's name, when more than one is linked.
@@ -407,6 +425,119 @@ impl Shell {
             self.overlay = None;
         }
         self.after_call_change(cx);
+    }
+
+    /// A clicked call link: while group calls are off it only says so,
+    /// else it asks before joining.
+    pub(crate) fn open_call_link(
+        &mut self,
+        action: &OpenCallLink,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !chirpy_core::calls::group_calls_enabled() {
+            self.toast(
+                translated(self.locale, chirpy_core::calls::CALL_LINKS_OFF),
+                cx,
+            );
+            return;
+        }
+        self.palette = None;
+        self.overlay = Some(Overlay::ConfirmCallLink {
+            token: action.token.clone(),
+            video: action.video,
+        });
+        cx.notify();
+    }
+
+    /// Joins the call link, from the number on screen, else the first.
+    fn join_call_link(&mut self, token: String, video: bool, cx: &mut Context<Self>) {
+        self.overlay = None;
+        if self.calls.screen.live() {
+            self.toast(
+                translated(self.locale, "Hang up the current call first"),
+                cx,
+            );
+            return;
+        }
+        let Some(account) = self
+            .number_on_screen()
+            .or_else(|| self.manager.roster().order().into_iter().next())
+        else {
+            return;
+        };
+        let placed = self
+            .calls
+            .screen
+            .place_link(&account, token, video, Instant::now());
+        if let Some(command) = placed {
+            self.manager.send(&account, command);
+            self.manager.send(&account, Command::RefreshCallDevices);
+        }
+        self.after_call_change(cx);
+    }
+
+    /// Asks before joining a call link: the message, button or preview that
+    /// held it may have said anything, and joining turns on the microphone.
+    pub(crate) fn confirm_call_link_panel(
+        &self,
+        token: &str,
+        video: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let locale = self.locale;
+        let said = if video {
+            translated(
+                locale,
+                "This link joins a video call. Your microphone and camera turn on as you join.",
+            )
+        } else {
+            translated(
+                locale,
+                "This link joins a voice call. Your microphone turns on as you join.",
+            )
+        };
+        let token = token.to_owned();
+        v_flex()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(translated(locale, "Join the call?")),
+            )
+            .child(div().text_color(tokens.muted_foreground).child(said))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .justify_end()
+                    .child(
+                        button(
+                            "call-link-cancel",
+                            translated(locale, "Cancel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(crate::shell::Dismiss), cx)
+                        }),
+                    )
+                    .child(
+                        button(
+                            "call-link-join",
+                            translated(locale, "Join"),
+                            Look::Primary,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, cx| {
+                                this.join_call_link(token.clone(), video, cx)
+                            },
+                        )),
+                    ),
+            )
+            .into_any_element()
     }
 
     fn call_account(&self) -> Option<AccountId> {
@@ -616,7 +747,7 @@ impl Shell {
             .rounded(px(12.))
             .shadow_lg()
             .child(avatar_with(
-                self.profile_picture(account, &call.chat, false),
+                self.call_picture(account, &call.chat),
                 &name,
                 kind,
                 tokens,
@@ -734,7 +865,7 @@ impl Shell {
                 .items_center()
                 .gap(px(10.))
                 .child(avatar_with(
-                    self.profile_picture(account, &call.chat, false),
+                    self.call_picture(account, &call.chat),
                     &name,
                     ChatKind::from_id(&call.chat),
                     tokens,
@@ -1108,6 +1239,11 @@ impl Shell {
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        // A call joined by link belongs to no chat: its row
+                        // only records the call.
+                        if open.chat == chirpy_core::model::CALL_LINK_CHAT {
+                            return;
+                        }
                         this.overlay = None;
                         if this.store().chat(&open).is_some() {
                             this.show_chat(open.clone(), None, window, cx);

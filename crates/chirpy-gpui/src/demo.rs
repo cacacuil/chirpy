@@ -1856,7 +1856,7 @@ fn label(id: &str, name: &str, color: &str) -> Label {
 const LINES: [&str; 8] = [
     "Morning! Are we still on for later?",
     "Yes, running ten minutes behind",
-    "No rush, take your time",
+    "No rush, take your time. Join the call when ready: https://call.whatsapp.com/voice/DemoCallLink2024",
     "Did you see the *photos*? They're on example.com/album",
     "Not yet, sending them _tonight_, the ~old~ new `v2` set",
     "Perfect, thanks! The other crew: https://chat.whatsapp.com/DemoCrewInvite2024",

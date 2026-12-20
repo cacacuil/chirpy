@@ -213,6 +213,37 @@ impl CallScreen {
         })
     }
 
+    /// Joins the call link `token` on `account`, drawn as connecting at once
+    /// as a placed call is. The call has no chat and is a group call by
+    /// link ([`GroupCall::link`]). `None` while another call is live.
+    pub fn place_link(
+        &mut self,
+        account: &AccountId,
+        token: String,
+        video: bool,
+        now: Instant,
+    ) -> Option<Command> {
+        if self.live() {
+            return None;
+        }
+        let generation = next_generation();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let mut placing = CallUpdate::placing(generation, String::new(), video);
+        placing.group = Some(GroupCall {
+            link: true,
+            ..GroupCall::default()
+        });
+        self.apply(account, placing, false, now);
+        self.cancel = Some(Arc::clone(&cancel));
+        self.placed = Some(now);
+        Some(Command::JoinCallLink {
+            token,
+            video,
+            generation,
+            cancel,
+        })
+    }
+
     /// Whether Answer should go out now: once per call.
     pub fn answer(&mut self) -> bool {
         let Some(call) = &self.call else {
@@ -448,6 +479,25 @@ mod tests {
         let mut quiet = CallScreen::default();
         assert!(quiet.apply(&number("1"), incoming(8), false, now).ringing);
         assert_eq!(quiet.tone(), None);
+    }
+
+    #[test]
+    fn a_call_link_is_placed_as_a_chatless_group_call_by_link() {
+        let mut screen = CallScreen::default();
+        let now = Instant::now();
+        let command = screen.place_link(&number("1"), "AbCdEf1234567890".into(), true, now);
+        assert!(matches!(
+            command,
+            Some(Command::JoinCallLink { ref token, video: true, .. }) if token == "AbCdEf1234567890"
+        ));
+        let call = screen.call().unwrap();
+        assert!(call.chat.is_empty() && call.group.as_ref().is_some_and(|group| group.link));
+        assert!(screen.live());
+        assert!(
+            screen
+                .place_link(&number("1"), "AbCdEf1234567890".into(), false, now)
+                .is_none()
+        );
     }
 
     #[test]

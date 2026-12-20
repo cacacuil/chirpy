@@ -30,9 +30,13 @@ use crate::widgets::{Look, button, translated};
 pub struct OpenInvite(pub String);
 
 /// Opens `url` as a click on a link does: a group invite link opens the
-/// join dialog, anything else goes to the system's browser (the links a
+/// join dialog, a call link asks before joining, anything else goes to the system's browser (the links a
 /// message may carry are already vetted by the markup).
 pub(crate) fn open_url(url: &str, window: &mut Window, cx: &mut App) {
+    if let Some((token, video)) = chirpy_core::safety::call_link(url) {
+        window.dispatch_action(Box::new(crate::calls::OpenCallLink { token, video }), cx);
+        return;
+    }
     match chirpy_core::safety::group_invite_code(url) {
         Some(code) => window.dispatch_action(Box::new(OpenInvite(code)), cx),
         None => cx.open_url(url),

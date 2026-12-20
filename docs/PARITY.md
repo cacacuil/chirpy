@@ -151,7 +151,7 @@ features away from people.
 | Call history in the chat and the Calls view | ✅ | `Content::Call` rows with call back; Calls merges every number |
 | Ring and ringback tones | ✅ | `chirpy_core::call_tones`, silent in the demo |
 | Group calls | 🟡 | Behind Settings > Calls, off by default. One member's picture is shown; egui's tile per member, the roster and our own tile are not drawn yet |
-| Call links in messages | ❌ | `JoinCallLink` |
+| Call links in messages | ✅ | A `/voice/`, `/audio/` or `/video/` call link clicked in a message, preview or button (`safety::call_link`, through `invite::open_url`) asks "Join the call?" and joins with `JoinCallLink` from the number on screen (`CallScreen::place_link`, moved to the core). The call has no chat, shows as "Call link" with no picture, and its Calls row records the call and opens nothing. While group calls are off a click only toasts `CALL_LINKS_OFF`. Seen in the demo: toast, dialog, connecting, active, hang up, Calls row |
 | Turning a voice call into video, its request | ❌ | `video_requested` is not drawn |
 | Status updates: view and post | ❌ | `LoadStatuses`, `SendStatusText`, `SendStatusImage` |
 

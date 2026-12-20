@@ -216,6 +216,11 @@ pub enum Overlay {
     ConfirmLeave(ChatKey),
     /// A group's permissions.
     GroupPermissions(ChatKey),
+    /// Asking before a call link's call is joined.
+    ConfirmCallLink {
+        token: String,
+        video: bool,
+    },
     /// Asking before the group's invite link is replaced.
     ConfirmResetLink(ChatKey),
     /// Asking before a member is removed from a group.
@@ -819,6 +824,7 @@ impl Render for Shell {
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::dismiss))
             .on_action(cx.listener(Self::open_invite))
+            .on_action(cx.listener(Self::open_call_link))
             .on_action(cx.listener(Self::toggle_info))
             .on_action(cx.listener(Self::next_unread))
             .on_action(cx.listener(Self::previous_unread))
@@ -1825,6 +1831,9 @@ impl Shell {
             Overlay::NewGroup => self.new_group_panel(tokens, cx),
             Overlay::JoinGroup => self.join_panel(tokens, cx),
             Overlay::ConfirmLeave(key) => self.confirm_leave_panel(key, tokens, cx),
+            Overlay::ConfirmCallLink { token, video } => {
+                self.confirm_call_link_panel(token, *video, tokens, cx)
+            }
             Overlay::GroupPermissions(key) => self.permissions_panel(key, tokens, cx),
             Overlay::ConfirmResetLink(key) => self.confirm_reset_panel(key, tokens, cx),
             Overlay::ConfirmRemoveMember(key, member) => {
@@ -1868,6 +1877,7 @@ impl Shell {
             | Overlay::NewGroup
             | Overlay::JoinGroup
             | Overlay::ConfirmLeave(_)
+            | Overlay::ConfirmCallLink { .. }
             | Overlay::GroupPermissions(_)
             | Overlay::ConfirmResetLink(_)
             | Overlay::ConfirmRemoveMember(..)

@@ -70,6 +70,25 @@ impl DemoCalls {
                     events.push(Event::Call(Box::new(call)));
                 }
             }
+            Command::JoinCallLink {
+                video,
+                generation,
+                cancel,
+                ..
+            } => {
+                if !cancel.load(Ordering::Relaxed) {
+                    let mut call = CallUpdate::placing(*generation, String::new(), *video);
+                    call.phase = CallPhase::Dialing;
+                    call.camera_on = *video;
+                    call.group = Some(GroupCall {
+                        link: true,
+                        ..GroupCall::default()
+                    });
+                    self.call = Some(call.clone());
+                    self.schedule(TO_ANSWER, Step::Answer, ChatId::new(), waker);
+                    events.push(Event::Call(Box::new(call)));
+                }
+            }
             Command::AnswerCall => {
                 if let Some(call) = self.call.as_mut().filter(|call| !call.phase.is_connected()) {
                     call.phase = CallPhase::Active;
@@ -250,8 +269,15 @@ impl DemoCalls {
         let duration = call
             .started
             .map_or(0, |started| started.elapsed().as_secs());
+        // A call joined by link belongs to no chat: only the Calls view
+        // hears of it, as the worker files it.
+        let link = call.group.as_ref().is_some_and(|group| group.link);
         let mut entry = crate::demo::demo_message(
-            &call.chat,
+            if link {
+                chirpy_core::model::CALL_LINK_CHAT
+            } else {
+                &call.chat
+            },
             &format!("{CALL_ENTRY_PREFIX}demo-{}", self.log.len() + 1),
             chirpy_core::util::now(),
             "",
@@ -269,6 +295,12 @@ impl DemoCalls {
             participants: None,
         };
         self.log.push(entry.clone());
+        if link {
+            return vec![
+                Event::Call(Box::new(call)),
+                Event::CallLog(self.log.iter().rev().cloned().collect()),
+            ];
+        }
         vec![
             Event::Call(Box::new(call)),
             Event::Messages {
@@ -391,6 +423,31 @@ mod tests {
         )));
         calls.command(&Command::HangupCall, &Waker::default());
         assert!(calls.ticking.is_none());
+    }
+
+    #[test]
+    fn a_call_link_is_joined_without_a_chat_and_filed_for_the_calls_view_only() {
+        let mut calls = DemoCalls::default();
+        let join = Command::JoinCallLink {
+            token: "AbCdEf1234567890".into(),
+            video: false,
+            generation: 9,
+            cancel: Arc::default(),
+        };
+        let placed = calls.command(&join, &Waker::default()).unwrap();
+        let Event::Call(call) = &placed[0] else {
+            panic!("a call is placed");
+        };
+        assert!(call.chat.is_empty() && call.group.as_ref().is_some_and(|group| group.link));
+        let due = make_due(&mut calls);
+        assert_eq!(phase(due.last().unwrap()), Some(CallPhase::Active));
+        let ended = calls
+            .command(&Command::HangupCall, &Waker::default())
+            .unwrap();
+        assert_eq!(phase(&ended[0]), Some(CallPhase::Ended));
+        assert!(matches!(&ended[1], Event::CallLog(log)
+            if log.len() == 1 && log[0].chat == chirpy_core::model::CALL_LINK_CHAT));
+        assert_eq!(ended.len(), 2, "no message is filed in any chat");
     }
 
     #[test]
