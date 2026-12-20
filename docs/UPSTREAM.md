@@ -75,7 +75,8 @@ Move it on purpose, one move per commit, never as part of other work.
 
 - `chirpy-core` compiled with no errors and no warnings. The API Chirpy
   uses did not change.
-- Clippy and the test suite: see `docs/reports/phase-10.md`.
+- `cargo clippy --all-targets -- -D warnings` was clean, and `cargo test
+  --all-targets` passed 2,945 tests, 0 failed, the same count as on the pin.
 - `cargo deny check licenses advisories bans sources` passed. The lockfile
   gains 24 packages, mostly libcrux's ML-KEM (post-quantum key exchange in
   the Noise handshake) and the hax-lib macros it uses.
