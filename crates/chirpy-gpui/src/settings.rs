@@ -199,6 +199,11 @@ impl Shell {
             )))
             .child(self.behaviour(tokens, cx))
             .child(div().pt(px(8.)).child(heading(
+                translated(self.locale, "Updates"),
+                tokens,
+            )))
+            .child(self.update_settings(tokens, cx))
+            .child(div().pt(px(8.)).child(heading(
                 translated(self.locale, "Troubleshooting"),
                 tokens,
             )))
@@ -214,6 +219,30 @@ impl Shell {
                     )),
             )
             .into_any_element()
+    }
+
+    /// The opt-in update check, and what it found.
+    fn update_settings(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .gap(px(8.))
+            .child(
+                Switch::new("check-for-updates")
+                    .checked(self.prefs.check_for_updates)
+                    .label(translated(self.locale, "Check for updates"))
+                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.set_check_for_updates(*checked, cx)
+                    })),
+            )
+            .child(
+                div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(
+                        self.locale,
+                        "Asks GitHub once a day, sending only the Chirpy version.",
+                    )),
+            )
+            .children(self.update_panel(tokens, cx))
     }
 
     /// The log a bug report attaches, with a button that opens it. Private

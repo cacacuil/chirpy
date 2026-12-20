@@ -97,6 +97,8 @@ rand = "0.10"
 # version fastframe-update's transport takes. rustls without reqwest's
 # aws-lc-rs provider: `proxy::https_ready` installs ring's, which ureq and the
 # protocol already use.
+# The self-update, on the proxy-aware reqwest client below.
+ff-update = { path = "../../vendor/ff-update", features = ["reqwest"] }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "socks"] }
 # The TLS stack behind reqwest, ureq and the protocol, for its ring provider.
 # Already in the tree at this version.

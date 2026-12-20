@@ -32,6 +32,7 @@ mod states;
 mod storage;
 mod theme;
 mod tray;
+mod updates;
 mod widgets;
 
 /// The identity the desktop entry, the macOS bundle and Windows share.
@@ -48,6 +49,10 @@ use chirpy_core::{AppDirs, Waker};
 use crate::shell::{ChannelWake, Clients};
 
 fn main() {
+    // First, before anything is read or touched: the update helper runs when
+    // asked (`--apply-update`, then exits), and the arguments the helper
+    // adds on relaunch are taken off the command line.
+    let launch = chirpy_core::updates::intercept(&chirpy_core::updates::CONFIG);
     let started = Instant::now();
     let demo = std::env::args().any(|arg| arg == "--demo" || arg == "--demo-long");
     let measure = std::env::args().any(|arg| arg == "--startup-time");
@@ -61,7 +66,7 @@ fn main() {
         .unwrap_or(3);
     let frame_times = std::env::args().any(|arg| arg == "--frame-times");
 
-    let target = match launch_target() {
+    let target = match launch_target(&launch.arguments) {
         Ok(target) => target,
         Err(argument) => {
             eprintln!("Chirpy cannot read a phone number from {argument}");
@@ -176,18 +181,33 @@ fn main() {
                 if frame_times {
                     view.update(cx, |shell, _| shell.frames = Some(Default::default()));
                 }
-                view.update(cx, |shell, _| {
+                view.update(cx, |shell, cx| {
                     shell.requests = requests;
                     shell.log_file = log_file;
                     shell.demo = demo;
                     if demo {
                         shell.calls = crate::calls::Calls::new(false);
                     }
+                    // The first check, if the person turned it on.
+                    shell.follow_updates(cx);
                 });
+                if let Some(error) = launch.error {
+                    view.update(cx, |shell, cx| shell.toast(error, cx));
+                }
+                let receipt = launch.receipt;
                 window.on_next_frame(move |window, _| {
                     // The frame after the first starts once the first is
                     // presented, so this bounds the time to a visible window.
                     window.on_next_frame(move |_, cx| {
+                        // An update the helper just installed is kept only
+                        // once the new copy says it is up.
+                        if let Some(receipt) = receipt {
+                            std::thread::spawn(move || {
+                                if let Err(error) = receipt.acknowledge() {
+                                    log::warn!("could not acknowledge the update: {error:#}");
+                                }
+                            });
+                        }
                         let elapsed = started.elapsed();
                         log::info!("first frame after {} ms", elapsed.as_millis());
                         if measure {
@@ -224,8 +244,13 @@ fn redact_protocol(
 
 /// The chat a number or link on the command line names, if one is given.
 /// `Err` carries an argument that is not one.
-fn launch_target() -> Result<Option<chirpy_core::target::Request>, String> {
-    let mut args = std::env::args().skip(1);
+fn launch_target(
+    arguments: &[std::ffi::OsString],
+) -> Result<Option<chirpy_core::target::Request>, String> {
+    let mut args = arguments
+        .iter()
+        .skip(1)
+        .map(|argument| argument.to_string_lossy().into_owned());
     while let Some(argument) = args.next() {
         if argument == "--demo-numbers" {
             args.next();

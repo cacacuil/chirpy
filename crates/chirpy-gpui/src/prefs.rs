@@ -46,6 +46,9 @@ pub struct Prefs {
     /// Group calls, an experiment: off, a group has no call button and its
     /// calls ring on the phone only.
     pub group_calls: bool,
+    /// Asks GitHub once a day for a newer release. Off until the person
+    /// turns it on; nothing is sent while it is off.
+    pub check_for_updates: bool,
 }
 
 impl Default for Prefs {
@@ -60,6 +63,7 @@ impl Default for Prefs {
             app_lock: None,
             chat_lock: None,
             group_calls: false,
+            check_for_updates: false,
         }
     }
 }
@@ -105,6 +109,7 @@ mod tests {
             app_lock: Some("pbkdf2-sha256$1$00$00".into()),
             chat_lock: Some("pbkdf2-sha256$1$01$01".into()),
             group_calls: true,
+            check_for_updates: true,
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);
@@ -122,5 +127,7 @@ mod tests {
         // A file from before the behaviour settings keeps replies locked.
         assert!(older.lock_replies);
         assert_eq!(older.on_new_message, OnNewMessage::NotifyOnly);
+        // Nothing is asked of GitHub until the person turns the check on.
+        assert!(!older.check_for_updates);
     }
 }

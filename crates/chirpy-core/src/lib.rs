@@ -46,6 +46,7 @@ pub mod target;
 pub mod text_markup;
 pub mod timestretch;
 pub mod transport;
+pub mod updates;
 pub mod util;
 pub(crate) mod video_rate;
 pub mod voice;

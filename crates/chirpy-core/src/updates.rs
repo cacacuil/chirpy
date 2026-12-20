@@ -12,7 +12,7 @@ use std::sync::mpsc;
 
 pub use ff_update::{
     CHECK_INTERVAL, DownloadState, Installation, Kind, Prepared, Release, Source, Unsupported,
-    Updater,
+    Updater, intercept,
 };
 use ff_update::{MacConfig, ReqwestTransport, UpdateConfig};
 
@@ -53,12 +53,18 @@ pub enum Task {
     Check,
     /// Asks whether this copy can update itself.
     Inspect,
+    /// Downloads and verifies `release`.
     Download {
+        /// The release to fetch.
         release: Release,
+        /// Where to fetch it from.
         source: Source,
     },
+    /// Hands a downloaded update to the helper that installs it.
     Install {
+        /// The verified download.
         prepared: Box<Prepared>,
+        /// What the new copy is started with.
         arguments: Vec<String>,
     },
 }
@@ -68,15 +74,23 @@ pub enum Task {
 pub enum Answer {
     /// A newer release than this build exists.
     Available {
+        /// The release's version.
         version: String,
+        /// Its release page.
         url: String,
     },
+    /// Whether, and how, this copy can update itself.
     Support(Result<Installation, String>),
+    /// How much of the download has arrived.
     Progress {
+        /// Bytes received.
         received: u64,
+        /// Bytes expected; 0 until known.
         total: u64,
     },
+    /// The download's end: verified, or why not.
     Downloaded(Result<Box<Prepared>, String>),
+    /// The helper took the update over (the app should quit), or why not.
     Installing(Result<(), String>),
 }
 
@@ -84,11 +98,12 @@ pub enum Answer {
 #[derive(Debug)]
 pub struct Tasks {
     answers: (mpsc::Sender<Answer>, mpsc::Receiver<Answer>),
-    waker: chirpy_core::Waker,
+    waker: crate::Waker,
 }
 
 impl Tasks {
-    pub fn new(waker: chirpy_core::Waker) -> Self {
+    /// An updater whose answers wake `waker`.
+    pub fn new(waker: crate::Waker) -> Self {
         Self {
             answers: mpsc::channel(),
             waker,
@@ -109,7 +124,7 @@ impl Tasks {
                 perform(task, &send);
             });
         if let Err(error) = spawned {
-            log::warn!("could not start the updater: {error}");
+            tracing::warn!("could not start the updater: {error}");
         }
     }
 
@@ -126,8 +141,8 @@ fn perform(task: Task, send: &dyn Fn(Answer)) {
                 version: release.version,
                 url: release.url,
             }),
-            Ok(None) => log::debug!("this is the newest release"),
-            Err(error) => log::debug!("could not check for a newer release: {error:#}"),
+            Ok(None) => tracing::debug!("this is the newest release"),
+            Err(error) => tracing::debug!("could not check for a newer release: {error:#}"),
         },
         Task::Inspect => send(Answer::Support(
             updater()

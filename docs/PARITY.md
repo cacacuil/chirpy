@@ -164,7 +164,7 @@ features away from people.
 | Translations | ✅ | Same catalogs; new strings in English first |
 | One instance; a second launch shows the first | ✅ | `instance.rs`: same fastframe-instance slot as egui's, so the two never run at once; demos are exempt. `invite` and `reload-themes` are declined (a copy that declines is asked to show its window) |
 | Open a chat from a `chirpy <number>` or `wa.me` link | ✅ | `chirpy_core::target`; opens on the number that has the chat, else the one on screen, else the first; `text=` fills an empty composer and is never sent; waits for the app lock |
-| Opt-in update check | ❌ | The egui window's; the signed-release side is ready (PACKAGING.md) |
+| Opt-in update check | 🟡 | Settings, Updates; off by default and nothing is sent while off. Once a day it asks GitHub, then a banner offers Download, then Restart to update (`chirpy_core::updates`, moved from egui; the helper's receipt is acknowledged after the first frame). No "download automatically" setting (fewer settings). Releases verify only once Chirpy has its own signing key (DECISIONS.md), so no install has been tried end to end |
 | Keyboard: palette, numbers, next unread, sidebar, info | ✅ | |
 | Keyboard focus: Tab reaches every control, with a visible ring | ✅ | Enter or Space presses it |
 | Reduced motion | ✅ | The desktop's setting, read at startup |

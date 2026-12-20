@@ -4,8 +4,8 @@
 pub use chirpy_core::{
     archive, audio, backend, blocking, call_audio, calls, camera, diagnostics, geo, group_admin,
     i18n, image, mentions, mp4_video, new_group, opener, paths, privacy, proxy, safety,
-    sticker_meta, sticker_search, target, text_markup, timestretch, transport, util, voice, wake,
-    wallpaper_file,
+    sticker_meta, sticker_search, target, text_markup, timestretch, transport, updates, util,
+    voice, wake, wallpaper_file,
 };
 
 /// The core's model, and the window's own actions beside it.
@@ -56,6 +56,5 @@ pub mod single_instance;
 pub mod theme;
 pub mod transcript;
 pub mod ui;
-pub mod updates;
 pub mod video;
 pub mod wallpaper;

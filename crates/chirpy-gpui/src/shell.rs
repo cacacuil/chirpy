@@ -257,6 +257,8 @@ pub struct Shell {
     pub(crate) outside: crate::tray::Presence,
     /// What later launches asked: to show the window, or open a chat.
     pub(crate) requests: Option<crate::instance::Queue>,
+    /// The opt-in update check and what it found.
+    pub(crate) updates: crate::updates::Updates,
     /// This run's log file, which Settings opens.
     pub(crate) log_file: PathBuf,
     /// A voice note being recorded.
@@ -355,6 +357,7 @@ impl Shell {
                 move || waker.wake()
             }),
             requests: None,
+            updates: crate::updates::Updates::new(waker.clone()),
             log_file: PathBuf::new(),
             recording: None,
             poll_form: None,
@@ -1245,6 +1248,9 @@ impl Shell {
             .when_some(self.trouble_banners(tokens, cx), |column, banners| {
                 column.child(banners)
             })
+            .when_some(self.update_panel(tokens, cx), |column, update| {
+                column.child(div().px(px(8.)).pb(px(8.)).child(update))
+            })
             .child(list)
     }
 
@@ -1614,6 +1620,7 @@ pub fn open(
         shell.pump(cx);
         shell.lock_now(window, cx);
         Shell::watch_idle(window, cx);
+        Shell::watch_updates(window, cx);
         shell.outside.attach();
         shell.follow_tray(window, cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -1622,6 +1629,7 @@ pub fn open(
                     shell.pump(cx);
                     shell.follow_tray(window, cx);
                     shell.follow_instance(window, cx);
+                    shell.follow_updates(cx);
                 });
                 if alive.is_err() {
                     break;
