@@ -556,7 +556,9 @@ fn log_filter(verbose: bool) -> &'static str {
         // env_logger treats '/' as a message-regex separator, so it cannot
         // select the literal target Client/AppState here. Enable Client INFO;
         // the protocol redactor reduces every such line to a fixed category.
-        "warn,chirpy=info,Client=info"
+        // macOS lists its own system font twice, which GPUI warns about at
+        // every start; only its errors are kept.
+        "warn,chirpy=info,Client=info,gpui_platform_apple::text_system=error"
     }
 }
 
@@ -743,6 +745,12 @@ mod log_filter_tests {
         ));
         assert!(!matches(filter, log::Level::Info, "zbus::connection"));
         assert!(matches(filter, log::Level::Warn, "zbus::connection"));
+        assert!(!matches(
+            filter,
+            log::Level::Warn,
+            "gpui_platform_apple::text_system"
+        ));
+        assert!(matches(filter, log::Level::Warn, "gpui::text_system"));
     }
 
     #[test]

@@ -3211,12 +3211,14 @@ impl Call {
         // Every counter the engine keeps, by its own name. A list written out here missed one
         // (forwarding_envelope_rejected) and would miss each counter a newer engine adds, such as
         // its counts of the peer's video packets; the whole snapshot carries them all, and it
-        // holds counts and nothing else.
+        // holds counts and nothing else. Only the counters that moved are written: most stay at
+        // zero for a whole call, and the full snapshot every heartbeat filled the log.
         let stats = handle.media_stats();
         tracing::info!(
-            "[CALL] media stats call_id={} at={} {stats:?}",
+            "[CALL] media stats call_id={} at={} {}",
             self.call_id,
             marker,
+            moved_counters(&format!("{stats:?}")),
         );
         if let Some(pipe) = &self.video_pipe {
             let rate = pipe.rate();
@@ -3764,9 +3766,58 @@ fn silence_reason(reason: whatsapp_rust::voip_control::MediaSilenceReason) -> Si
     }
 }
 
+/// The fields of a `Debug` snapshot such as `Stats { a: 0, b: 3 }` that are not zero, empty or
+/// off, as `a=.. b=..`; nested values stay whole. A snapshot with nothing set reads `none moved`.
+pub(crate) fn moved_counters(snapshot: &str) -> String {
+    let Some(body) = snapshot
+        .split_once('{')
+        .and_then(|(_, rest)| rest.trim_end().strip_suffix('}'))
+    else {
+        return snapshot.to_owned();
+    };
+    let mut fields = Vec::new();
+    let (mut depth, mut start) = (0usize, 0usize);
+    for (index, character) in body.char_indices() {
+        match character {
+            '{' | '[' | '(' => depth += 1,
+            '}' | ']' | ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                fields.push(&body[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    fields.push(&body[start..]);
+    let moved: Vec<String> = fields
+        .iter()
+        .filter_map(|field| {
+            let (name, value) = field.split_once(':')?;
+            let value = value.trim();
+            let idle = matches!(value, "0" | "0.0" | "None" | "false" | "[]" | "\"\"");
+            (!idle).then(|| format!("{}={value}", name.trim()))
+        })
+        .collect();
+    if moved.is_empty() {
+        "none moved".to_owned()
+    } else {
+        moved.join(" ")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn media_stats_name_only_the_counters_that_moved() {
+        assert_eq!(
+            moved_counters("Stats { a: 0, b: 3, c: None, d: Some(Pair { x: 0, y: 1 }), e: 0.0 }"),
+            "b=3 d=Some(Pair { x: 0, y: 1 })"
+        );
+        assert_eq!(moved_counters("Stats { a: 0, b: false }"), "none moved");
+        assert_eq!(moved_counters("not a struct"), "not a struct");
+    }
 
     /// A machine with one of each, named the way a picker would show them.
     fn machine() -> DeviceList {

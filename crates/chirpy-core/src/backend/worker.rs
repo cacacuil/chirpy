@@ -4737,7 +4737,21 @@ impl Worker {
                     let permanent = ["item-not-found", "forbidden", "not-authorized"]
                         .iter()
                         .any(|word| text.contains(word));
-                    tracing::warn!("could not fetch group metadata");
+                    // A fixed word, never the error's text, which can name the group.
+                    let reason = [
+                        "item-not-found",
+                        "forbidden",
+                        "not-authorized",
+                        "rate-overlimit",
+                        "timeout",
+                        "timed out",
+                        "not connected",
+                    ]
+                    .into_iter()
+                    .find(|word| text.contains(word))
+                    .unwrap_or("other");
+                    let next = if permanent { "final" } else { "will retry" };
+                    tracing::warn!("could not fetch group metadata: {reason}, {next}");
                     let _ = commands.send(Command::GroupInfoFailed {
                         chat,
                         permanent,
@@ -7133,12 +7147,12 @@ impl Worker {
                     );
                     for chat in &parsed.chats {
                         tracing::info!(
-                            "history reload: parsed entries={}, visible={}, reactions={}, votes={}, counts={:?}",
+                            "history reload: parsed entries={}, visible={}, reactions={}, votes={}, counts: {}",
                             chat.diagnostics.entries,
                             chat.messages.len(),
                             chat.reactions.len(),
                             chat.poll_updates.len(),
-                            chat.diagnostics,
+                            crate::calls::moved_counters(&format!("{:?}", chat.diagnostics)),
                         );
                     }
                 }
