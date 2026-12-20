@@ -113,6 +113,7 @@ impl Shell {
                 })
                 .child(self.profile_section(&account, tokens, cx))
                 .child(self.privacy_section(&account, tokens, cx))
+                .child(self.blocked_section(&account, tokens, cx))
                 .into_any_element(),
         )
     }

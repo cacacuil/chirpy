@@ -233,6 +233,13 @@ pub enum Overlay {
     /// Every number's calls.
     Calls,
     Communities,
+    /// Asking before a person is blocked or unblocked, from a chat's menu
+    /// or from the list in Settings (`from_list`, which Settings returns to).
+    ConfirmBlock {
+        key: ChatKey,
+        blocked: bool,
+        from_list: bool,
+    },
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -307,6 +314,8 @@ pub struct Shell {
     pub(crate) avatars: crate::avatars::Avatars,
     /// Every number's account privacy.
     pub(crate) privacy: crate::account_privacy::Privacies,
+    /// Every number's blocklist.
+    pub(crate) blocked: crate::blocked::Blocklists,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -475,6 +484,7 @@ impl Shell {
             calls: crate::calls::Calls::new(true),
             avatars: Default::default(),
             privacy: Default::default(),
+            blocked: Default::default(),
             communities: crate::communities::Communities::default(),
             focused: window.is_window_active(),
             lock: None,
@@ -512,6 +522,7 @@ impl Shell {
                 }
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);
+                self.follow_blocklist(&account, &event, cx);
                 self.follow_activity(&account, &event);
                 self.follow_link_previews(&account, &event, cx);
                 self.follow_picker(&account, &event, cx);
@@ -598,6 +609,7 @@ impl Shell {
         self.communities.forget(account);
         self.avatars.forget(account);
         self.forget_privacy(account);
+        self.forget_blocklist(account);
         self.shown.clear_account(account, cx);
         self.overlay = Some(Overlay::Settings);
         cx.notify();
@@ -665,7 +677,12 @@ impl Shell {
         }
         match self.overlay {
             Some(Overlay::Link) => self.cancel_linking(cx),
-            Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
+            Some(
+                Overlay::Unlink(_)
+                | Overlay::ConfirmBlock {
+                    from_list: true, ..
+                },
+            ) => self.overlay = Some(Overlay::Settings),
             Some(Overlay::Export(_)) => self.cancel_export(cx),
             Some(Overlay::SharedMedia(_)) => self.close_shared_media(),
             Some(Overlay::Viewer(ref path, _)) => {
@@ -1744,6 +1761,7 @@ impl Shell {
         let locale = self.locale;
         let locked = chat.locked;
         let leave = self.leave_kind(&key, chat);
+        let block = self.block_item(&key);
         move |menu, _, _| {
             let menu = choices.iter().fold(menu, |menu, (label, change)| {
                 menu.item(PopupMenuItem::new(label.clone()).on_click(send(&shell, &key, change)))
@@ -1762,7 +1780,15 @@ impl Shell {
                     },
                 )
             };
-            crate::chat_admin::admin_items(menu.separator(), &shell, &key, locked, leave, locale)
+            crate::chat_admin::admin_items(
+                menu.separator(),
+                &shell,
+                &key,
+                locked,
+                leave,
+                block,
+                locale,
+            )
         }
     }
 
@@ -1801,6 +1827,11 @@ impl Shell {
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
+            Overlay::ConfirmBlock {
+                key,
+                blocked,
+                from_list,
+            } => self.confirm_block_panel(key, *blocked, *from_list, tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
             Overlay::Viewer(path, size) => {
                 let room = window.viewport_size();
@@ -1834,6 +1865,7 @@ impl Shell {
             | Overlay::MessageInfo(..)
             | Overlay::Calls
             | Overlay::Communities
+            | Overlay::ConfirmBlock { .. }
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),

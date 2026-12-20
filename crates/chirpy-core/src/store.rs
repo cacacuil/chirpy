@@ -134,6 +134,8 @@ pub struct AccountState {
     pub link: LinkStatus,
     /// Our own id, once linked.
     pub me: Option<String>,
+    /// Our privacy id (`@lid`), when known.
+    pub me_lid: Option<String>,
     /// Our profile name, when WhatsApp has told us.
     pub name: Option<String>,
     /// Our About text.
@@ -153,6 +155,7 @@ impl Default for AccountState {
         Self {
             link: LinkStatus::Starting,
             me: None,
+            me_lid: None,
             name: None,
             about: None,
             phone_seen: None,
@@ -227,9 +230,13 @@ impl Store {
         match event {
             Event::Link(link) => state.link = link.clone(),
             Event::Me {
-                id, name, about, ..
+                id,
+                lid,
+                name,
+                about,
             } => {
                 state.me = Some(id.clone());
+                state.me_lid = lid.clone();
                 state.name = name.clone();
                 state.about = about.clone();
             }

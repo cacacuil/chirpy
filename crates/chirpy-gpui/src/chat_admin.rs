@@ -25,6 +25,7 @@ use chirpy_core::i18n;
 use chirpy_core::model::{AccountId, Chat, ChatKind};
 use chirpy_core::store::ChatKey;
 
+use crate::blocked::BlockItem;
 use crate::group_info::Leave;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
@@ -303,6 +304,7 @@ impl Shell {
         let locale = self.locale;
         let locked = chat.locked;
         let leave = self.leave_kind(&key, chat);
+        let block = self.block_item(&key);
         // A channel or a chat we left has no timer to set, and a group's
         // belongs to those who may edit its info.
         let eligible = chat.kind != ChatKind::Broadcast && !chat.left;
@@ -325,7 +327,7 @@ impl Shell {
                     }
                     None => menu,
                 };
-                admin_items(menu, &shell, &key, locked, leave, locale)
+                admin_items(menu, &shell, &key, locked, leave, block, locale)
             })
             .into_any_element()
     }
@@ -480,6 +482,7 @@ pub(crate) fn admin_items(
     key: &ChatKey,
     locked: bool,
     leave: Option<Leave>,
+    block: Option<BlockItem>,
     locale: chirpy_core::i18n::Locale,
 ) -> PopupMenu {
     let act = |run: fn(&mut Shell, ChatKey, &mut Context<Shell>)| {
@@ -512,6 +515,24 @@ pub(crate) fn admin_items(
                 |shell, key, cx| shell.confirm_chat(key, Danger::Delete, cx),
             )),
         )
+        .when_some(block, |menu, block| {
+            menu.item(
+                PopupMenuItem::new(if block.blocked {
+                    translated(locale, "Unblock contact")
+                } else {
+                    translated(locale, "Block contact")
+                })
+                .disabled(!block.enabled)
+                .on_click({
+                    let (shell, key) = (shell.clone(), key.clone());
+                    move |_: &ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+                        let _ = shell.update(cx, |shell, cx| {
+                            shell.confirm_block(key.clone(), !block.blocked, false, cx)
+                        });
+                    }
+                }),
+            )
+        })
         .when_some(leave, |menu, leave| {
             menu.item(
                 PopupMenuItem::new(match leave {

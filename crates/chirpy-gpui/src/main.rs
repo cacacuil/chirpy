@@ -8,6 +8,7 @@
 
 mod account_privacy;
 mod avatars;
+mod blocked;
 mod bubble;
 mod calls;
 mod chat_admin;

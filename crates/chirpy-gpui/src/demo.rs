@@ -59,6 +59,32 @@ pub struct DemoClient {
     pictures: Cell<u8>,
     /// The account privacy the phone holds.
     privacy: RefCell<Vec<(PrivacyKind, PrivacyChoice)>>,
+    /// The people the number blocked.
+    blocked: RefCell<std::collections::BTreeSet<ChatId>>,
+}
+
+/// The people a demo number has blocked: Priya, whose chat stays in the
+/// list, and a number with no chat.
+fn demo_blocked(account: &str) -> Vec<ChatId> {
+    if account == "1" {
+        vec![
+            "15550100013@s.whatsapp.net".into(),
+            "15550100099@s.whatsapp.net".into(),
+        ]
+    } else {
+        Vec::new()
+    }
+}
+
+/// The blocklist as the worker reports it once read.
+fn blocklist_event(ids: impl IntoIterator<Item = ChatId>) -> Event {
+    Event::Blocklist {
+        state: chirpy_core::blocking::Blocklist {
+            ids: Some(ids.into_iter().collect()),
+            ..Default::default()
+        },
+        error: None,
+    }
 }
 
 /// The account privacy of a demo number: Work sends no read receipts, so
@@ -456,6 +482,18 @@ impl WaClient for DemoClient {
                     }
                 }
                 pending.push(Event::AccountPrivacySaved { kind });
+            }
+            Command::FetchBlocklist => {
+                pending.push(blocklist_event(self.blocked.borrow().iter().cloned()));
+            }
+            Command::SetBlocked { chat, blocked } => {
+                let mut list = self.blocked.borrow_mut();
+                if blocked {
+                    list.insert(chat);
+                } else {
+                    list.remove(&chat);
+                }
+                pending.push(blocklist_event(list.iter().cloned()));
             }
             // No dialog in the demo: a made-up picture is "picked".
             Command::PickProfilePicture => {
@@ -1637,6 +1675,7 @@ impl ClientFactory for DemoFactory {
             me: RefCell::new(me),
             pictures: Cell::new(0),
             privacy: RefCell::new(demo_privacy(account.as_str())),
+            blocked: RefCell::new(demo_blocked(account.as_str()).into_iter().collect()),
         })
     }
 
@@ -2078,6 +2117,7 @@ fn script(account: &str, now: i64) -> Vec<Event> {
             values: demo_privacy(account),
             failed: false,
         },
+        blocklist_event(demo_blocked(account)),
         Event::Labels(labels),
         Event::Contacts(members),
         Event::Chats(chats),
@@ -2242,6 +2282,34 @@ mod tests {
         let (values, failed) = fetched.expect("the phone's values");
         assert!(!failed);
         assert!(values.contains(&(PrivacyKind::Profile, PrivacyChoice::Nobody)));
+    }
+
+    #[test]
+    fn the_demo_blocks_and_unblocks_a_person() {
+        let (mut manager, account) = started("blocked");
+        let person = "15550100011@s.whatsapp.net".to_owned();
+        let listed = |events: Vec<(AccountId, Event)>| {
+            events.into_iter().find_map(|(_, event)| match event {
+                Event::Blocklist { state, .. } => Some(state.ids.unwrap_or_default()),
+                _ => None,
+            })
+        };
+        manager.send(
+            &account,
+            Command::SetBlocked {
+                chat: person.clone(),
+                blocked: true,
+            },
+        );
+        assert!(listed(manager.poll()).unwrap().contains(&person));
+        manager.send(
+            &account,
+            Command::SetBlocked {
+                chat: person.clone(),
+                blocked: false,
+            },
+        );
+        assert!(!listed(manager.poll()).unwrap().contains(&person));
     }
 
     #[test]

@@ -47,8 +47,9 @@ impl Shell {
         self.privacy.by_account.remove(account);
     }
 
-    /// Asks every connected number for its privacy, once per visit to
-    /// Settings: it can change on the phone and nothing announces it.
+    /// Asks every connected number for its privacy and its blocklist, once
+    /// per visit to Settings: they can change on the phone and nothing
+    /// announces it.
     pub(crate) fn ask_privacy(&mut self) {
         if self.overlay != Some(Overlay::Settings) {
             self.privacy.asked = false;
@@ -60,11 +61,12 @@ impl Shell {
         for id in self.manager.roster().order() {
             if self.connected(&id) {
                 self.manager.send(&id, Command::FetchAccountPrivacy);
+                self.manager.send(&id, Command::FetchBlocklist);
             }
         }
     }
 
-    fn connected(&self, account: &AccountId) -> bool {
+    pub(crate) fn connected(&self, account: &AccountId) -> bool {
         self.manager
             .store()
             .account(account)
