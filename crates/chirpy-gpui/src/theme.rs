@@ -201,9 +201,9 @@ pub mod size {
     pub fn radius() -> Pixels {
         px(8.)
     }
-    /// Body text.
+    /// Body text: messages, rows and fields.
     pub fn body() -> Pixels {
-        px(13.)
+        px(14.)
     }
     /// Times, counts, section labels.
     pub fn meta() -> Pixels {

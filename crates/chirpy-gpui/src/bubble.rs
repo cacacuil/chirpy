@@ -169,6 +169,9 @@ impl Shell {
                     .child(
                         v_flex()
                             .max_w(size::bubble())
+                            // Narrower than its text when the chat is narrow
+                            // (the info panel open): it wraps, not clips.
+                            .min_w_0()
                             .px(px(10.))
                             .py(px(6.))
                             .gap(px(2.))
@@ -244,7 +247,7 @@ impl Shell {
                                             .flex_shrink_0()
                                             .items_center()
                                             .gap(px(3.))
-                                            .text_size(px(11.))
+                                            .text_size(size::meta())
                                             .text_color(tokens.muted_foreground)
                                             .when(pinned, |meta| {
                                                 meta.child(
