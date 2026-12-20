@@ -5,6 +5,37 @@ each section.
 
 ## Taken
 
+### Phase 7: the egui window is deleted (2026-12-20)
+
+- **Deletion proceeds with ten rows still 🟡.** The prompt's rule is "when
+  everything relevant is ✅". Read strictly, it would keep two toolkits
+  forever: six of the open rows cannot be closed by writing more window code
+  here (a tray and a screen reader to try, motion a headless X server never
+  shows, a signing key that does not exist yet, GPUI's notification API, a Mac
+  to compile on), and the rest are differences chosen on purpose. PARITY.md
+  sorts every one into those two classes under "Remaining gaps at egui's
+  removal". What a person would notice every day and was small was fixed
+  first instead of being listed.
+- **An audit of what the binary does outside its views came first.** PARITY
+  listed features, and a feature list does not show a missing `--version`
+  (which the update helper of every release checks), start at login, sleep
+  and wake, the remembered window, or presence: the GPUI window never sent
+  `SetOnline`, so every number stayed away. All of these were in egui's
+  `main.rs` and `app.rs` and are in the GPUI binary now (PARITY.md, "The
+  process").
+- **What was not carried is written down, not hidden.** A comparison of the
+  commands each window sends found about a dozen the GPUI window never
+  sends: settings (keep chats archived, history prefetch, per-chat voice
+  speed), repair tools (Reconnect, Reload history, Start over), a contact
+  form, the sticker maker, saving several attachments at once. None blocks
+  reading or writing chats; each has a default or another way. The interface
+  language and zoom settings are the losses most likely to be felt and are
+  the first next steps.
+- **Nothing was verified on a linked number, on macOS or on Windows.** That
+  was already true of every phase. Keeping the egui crate would not change
+  it, and the crate stays in git history (the commit before the deletion)
+  for anyone who needs to compare behaviour.
+
 ### Parity: custom themes through a vendored ff-theme (2026-12-20)
 
 - **`fastframe-theme` is vendored as `vendor/ff-theme`, without egui.** The

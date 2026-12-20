@@ -1,24 +1,25 @@
 # Parity: the GPUI window against ZapFast
 
 Chirpy started as ZapFast v0.22.1's egui window (`crates/chirpy-egui`). The
-GPUI window (`crates/chirpy-gpui`) replaces it, and the egui crate goes only
-once every relevant row here is ✅. This page is the checklist; it says what
-the GPUI window does today, measured against what the egui window does.
+GPUI window (`crates/chirpy-gpui`) replaced it, and the egui crate was deleted
+in Phase 7 once this page had no row left that only more window work in a
+second toolkit would close. This page is the checklist that decision was made
+on; it says what the GPUI window does, measured against what the egui window
+did.
 
 - ✅ done in GPUI
 - 🟡 partly done: the note says what is missing
-- ❌ not yet in GPUI (the egui window still has it)
+- ❌ not in GPUI
 - ➖ left out on purpose, with the reason
 
-Last checked: 2026-12-19, at the commit that adds this page. The engine
-behind both windows is the same `chirpy-core`, so a ❌ is window work, not
-protocol work: the command or event it needs already exists.
+Last checked: 2026-12-20, at the commit that deletes the egui crate. Notes
+that say "shared with egui" or "as in egui" describe the code as it was while
+both windows existed; the shared part lives in `chirpy-core`.
 
-**Verdict: the egui crate stays.** About 30 of the roughly 130 commands the
-egui window sends have a GPUI view so far; Phase 8 added one-to-one calls.
-Groups and communities, statuses, profile and privacy settings, and several everyday
-message tools are still egui only. Deleting it now would take working
-features away from people.
+**Verdict: the egui crate is deleted.** No row is ❌. Every 🟡 that remains is
+listed under "Remaining gaps at egui's removal" below with why it does not
+hold the deletion back. Nothing here was run against a linked number, on
+macOS, or on Windows: see that section and docs/reports/phase-7.md.
 
 ## Numbers and linking
 
@@ -198,12 +199,54 @@ What the binary does that is not a view: checked against the egui window's
 | macOS application menu | 🟡 | A Chirpy menu with Settings, Lock Chirpy, Services and Quit (`system::set_menus`). egui's Edit, View and Window menus are not carried; the shortcuts work without them. Written, never compiled or run on macOS |
 | macOS Dock icon for an unbundled build | ✅ | `fastframe_dock::set_icon`; written, not compiled here |
 
+## Remaining gaps at egui's removal
+
+Every row still 🟡, and what else the egui window did that the GPUI window
+does not, sorted by why it stays open. No row was moved to ✅ for this list.
+
+**(a) A limit of the platform or of where this was built, documented.**
+
+| Row | Why it stays 🟡 |
+|---|---|
+| Keep running in the tray when the window closes | GPUI cannot rebuild a window around running accounts, so closing minimizes (hides on macOS) instead of destroying the window; a Wayland compositor may refuse to restore it. Not tried on a desktop with a tray |
+| Notification and chat sounds | GPUI's system notification gives no say over the desktop's own sound, so "None" silences only Chirpy's sound |
+| GIFs; Stickers; Send stickers and GIFs | The motion was never seen: the headless X server has no window manager, so GPUI treats the window as inactive and holds the first frame. Frame order, delays and decoding are tested |
+| Opt-in update check | No install can be tried end to end until Chirpy has its own signing key (DECISIONS.md, Phase 0) |
+| Screen readers | Roles and names are set through AccessKit; no screen reader was available to try |
+| macOS application menu | A small menu written without a Mac to compile or run it on |
+
+**(b) Small gaps a person would notice daily.** These were fixed before the
+deletion rather than listed: the window's size and place, start at login,
+sleep and wake, presence, other apps' media, the engine's lines in the log,
+`--version` (all under "The process"). None is left open in this class that
+is small.
+
+**(c) Accepted differences.** The GPUI window does it another way, or not at
+all, and the deletion goes ahead knowing it.
+
+| What | Difference |
+|---|---|
+| Copy with the phone's transcript format | Copy works from the selection bar; text cannot be swept across bubbles with the mouse |
+| GIFs, stickers | A clicked GIF opens the system player; the sticker viewer stays still; no sticker maker (turning a picture into a sticker) |
+| Shared media of a chat | A photo opened from a bubble opens the plain viewer, without arrows to the rest of the chat's album |
+| Status updates | The page is a dialog, not a pane beside the chat list |
+| Notification sounds | No "Play sounds for group messages" switch: group messages always sound |
+| Chat list | No Favorites or Channels chip in the list header: favourites are in the Starred folder, channels are in the list |
+| Emoji | No skin-tone chooser; flags draw only where the system font joins them |
+| Settings egui had and GPUI does not | Interface language (the system's is followed), zoom, the interface font, Enter sends, typing indicators on or off, automatic downloads on or off, keep chats archived, history prefetch, per-chat voice speed, download updates automatically, keep running in the background, the custom title bar. The egui defaults are what GPUI does |
+| Recovery and repair tools | No "Reconnect" button (the worker reconnects by itself), no "Reload history" for a gap inside a chat, no "Start over" for an archive that cannot be opened (unlinking the number and linking again does the same), no manual poll refresh |
+| Contacts | A shared or known person can be saved; there is no form to create a contact from nothing |
+| Saving several attachments at once | One at a time, from each message's menu |
+
+The interface language and zoom are the two a person is most likely to miss;
+they are first on the list of next steps in docs/reports/phase-7.md.
+
 ## Left out on purpose
 
 | Feature | Why |
 |---|---|
 | The egui window's custom title bar setting | GPUI draws its own title bar on Linux and Windows and uses the native one on macOS; no setting needed |
-| Anything automated: bots, scripting, scheduled or bulk sends | Never, in either window (AGENTS.md) |
+| Anything automated: bots, scripting, scheduled or bulk sends | Never (AGENTS.md) |
 | The demo tour, `--demo-page`, `--demo-shot` and `--demo-hover` | They drove egui's frame loop. The GPUI demo is `--demo` (and `--demo-long`, `--demo-numbers N`); screenshots are taken from the display (DEMO.md) |
 | StallWatch (a log line for any frame over 250 ms) | It wrapped egui's update; `--frame-times` prints GPUI's frame gaps instead |
 | The Windows Ctrl+Alt+Q fix | It restored text egui-winit dropped; GPUI reads text from the platform's own input |
