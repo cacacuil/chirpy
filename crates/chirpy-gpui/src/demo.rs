@@ -56,6 +56,13 @@ pub struct DemoClient {
 
 /// The group a made-up invite leads to.
 const INVITE_GROUP: &str = "120363000000000099@g.us";
+/// The made-up community: its announcements, a group we are in (Climbing
+/// crew), one we can join, and a hidden one we cannot see.
+const COMMUNITY: &str = "120363000000000900@g.us";
+const COMMUNITY_NEWS: &str = "120363000000000901@g.us";
+const COMMUNITY_BOOKS: &str = "120363000000000902@g.us";
+const COMMUNITY_HIDDEN: &str = "120363000000000903@g.us";
+const COMMUNITY_CLIMBING: &str = "120363000000000001@g.us";
 
 /// Ids of the made-up shared-media items start with this.
 const GALLERY_PREFIX: &str = "demo-media-";
@@ -516,6 +523,61 @@ impl WaClient for DemoClient {
                 pending.push(Event::InviteJoined {
                     code,
                     result: Ok((INVITE_GROUP.into(), pending_approval)),
+                });
+            }
+            // The community and its groups; we are in the announcements,
+            // filed here the first time, and in the climbing group.
+            Command::RefreshCommunities => {
+                if !self.chats.borrow().contains_key(COMMUNITY_NEWS) {
+                    let mut news =
+                        Chat::new(COMMUNITY_NEWS.into(), "Riverside announcements".into());
+                    news.last_activity = chirpy_core::util::now();
+                    news.read_only = true;
+                    self.chats
+                        .borrow_mut()
+                        .insert(COMMUNITY_NEWS.into(), news.clone());
+                    pending.push(Event::ChatUpdated(Box::new(news)));
+                }
+                let group = |id: &str, name: &str, count, news, hidden| {
+                    chirpy_core::model::CommunitySubgroup {
+                        id: id.into(),
+                        name: name.into(),
+                        participant_count: Some(count),
+                        is_default_sub_group: news,
+                        is_general_chat: false,
+                        is_hidden_group: hidden,
+                    }
+                };
+                pending.push(Event::Communities(vec![
+                    chirpy_core::model::CommunityInfo {
+                        id: COMMUNITY.into(),
+                        name: "Riverside neighbours".into(),
+                        description: Some("Everything for the streets by the river.".into()),
+                        participant_count: Some(212),
+                        subgroups: vec![
+                            group(COMMUNITY_NEWS, "Announcements", 212, true, false),
+                            group(COMMUNITY_CLIMBING, "Climbing crew", 9, false, false),
+                            group(COMMUNITY_BOOKS, "Book club", 31, false, false),
+                            group(COMMUNITY_HIDDEN, "Committee", 5, false, true),
+                        ],
+                    },
+                ]));
+            }
+            // The group is filed, and we are in it.
+            Command::JoinCommunitySubgroup {
+                community,
+                subgroup,
+            } => {
+                let mut group = Chat::new(subgroup.clone(), "Book club".into());
+                group.last_activity = chirpy_core::util::now();
+                self.chats
+                    .borrow_mut()
+                    .insert(subgroup.clone(), group.clone());
+                pending.push(Event::ChatUpdated(Box::new(group)));
+                pending.push(Event::SubgroupJoined {
+                    community,
+                    subgroup,
+                    error: None,
                 });
             }
             // As the worker does: we are no longer in the group, which
@@ -2406,6 +2468,60 @@ mod tests {
         manager.poll();
         let group = manager.store().chat(&key).unwrap();
         assert!(group.left && group.archived);
+    }
+
+    #[test]
+    fn the_demo_lists_a_community_and_joins_its_group() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-community"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        manager.send(&account, Command::RefreshCommunities);
+        let events = manager.poll();
+        let list = events
+            .iter()
+            .find_map(|(_, event)| match event {
+                Event::Communities(list) => Some(list.clone()),
+                _ => None,
+            })
+            .expect("communities");
+        let community = &list[0];
+        let book_club = chirpy_core::store::ChatKey::new(account.clone(), COMMUNITY_BOOKS);
+        assert!(community.announcements().is_some());
+        assert!(manager.store().chat(&book_club).is_none());
+        assert!(
+            manager
+                .store()
+                .chat(&chirpy_core::store::ChatKey::new(
+                    account.clone(),
+                    COMMUNITY_NEWS
+                ))
+                .is_some()
+        );
+        manager.send(
+            &account,
+            Command::JoinCommunitySubgroup {
+                community: community.id.clone(),
+                subgroup: COMMUNITY_BOOKS.into(),
+            },
+        );
+        let events = manager.poll();
+        assert!(
+            events
+                .iter()
+                .any(|(_, event)| matches!(event, Event::SubgroupJoined { error: None, .. }))
+        );
+        assert!(manager.store().chat(&book_club).is_some());
     }
 
     #[test]

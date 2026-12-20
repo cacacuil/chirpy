@@ -53,7 +53,7 @@ features away from people.
 | Delete or clear a chat | ✅ | Chat row menu and the conversation's ⋯ menu, each behind the egui window's confirmation; the chat leaves this computer only once the phone agreed (`ChatRemoved`, `ChatCleared`), and a refusal shows as a toast |
 | Export a chat | ✅ | The ⋯ menu: text, or a ZIP with the downloaded attachments; the worker opens the save dialog, progress counts show in the dialog, and locking the window takes the permission back (`SetChatExportAllowed`) |
 | Locked chats | ✅ | Lock and unlock from the chat menu; a Locked folder per number, opened with a local code kept as a verifier; hidden again on leaving it or locking the window |
-| Communities | ❌ | `RefreshCommunities`, `JoinCommunitySubgroup` |
+| Communities | 🟡 | `RefreshCommunities`, `JoinCommunitySubgroup`. A Communities page (sidebar and rail entry) lists every connected number's communities with their groups: Open Announcements, groups you are in (open the chat), groups you can join (Join, then the chat opens). Missing: search, the community switcher in a conversation header, a community section in the info panel, and hiding community parent shells from the chat list |
 
 ## Conversation
 

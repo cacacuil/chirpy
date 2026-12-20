@@ -10,6 +10,7 @@ mod bubble;
 mod calls;
 mod chat_admin;
 mod chat_search;
+mod communities;
 mod compose;
 mod conversation;
 mod crop;

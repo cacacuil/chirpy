@@ -369,6 +369,28 @@ pub fn moment_stamp(locale: Locale, unix_seconds: i64) -> String {
     }
 }
 
+/// "3 groups": a count of groups, plural as the language has it.
+pub fn groups_count_label(locale: Locale, count: usize) -> String {
+    crate::i18n::ngettext(
+        locale,
+        "{} group",
+        "{} groups",
+        u32::try_from(count).unwrap_or(u32::MAX),
+    )
+    .replace("{}", &count.to_string())
+}
+
+/// "14 members": a count of members, plural as the language has it.
+pub fn members_count_label(locale: Locale, count: usize) -> String {
+    crate::i18n::ngettext(
+        locale,
+        "{} member",
+        "{} members",
+        u32::try_from(count).unwrap_or(u32::MAX),
+    )
+    .replace("{}", &count.to_string())
+}
+
 /// The chat info line for a chat's disappearing-message timer, as WhatsApp
 /// words it: "Disappearing messages: 24 hours", "Disappearing messages: 7
 /// days", "Disappearing messages: 90 days", and "Disappearing messages: Off"

@@ -5,7 +5,7 @@ use egui::{
 };
 
 use crate::app::App;
-use crate::i18n::{Locale, gettext, ngettext};
+use crate::i18n::{Locale, gettext};
 use crate::model::{Action, Chat, CommunityInfo, CommunitySubgroup};
 use crate::theme::{self, Icon, Palette};
 
@@ -14,23 +14,11 @@ use super::focus::{Stop, TabStop};
 use super::widgets;
 
 fn groups_count_label(locale: Locale, count: usize) -> String {
-    ngettext(
-        locale,
-        "{} group",
-        "{} groups",
-        u32::try_from(count).unwrap_or(u32::MAX),
-    )
-    .replace("{}", &count.to_string())
+    crate::util::groups_count_label(locale, count)
 }
 
 fn members_count_label(locale: Locale, count: usize) -> String {
-    ngettext(
-        locale,
-        "{} member",
-        "{} members",
-        u32::try_from(count).unwrap_or(u32::MAX),
-    )
-    .replace("{}", &count.to_string())
+    crate::util::members_count_label(locale, count)
 }
 
 /// Accent tint for Announcements badges (emerald/teal).

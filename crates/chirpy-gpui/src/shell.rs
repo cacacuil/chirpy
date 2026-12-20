@@ -232,6 +232,7 @@ pub enum Overlay {
     ChatCode,
     /// Every number's calls.
     Calls,
+    Communities,
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -301,6 +302,7 @@ pub struct Shell {
     pub(crate) locked: crate::locked::LockedChats,
     /// The one call across every number, and the call history.
     pub(crate) calls: crate::calls::Calls,
+    pub(crate) communities: crate::communities::Communities,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -463,6 +465,7 @@ impl Shell {
             message_receipts: None,
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
+            communities: crate::communities::Communities::default(),
             focused: window.is_window_active(),
             lock: None,
             lock_form: None,
@@ -507,6 +510,7 @@ impl Shell {
                 self.follow_new_group(&account, &event, cx);
                 self.follow_group_info(&account, &event, cx);
                 self.follow_invite(&account, &event, cx);
+                self.follow_communities(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
                 self.follow_pins(&account, &event, cx);
                 self.follow_message_info(&account, &event);
@@ -548,6 +552,7 @@ impl Shell {
     pub(crate) fn unlink(&mut self, account: &AccountId, cx: &mut Context<Self>) {
         self.manager.remove(account);
         self.forget_calls(account);
+        self.communities.forget(account);
         self.shown.clear_account(account, cx);
         self.overlay = Some(Overlay::Settings);
         cx.notify();
@@ -845,6 +850,16 @@ impl Shell {
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_calls(cx)))
                     .child(icon_of(IconName::Phone, tokens.muted_foreground))
                     .child(div().flex_1().child(translated(self.locale, "Calls"))),
+            )
+            .child(
+                row_frame(
+                    "communities".into(),
+                    self.overlay == Some(Overlay::Communities),
+                    tokens,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_communities(cx)))
+                .child(icon_of(IconName::Building2, tokens.muted_foreground))
+                .child(div().flex_1().child(translated(self.locale, "Communities"))),
             )
             .child(section(translated(self.locale, "ACCOUNTS"), tokens));
 
@@ -1206,6 +1221,18 @@ impl Shell {
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_calls(cx)))
                     .child(icon_of(IconName::Phone, tokens.foreground)),
+            )
+            .child(
+                div()
+                    .id("rail-communities")
+                    .p(px(10.))
+                    .rounded(size::RADIUS)
+                    .reachable(tokens)
+                    .labelled(translated(self.locale, "Communities"))
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_communities(cx)))
+                    .child(icon_of(IconName::Building2, tokens.foreground)),
             )
             .child(div().w(px(24.)).h(px(1.)).bg(tokens.border));
         for profile in self.profiles() {
@@ -1724,6 +1751,7 @@ impl Shell {
             Overlay::SharedMedia(_) => self.shared_media_panel(tokens, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
+            Overlay::Communities => self.communities_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
             Overlay::Viewer(path, size) => {
                 let room = window.viewport_size();
@@ -1756,6 +1784,7 @@ impl Shell {
             | Overlay::Export(_)
             | Overlay::MessageInfo(..)
             | Overlay::Calls
+            | Overlay::Communities
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
