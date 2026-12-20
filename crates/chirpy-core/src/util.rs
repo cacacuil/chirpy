@@ -1,6 +1,6 @@
 //! Small formatting helpers shared by the views.
 
-use jiff::civil::Date;
+pub use jiff::civil::Date;
 use jiff::{Timestamp, ZonedDateTime};
 
 use crate::i18n::Locale;
@@ -581,6 +581,23 @@ pub fn month_heading(locale: Locale, month: Date) -> String {
     format!("{} {}", month_name(locale, month.month()), month.year())
 }
 
+/// The first of the month `direction` months after `month` (before, when
+/// negative: only its sign is read), for the day filter's arrows.
+pub fn month_step(month: Date, direction: i32) -> Date {
+    let (year, number) = if direction < 0 {
+        if month.month() == 1 {
+            (month.year() - 1, 12)
+        } else {
+            (month.year(), month.month() - 1)
+        }
+    } else if month.month() == 12 {
+        (month.year() + 1, 1)
+    } else {
+        (month.year(), month.month() + 1)
+    };
+    Date::new(year, number, 1).unwrap_or(month)
+}
+
 /// The two-letter weekday headings, Monday first, for the day filter's grid.
 /// Taken by character, so a name that is not ASCII is not split mid-glyph.
 pub fn weekday_headings(locale: Locale) -> [String; 7] {
@@ -1036,6 +1053,16 @@ mod tests {
         assert_eq!(names("山田太郎", None), pair("山田太郎", ""));
         assert_eq!(names("山田太郎", Some("太郎")), pair("山田太郎", ""));
         assert_eq!(names("محمد علي", Some("محمد")), pair("محمد", "علي"));
+    }
+
+    #[test]
+    fn months_step_across_the_year_boundary() {
+        let december = Date::new(2026, 12, 1).expect("a date");
+        assert_eq!(month_step(december, 1).month(), 1);
+        assert_eq!(month_step(december, 1).year(), 2027);
+        let january = Date::new(2026, 1, 1).expect("a date");
+        assert_eq!(month_step(january, -1).month(), 12);
+        assert_eq!(month_step(january, -1).year(), 2025);
     }
 
     #[test]

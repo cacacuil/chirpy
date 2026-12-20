@@ -510,7 +510,7 @@ fn month_header(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
                 )
                 .clicked()
             {
-                app.chat_search_month = month_step(month, 1);
+                app.chat_search_month = util::month_step(month, 1);
             }
             if theme::icon_button(
                 ui,
@@ -522,7 +522,7 @@ fn month_header(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
             )
             .clicked()
             {
-                app.chat_search_month = month_step(month, -1);
+                app.chat_search_month = util::month_step(month, -1);
             }
         });
     });
@@ -619,21 +619,6 @@ fn month_grid(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
             response.on_hover_cursor(egui::CursorIcon::PointingHand);
         }
     }
-}
-
-fn month_step(month: Date, direction: i32) -> Date {
-    let (year, number) = if direction < 0 {
-        if month.month() == 1 {
-            (month.year() - 1, 12)
-        } else {
-            (month.year(), month.month() - 1)
-        }
-    } else if month.month() == 12 {
-        (month.year() + 1, 1)
-    } else {
-        (month.year(), month.month() + 1)
-    };
-    Date::new(year, number, 1).unwrap_or(month)
 }
 
 /// Where a search result's row keeps its widget id, by its message, for
@@ -859,16 +844,6 @@ fn paint_snippet(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn months_step_across_the_year_boundary() {
-        let december = Date::new(2026, 12, 1).expect("a date");
-        assert_eq!(month_step(december, 1).month(), 1);
-        assert_eq!(month_step(december, 1).year(), 2027);
-        let january = Date::new(2026, 1, 1).expect("a date");
-        assert_eq!(month_step(january, -1).month(), 12);
-        assert_eq!(month_step(january, -1).year(), 2025);
-    }
 
     #[test]
     fn a_match_is_found_whatever_its_case_and_letters() {

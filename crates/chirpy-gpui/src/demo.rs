@@ -3002,6 +3002,56 @@ mod tests {
     }
 
     #[test]
+    fn a_range_finds_only_its_messages_even_without_text() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-day"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let chat: ChatId = "15550100011@s.whatsapp.net".into();
+        let mut ask = |from: Option<i64>, until: Option<i64>| {
+            manager.send(
+                &account,
+                Command::SearchChatMessages {
+                    chat: chat.clone(),
+                    query: String::new(),
+                    from,
+                    until,
+                },
+            );
+            manager
+                .poll()
+                .into_iter()
+                .find_map(|(_, event)| match event {
+                    Event::ChatHits { messages, .. } => Some(messages),
+                    _ => None,
+                })
+                .expect("an answer")
+        };
+        let all = ask(Some(0), Some(i64::MAX));
+        assert!(all.len() > 1);
+        let newest = all[0].timestamp;
+        let (from, until) = (newest, newest);
+        let that_day = ask(Some(from), Some(until));
+        assert!(!that_day.is_empty());
+        assert!(that_day.len() <= all.len());
+        assert!(
+            that_day
+                .iter()
+                .all(|message| message.timestamp >= from && message.timestamp <= until)
+        );
+    }
+
+    #[test]
     fn the_demo_keeps_the_community_shell_out_of_every_list() {
         let mut manager = AccountManager::new(
             DemoFactory {
