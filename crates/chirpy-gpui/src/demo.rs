@@ -47,6 +47,8 @@ pub struct DemoClient {
     media: std::path::PathBuf,
     /// The number's made-up call.
     calls: RefCell<crate::demo_calls::DemoCalls>,
+    /// Whether the window allows exports (it takes that back while locked).
+    export_allowed: Cell<bool>,
 }
 
 impl DemoClient {
@@ -386,6 +388,70 @@ impl WaClient for DemoClient {
                     .entry(chat.clone())
                     .or_insert_with(|| Chat::new(chat, name));
             }
+            // As the worker does: the phone agrees first (the demo's always
+            // does), then the chat and its messages go.
+            Command::DeleteChat(chat) => {
+                self.chats.borrow_mut().remove(&chat);
+                self.history.borrow_mut().remove(&chat);
+                pending.push(Event::ChatRemoved { chat });
+            }
+            Command::ClearChat(chat) => {
+                let through =
+                    self.history
+                        .borrow_mut()
+                        .get_mut(&chat)
+                        .map_or(self.now, |messages| {
+                            let through = messages.last().map_or(self.now, |last| last.timestamp);
+                            messages.clear();
+                            through
+                        });
+                self.change_chat(&chat, &mut pending, |chat| {
+                    chat.last = None;
+                    chat.unread = 0;
+                    chat.unread_mention = None;
+                });
+                pending.push(Event::ChatCleared { chat, through });
+            }
+            Command::SetChatExportAllowed(allowed) => self.export_allowed.set(allowed),
+            Command::ExportChat {
+                request,
+                chat,
+                include_media,
+            } => {
+                let history = self.history.borrow();
+                let messages = history.get(&chat).map_or(&[][..], Vec::as_slice);
+                let counts = chirpy_core::archive::chat_export::Counts {
+                    messages: messages.len() as u64,
+                    ..Default::default()
+                };
+                let text: String = messages
+                    .iter()
+                    .map(|message| {
+                        format!(
+                            "[{}] {}\n",
+                            chirpy_core::util::clock(message.timestamp),
+                            message.summary()
+                        )
+                    })
+                    .collect();
+                // The worker asks where to save; the demo writes beside its
+                // made-up downloads.
+                let path = self.media.join(if include_media {
+                    "Chat export.zip"
+                } else {
+                    "Chat export.txt"
+                });
+                let result = if !self.export_allowed.get() {
+                    Err("This chat is not available for export".to_owned())
+                } else {
+                    std::fs::create_dir_all(&self.media)
+                        .and_then(|()| std::fs::write(&path, text))
+                        .map(|()| Some((path, counts)))
+                        .map_err(|error| error.to_string())
+                };
+                pending.push(Event::ChatExportProgress { request, counts });
+                pending.push(Event::ChatExportFinished { request, result });
+            }
             Command::MarkUnread(chat) => {
                 self.change_chat(&chat, &mut pending, |chat| chat.marked_unread = true)
             }
@@ -715,6 +781,7 @@ impl ClientFactory for DemoFactory {
             reply_at: RefCell::new(None),
             media: self.media.join(account.as_str()),
             calls: RefCell::default(),
+            export_allowed: Cell::new(false),
         })
     }
 
@@ -1194,6 +1261,76 @@ mod tests {
             event,
             Event::DownloadFolderPicked(path) if *path == media.join(account.as_str()).join("Downloads")
         )));
+    }
+
+    #[test]
+    fn the_demo_clears_deletes_and_exports_a_chat_as_the_worker_does() {
+        let media = std::env::temp_dir().join("chirpy-demo-test-admin");
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: media.clone(),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let chat = manager
+            .store()
+            .account(&account)
+            .unwrap()
+            .chats
+            .keys()
+            .next()
+            .unwrap()
+            .clone();
+        // An export is refused until the window allows it.
+        manager.send(
+            &account,
+            Command::ExportChat {
+                request: 1,
+                chat: chat.clone(),
+                include_media: false,
+            },
+        );
+        assert!(manager.poll().iter().any(|(_, event)| matches!(
+            event,
+            Event::ChatExportFinished {
+                request: 1,
+                result: Err(_)
+            }
+        )));
+        manager.send(&account, Command::SetChatExportAllowed(true));
+        manager.send(
+            &account,
+            Command::ExportChat {
+                request: 2,
+                chat: chat.clone(),
+                include_media: false,
+            },
+        );
+        assert!(manager.poll().iter().any(|(_, event)| matches!(
+            event,
+            Event::ChatExportFinished { request: 2, result: Ok(Some((path, counts))) }
+                if path.is_file() && counts.messages > 0
+        )));
+        manager.send(&account, Command::ClearChat(chat.clone()));
+        assert!(
+            manager
+                .poll()
+                .iter()
+                .any(|(_, event)| matches!(event, Event::ChatCleared { .. }))
+        );
+        manager.send(&account, Command::DeleteChat(chat.clone()));
+        manager.poll();
+        let key = chirpy_core::store::ChatKey::new(account, chat);
+        assert!(manager.store().chat(&key).is_none());
+        let _ = std::fs::remove_dir_all(media);
     }
 
     #[test]

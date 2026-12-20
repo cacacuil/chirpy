@@ -8,6 +8,7 @@
 
 mod bubble;
 mod calls;
+mod chat_admin;
 mod compose;
 mod conversation;
 mod demo;

@@ -471,6 +471,38 @@ impl Shell {
         }
     }
 
+    /// Drops what a clear took from the chat on screen: every message up to
+    /// `through`, and anything pointing at one.
+    pub(crate) fn clear_thread(&mut self, key: &ChatKey, through: i64) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        if &thread.key != key {
+            return;
+        }
+        thread
+            .messages
+            .retain(|message| message.timestamp > through);
+        // Nothing older is left here, and the phone no longer has it either.
+        thread.complete = true;
+        thread.phone_asked = true;
+        thread.loading_older = false;
+        thread.first_unread = None;
+        thread.stars.clear();
+        let loaded = |id: &str| thread.messages.iter().any(|message| message.id == id);
+        if thread
+            .reply
+            .as_ref()
+            .is_some_and(|reply| !loaded(&reply.id))
+        {
+            thread.reply = None;
+        }
+        if thread.editing.as_deref().is_some_and(|id| !loaded(id)) {
+            thread.editing = None;
+        }
+        thread.list.reset(thread.messages.len());
+    }
+
     /// The reader reached the top: the archive's next page, then the phone.
     fn reached_top(&mut self, cx: &mut Context<Self>) {
         let Some(thread) = &mut self.thread else {
@@ -742,7 +774,8 @@ impl Shell {
                     .when_some(
                         self.call_buttons(&thread.key, chat.kind, tokens, cx),
                         |header, buttons| header.child(buttons),
-                    ),
+                    )
+                    .child(self.chat_menu_button(&thread.key, chat.locked, cx)),
             )
             .child(body)
             .child(self.composer(thread, tokens, cx))

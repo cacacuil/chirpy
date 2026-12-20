@@ -3249,3 +3249,9 @@ start-from-24b6f59d = Mimitian ti
 that-chat-is-locked-c035113e = Obrolan éta dikonci. Buka tina polder Dikonci.
 
 that-is-not-a-f84422ff = Éta lain nomer telepon. Sertakeun kode nagara.
+
+chat-menu-d28ec226 = Menu obrolan
+
+clear-chat-a63f7644 = Bersihan obrolan…
+
+delete-chat-803d927c = Hapus obrolan…

@@ -199,6 +199,10 @@ pub enum Overlay {
     Forward,
     /// Starting a chat with a number.
     NewChat,
+    /// Asking before a chat is cleared or deleted.
+    ConfirmChat(ChatKey, crate::chat_admin::Danger),
+    /// Exporting a chat to a file.
+    Export(ChatKey),
     /// The code that opens locked chats.
     ChatCode,
     /// Every number's calls.
@@ -241,6 +245,10 @@ pub struct Shell {
     pub(crate) storage: crate::storage::Storage,
     /// The message being forwarded, while its picker is open.
     pub(crate) forwarding: Option<crate::forward::Forwarding>,
+    /// The Export chat dialog and the export it runs.
+    pub(crate) export: Option<crate::chat_admin::Export>,
+    /// Numbers the exports, so a late answer is told apart.
+    pub(crate) export_sequence: u64,
     /// The New chat form, while it is open.
     pub(crate) new_chat: Option<crate::newchat::NewChat>,
     /// The Locked folders, and whether their code was given.
@@ -380,6 +388,8 @@ impl Shell {
             storage: Default::default(),
             forwarding: None,
             new_chat: None,
+            export: None,
+            export_sequence: 0,
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
             focused: window.is_window_active(),
@@ -418,6 +428,7 @@ impl Shell {
                 self.follow_alerts(&account, &event, cx);
                 self.follow_storage(&account, &event);
                 self.follow_forwarding(&account, &event);
+                self.follow_chat_admin(&account, &event, cx);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
@@ -519,6 +530,7 @@ impl Shell {
         match self.overlay {
             Some(Overlay::Link) => self.cancel_linking(cx),
             Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
+            Some(Overlay::Export(_)) => self.cancel_export(cx),
             _ => {
                 self.overlay = None;
                 self.palette = None;
@@ -1534,23 +1546,27 @@ impl Shell {
                 });
             }
         };
+        let locale = self.locale;
+        let locked = chat.locked;
         move |menu, _, _| {
             let menu = choices.iter().fold(menu, |menu, (label, change)| {
                 menu.item(PopupMenuItem::new(label.clone()).on_click(send(&shell, &key, change)))
             });
-            if labels.is_empty() {
-                return menu;
-            }
-            labels.iter().fold(
-                menu.separator().item(PopupMenuItem::label(heading.clone())),
-                |menu, (name, worn, change)| {
-                    menu.item(
-                        PopupMenuItem::new(name.clone())
-                            .checked(*worn)
-                            .on_click(send(&shell, &key, change)),
-                    )
-                },
-            )
+            let menu = if labels.is_empty() {
+                menu
+            } else {
+                labels.iter().fold(
+                    menu.separator().item(PopupMenuItem::label(heading.clone())),
+                    |menu, (name, worn, change)| {
+                        menu.item(
+                            PopupMenuItem::new(name.clone())
+                                .checked(*worn)
+                                .on_click(send(&shell, &key, change)),
+                        )
+                    },
+                )
+            };
+            crate::chat_admin::admin_items(menu.separator(), &shell, &key, locked, locale)
         }
     }
 
@@ -1569,6 +1585,8 @@ impl Shell {
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
+            Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
+            Overlay::Export(_) => self.export_panel(tokens, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
@@ -1589,6 +1607,8 @@ impl Shell {
             | Overlay::Poll
             | Overlay::Forward
             | Overlay::NewChat
+            | Overlay::ConfirmChat(..)
+            | Overlay::Export(_)
             | Overlay::Calls
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode => px(420.),

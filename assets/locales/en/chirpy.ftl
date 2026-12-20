@@ -326,6 +326,8 @@ chat-e65df4c1 =
        *[1] { $arg } chats
     }
 
+chat-menu-d28ec226 = Chat menu
+
 chat-name-account-9cbdcb57 = { $chat_name } · { $account }
 
 chat-with-a-number-f459b7fb = Chat with a number
@@ -413,6 +415,8 @@ clear-725be072 = Clear…
 clear-chat-5df1ac98 = Clear chat
 
 clear-chat-8a72cae5 = Clear chat?
+
+clear-chat-a63f7644 = Clear chat…
 
 clear-the-day-filter-8245a3fb = Clear the day filter
 
@@ -845,6 +849,8 @@ delete-5797ea6a = Delete
 delete-chat-05ed9c80 = Delete chat
 
 delete-chat-140dc0ad = Delete chat?
+
+delete-chat-803d927c = Delete chat…
 
 delete-for-everyone-fc2c683a = Delete for everyone
 

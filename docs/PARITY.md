@@ -50,8 +50,8 @@ features away from people.
 | Search chats, people and messages | ✅ | Palette (⌘K) and archive search |
 | Start a new chat from a contact | ✅ | Palette |
 | Start a chat with a number not in contacts | ✅ | The + in the chat list header or the palette's "Chat with a number": a number in any formatting (`target::parse`), the number to start from (the one on screen by default); the chat exists in that number's archive until the first message (`AccountManager::ensure_chat`) |
-| Delete or clear a chat | ❌ | `DeleteChat`, `ClearChat` |
-| Export a chat | ❌ | `ExportChat` |
+| Delete or clear a chat | ✅ | Chat row menu and the conversation's ⋯ menu, each behind the egui window's confirmation; the chat leaves this computer only once the phone agreed (`ChatRemoved`, `ChatCleared`), and a refusal shows as a toast |
+| Export a chat | ✅ | The ⋯ menu: text, or a ZIP with the downloaded attachments; the worker opens the save dialog, progress counts show in the dialog, and locking the window takes the permission back (`SetChatExportAllowed`) |
 | Locked chats | ✅ | Lock and unlock from the chat menu; a Locked folder per number, opened with a local code kept as a verifier; hidden again on leaving it or locking the window |
 | Communities | ❌ | `RefreshCommunities`, `JoinCommunitySubgroup` |
 

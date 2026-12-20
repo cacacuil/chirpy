@@ -3249,3 +3249,9 @@ start-from-24b6f59d = Miwiti saka
 that-chat-is-locked-c035113e = Obrolan iku dikunci. Bukak saka folder Dikunci.
 
 that-is-not-a-f84422ff = Iku dudu nomer telpon. Sertakna kode negara.
+
+chat-menu-d28ec226 = Menu obrolan
+
+clear-chat-a63f7644 = Resiki obrolan…
+
+delete-chat-803d927c = Busak obrolan…

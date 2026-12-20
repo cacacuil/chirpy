@@ -104,6 +104,7 @@ impl Shell {
         }
         self.close_chat(cx);
         self.hide_locked(cx);
+        self.forbid_exports();
         self.overlay = None;
         self.palette = None;
         let field = password_field(translated(self.locale, "Password"), window, cx);
