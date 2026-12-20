@@ -10,7 +10,7 @@ seo:
 
 WhatsApp has no official Linux app, and its Windows and Mac apps are web
 pages in a wrapper. Chirpy is an unofficial, native desktop client for
-WhatsApp, written in Rust with [egui](https://www.egui.rs) and
+WhatsApp, written in Rust with [GPUI](https://github.com/zed-industries/gpui) and
 [fastframe](https://fastframe.dev), the framework behind a family of native
 desktop apps. It connects through
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust). Chirpy is a
@@ -95,8 +95,8 @@ Chirpy connects through
 of the [whatsmeow](https://github.com/tulir/whatsmeow) lineage. WhatsApp
 Web defines the companion-device model. Chirpy is a sibling of
 [Spotifast](https://spotifast.rocks), a native client for Spotify. Both are
-built on [fastframe](https://fastframe.dev), the shared foundation for native
-Rust apps built with [egui](https://www.egui.rs).
+built on [fastframe](https://fastframe.dev); Chirpy's window is drawn with
+[GPUI](https://github.com/zed-industries/gpui).
 
 Chirpy is an independent project, not affiliated with or endorsed by
 WhatsApp LLC or Meta. WhatsApp is a trademark of WhatsApp LLC.

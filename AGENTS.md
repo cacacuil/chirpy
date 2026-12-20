@@ -1,19 +1,22 @@
 # Chirpy agent guide
 
-> Chirpy is a hard fork of ZapFast v0.22.1 (docs/UPSTREAM.md). Most of this
-> guide is ZapFast's own and describes the egui app as it stands; the plan
-> that replaces its interface with GPUI lives in docs/ARCHITECTURE.md and
-> docs/DECISIONS.md. Where this guide speaks of "the maintainer", read the
+> Chirpy is a hard fork of ZapFast v0.22.1 (docs/UPSTREAM.md). Much of this
+> guide is ZapFast's own. ZapFast's egui window was replaced by a GPUI window
+> and deleted in Phase 7 (docs/ARCHITECTURE.md, docs/DECISIONS.md,
+> docs/PARITY.md). Where this guide speaks of "the maintainer", read the
 > Chirpy maintainers.
 >
-> Since Phase 1 the code is a workspace. Paths below such as `src/backend.rs`
-> are under `crates/chirpy-core/src/` when the module has no interface
-> (backend, archive, calls, audio, model, voice, camera…) and under
-> `crates/chirpy-egui/src/` otherwise (app, account, ui, theme, markup…).
-> `chirpy-core` must never depend on egui, eframe or fastframe; the
-> fastframe crates it needs are vendored as `vendor/ff-*`.
+> The code is one workspace. Paths below such as `src/backend.rs` are under
+> `crates/chirpy-core/src/` when the module has no interface (backend,
+> archive, calls, audio, model, voice, camera…); the window is
+> `crates/chirpy-gpui/src/` (shell, conversation, settings, theme, markup…),
+> and its binary is `chirpy`. `chirpy-core` must never depend on GPUI or any
+> other interface toolkit; the fastframe crates it needs are vendored as
+> `vendor/ff-*`. Where a passage below still describes how a view of the
+> egui window behaved, the engine behind it is unchanged and the GPUI view is
+> the reference for what is drawn.
 
-Chirpy is a small native WhatsApp client: Rust, egui, and the
+Chirpy is a small native WhatsApp client: Rust, GPUI, and the
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) library for the
 protocol. These notes are for coding agents and new contributors.
 
@@ -35,7 +38,7 @@ protocol. These notes are for coding agents and new contributors.
   not automation.
 - Do not copy dependency source into this repository. For a dependency fix,
   use a fork under `github.com/crmne/` pinned to a commit and contribute the
-  fix upstream; egui, winit and rodio already come from such
+  fix upstream; rodio and mp4 already come from such
   forks. Only the maintainer creates those forks; in a contributor's pull
   request, send the fix upstream and ask for it to be carried. Use the fork
   until a release includes the fix. The maintainer has explicitly approved
@@ -80,9 +83,11 @@ protocol. These notes are for coding agents and new contributors.
 
 ## Architecture
 
-- `src/ui/` draws views and pushes `model::Action`s; `src/app.rs` applies
-  them after the frame. Never mutate application state from inside a view
-  beyond the view's own fields (composer text, search text, flags).
+- The window is one GPUI entity, `Shell` (`shell.rs`); the other files of
+  `crates/chirpy-gpui/src/` are its views and their state, written as
+  `impl Shell` blocks. Views send `backend::Command`s through the
+  `AccountManager` and never touch an archive or a protobuf. A wake from any
+  account runs `Shell::pump`, which applies the queued events to the store.
 - `src/backend.rs` is the interface's handle to a tokio runtime on its own
   thread; `src/backend/worker.rs` runs there. Each account owns one
   `Backend`. It owns the whatsapp-rust `Bot`, the message archive,
@@ -94,41 +99,19 @@ protocol. These notes are for coding agents and new contributors.
   stickers) and `cache/accounts/<id>/` (media, avatars). Never mix files,
   caches, or SQLCipher keys across accounts. `ChatId` is unique only inside
   one account. Notifications, tray clicks, and search hits always carry an
-  `AccountId`. `src/app.rs` is the process shell (theme, window, tray,
-  updates). Each `Account` in `src/account.rs` owns a `Backend`/`Worker`.
-  Views draw the active account through `App`'s `Deref` to `Account`.
-  A navigation rail (`src/ui/rail.rs`) runs down the left of the chat list
-  on every platform, 52 points wide and a shade darker than the list:
-  Chats, Calls, Updates and Communities at the top, the one on screen lit
-  (Calls, Updates, Communities and Starred are left through Chats or Escape,
-  never toggled); Starred, Archived and
-  Locked (while there are such chats; they open in the list column),
-  Settings and our own avatar at the bottom. While the list is hidden the
-  chats' avatars fill it between the two (`chats::compact_list`); beside the
-  list they would only repeat it. On macOS the traffic lights reach
-  past it over the header beside it, which leaves `rail::lights_overhang`
-  free (their footprint already ends AppKit's gap after them, so headers do
-  not add their own margin again); beside the list, wherever the window's
-  buttons sit over the rail (the lights, or GNOME's drawn on the left), the
-  rail's top 60 points take the list's colour, one title bar with the
-  headers. The first plate sits as far under whatever is above it (that
-  bar, the lights' strip, the buttons' row, or the window's top) as from the
-  rail's side (`rail::buttons_row`); a narrow window hides the rail with the list. The Calls tab keeps
-  the open chat beside its history (`App::chat_view`), and a picked call row
-  opens its chat there. Our avatar opens the account switcher
-  (`src/ui/accounts.rs`): only the accounts (picture, name or number, unread
-  chats, a check on the one on screen) and Add account. A dot on the avatar
-  means another account has unread chats. Events from an account that is not on screen are
-  applied with `App::events_hidden` set: they update that account only, never
-  the window's composer, dialogs, playback, or read state (a hidden account's
-  remembered chat is not being read, so it sends no receipts). Process-wide
-  settings (download folder, proxy) go to every backend. `paths.rs` moves a
-  single-account layout into `accounts/1/` at startup, after logging starts:
-  it refuses when anything is in the way (a linked `accounts/1/` wins, and
-  files beside it stay untouched: only an older build makes them), copies and reads back the archive's
-  keyring key before moving it, and moves SQLite side files before their
-  database. Removing an account deletes its folders after its backend has
-  stopped, then its keyring entry.
+  `AccountId`. `chirpy_core::accounts::AccountManager` owns every account's
+  client (a `Backend` in a real run), the roster and the `Store` the window
+  draws from; a chat is named by a `ChatKey` (account and chat id). The
+  window is one `Shell` (`crates/chirpy-gpui/src/shell.rs`) over that
+  manager, with a unified inbox across numbers and a folder per number.
+  Process-wide settings (download folder, proxy) go to every backend.
+  `paths.rs` moves a single-account layout into `accounts/1/` at startup,
+  after logging starts: it refuses when anything is in the way (a linked
+  `accounts/1/` wins, and files beside it stay untouched: only an older
+  build makes them), copies and reads back the archive's keyring key before
+  moving it, and moves SQLite side files before their database. Removing an
+  account deletes its folders after its backend has stopped, then its
+  keyring entry.
 - `src/archive.rs` is the SQLite store of chats, messages, contacts, and
   privacy-id mappings. The phone sends recent history at link time and can
   supply older history on request, but recovery is not guaranteed. Preserve
@@ -359,7 +342,7 @@ protocol. These notes are for coding agents and new contributors.
   and the phone's own message, filed later, retires it
   (`retire_local_call_twins`); local entries are never sent, read-receipted, reacted to or forwarded. The
   Calls page reads `archive::call_log` per account.
-- Status updates (the Updates page, `src/ui/updates.rs`; the worker's
+- Status updates (the Updates page, the window's `statuses.rs`; the worker's
   `backend/worker/statuses.rs`) are filed in the archive's `statuses` table
   for their 24 hours, with each post's raw protobuf so its media can be
   downloaded again. A picture downloads on arrival; a video only once the
@@ -393,49 +376,34 @@ protocol. These notes are for coding agents and new contributors.
 - Chat ids are canonical strings: a chat behind a privacy id (`@lid`) is
   filed under its phone number once the mapping is known. Use
   `Worker::canonical` for anything that arrives as a `Jid`.
-- Updates come from fastframe-update: `src/updates.rs` holds Chirpy's
-  `UpdateConfig` (the GitHub repository, the publisher key) and the
+- Updates come from `vendor/ff-update`: `chirpy_core::updates` holds
+  Chirpy's `UpdateConfig` (the GitHub repository, the publisher key) and the
   proxy-aware client. It downloads verified GitHub releases and hands
   installation to a helper after an explicit restart action. `main` calls
-  `fastframe_update::intercept` before anything else, so `--apply-update`,
-  `--update-receipt` and `--update-error` keep working with older releases'
-  helpers (`tests/update_flags.rs`). Portable releases carry
-  `packaging/chirpy-portable.txt`; the Windows installer has its own marker.
-- Custom themes come from fastframe-theme (`theme::Catalog`, Chirpy's
-  `fastframe_theme::Palette` impl in `src/theme.rs`): it scans local JSON
-  palettes off the UI thread, and the app caches the last usable choice in
-  settings, with the palettes shared with Spotifast embedded as defaults. On Linux filesystem notifications reload the catalog and the active
-  Omarchy palette without a repaint timer; following Omarchy does not require
-  packaged assets. Changing `contrib/omarchy/chirpy.json.tpl` means saving the
-  old text in `contrib/omarchy/previous/` and listing it in
-  `omarchy_previous_templates`, so untouched installed copies are upgraded. Native packages ship optional hooks and templates, preserving
-  existing per-user files. `reload-themes` uses the single-instance channel
-  without opening a window.
-- `src/theme.rs` owns colours, fonts, and icons; `src/ui/widgets.rs` the
-  shared controls. New icons go in `assets/icons/` as 24px Lucide-style SVGs
-  and in the `fastframe_icons::icons!` table; an icon fastframe-icons already
-  ships is named there as `lucide "name"` instead of copied.
-- `src/markup.rs` turns WhatsApp's text markup, links, and mentions into an
-  egui `LayoutJob`; `src/emoji.rs` hands emoji to fastframe-emoji, which
-  swaps every emoji for a placeholder glyph at layout time and paints the
-  platform's picture over it afterwards (Apple Color Emoji, Segoe UI Emoji
-  through DirectWrite, or the desktop's bitmap emoji font, with the bundled
-  Noto behind them). New pictures are drawn on its worker thread; tests and
-  demo builds draw them inside the frame. Pickers and `:` completions list
-  emoji through `emoji::catalogue` / `emoji::lookup`, which stop at the
-  bundled font's emoji version (`BUNDLED_VERSION`), so an `emojis` update
-  never offers an emoji no font draws; when updating
-  `assets/fonts/NotoColorEmoji.ttf` (the CBDT build from googlefonts/noto-emoji,
-  not COLRv1), raise it, and a test checks the font draws every offered emoji.
-  The interface font is the
-  platform's own (`fastframe_fonts::Primary::System`), and Inter in tests.
-  fastframe-emoji's `EmojiPlugin` (added in `App::attach`) colours the
-  emoji in every other egui text: labels, menus, tooltips, text fields. It
-  leaves placeholders and `editor_job` glyphs alone, so the two never paint
-  one emoji twice. Message text and chat names still go through
-  `widgets::line` / `widgets::rich_text` or `markup::layout`: their
-  placeholders keep the emoji-only sizing and let `transcript::refine`
-  put copied emoji back.
+  `chirpy_core::updates::intercept` before anything else, so
+  `--apply-update`, `--update-receipt` and `--update-error` keep working with
+  older releases' helpers, and `--version` answers `chirpy <version>`, the
+  line every helper checks (`crates/chirpy-gpui/tests/update_flags.rs`).
+  Portable releases carry `packaging/chirpy-portable.txt`; the Windows
+  installer has its own marker.
+- Custom themes come from `vendor/ff-theme` (fastframe-theme without egui;
+  `themes.rs` holds the catalog and Chirpy's `Palette` impl): it scans local
+  JSON palettes off the UI thread, and the window caches the last usable
+  choice in its preferences, with the palettes shared with Spotifast embedded
+  as defaults. On Linux filesystem notifications reload the catalog and the
+  active Omarchy palette without a repaint timer; following Omarchy does not
+  require packaged assets. Changing `contrib/omarchy/chirpy.json.tpl` means
+  saving the old text in `contrib/omarchy/previous/` and listing it in
+  `omarchy_previous_templates`, so untouched installed copies are upgraded.
+  Native packages ship optional hooks and templates, preserving existing
+  per-user files. `reload-themes` uses the single-instance channel without
+  opening a window.
+- `theme.rs` owns the window's colour tokens and sizes and `widgets.rs` the
+  shared controls. Icons come from `gpui-kit-assets` (Lucide); name one from
+  its `IconName` rather than adding a file. `markup.rs` turns WhatsApp's
+  text markup, links and mentions into GPUI text. Emoji are drawn by the
+  system's font (GPUI bundles none); pickers and `:` completions list emoji
+  through `chirpy_core::emoji_set`, which stops at `BUNDLED_VERSION`.
 - `src/animation.rs` plays animated stickers and GIFs: WebP/GIF frames
   decode in-process, and so do MP4s (the `mp4` crate demuxes, `openh264`
   decodes the H.264 WhatsApp uses, samples converted from AVCC to Annex
@@ -470,34 +438,9 @@ protocol. These notes are for coding agents and new contributors.
   searches on the channels' average and copies every channel, so stereo stays
   stereo. A second heard covers `factor` seconds of video (`sound_position`),
   so the sound keeps steering the clock at any speed.
-- Message bodies paint through `markup::paint_selectable` and single lines
-  through `widgets::selectable_rich_text`: both hand the galley to
-  `egui::text_selection::LabelSelectionState` (which paints it) and only
-  overlay the colour emoji, so text can be swept and copied while
-  `style.interaction.selectable_labels` stays false for every other label.
-  The response must sense clicks and drags. `SelectionLeash` (an egui
-  `input_hook` plugin) clamps a drag that started in the message view to
-  just inside its edge once the pointer strays out (the platform keeps
-  reporting a grabbed pointer beyond the window), and drops mid-drag
-  `PointerGone`, so the selection keeps a row under it while the edge
-  scroll brings more past. A copy that sweeps across
-  messages is rebuilt by `src/transcript.rs` with `[time, date] Name:`
-  per message (the phone's sharing format): every drawn body lands in
-  `App::copy_rows` each frame, and the `CopyAnnotator` egui plugin
-  rewrites the queued `CopyText` in `output_hook`, the only hook that
-  runs after the selection plugin's own end-of-pass flush (plugins run
-  in registration order and the built-ins come first, so end-pass
-  callbacks fire too early).
-  Selection galleys share the message viewport's horizontal bounds while
-  retaining their glyph positions: otherwise egui considers short incoming
-  and outgoing messages separate columns and will not sweep across them.
-  Messages themselves are swept by a drag that starts on the strip beside
-  the bubbles (which senses drags beneath the text), or anywhere on a row
-  while selecting (the row's pick target sits above the text). `App::sweep`
-  keeps the anchor and the selection it started from; the view maps the
-  pointer's y to the last laid-out row above it each frame and the app
-  selects by message order, so rows the list skipped during edge scroll
-  count. Releasing the button ends the sweep, whichever widget held it.
+- Copying several messages goes through the selection bar: its Copy builds
+  `[time, date] Name:` lines (the phone's sharing format) with
+  `chirpy_core::transcript`. Text is not swept across bubbles.
 - Group names and members come from `groups().get_metadata`, asked one
   turn at a time (two per 5 s tick, `pump_group_info`): dozens of unnamed
   groups arrive with history sync and a burst of queries hits the
@@ -568,18 +511,6 @@ protocol. These notes are for coding agents and new contributors.
   history request for such a chat is anchored at the present with an
   empty message id (`worker::fetch_older`), and the app asks the phone
   as soon as such a chat loads or opens, instead of never.
-- A Wayland compositor may stop sending frame callbacks to a window it isn't
-  showing without saying so (Hyprland does for a window covered by a
-  fullscreen or maximized one, #190), and a vsync swap there blocks the event
-  loop and its ping replies, so the compositor calls the app unresponsive.
-  egui 0.37 (emilk/egui#8631) presents without a blocking swap on Wayland,
-  paces frames by frame callbacks, and runs only `App::logic` when a redraw
-  is 250 ms overdue; the shared egui fork (crmne/egui apps-0.37) lets winit
-  commit for an occluded window, and the winit fork (apps-0.30,
-  rust-windowing/winit#4709) reports `suspended` as `Occluded`.
-  Vsync stays on elsewhere. Spotifast, RekordFlash and TonePush pin the same
-  two revisions; move them together. Repaints are event-driven, so nothing
-  spins.
 - `src/voice.rs` is the codec for voice messages: OGG/Opus in and out
   (the `ogg` crate for the container, `opus` with libopus bundled and
   built by cmake for the codec, so cmake is a build dependency), plus
@@ -593,7 +524,7 @@ protocol. These notes are for coding agents and new contributors.
   stands in for fastframe-audio's `MixerRender`, which mixes with rodio 0.21,
   until that follows rodio's newer line. `audio/microphone.rs` is an input
   read without blocking. `main` names the app for volume mixers
-  (`fastframe_audio::set_app_info`) before any device opens; a call's own
+  (`chirpy_core::audio::name_app`) before any device opens; a call's own
   speaker and microphone are the "Call" stream with the communication role,
   so the system can lower other sound during a call. `Player` plays one clip at a time (OGG/Opus through
   `voice`, MP3/M4A/WAV through rodio's decoders, decoded on a thread) and
@@ -610,10 +541,8 @@ protocol. These notes are for coding agents and new contributors.
   (`voice::normalize`, quiet takes up to just under full scale, gain
   capped), encodes and sends push-to-talk with the waveform and the reply
   quote if one was open; `Command::MarkPlayed` sends the played receipt
-  once per incoming voice message. Own bubbles lay out right-aligned,
-  where egui turns `ui.horizontal` right to left: rows like the voice
-  player must use an explicit `Layout::left_to_right` at their own width.
-  `src/ui/picker.rs` is the emoji/GIF/sticker panel. GIF search uses the
+  once per incoming voice message. The window's
+  `picker.rs` is the emoji/GIF/sticker panel. GIF search uses the
   key from Settings, else one baked in at build time from
   `CHIRPY_GIPHY_KEY` (`option_env!`); the repository carries none. The
   phone's recently used stickers arrive in `HistorySync.recent_stickers`
@@ -625,70 +554,30 @@ protocol. These notes are for coding agents and new contributors.
 - `src/paths.rs` never adopts ZapFast's or FastsApp's directories: Chirpy's
   data folders, keyring entries and single-instance slot are its own, so it
   runs beside an installed ZapFast.
-- The app outlives the window, as in Spotifast: `main` hands the app to
-  `fastframe_shell::Shell`, which runs `eframe::run_native` in a loop through
-  App's `Resident` impl; closing the window with "keep running"
-  on sets `hide_intent`, the window is destroyed, and a headless loop keeps
-  calling `App::background_frame` (the link, the archive, the tray) until
-  the tray, a clicked notification, or another launch sets `wants_show`,
-  when a new window is made. Between ticks the shell sleeps until a repaint
-  the tick asked for is due (at most 30 s) or the waker wakes it, so work
-  only the clock brings due asks for a repaint at its deadline
-  (`App::next_clock_deadline`). `Shell::run` marks its thread as the UI thread,
-  where `fastframe_file::write` panics in debug: settings and the roster go
-  through `App::files` (a `fastframe_file::Writer`) with `save_to`, flushed
-  in `App::shutdown` and before a suspend is acknowledged, and `StallWatch`
-  in `main` logs any update of 250 ms or more. The tray item is
-  fastframe-tray (ksni on Linux, tray-icon on Windows and macOS; on macOS
-  made with the first window and served by fastframe-shell's headless
-  sleep while none exists), and `src/macos.rs` hands its menu events to `fastframe_tray::claim_menu_event` first.
-  The process Dock icon and unread badge use fastframe-dock; a Cargo run
-  gets the embedded icon, while a packaged app keeps its bundle icon. The
-  unread-chat count stays in Chirpy and survives window replacement.
-  Clicking the macOS menu-bar icon opens its menu; **Show or hide Chirpy**
-  toggles the window, and clicking the Dock icon shows it. On macOS closing
-  always keeps Chirpy running, as other Mac apps do: `App::dock` (a
-  `fastframe_tray::Dock`) hears Dock clicks with or without a menu-bar item,
-  and the setting, shown there as **Show in the menu bar**, decides only the
-  item. Elsewhere closing keeps Chirpy running only while `Tray::is_shown`: on Linux the
-  item exists before a panel shows it (a start at login beats the panel, and
-  GNOME's tray watcher) and registers once one appears. A hidden start with
-  an item no panel shows yet waits `TRAY_WAIT` (30 s) for one in
-  `App::check_tray_wait`, then shows the window (#429). A
-  hidden start makes the macOS item with `Tray::create_item`, which does not
-  bring Chirpy forward; a window's `attach` makes it otherwise.
-  `src/single_instance.rs` claims fastframe-instance's slot in the runtime
-  directory (`Slot::at(runtime, "chirpy")`, so requests and replies are
-  `chirpy:show` and `chirpy:ok`), and a second launch
-  asks the first to surface over a private socket (a token-checked loopback
-  port on Windows); the handler queues `ControlCommand`s and declines unknown
-  verbs. `src/notify.rs` sends desktop notifications
-  for `Event::Incoming` (live messages from others, not history) when the
-  reader is away from that chat; a click carries the chat and the message
-  id, so the reader lands on the announced message. macOS has no title bar:
-  the content runs to the top. `src/macos.rs` keeps native application menus alive across window
-  recreation; `fastframe_titlebar::align_traffic_lights` centres the traffic
-  lights on the chat header. Linking retains
-  `ui::titlebar_strip`; other headers reserve horizontal space for the buttons.
-  On Windows and Linux, Settings > Appearance > Custom title bar
-  (`settings.custom_titlebar`, off by default for Intel drivers that
-  mis-draw a frameless window, Spotifast #348/#554) draws fastframe-titlebar's
-  caption buttons instead: `main` calls `init` and `set_enabled` before the
-  first window, `native_options` sets `with_decorations(!enabled())`, and
-  `SetCustomTitlebar` replaces the window through `Closed::Reopen`.
-  `ui::window_chrome` draws the buttons last each frame and keeps their areas
-  on top, then `resize`. `theme::chrome_in_headers` is true for macOS and the
-  drawn bar alike (banners go under the chat header); `theme::caption_footprint`
-  is the drawn buttons' room (`traffic_light_inset` includes its left end,
-  so the rail starts under left-hand GNOME buttons; `rail::lights_overhang`
-  stays macOS-only, and headers beside the rail measure their own room),
-  and `ui::caption_room(ctx, rect, min_content)` gives any header reaching
-  a top corner its room beside the buttons or under them
-  (`Footprint::reserve`). Every pane's top drags the window
-  (`ui::caption_drag` where macOS has no drag). Mica is unaffected: the crate
-  leaves the frame alone. Layout tests preview the room per context with
-  `theme::preview_titlebar`, never `set_enabled`, which is process-wide;
-  `--demo-titlebar` makes the choice for real in the demo.
+- The app runs as long as its one window exists. `main` (in
+  `crates/chirpy-gpui/src/main.rs`) reads the command line, claims the
+  single-instance slot, starts logging, builds the `AccountManager` and
+  opens the window (`shell::open`). GPUI cannot rebuild a window around
+  running accounts, so closing to the tray minimizes the window (hides the
+  app on macOS) instead of destroying it, and only while something can bring
+  it back: `tray::closing_keeps_running` (always on macOS, elsewhere while a
+  panel shows the tray item). The tray item is fastframe-tray (ksni on
+  Linux, tray-icon on Windows and macOS) and the Dock and launcher badge
+  fastframe-dock; the unread-chat count comes from the store.
+  `instance.rs` claims fastframe-instance's slot in the runtime directory
+  (`Slot::at(runtime, "chirpy")`, so requests and replies are `chirpy:show`
+  and `chirpy:ok`); a second launch hands over its request (show, open a
+  chat, show an invite, `reload-themes`, `quit`; `ping` for a start at
+  login) and exits, and unknown verbs are declined. `notify.rs` sends
+  desktop notifications for live messages from others when the reader is
+  away from that chat; a click carries the chat and the message id.
+  `system.rs` holds what is owed outside the window: sleep and wake
+  (fastframe-power; every number gets `Command::Resumed` after a wake), the
+  login item (`autostart.rs`, fastframe-autostart, `--start-hidden`),
+  presence (`Shell::report_presence`: only the number being looked at is
+  online), other apps' media (`chirpy_core::media_pause`), the macOS
+  application menu, and the window's remembered place. Preferences
+  (`prefs.rs`, `window.json`) and the roster are written when they change.
 - Group delivery uses `archive::receipts`: save the recipients when filing an
   outgoing message, record each person's receipt, then take the least advanced
   recipient. Never promote a group from one reader, apply a receipt to earlier
@@ -698,13 +587,12 @@ protocol. These notes are for coding agents and new contributors.
   that id: `edit_ids` maps it to the edited message, for edits made here or
   on another of our devices (live or from history), and moves any receipts
   that arrived first. Learning an edit's id never gives a message an audience.
-- The app lock (`src/app_lock.rs`, `ui/lock.rs`) is a local screen lock, not
-  encryption, and independent of the locked-chats code. Settings keep only a
-  salted PBKDF2 verifier, checked and made on a thread. While locked,
-  `ui::show` draws only the lock screen, `App::apply` drops every action
-  outside `allowed_while_locked` (a clicked notification's message waits for
-  the unlock), `window_focused` stays false so nothing is marked read, and
-  notifications say only "New message". Unlinking (`LoggedOut`) forgets the
+- The app lock (`src/app_lock.rs`, the window's `lock.rs`) is a local screen
+  lock, not encryption, and independent of the locked-chats code. The
+  preferences keep only a salted PBKDF2 verifier, checked and made on a
+  thread. While locked, the window draws only the lock screen (a clicked
+  notification's message waits for the unlock), nothing is marked read, no
+  number is online, and notifications say only "New message". Unlinking (`LoggedOut`) forgets the
   password, which is how a forgotten one is recovered.
 - Private read-state writes all use the `regular_low` app-state collection.
   `backend::read_sync` permits one at a time and backs off the whole queue after
@@ -739,46 +627,8 @@ protocol. These notes are for coding agents and new contributors.
   chunk's, the archive's, or the entry's own) before filing the snapshot;
   one it cannot open is not filed.
   Count-only diagnostics can distinguish malformed snapshots from storage failures.
-- Scrolling comes from fastframe-scroll: `App::scrolling.apply` runs first
-  in each unlocked frame and sets the wheel step (Chrome's: 120 points a
-  notch on Linux, 100 on Windows, 40 a line on macOS), and on Linux glides
-  touchpad gestures after the lift and holds them to their axis (Shift turns
-  them sideways). The egui fork scrolls a Wayland touchpad as far as GTK 4
-  (emilk/egui#8985), so fastframe-scroll no longer scales it. egui's own
-  kinetic scrolling and rubber-banding apply only to drags and to macOS
-  trackpads, which report their source; Linux wheels and glides stop at the
-  edge. `App::route_scroll` then keeps a
-  gesture, glide included, with the pane it began over (`ScrollRoute`, #274),
-  asking `Scrolling::gliding`; the image preview pans with a touchpad and
-  zooms with a wheel by `Scrolling::from_trackpad`.
 - Platform-specific code belongs behind `cfg` blocks; a change for one
   platform must keep the other two compiling.
-
-egui pitfalls this code has already hit:
-
-- `consume_key(Modifiers::NONE, key)` also matches the key with Shift held
-  (egui only insists on the modifiers you ask for), so the composer
-  inspects the events itself to tell Enter from Shift+Enter.
-- `consume_key` matches the logical key, and with Shift held US-style
-  layouts report `[` and `]` as `{` and `}` (and `=` as `+`), so a Shift
-  shortcut binds both spellings: see the bracket and `Plus`/`Equals` rows in
-  `ui/keys.rs`. Layouts that put another character on the shifted key never
-  produce either spelling; `Alt+↑/↓` is the layout-independent way to switch
-  chats. A long label in `SHORTCUTS` widens the dialog's key column and
-  leaves its descriptions less room to wrap in; the dialog takes two columns
-  in a wide window and scrolls in a short one.
-- `with_layout(..., Align::Center)` directly inside a vertical container
-  claims the whole available height; wrap it in `ui.horizontal`.
-- `ui.horizontal` inside a right-aligned bubble lays out right to left;
-  see `mirrored_row`. A bubble's own click target is registered before its
-  contents (from last frame's rect) so links and quotes inside win clicks.
-  The empty strip beside it is registered earlier still, before the row. A
-  double-click on either replies; the body keeps it for selecting the word.
-- `Popup::context_menu` opens on the *response's* right-click, which those
-  inner widgets take for themselves; the bubble reads the right-click from
-  the input over its row (the bubble and the strip beside it) inside the
-  transcript viewport (the chat header shares its layer) and opens
-  `Popup::menu` itself, so the menu comes up anywhere on the message.
 
 ## Branches
 
@@ -863,10 +713,10 @@ A release is not finished when the tag is pushed. Do these in order:
 
 ## Definition of done
 
-- Add focused tests for changed behaviour. The `demo` feature carries sample
-  data and a headless layout test of every screen (`src/demo.rs`); extend
-  the sample when a new kind of content or state is added, and use
-  `--demo-shot` to look at the result.
+- Add focused tests for changed behaviour. `chirpy --demo` opens made-up
+  numbers with no network (`crates/chirpy-gpui/src/demo.rs`); extend the
+  sample when a new kind of content or state is added, and look at the
+  result on a display (DEMO.md).
 - Update the docs site (`docs/`) when user-visible behaviour, settings,
   files, or network access changes. The README stays a short pointer to it.
 - Run the full checks before finishing:

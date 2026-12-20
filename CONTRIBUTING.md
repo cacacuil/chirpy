@@ -87,8 +87,8 @@ pull request.
 
 Every pull request that changes what the app looks like needs before-and-after
 screenshots or a short recording **in the pull request description**. Capture
-them with the `demo` feature (`cargo run --features demo -- --demo`, or
-`--demo-shot` for a headless capture) so they show only synthetic content, and
+them from the demo (`cargo run -- --demo`, see DEMO.md) so they show only
+synthetic content, and
 include light and dark themes when colours or layout change. Do not commit
 screenshots, recordings, comparison pages, or other review media to the
 repository: CI fails on media under `docs/` that no page uses, and on images,

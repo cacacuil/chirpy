@@ -35,7 +35,8 @@ source build has no launcher integration.
 
 The build needs a C/C++ toolchain, CMake, and Perl (for the bundled
 OpenSSL); `rust-toolchain.toml` pins the Rust version. On Linux it also needs
-egui's development libraries, ALSA, and PipeWire with clang (the PipeWire
+GPUI's development libraries (xkbcommon, xcb, Wayland, fontconfig, Vulkan),
+ALSA, and PipeWire with clang (the PipeWire
 output's bindings are generated at build time). libopus and the H.264 decoder
 build from source. On Arch Linux:
 

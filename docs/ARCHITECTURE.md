@@ -1,10 +1,9 @@
 # Architecture
 
-Chirpy is a Cargo workspace. The core knows WhatsApp, the archive and the
-domain; an interface crate draws it. Two interfaces exist side by side: the
-egui window inherited from ZapFast (`chirpy`), and the GPUI shell that
-replaces it (`chirpy-gpui`, built from `crates/chirpy-gpui`, which has its
-own lockfile and toolchain until the egui window is deleted).
+Chirpy is one Cargo workspace on one toolchain. The core knows WhatsApp, the
+archive and the domain; the window draws it with GPUI and builds the `chirpy`
+executable. The egui window inherited from ZapFast was deleted in Phase 7,
+once the GPUI window had taken over what it did (docs/PARITY.md).
 
 ## Crates
 
@@ -12,15 +11,14 @@ own lockfile and toolchain until the egui window is deleted).
 |---|---|---|
 | `crates/chirpy-core` | The link (whatsapp-rust), the encrypted archive, calls, audio, media, the domain model, the `Command`/`Event` boundary | whatsapp-rust, tokio, rusqlite (SQLCipher), `chirpy-l10n`, `vendor/ff-audio`; **no** interface toolkit |
 | `crates/chirpy-l10n` | Languages, detection and the Fluent catalogs in `assets/locales/`, for every interface | fluent-bundle, sys-locale |
-| `crates/chirpy-egui` | The current window, tray, notifications, themes and self-updater; binary `chirpy` | `chirpy-core`, egui/eframe, the fastframe UI crates, `vendor/ff-{log,update,dirs}`; **not** whatsapp-rust |
-| `crates/chirpy-gpui` | The new window (Phase 3 on): title bar, sidebar and rail, chat list, conversation, over `AccountManager`; binary `chirpy-gpui`. A workspace of its own until the egui window goes | `chirpy-core`, gpui 0.3, gpui-component 1.0 |
+| `crates/chirpy-gpui` | The window and the process around it: title bar, sidebar and rail, chat list, conversation, settings, tray, notifications, the single instance, start at login, sleep and wake, over `AccountManager`; binary `chirpy` | `chirpy-core`, gpui, gpui-component, fastframe-{tray,dock,instance,autostart,power} from git, `vendor/ff-{log,desktop,theme}`; **not** whatsapp-rust |
 | `vendor/ff-*` | fastframe v0.19.0 crates, renamed and vendored | see `vendor/README.md` |
 
 The rule that keeps the split honest:
 
 ```sh
-cargo tree -p chirpy-core | grep -cE "egui|eframe|fastframe"   # must print 0
-grep -c whatsapp-rust crates/chirpy-egui/Cargo.toml             # must print 0
+cargo tree -p chirpy-core | grep -cE "gpui|egui|eframe|fastframe"   # must print 0
+grep -c whatsapp-rust crates/chirpy-gpui/Cargo.toml                  # must print 0
 ```
 
 ## The boundary
@@ -45,7 +43,7 @@ camera wake the host the same way.
 
 Pictures cross the boundary as `chirpy_core::image::Rgba`: premultiplied
 RGBA8 in an `Arc<[u8]>`, cheap to clone between threads. The interface turns
-them into textures (`chirpy-egui`'s `bitmap::color_image`).
+them into GPUI images.
 
 The runtime waits for a startup permit (`Backend::take_startup`) before it
 opens the archive: a window grants it after its first frame, so a failed
@@ -55,8 +53,7 @@ it at once (`examples/link_status.rs`).
 ## Many accounts, one view
 
 `chirpy_core::accounts::AccountManager` owns every account's client and is
-what a new interface talks to (the egui window still keeps its own list of
-`Backend`s and is not moved onto it):
+what the window talks to:
 
 - **Roster.** `Roster` lists the accounts in the person's order, each with a
   label and a colour (`Tint`: zinc, blue, amber or purple), in `config/roster.json`. Without that file it
@@ -131,7 +128,7 @@ warning survives a restart.
   up), the bar that returns to it, the Calls view and the call rows in a
   chat. Which update is the call on screen, the busy decline across
   numbers, the farewell and the tones are `chirpy_core::call_screen` and
-  `chirpy_core::call_tones`, shared with egui; `demo_calls.rs` makes up
+  `chirpy_core::call_tones`; `demo_calls.rs` makes up
   calls for `--demo`.
 - `notify.rs` turns `Event::Incoming` into system notifications and opens
   the message a click names; `tray.rs` is the tray or menu-bar icon and the
@@ -167,7 +164,10 @@ warning survives a restart.
 
 ## Phase 1 cuts
 
-Each cut is one commit that compiles and keeps behaviour.
+Each cut is one commit that compiles and keeps behaviour. The table is a
+record of Phase 1: the `chirpy-egui` files in its right-hand column went with
+that crate in Phase 7, and the GPUI window has its own (`markup.rs`,
+`widgets.rs`, `shell.rs`).
 
 | Cut | Before | After |
 |---|---|---|

@@ -58,8 +58,8 @@ Move it on purpose, one move per commit, never as part of other work.
    LID and phone-number mapping, history sync, app-state sync, pairing, and
    voip.
 2. Prefer a crates.io release over a git rev. Edit the dependency, then
-   `cargo update -p whatsapp-rust` in the root and in `crates/chirpy-gpui`.
-3. Run the full checks (AGENTS.md, Definition of done) in both workspaces,
+   `cargo update -p whatsapp-rust`.
+3. Run the full checks (AGENTS.md, Definition of done),
    and `cargo deny check` for new crates.
 4. Run the burner suite before merging: link a burner number by QR and by
    pair code; receive and send text, a picture, a voice message and a

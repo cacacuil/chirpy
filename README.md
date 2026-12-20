@@ -83,7 +83,7 @@ WhatsApp unlinks companion devices when the phone has been offline for about
 Rust 1.98 (pinned in `rust-toolchain.toml`). On Debian or Ubuntu first install:
 
 ```sh
-sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
 ```
 
 Then:
@@ -95,12 +95,12 @@ cargo run --release
 To try the interface without a WhatsApp account, with synthetic data only:
 
 ```sh
-cargo run -p chirpy-egui --features demo -- --demo
+cargo run -- --demo
 ```
 
 The code is a workspace: `crates/chirpy-core` holds the link, the archive and
-the domain, with no interface toolkit; `crates/chirpy-egui` is the current
-window. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+the domain, with no interface toolkit; `crates/chirpy-gpui` is the window,
+built with GPUI, and its binary is `chirpy`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Roadmap
 
@@ -111,7 +111,7 @@ window. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | 2 | Multi-account runtime and a protocol seam (`WaClient`) |
 | 3 · 4 · 5 | GPUI app shell, linking and managing numbers, chats and conversation |
 | 6 | Unified inbox, mentions, labels, search, ⌘K command palette |
-| 7 · 8 | Media, notifications, tray, calls; the egui app is removed |
+| 7 · 8 | Media, notifications, tray, calls; the egui app is removed ✅ |
 | 9 | Polish, accessibility, signed packages for all three systems |
 
 Chirpy will never ship bots, a message-sending API, scripting, telemetry or
@@ -127,8 +127,9 @@ Upstream history is kept, and bug fixes are cherry-picked by hand; see
 comments from before the fork refer to the ZapFast tracker.
 
 It builds on [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust),
-[egui](https://www.egui.rs), [fastframe](https://github.com/crmne/fastframe),
-the [Inter](https://rsms.me/inter/) typeface, Noto Color Emoji (OFL),
+[GPUI](https://github.com/zed-industries/gpui) and
+[GPUI Kit](https://github.com/longbridge/gpui-kit) (Apache-2.0),
+[fastframe](https://github.com/crmne/fastframe),
 [Lucide](https://lucide.dev) icons (ISC) and [Pidgin](https://pidgin.im)'s
 notification sounds (GPL-2.0, see `assets/sounds/`). See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

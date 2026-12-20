@@ -7,7 +7,7 @@ each section.
 
 ### Phase 7: the egui window is deleted (2026-12-20)
 
-- **Deletion proceeds with ten rows still 🟡.** The prompt's rule is "when
+- **Deletion proceeds with eleven rows still 🟡.** The prompt's rule is "when
   everything relevant is ✅". Read strictly, it would keep two toolkits
   forever: six of the open rows cannot be closed by writing more window code
   here (a tray and a screen reader to try, motion a headless X server never
@@ -35,6 +35,37 @@ each section.
   was already true of every phase. Keeping the egui crate would not change
   it, and the crate stays in git history (the commit before the deletion)
   for anyone who needs to compare behaviour.
+
+- **One workspace on Rust 1.100.1.** With egui gone nothing pins the
+  `unicode-properties` that kept `chirpy-gpui` in a workspace of its own, so
+  the crates share one `Cargo.lock`, made by keeping `chirpy-gpui`'s locked
+  versions (it already locked `chirpy-core`'s whole tree) and adding only
+  what the other members' tests need. The `[patch.crates-io]` entries for
+  egui and winit go with the crate. The package keeps the name
+  `chirpy-gpui`; its binary is `chirpy`.
+- **fastframe-autostart and fastframe-power come from git at v0.19.0**, like
+  fastframe-tray: neither depends on egui, so there is nothing to vendor.
+  `ff-log`, `ff-desktop` and `ff-theme` stay vendored for the window, and
+  `ff-audio`, `ff-update` and the `ff-dirs` it reads for the core.
+- **The demo tour and its screenshot flags are not rebuilt.** They drove
+  egui's frame loop and its sample data (`assets/demo`, 1.4 MB of pictures
+  and clips, deleted with it). The GPUI demo is `--demo`; screenshots come
+  from the display (DEMO.md). A scripted tour for release videos is new work
+  if it is wanted.
+- **Assets only egui used are deleted**: the bundled Noto Color Emoji and
+  Inter licence (`assets/fonts`, 11 MB; GPUI draws with the system's fonts),
+  the Lucide SVGs in `assets/icons` (GPUI Kit ships its own; the licence file
+  stays for the wallpaper's doodles), and `assets/demo`. `scripts/l10n.py
+  sync` dropped the 600-odd English messages only the egui window asked
+  for, and the other languages' catalogs lose the same ids, because
+  `chirpy-l10n`'s test refuses a catalog that names a message English does
+  not have. Those translations remain in git history.
+- **The Linux packages name GPUI's libraries.** Vulkan's loader, fontconfig
+  and xcb join the build and runtime lists (CI, the Dockerfile, nfpm, the
+  flake); the GL libraries stay because wgpu falls back to GL where there is
+  no Vulkan. Only the Debian-based CI list was exercised here (this
+  container); the rpm names, the flake and the Flatpak were edited by
+  reading, not by building.
 
 ### Parity: custom themes through a vendored ff-theme (2026-12-20)
 
@@ -571,9 +602,10 @@ each section.
    keep a microphone, speaker and camera by system id, used for every call
    and for voice messages and sounds. It is a new setting, so it needs the
    maintainers' approval; until then calls start on the system defaults.
-9. **Status and channels in GPUI.** Both exist in the core and the egui
-   window (the Updates page, the Channels filter). Port them before egui
-   goes, or ship GPUI without them first? PARITY.md lists them as ❌.
+9. **Channels in GPUI.** Status updates were ported before the egui window
+   went. Channels are listed among the chats and can be left, but the egui
+   window's Channels filter was not carried over (PARITY.md, "Remaining
+   gaps"). Wanted back?
 10. **Screen sharing in calls.** whatsapp-rust signals screen-share state
     both ways (`voip().set_screen_share`, and the peer's state is
     delivered), but whether its media path takes a screen track Chirpy could

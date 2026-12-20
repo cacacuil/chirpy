@@ -35,6 +35,18 @@ nobody holds them yet); the updater's own signature is ready to switch on.
   for a stable tag as the `store-manifests` workflow artifact. A tag with a
   hyphen (`v0.2.0-beta.1`) becomes a draft prerelease.
 
+Every package carries the one `chirpy` executable, built from
+`crates/chirpy-gpui` by a plain `cargo build --release --locked` at the root
+(the workspace's default members). On Linux it links ALSA, PipeWire, xcb and
+xkbcommon, and opens Vulkan (or EGL where there is no Vulkan) and Wayland's
+client libraries when it runs; `packaging/linux/nfpm.yaml` names them for the
+`.deb` and the `.rpm`. The build needs their headers and fontconfig's
+(`libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev
+libvulkan-dev` beside the sound and clang packages, as release.yml installs
+them). Since the move to GPUI only the Linux build has been run, in a
+container; the Windows, macOS, AppImage, Flatpak and Nix recipes were edited
+to match and still need a first run in CI.
+
 Release files follow the updater's names (`vendor/ff-update`'s
 `release.rs`): `chirpy-vX.Y.Z-<target>.zip|.msi|.tar.gz`,
 `chirpy-vX.Y.Z-macos-universal.dmg` and `chirpy-X.Y.Z-<arch>.AppImage`.
