@@ -8,29 +8,43 @@
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement, StatefulInteractiveElement as _, Styled, Subscription, Window, div,
-    px,
+    Anchor, AnyElement, AppContext as _, ClickEvent, ClipboardItem, Context, Entity, FontWeight,
+    InteractiveElement as _, IntoElement, ParentElement, StatefulInteractiveElement as _, Styled,
+    Subscription, Window, div, px,
 };
 use gpui_component::Disableable as _;
+use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_component::switch::Switch;
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::{Command, Event};
-use chirpy_core::group_admin::Permission;
-use chirpy_core::model::{AccountId, Chat};
+use chirpy_core::group_admin::{self, LinkState, MemberChange, Permission, Roles};
+use chirpy_core::model::{AccountId, Chat, ChatId, ChatKind};
 use chirpy_core::store::ChatKey;
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, Reachable as _, button, icon_of, row_frame, translated};
+use crate::widgets::{Look, Reachable as _, avatar, button, icon_of, row_frame, translated};
+
+/// How many members the panel lists before View all.
+const MEMBERS_SHOWN: usize = 20;
 
 /// What the panel's editor is changing.
 enum Editing {
     Name(Entity<InputState>),
     Description(Entity<TextareaState>),
+}
+
+/// One member's row in the panel.
+struct MemberRow {
+    index: usize,
+    member: ChatId,
+    name: String,
+    admin: bool,
+    changes: Vec<MemberChange>,
 }
 
 /// The group's name or description being edited in the info panel.
@@ -338,6 +352,9 @@ impl Shell {
                         .child(icon_of(IconName::ChevronRight, tokens.muted_foreground)),
                 )
             })
+            .when(!chat.participants.is_empty(), |column| {
+                column.child(self.members_section(key, chat, tokens, cx))
+            })
             .into_any_element()
     }
 
@@ -365,6 +382,55 @@ impl Shell {
                 let said = failure.message(self.locale);
                 self.toast(said, cx);
             }
+            Event::GroupInviteLink {
+                chat,
+                reset,
+                result,
+            } => {
+                let key = ChatKey::new(account.clone(), chat.clone());
+                // The link is kept only for the group the panel shows.
+                if self
+                    .invite_link
+                    .as_ref()
+                    .is_none_or(|(shown, _)| shown != &key)
+                {
+                    return;
+                }
+                match result {
+                    Ok(link) => {
+                        self.invite_link = Some((key, LinkState::Known(link.clone())));
+                        if *reset {
+                            self.toast(
+                                translated(
+                                    self.locale,
+                                    "The old link no longer works. Here is a new one.",
+                                ),
+                                cx,
+                            );
+                        }
+                    }
+                    Err(failure) => {
+                        self.invite_link = Some((key, LinkState::Failed(*failure)));
+                        if *reset {
+                            self.toast(failure.message(self.locale), cx);
+                        }
+                    }
+                }
+                cx.notify();
+            }
+            Event::GroupMemberChanged {
+                member,
+                change,
+                result,
+                ..
+            } => match result {
+                Ok(()) => {
+                    let name = self.person(account, member);
+                    let said = group_admin::changed_message(self.locale, *change, &name);
+                    self.toast(said, cx);
+                }
+                Err(failure) => self.toast(failure.message(self.locale), cx),
+            },
             _ => {}
         }
     }
@@ -472,6 +538,471 @@ impl Shell {
                         },
                     )),
                 ),
+            )
+            .into_any_element()
+    }
+}
+
+impl Shell {
+    /// Lets go of what the group panel held while it was open: the invite
+    /// link, a secret kept only while the panel shows its group, and the
+    /// expanded member list.
+    pub(crate) fn forget_group_panel(&mut self) {
+        self.invite_link = None;
+        self.members_all = false;
+    }
+
+    /// Add members to the group `key`, offering only people outside it.
+    pub(crate) fn start_add_members(
+        &mut self,
+        key: &ChatKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = self.manager.store().chat(key) else {
+            return;
+        };
+        if !chat.can_add_members() {
+            return;
+        }
+        let draft =
+            chirpy_core::new_group::Draft::adding(key.chat.clone(), chat.participants.clone());
+        self.open_group_form(draft, key.account.clone(), window, cx);
+    }
+
+    /// The members: Add members and the invite link for those who may, then
+    /// each person, with the menu of changes we may make to them.
+    fn members_section(
+        &self,
+        key: &ChatKey,
+        chat: &Chat,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let me = self
+            .manager
+            .store()
+            .account(&key.account)
+            .and_then(|state| state.me.clone());
+        let list = group_admin::participant_list(chat, me.as_deref(), self.locale, |id| {
+            self.person(&key.account, id)
+        });
+        let roles = Roles::of(chat);
+        let ours: Vec<&str> = me.iter().map(String::as_str).collect();
+        let total = list.len();
+        let shown = if self.members_all {
+            total
+        } else {
+            MEMBERS_SHOWN.min(total)
+        };
+        let more = total - shown;
+        let shell = cx.entity().downgrade();
+        let rows = list
+            .into_iter()
+            .take(shown)
+            .enumerate()
+            .map(|(index, (member, name))| {
+                let changes = roles.changes(&member, &ours);
+                let admin = roles.is_admin(&member);
+                let row = MemberRow {
+                    index,
+                    member,
+                    name,
+                    admin,
+                    changes,
+                };
+                self.member_row(key, row, &shell, tokens)
+            })
+            .collect::<Vec<_>>();
+        let add_key = key.clone();
+        v_flex()
+            .w_full()
+            .gap(px(4.))
+            .pt(px(8.))
+            .child(
+                div()
+                    .text_size(size::META)
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tokens.muted_foreground)
+                    .child(
+                        translated(self.locale, "Members ({})").replace("{}", &total.to_string()),
+                    ),
+            )
+            .when(chat.can_add_members(), |column| {
+                column.child(
+                    row_frame("group-add-members".into(), false, tokens)
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            this.start_add_members(&add_key, window, cx)
+                        }))
+                        .child(icon_of(IconName::UserPlus, tokens.muted_foreground))
+                        .child(div().flex_1().child(translated(self.locale, "Add members"))),
+                )
+            })
+            .when(chat.can_share_invite_link(), |column| {
+                column.child(self.invite_row(key, chat.can_manage_group(), tokens, cx))
+            })
+            .children(rows)
+            .when(more > 0, |column| {
+                column.child(
+                    row_frame("group-members-all".into(), false, tokens)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.members_all = true;
+                            cx.notify();
+                        }))
+                        .child(icon_of(IconName::Users, tokens.muted_foreground))
+                        .child(
+                            div().flex_1().child(
+                                chirpy_core::i18n::ngettext(
+                                    self.locale,
+                                    "View all ({} more)",
+                                    "View all ({} more)",
+                                    more as u32,
+                                )
+                                .replace("{}", &more.to_string()),
+                            ),
+                        ),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn member_row(
+        &self,
+        key: &ChatKey,
+        row: MemberRow,
+        shell: &gpui::WeakEntity<Shell>,
+        tokens: &Tokens,
+    ) -> AnyElement {
+        let MemberRow {
+            index,
+            member,
+            name,
+            admin,
+            changes,
+        } = row;
+        let name = name.as_str();
+        let locale = self.locale;
+        let label =
+            chirpy_core::i18n::fill(&translated(locale, "Options for {name}"), &[("name", name)]);
+        let menu = (!changes.is_empty()).then(|| {
+            let (shell, key, member) = (shell.clone(), key.clone(), member.clone());
+            Button::new(("member-menu", index))
+                .ghost()
+                .icon(IconName::Ellipsis)
+                .tooltip(label.clone())
+                .accessibility_label(label.clone())
+                .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                    changes.iter().fold(menu, |menu, change| {
+                        let change = *change;
+                        let text = match change {
+                            MemberChange::Promote => translated(locale, "Make group admin"),
+                            MemberChange::Demote => translated(locale, "Dismiss as admin"),
+                            MemberChange::Remove => translated(locale, "Remove from group"),
+                        };
+                        let (shell, key, member) = (shell.clone(), key.clone(), member.clone());
+                        menu.item(PopupMenuItem::new(text).on_click(
+                            move |_: &ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+                                let _ = shell.update(cx, |shell, cx| {
+                                    shell.change_member(&key, &member, change, cx)
+                                });
+                            },
+                        ))
+                    })
+                })
+        });
+        h_flex()
+            .id(("group-member", index))
+            .gap(px(10.))
+            .px(px(4.))
+            .py(px(4.))
+            .child(avatar(name, ChatKind::Direct, tokens))
+            .child(div().flex_1().min_w_0().truncate().child(name.to_owned()))
+            .when(admin, |row| {
+                row.child(
+                    div()
+                        .px(px(6.))
+                        .rounded(px(6.))
+                        .bg(tokens.selected)
+                        .text_size(px(11.))
+                        .text_color(tokens.accent)
+                        .child(translated(locale, "Group admin")),
+                )
+            })
+            .when_some(menu, |row, menu| row.child(menu))
+            .into_any_element()
+    }
+
+    /// Makes `member` an admin, dismisses them, or (after a confirmation)
+    /// removes them.
+    fn change_member(
+        &mut self,
+        key: &ChatKey,
+        member: &ChatId,
+        change: MemberChange,
+        cx: &mut Context<Self>,
+    ) {
+        if change == MemberChange::Remove {
+            self.overlay = Some(Overlay::ConfirmRemoveMember(key.clone(), member.clone()));
+            cx.notify();
+            return;
+        }
+        self.send_member_change(key, member, change, cx);
+    }
+
+    fn send_member_change(
+        &mut self,
+        key: &ChatKey,
+        member: &ChatId,
+        change: MemberChange,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(self.overlay, Some(Overlay::ConfirmRemoveMember(..))) {
+            self.overlay = None;
+        }
+        if self
+            .manager
+            .store()
+            .chat(key)
+            .is_some_and(Chat::can_manage_group)
+        {
+            self.manager.send_in_chat(
+                key,
+                Command::ChangeGroupMember {
+                    chat: key.chat.clone(),
+                    member: member.clone(),
+                    change,
+                },
+            );
+        }
+        cx.notify();
+    }
+
+    /// The Invite via link row: a button until the link is asked for, then
+    /// the link itself with Copy and, for admins, Reset. The link is a
+    /// secret: it is kept only while the panel shows this group, and never
+    /// logged.
+    fn invite_row(
+        &self,
+        key: &ChatKey,
+        can_reset: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let state = self
+            .invite_link
+            .as_ref()
+            .filter(|(shown, _)| shown == key)
+            .map(|(_, state)| state.clone());
+        let ask_key = key.clone();
+        let ask = move |this: &mut Self, cx: &mut Context<Self>| {
+            this.invite_link = Some((ask_key.clone(), LinkState::Loading));
+            this.manager.send_in_chat(
+                &ask_key,
+                Command::GroupInviteLink {
+                    chat: ask_key.chat.clone(),
+                    reset: false,
+                },
+            );
+            cx.notify();
+        };
+        let Some(state) = state else {
+            return row_frame("group-invite".into(), false, tokens)
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| ask(this, cx)))
+                .child(icon_of(IconName::Link, tokens.muted_foreground))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(translated(self.locale, "Invite via link")),
+                )
+                .into_any_element();
+        };
+        let reset_key = key.clone();
+        let known = match &state {
+            LinkState::Known(link) => Some(link.clone()),
+            _ => None,
+        };
+        let loading = matches!(state, LinkState::Loading);
+        v_flex()
+            .gap(px(6.))
+            .px(px(8.))
+            .py(px(6.))
+            .child(
+                h_flex()
+                    .gap(px(10.))
+                    .child(icon_of(IconName::Link, tokens.muted_foreground))
+                    .child(translated(self.locale, "Invite via link")),
+            )
+            .child(match &state {
+                LinkState::Loading => div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(self.locale, "Getting the link…")),
+                LinkState::Known(link) => div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(link.as_str().to_owned()),
+                LinkState::Failed(failure) => div()
+                    .text_size(size::META)
+                    .text_color(tokens.warning)
+                    .child(failure.link_message(self.locale)),
+            })
+            .child(
+                h_flex()
+                    .gap(px(6.))
+                    .flex_wrap()
+                    .when(matches!(state, LinkState::Failed(_)), |row| {
+                        row.child(
+                            button(
+                                "group-invite-retry",
+                                translated(self.locale, "Try again"),
+                                Look::Plain,
+                                tokens,
+                            )
+                            .on_click(
+                                cx.listener(move |this, _: &ClickEvent, _, cx| ask(this, cx)),
+                            ),
+                        )
+                    })
+                    .when_some(known, |row, link| {
+                        row.child(
+                            button(
+                                "group-invite-copy",
+                                translated(self.locale, "Copy link"),
+                                Look::Plain,
+                                tokens,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        link.as_str().to_owned(),
+                                    ));
+                                    this.toast(translated(this.locale, "Invite link copied"), cx);
+                                },
+                            )),
+                        )
+                    })
+                    .when(can_reset && !loading, |row| {
+                        row.child(
+                            button(
+                                "group-invite-reset",
+                                translated(self.locale, "Reset link"),
+                                Look::Plain,
+                                tokens,
+                            )
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _, cx| {
+                                    this.overlay =
+                                        Some(Overlay::ConfirmResetLink(reset_key.clone()));
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                    }),
+            )
+            .into_any_element()
+    }
+
+    /// Asks before the invite link is replaced.
+    pub(crate) fn confirm_reset_panel(
+        &self,
+        key: &ChatKey,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let key = key.clone();
+        self.confirm_dialog(
+            translated(self.locale, "Reset the invite link?"),
+            translated(
+                self.locale,
+                "The current link will stop working, and nobody can join with it any more. A new link replaces it.",
+            )
+            .to_string(),
+            translated(self.locale, "Reset link"),
+            tokens,
+            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.overlay = None;
+                if this.manager.store().chat(&key).is_some_and(Chat::can_manage_group) {
+                    this.invite_link = Some((key.clone(), LinkState::Loading));
+                    this.manager.send_in_chat(
+                        &key,
+                        Command::GroupInviteLink {
+                            chat: key.chat.clone(),
+                            reset: true,
+                        },
+                    );
+                }
+                cx.notify();
+            }),
+        )
+    }
+
+    /// Asks before a member is removed.
+    pub(crate) fn confirm_remove_panel(
+        &self,
+        key: &ChatKey,
+        member: &ChatId,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let name = self.person(&key.account, member);
+        let group = self
+            .manager
+            .store()
+            .chat(key)
+            .map(|chat| chat.name.clone())
+            .unwrap_or_default();
+        let (key, member) = (key.clone(), member.clone());
+        self.confirm_dialog(
+            translated(self.locale, "Remove from the group?"),
+            chirpy_core::i18n::fill(
+                &translated(
+                    self.locale,
+                    "{name} will no longer receive messages from {group}. You can add them again later.",
+                ),
+                &[("name", &name), ("group", &group)],
+            ),
+            translated(self.locale, "Remove"),
+            tokens,
+            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.send_member_change(&key, &member, MemberChange::Remove, cx)
+            }),
+        )
+    }
+
+    /// A question, its explanation, Cancel, and a danger button that does it.
+    pub(crate) fn confirm_dialog(
+        &self,
+        title: gpui::SharedString,
+        body: String,
+        go: gpui::SharedString,
+        tokens: &Tokens,
+        on_go: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    ) -> AnyElement {
+        v_flex()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .child(div().text_color(tokens.muted_foreground).child(body))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .justify_end()
+                    .child(
+                        button(
+                            "confirm-cancel",
+                            translated(self.locale, "Cancel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(crate::shell::Dismiss), cx)
+                        }),
+                    )
+                    .child(button("confirm-go", go, Look::Danger, tokens).on_click(on_go)),
             )
             .into_any_element()
     }

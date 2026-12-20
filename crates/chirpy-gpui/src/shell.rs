@@ -212,6 +212,10 @@ pub enum Overlay {
     NewGroup,
     /// A group's permissions.
     GroupPermissions(ChatKey),
+    /// Asking before the group's invite link is replaced.
+    ConfirmResetLink(ChatKey),
+    /// Asking before a member is removed from a group.
+    ConfirmRemoveMember(ChatKey, ChatId),
     /// Asking before a chat is cleared or deleted.
     ConfirmChat(ChatKey, crate::chat_admin::Danger),
     /// Exporting a chat to a file.
@@ -283,6 +287,10 @@ pub struct Shell {
     pub(crate) info_edit: Option<crate::group_info::InfoEdit>,
     /// Groups with a change waiting on WhatsApp's answer.
     pub(crate) group_saving: std::collections::HashSet<ChatKey>,
+    /// The invite link of the group the info panel shows, while it shows it.
+    pub(crate) invite_link: Option<(ChatKey, chirpy_core::group_admin::LinkState)>,
+    /// The info panel lists every member, not only the first few.
+    pub(crate) members_all: bool,
     /// The Locked folders, and whether their code was given.
     pub(crate) locked: crate::locked::LockedChats,
     /// The one call across every number, and the call history.
@@ -439,6 +447,8 @@ impl Shell {
             group_open: None,
             info_edit: None,
             group_saving: Default::default(),
+            invite_link: None,
+            members_all: false,
             export: None,
             timer_saving: Default::default(),
             export_sequence: 0,
@@ -626,6 +636,7 @@ impl Shell {
 
     fn toggle_info(&mut self, _: &ToggleInfo, _: &mut Window, cx: &mut Context<Self>) {
         self.info_open = !self.info_open && self.thread.is_some();
+        self.forget_group_panel();
         cx.notify();
     }
 
@@ -1687,6 +1698,10 @@ impl Shell {
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
             Overlay::NewGroup => self.new_group_panel(tokens, cx),
             Overlay::GroupPermissions(key) => self.permissions_panel(key, tokens, cx),
+            Overlay::ConfirmResetLink(key) => self.confirm_reset_panel(key, tokens, cx),
+            Overlay::ConfirmRemoveMember(key, member) => {
+                self.confirm_remove_panel(key, member, tokens, cx)
+            }
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
             Overlay::Export(_) => self.export_panel(tokens, cx),
             Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
@@ -1717,6 +1732,8 @@ impl Shell {
             | Overlay::NewChat
             | Overlay::NewGroup
             | Overlay::GroupPermissions(_)
+            | Overlay::ConfirmResetLink(_)
+            | Overlay::ConfirmRemoveMember(..)
             | Overlay::ConfirmChat(..)
             | Overlay::Export(_)
             | Overlay::MessageInfo(..)

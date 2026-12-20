@@ -233,6 +233,7 @@ impl Shell {
         };
         self.info_open = false;
         self.info_edit = None;
+        self.forget_group_panel();
         if thread.composing_at.is_some() {
             self.manager.send_in_chat(
                 &thread.key,
@@ -854,6 +855,7 @@ impl Shell {
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.info_open = !this.info_open;
+                        this.forget_group_panel();
                         cx.notify();
                     }))
                     .child(avatar(&chat.name, chat.kind, tokens))

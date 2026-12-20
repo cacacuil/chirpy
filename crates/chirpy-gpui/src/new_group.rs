@@ -90,7 +90,7 @@ impl Shell {
         self.open_group_form(Draft::default(), from, window, cx);
     }
 
-    fn open_group_form(
+    pub(crate) fn open_group_form(
         &mut self,
         draft: Draft,
         from: AccountId,
@@ -247,6 +247,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let locale = self.locale;
+        if let Event::GroupMembersAdded { chat, result } = event {
+            self.members_added(account, chat, result, cx);
+            return;
+        }
         let Some(form) = &mut self.group_form else {
             return;
         };
@@ -279,24 +283,39 @@ impl Shell {
                     }
                 }
             }
-            Event::GroupMembersAdded { chat, result }
-                if form.draft.adding.as_deref() == Some(chat.as_str()) =>
-            {
-                match result {
-                    Ok(added) => {
-                        self.group_form = None;
-                        if self.overlay == Some(Overlay::NewGroup) {
-                            self.overlay = None;
-                        }
-                        self.say_added(account, added, cx);
-                    }
-                    Err(failure) => {
-                        form.draft.creating = false;
-                        self.toast(failure.message(locale), cx);
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// WhatsApp answered Add members: the dialog closes, and the toasts say
+    /// who joined and who could not be added, by name.
+    fn members_added(
+        &mut self,
+        account: &AccountId,
+        chat: &ChatId,
+        result: &Result<group_admin::Added, group_admin::Failure>,
+        cx: &mut Context<Self>,
+    ) {
+        let waiting = self.group_form.as_ref().is_some_and(|form| {
+            &form.from == account && form.draft.adding.as_deref() == Some(chat.as_str())
+        });
+        match result {
+            Ok(added) => {
+                if waiting {
+                    self.group_form = None;
+                    if self.overlay == Some(Overlay::NewGroup) {
+                        self.overlay = None;
                     }
                 }
+                self.say_added(account, added, cx);
             }
-            _ => {}
+            Err(failure) => {
+                if waiting && let Some(form) = &mut self.group_form {
+                    form.draft.creating = false;
+                }
+                self.toast(failure.message(self.locale), cx);
+            }
         }
         cx.notify();
     }

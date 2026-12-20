@@ -424,6 +424,71 @@ impl WaClient for DemoClient {
                     result: Ok(()),
                 });
             }
+            // As the worker does: the people WhatsApp accepts join the group;
+            // Priya's privacy settings refuse her.
+            Command::AddGroupMembers { chat, members } => {
+                use chirpy_core::group_admin::{Added, Refusal};
+                let refused: Vec<(ChatId, Refusal)> = members
+                    .iter()
+                    .filter(|member| member.contains("5550100013"))
+                    .map(|member| (member.clone(), Refusal::Privacy))
+                    .collect();
+                let added: Vec<ChatId> = members
+                    .into_iter()
+                    .filter(|member| !member.contains("5550100013"))
+                    .collect();
+                self.edit_group(&chat, &mut pending, |group| {
+                    group.participants.extend(added.iter().cloned());
+                });
+                pending.push(Event::GroupMembersAdded {
+                    chat: chat.clone(),
+                    result: Ok(Added {
+                        chat,
+                        added,
+                        refused,
+                    }),
+                });
+            }
+            Command::ChangeGroupMember {
+                chat,
+                member,
+                change,
+            } => {
+                use chirpy_core::group_admin::MemberChange;
+                self.edit_group(&chat, &mut pending, |group| {
+                    let settings = group.group_settings.get_or_insert_with(Default::default);
+                    match change {
+                        MemberChange::Promote => settings.admins.push(member.clone()),
+                        MemberChange::Demote => settings.admins.retain(|id| id != &member),
+                        MemberChange::Remove => {
+                            settings.admins.retain(|id| id != &member);
+                            group.participants.retain(|id| id != &member);
+                        }
+                    }
+                });
+                pending.push(Event::GroupMemberChanged {
+                    chat,
+                    member,
+                    change,
+                    result: Ok(()),
+                });
+            }
+            // A made-up link; resetting it gives another.
+            Command::GroupInviteLink { chat, reset } => {
+                let code = if reset {
+                    "DemoFreshLinkX9"
+                } else {
+                    "DemoGroupLinkAb12"
+                };
+                pending.push(Event::GroupInviteLink {
+                    chat,
+                    reset,
+                    result: chirpy_core::group_admin::InviteLink::new(format!(
+                        "https://chat.whatsapp.com/{code}"
+                    ))
+                    .ok_or(chirpy_core::group_admin::Failure::Failed),
+                });
+            }
             // As the worker does: a made-up picture, staged as a file.
             Command::PickNewGroupPicture => {
                 pending.push(Event::NewGroupPicture(
@@ -2137,6 +2202,90 @@ mod tests {
             group
                 .group_settings
                 .is_some_and(|settings| settings.members_add)
+        );
+    }
+
+    #[test]
+    fn the_demo_adds_promotes_and_removes_group_members() {
+        use chirpy_core::group_admin::MemberChange;
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-members"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let key = chirpy_core::store::ChatKey::new(account.clone(), "120363000000000001@g.us");
+        let kai = "15550100902@s.whatsapp.net".to_owned();
+        manager.send(
+            &account,
+            Command::AddGroupMembers {
+                chat: key.chat.clone(),
+                members: vec![
+                    "15550100011@s.whatsapp.net".into(),
+                    "15550100013@s.whatsapp.net".into(),
+                ],
+            },
+        );
+        manager.send(
+            &account,
+            Command::ChangeGroupMember {
+                chat: key.chat.clone(),
+                member: kai.clone(),
+                change: MemberChange::Promote,
+            },
+        );
+        let events = manager.poll();
+        let added = events
+            .iter()
+            .find_map(|(_, event)| match event {
+                Event::GroupMembersAdded {
+                    result: Ok(added), ..
+                } => Some(added.clone()),
+                _ => None,
+            })
+            .expect("members answered");
+        assert_eq!(added.added, ["15550100011@s.whatsapp.net"]);
+        assert_eq!(added.refused.len(), 1);
+        let group = manager.store().chat(&key).unwrap().clone();
+        assert!(group.participants.contains(&added.added[0]));
+        assert!(group.is_group_admin(&kai));
+        manager.send(
+            &account,
+            Command::ChangeGroupMember {
+                chat: key.chat.clone(),
+                member: kai.clone(),
+                change: MemberChange::Remove,
+            },
+        );
+        manager.poll();
+        assert!(
+            !manager
+                .store()
+                .chat(&key)
+                .unwrap()
+                .participants
+                .contains(&kai)
+        );
+        manager.send(
+            &account,
+            Command::GroupInviteLink {
+                chat: key.chat.clone(),
+                reset: false,
+            },
+        );
+        assert!(
+            manager
+                .poll()
+                .iter()
+                .any(|(_, event)| matches!(event, Event::GroupInviteLink { result: Ok(_), .. }))
         );
     }
 

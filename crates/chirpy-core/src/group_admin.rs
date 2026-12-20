@@ -154,6 +154,42 @@ impl Roles {
     }
 }
 
+/// A group's members as its info panel lists them: those with a name in
+/// alphabetical order, then those known only by number, and last ourselves
+/// as "You". `name_of` is what the window calls a person.
+pub fn participant_list(
+    chat: &Chat,
+    me: Option<&str>,
+    locale: Locale,
+    name_of: impl Fn(&str) -> String,
+) -> Vec<(ChatId, String)> {
+    // A number without a name is told by the name this language gives it.
+    let unknown = gettext(locale, "Unknown");
+    let mut named = Vec::new();
+    let mut numbers = Vec::new();
+    for id in chat
+        .participants
+        .iter()
+        .filter(|id| Some(id.as_str()) != me)
+    {
+        let name = name_of(id);
+        if name.starts_with('+') || name == unknown {
+            numbers.push((id.clone(), name));
+        } else {
+            named.push((id.clone(), name));
+        }
+    }
+    named.sort_by_key(|(_, name)| name.trim_start_matches('~').to_lowercase());
+    numbers.sort_by(|a, b| a.1.cmp(&b.1));
+    named.extend(numbers);
+    if let Some(me) = me
+        && chat.participants.iter().any(|id| id == me)
+    {
+        named.push((me.to_owned(), gettext(locale, "You").into_owned()));
+    }
+    named
+}
+
 /// A group's invite link, `https://chat.whatsapp.com/<code>`. Anyone holding
 /// it can join, so it is never written to the log: its `Debug` hides it.
 #[derive(Clone, PartialEq, Eq)]
@@ -341,6 +377,28 @@ mod tests {
         chat.info_locked = Some(true);
         chat.participants = vec!["1@s.whatsapp.net".into(), "2@s.whatsapp.net".into()];
         chat
+    }
+
+    #[test]
+    fn members_list_named_people_then_numbers_then_us() {
+        let mut chat = group(false);
+        chat.participants = ["me", "zoe", "num", "ann"]
+            .map(|id| format!("{id}@s.whatsapp.net"))
+            .to_vec();
+        let name = |id: &str| match id.split('@').next().unwrap() {
+            "zoe" => "~Zoe".to_owned(),
+            "ann" => "Ann".to_owned(),
+            "num" => "+62 812".to_owned(),
+            other => other.to_owned(),
+        };
+        let list = participant_list(
+            &chat,
+            Some("me@s.whatsapp.net"),
+            crate::i18n::Locale::default(),
+            name,
+        );
+        let names: Vec<&str> = list.iter().map(|(_, name)| name.as_str()).collect();
+        assert_eq!(names, ["Ann", "~Zoe", "+62 812", "You"]);
     }
 
     #[test]

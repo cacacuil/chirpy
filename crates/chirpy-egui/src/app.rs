@@ -3477,35 +3477,9 @@ impl App {
 
     /// Group members sorted by name, then phone number, with our id last.
     pub fn participant_list(&self, chat: &Chat) -> Vec<(String, String)> {
-        let me = self.me.as_deref();
-        // A number without a name is told by the name this language gives it.
-        let unknown = crate::i18n::gettext(self.locale, "Unknown");
-        let mut named = Vec::new();
-        let mut numbers = Vec::new();
-        for id in chat
-            .participants
-            .iter()
-            .filter(|id| Some(id.as_str()) != me)
-        {
-            let name = self.display_name(id);
-            if name.starts_with('+') || name == unknown {
-                numbers.push((id.clone(), name));
-            } else {
-                named.push((id.clone(), name));
-            }
-        }
-        named.sort_by_key(|(_, name)| name.trim_start_matches('~').to_lowercase());
-        numbers.sort_by(|a, b| a.1.cmp(&b.1));
-        named.extend(numbers);
-        if let Some(me) = me
-            && chat.participants.iter().any(|id| id == me)
-        {
-            named.push((
-                me.to_owned(),
-                crate::i18n::gettext(self.locale, "You").into_owned(),
-            ));
-        }
-        named
+        crate::group_admin::participant_list(chat, self.me.as_deref(), self.locale, |id| {
+            self.display_name(id)
+        })
     }
 
     /// Group members matching the active composer mention query.
