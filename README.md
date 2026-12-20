@@ -11,6 +11,7 @@ An open-source desktop client written in Rust, for macOS, Windows and Linux.</p>
   <a href="https://github.com/cacacuil/chirpy/releases"><strong>Download</strong></a> ·
   <a href="docs/_guide/getting-started.md">Getting started</a> ·
   <a href="docs/_guide/using-chirpy.md">User guide</a> ·
+  <a href="docs/_reference/benchmarks.md">Benchmarks</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -21,29 +22,34 @@ An open-source desktop client written in Rust, for macOS, Windows and Linux.</p>
 
 ## Why Chirpy
 
-The official desktop app is now a web page in a wrapper: hundreds of
-megabytes before you log in, more than a gigabyte after a day of use, and one
-number per window. Chirpy has no browser engine. It links to your phone as a
-companion device, keeps an encrypted archive on your computer, and opens in a
-blink.
+WhatsApp's desktop apps are web pages in a wrapper, one number per window.
+Chirpy has no browser engine. It links to your phone as a companion device,
+keeps an encrypted archive on your computer, and puts every number you use in
+one window.
 
-Where it is going: several numbers side by side in a labeled sidebar, a
-unified inbox across all of them, and a keyboard for everything. Replies
-always go out from the number that owns the chat; switching sender is
-explicit and visible, never silent.
+- **Several numbers, one inbox.** Each number has its own colour and name in
+  the sidebar (WhatsApp's name, or one you give it), a unified inbox shows
+  them all, and a number can be hidden for privacy.
+- **Replies never go out from the wrong number.** A chat answers from the
+  number that owns it; switching sender is explicit and visible.
+- **Keyboard first.** `Ctrl+K` (`⌘K` on macOS) finds any chat, contact or
+  message across every number.
+- **Light.** 181 MB idle with linked numbers on a MacBook Air, and photos no
+  longer pile up in memory. See [the measurements](docs/_reference/benchmarks.md).
 
 ## Status
 
-Early. This first release (Phase 0) is the
-[ZapFast](https://github.com/crmne/zapfast) app under a new name, with its
-own data folders, so it runs beside an installed ZapFast without touching it.
-The new interface (GPUI, multi-number sidebar, unified inbox, ⌘K palette) is
-being built in phases; see [the plan](#roadmap).
+**Beta.** The native GPUI window is complete and replaces ZapFast's; the
+latest release is
+[0.1.0-beta.2](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.2).
+Expect rough edges, and use a burner number.
 
-What already works, inherited from ZapFast: chats, replies, edits,
-reactions, forwards, media, stickers, polls, voice messages, 1:1 voice and
-video calls, several linked numbers, an encrypted local archive (key in the
-OS keyring), export, app lock and locked chats.
+What works: chats, replies, edits, reactions, forwards, media, stickers,
+GIFs, polls, voice messages, status updates, 1:1 voice and video calls
+(group calls as an experiment), labels, mentions, search, notifications and
+a tray icon, an encrypted local archive (key in the OS keyring), export, app
+lock and locked chats. What does not yet:
+[current limitations](docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet).
 
 ## Install
 
@@ -80,7 +86,7 @@ WhatsApp unlinks companion devices when the phone has been offline for about
 
 ## Build from source
 
-Rust 1.98 (pinned in `rust-toolchain.toml`). On Debian or Ubuntu first install:
+Rust 1.100.1 (pinned in `rust-toolchain.toml`). On Debian or Ubuntu first install:
 
 ```sh
 sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
