@@ -73,7 +73,7 @@ features away from people.
 | Drafts kept per chat | ✅ | |
 | @-mention completion while typing | ✅ | `@` in a group lists members (and `@all` where allowed); Up/Down, Enter or a click picks; the send goes through `chirpy_core::mentions::encode`. A draft restored later keeps the `@Name` text but not the pick, so it sends as plain text |
 | Link previews while typing | ❌ | `FetchLinkPreview` |
-| Emoji picker | ❌ | Emoji typed or pasted send and show |
+| Emoji picker | ✅ | Composer button: search, category tabs, Recent; `:name` completes in the composer. Both read `chirpy_core::emoji_set`, capped at the bundled font's emoji version. No skin-tone chooser yet, and flags draw only where the system font joins them (GPUI has no bundled emoji font) |
 | Disappearing messages timer | ✅ | The conversation's ⋯ menu: Off, 24 hours, 7 days, 90 days, the current one checked; offered only where the chat has a timer to set (not a channel, not a chat we left, a group only to those who may edit its info) and waits on WhatsApp's answer (`TimerSaving`). The info panel shows the current setting |
 | Search inside one chat | 🟡 | The 🔍 in the conversation header opens a bar with the archive's matches, newest first; a match takes the chat to its message, loading older history toward it (`LoadUntil`), which also makes quote and palette jumps reach old messages. The egui window's by-day filter is not there |
 | Copy with the phone's transcript format | ❌ | Copy text of one message only |

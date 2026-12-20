@@ -23,6 +23,7 @@ pub mod calls;
 pub mod camera;
 pub mod diagnostics;
 pub mod dialogs;
+pub mod emoji_set;
 pub mod geo;
 pub mod group_admin;
 pub use chirpy_l10n as i18n;

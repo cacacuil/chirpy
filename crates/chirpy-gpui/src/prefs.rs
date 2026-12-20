@@ -55,6 +55,9 @@ pub struct Prefs {
     /// The proxy for WhatsApp, media and updates, for every number; empty
     /// follows `ALL_PROXY` or `HTTPS_PROXY`.
     pub proxy: String,
+    /// The emoji last picked, newest first: the picker's Recent tab and the
+    /// first `:` completions. Not a setting; the window keeps it.
+    pub recent_emoji: Vec<String>,
 }
 
 impl Default for Prefs {
@@ -72,11 +75,22 @@ impl Default for Prefs {
             check_for_updates: false,
             download_folder: None,
             proxy: String::new(),
+            recent_emoji: Vec::new(),
         }
     }
 }
 
+/// How many recent emoji are kept.
+const RECENT_EMOJI: usize = 36;
+
 impl Prefs {
+    /// Puts `emoji` first among the recent ones.
+    pub fn remember_emoji(&mut self, emoji: &str) {
+        self.recent_emoji.retain(|known| known != emoji);
+        self.recent_emoji.insert(0, emoji.to_owned());
+        self.recent_emoji.truncate(RECENT_EMOJI);
+    }
+
     /// Where the preferences live under the configuration folder.
     pub fn file(config: &Path) -> PathBuf {
         config.join("window.json")
@@ -120,9 +134,22 @@ mod tests {
             check_for_updates: true,
             download_folder: Some("/downloads".into()),
             proxy: "socks5h://127.0.0.1:9050".into(),
+            recent_emoji: vec!["🚀".into()],
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);
+    }
+
+    #[test]
+    fn recent_emoji_are_newest_first_and_bounded() {
+        let mut prefs = Prefs::default();
+        for n in 0..50 {
+            prefs.remember_emoji(&format!("e{n}"));
+        }
+        prefs.remember_emoji("e40");
+        assert_eq!(prefs.recent_emoji.len(), RECENT_EMOJI);
+        assert_eq!(prefs.recent_emoji[0], "e40");
+        assert_eq!(prefs.recent_emoji.iter().filter(|e| *e == "e40").count(), 1);
     }
 
     #[test]

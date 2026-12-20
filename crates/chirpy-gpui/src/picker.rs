@@ -1,0 +1,258 @@
+//! The panel above the composer that puts emoji into the message: a search
+//! box, a row of categories and a grid. The emoji come from
+//! [`chirpy_core::emoji_set`], which stops at the newest version the bundled
+//! font draws, so nothing here shows as an empty box.
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, AppContext as _, ClickEvent, Context, Entity, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window,
+    div, px,
+};
+use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::{h_flex, v_flex};
+
+use chirpy_core::emoji_set;
+
+use crate::conversation::Thread;
+use crate::shell::Shell;
+use crate::theme::{Tokens, size};
+use crate::widgets::{Reachable as _, translated};
+
+/// How long after the panel opens its search box takes the focus, once the
+/// click that opened it has been dealt with.
+const FOCUS_AFTER: std::time::Duration = std::time::Duration::from_millis(30);
+
+/// The grid shows at most this many search results.
+const MOST_FOUND: usize = 240;
+
+/// A part of the emoji list the category row picks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Section {
+    /// The emoji used last.
+    Recent,
+    /// One of Unicode's groups.
+    Group(emoji_set::Group),
+}
+
+/// The open panel.
+pub(crate) struct Picker {
+    pub(crate) search: Entity<InputState>,
+    pub(crate) section: Section,
+    _subscription: Subscription,
+}
+
+/// What a category's button shows.
+fn glyph(section: Section) -> &'static str {
+    match section {
+        Section::Recent => "🕘",
+        Section::Group(emoji_set::Group::SmileysAndEmotion) => "😀",
+        Section::Group(emoji_set::Group::PeopleAndBody) => "👋",
+        Section::Group(emoji_set::Group::AnimalsAndNature) => "🐻",
+        Section::Group(emoji_set::Group::FoodAndDrink) => "🍔",
+        Section::Group(emoji_set::Group::TravelAndPlaces) => "✈️",
+        Section::Group(emoji_set::Group::Activities) => "⚽",
+        Section::Group(emoji_set::Group::Objects) => "💡",
+        Section::Group(emoji_set::Group::Symbols) => "🔣",
+        Section::Group(emoji_set::Group::Flags) => "🏁",
+    }
+}
+
+impl Shell {
+    fn section_name(&self, section: Section) -> SharedString {
+        let locale = self.locale;
+        match section {
+            Section::Recent => translated(locale, "Recent"),
+            Section::Group(group) => match group {
+                emoji_set::Group::SmileysAndEmotion => translated(locale, "Smileys & Emotion"),
+                emoji_set::Group::PeopleAndBody => translated(locale, "People & Body"),
+                emoji_set::Group::AnimalsAndNature => translated(locale, "Animals & Nature"),
+                emoji_set::Group::FoodAndDrink => translated(locale, "Food & Drink"),
+                emoji_set::Group::TravelAndPlaces => translated(locale, "Travel & Places"),
+                emoji_set::Group::Activities => translated(locale, "Activities"),
+                emoji_set::Group::Objects => translated(locale, "Objects"),
+                emoji_set::Group::Symbols => translated(locale, "Symbols"),
+                emoji_set::Group::Flags => translated(locale, "Flags"),
+            },
+        }
+    }
+
+    /// Opens or closes the emoji panel of the chat on screen.
+    pub(crate) fn toggle_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let placeholder = translated(self.locale, "Search emoji");
+        let recent = !emoji_set::usable_recent(&self.prefs.recent_emoji).is_empty();
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        if thread.picker.take().is_some() {
+            thread
+                .composer
+                .update(cx, |composer, cx| composer.focus(window, cx));
+            cx.notify();
+            return;
+        }
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let subscription = cx.subscribe_in(&search, window, |_, _, event, _, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
+        let focus = search.clone();
+        if let Some(thread) = &mut self.thread {
+            thread.picker = Some(Picker {
+                search,
+                section: if recent {
+                    Section::Recent
+                } else {
+                    Section::Group(emoji_set::Group::SmileysAndEmotion)
+                },
+                _subscription: subscription,
+            });
+        }
+        // The box exists only once the panel has drawn.
+        cx.spawn_in(window, async move |_, cx| {
+            cx.background_executor().timer(FOCUS_AFTER).await;
+            cx.update(|window, cx| focus.update(cx, |search, cx| search.focus(window, cx)))
+                .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Closes the panel; `false` when it was not open.
+    pub(crate) fn close_picker(&mut self, cx: &mut Context<Self>) -> bool {
+        let closed = self
+            .thread
+            .as_mut()
+            .is_some_and(|thread| thread.picker.take().is_some());
+        if closed {
+            cx.notify();
+        }
+        closed
+    }
+
+    /// Writes `emoji` where the composer's cursor is.
+    fn put_emoji(&mut self, emoji: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        thread.composer.update(cx, |composer, cx| {
+            composer.insert(emoji.to_owned(), window, cx)
+        });
+        self.remember_emoji(emoji);
+        cx.notify();
+    }
+
+    /// Keeps `emoji` among the recent ones.
+    pub(crate) fn remember_emoji(&mut self, emoji: &str) {
+        self.prefs.remember_emoji(emoji);
+        self.save_prefs();
+    }
+
+    /// The panel: search, categories, and the grid.
+    pub(crate) fn picker_panel(
+        &self,
+        thread: &Thread,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let picker = thread.picker.as_ref()?;
+        let query = picker.search.read(cx).value().to_string();
+        let searching = !query.trim().is_empty();
+        let shown: Vec<&'static str> = if searching {
+            emoji_set::search(&query)
+                .into_iter()
+                .take(MOST_FOUND)
+                .collect()
+        } else {
+            match picker.section {
+                Section::Recent => emoji_set::usable_recent(&self.prefs.recent_emoji),
+                Section::Group(group) => emoji_set::group_emoji(group),
+            }
+        };
+        let mut sections = vec![];
+        if !emoji_set::usable_recent(&self.prefs.recent_emoji).is_empty() {
+            sections.push(Section::Recent);
+        }
+        sections.extend(emoji_set::groups().map(Section::Group));
+        let tabs = sections.into_iter().map(|section| {
+            let name = self.section_name(section);
+            div()
+                .id(SharedString::from(format!("emoji-section-{section:?}")))
+                .reachable(tokens)
+                .labelled(name)
+                .size(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .cursor_pointer()
+                .text_size(px(16.))
+                .when(!searching && section == picker.section, |tab| {
+                    tab.bg(tokens.selected)
+                })
+                .hover(|style| style.bg(tokens.muted))
+                .child(glyph(section))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Some(picker) = this.thread.as_mut().and_then(|t| t.picker.as_mut()) {
+                        picker.section = section;
+                    }
+                    cx.notify();
+                }))
+        });
+        let cells = shown.iter().enumerate().map(|(index, emoji)| {
+            let emoji: &'static str = emoji;
+            let name = emoji_set::name(emoji).unwrap_or_default();
+            div()
+                .id(("emoji", index))
+                .reachable(tokens)
+                .labelled(name.to_owned().into())
+                .size(px(36.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .cursor_pointer()
+                .text_size(px(22.))
+                .hover(|style| style.bg(tokens.muted))
+                .child(emoji)
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.put_emoji(emoji, window, cx)
+                }))
+        });
+        Some(
+            v_flex()
+                .id("emoji-picker")
+                .gap(px(6.))
+                .p(px(8.))
+                .rounded(size::RADIUS)
+                .border_1()
+                .border_color(tokens.border)
+                .bg(tokens.panel)
+                .child(Input::new(&picker.search))
+                .child(h_flex().gap(px(2.)).children(tabs))
+                .child(if shown.is_empty() {
+                    div()
+                        .h(px(72.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_color(tokens.muted_foreground)
+                        .child(translated(self.locale, "Nothing matches"))
+                        .into_any_element()
+                } else {
+                    div()
+                        .id("emoji-grid")
+                        .max_h(px(220.))
+                        .overflow_y_scroll()
+                        .flex()
+                        .flex_wrap()
+                        .content_start()
+                        .gap(px(2.))
+                        .children(cells)
+                        .into_any_element()
+                })
+                .into_any_element(),
+        )
+    }
+}

@@ -18,29 +18,7 @@ pub use fastframe_emoji::{PLACEHOLDER, only_emoji};
 /// Noto Color Emoji, behind the platform's font.
 const BUNDLED: &[u8] = include_bytes!("../../../assets/fonts/NotoColorEmoji.ttf");
 
-/// The newest emoji version the bundled font draws in full (Noto Color
-/// Emoji 2.057 has Emoji 18.0). Raise it with the font: a test checks that
-/// the font draws every emoji up to it.
-const BUNDLED_VERSION: emojis::EmojiVersion = emojis::EmojiVersion::new(18, 0);
-
-/// Whether Chirpy offers this emoji in its pickers and completions. The
-/// bundled font is asked last on every platform, so an emoji it draws has a
-/// picture everywhere; one the `emojis` list knows before the font does
-/// would show as an empty box, so it is left out.
-pub fn offered(emoji: &emojis::Emoji) -> bool {
-    emoji.emoji_version() <= BUNDLED_VERSION
-}
-
-/// Every emoji Chirpy offers, in the `emojis` list's order.
-pub fn catalogue() -> impl Iterator<Item = &'static emojis::Emoji> + Clone {
-    emojis::iter().filter(|emoji| offered(emoji))
-}
-
-/// The emoji `text` names, when Chirpy offers it: what a saved recent or
-/// frequent emoji is checked against before a picker shows it.
-pub fn lookup(text: &str) -> Option<&'static emojis::Emoji> {
-    emojis::get(text).filter(|emoji| offered(emoji))
-}
+pub use chirpy_core::emoji_set::{BUNDLED_VERSION, catalogue, lookup, offered};
 
 fn setup() {
     static ONCE: std::sync::Once = std::sync::Once::new();

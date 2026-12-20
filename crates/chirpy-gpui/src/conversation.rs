@@ -68,6 +68,8 @@ pub struct Thread {
     /// The people picked from the `@` list, whose names the send turns into
     /// mentions.
     pub(crate) mentions: Vec<chirpy_core::model::ComposerMention>,
+    /// The emoji panel above the composer, while it is open.
+    pub(crate) picker: Option<crate::picker::Picker>,
     /// The list above the composer completing what is typed.
     pub(crate) suggest: Option<crate::suggest::Suggest>,
     /// The chat's starred messages.
@@ -195,6 +197,7 @@ impl Shell {
             editing: None,
             attached: Default::default(),
             mentions: Vec::new(),
+            picker: None,
             suggest: None,
             stars: HashSet::new(),
             unread_at_open,
@@ -725,7 +728,10 @@ impl Shell {
 
     /// Escape closes an open list, else drops a quote or an edit.
     fn composer_escape(&mut self, _: &Escape, window: &mut Window, cx: &mut Context<Self>) {
-        if self.close_suggestions(cx) || self.cancel_compose_mode(window, cx) {
+        if self.close_suggestions(cx)
+            || self.close_picker(cx)
+            || self.cancel_compose_mode(window, cx)
+        {
             cx.stop_propagation();
         }
     }
@@ -953,6 +959,9 @@ impl Shell {
             })
             .when_some(self.suggestions(thread, tokens, cx), |column, list| {
                 column.child(list)
+            })
+            .when_some(self.picker_panel(thread, tokens, cx), |column, panel| {
+                column.child(panel)
             })
             .when(!thread.attached.paths.is_empty(), |column| {
                 column.child(self.attached_strip(thread, tokens, cx))

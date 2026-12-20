@@ -3,12 +3,13 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
 
 use egui::{
     Align, Align2, CornerRadius, Frame, Key, Layout, Margin, Modifiers, Rect, Sense, Stroke, Vec2,
     pos2, vec2,
 };
+
+use chirpy_core::emoji_set::{group_name, usable_recent};
 
 use crate::app::App;
 use crate::emoji;
@@ -179,20 +180,6 @@ fn search_box(
 
 // --- emoji ---------------------------------------------------------------
 
-fn group_name(group: emojis::Group) -> &'static str {
-    match group {
-        emojis::Group::SmileysAndEmotion => "Smileys & Emotion",
-        emojis::Group::PeopleAndBody => "People & Body",
-        emojis::Group::AnimalsAndNature => "Animals & Nature",
-        emojis::Group::FoodAndDrink => "Food & Drink",
-        emojis::Group::TravelAndPlaces => "Travel & Places",
-        emojis::Group::Activities => "Activities",
-        emojis::Group::Objects => "Objects",
-        emojis::Group::Symbols => "Symbols",
-        emojis::Group::Flags => "Flags",
-    }
-}
-
 /// What an emoji grid's sections are called in the reader's language. The
 /// grid, its tabs, the scroll memory and the keyboard all name a section by
 /// its English words, which never change under them; this is where each is
@@ -216,13 +203,6 @@ fn section_name(locale: crate::i18n::Locale, name: &'static str) -> std::borrow:
     }
 }
 
-fn usable_recent(recent: &[String]) -> Vec<&'static str> {
-    recent
-        .iter()
-        .filter_map(|emoji| emoji::lookup(emoji).map(|emoji| emoji.as_str()))
-        .collect()
-}
-
 /// About as many emoji as an opening picker shows: ten columns of eight
 /// rows, with a row to spare.
 const FIRST_PAGE: usize = 90;
@@ -241,27 +221,6 @@ pub fn first_page(recent: &[String]) -> Vec<&'static str> {
                 .take(FIRST_PAGE),
         )
         .collect()
-}
-
-/// An emoji's English search keywords from Unicode CLDR, lower case and
-/// separated by " | ", or nothing for an emoji CLDR does not annotate.
-/// `scripts/update-emoji-keywords.py` regenerates the data.
-fn keywords(emoji: &emojis::Emoji) -> &'static str {
-    static KEYWORDS: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
-        // The data names each emoji without its presentation selectors.
-        let by_plain: HashMap<&str, &str> =
-            include_str!("../../../../assets/emoji/keywords-en.tsv")
-                .lines()
-                .filter_map(|line| line.split_once('\t'))
-                .collect();
-        emojis::iter()
-            .filter_map(|emoji| {
-                let plain = crate::sticker_search::plain(emoji.as_str());
-                Some((emoji.as_str(), *by_plain.get(plain.as_str())?))
-            })
-            .collect()
-    });
-    KEYWORDS.get(emoji.as_str()).copied().unwrap_or_default()
 }
 
 fn rows_for(
@@ -284,27 +243,7 @@ fn rows_for(
         }
     };
     if !query.is_empty() {
-        // Every word of the query must be in the name, a shortcode or a
-        // keyword: CLDR lists the words of a phrase as separate keywords.
-        let mut found: Vec<(bool, &'static str)> = emoji::catalogue()
-            .filter_map(|emoji| {
-                let name = emoji.name().to_lowercase();
-                let named = |word: &str| {
-                    name.contains(word)
-                        || emoji
-                            .shortcodes()
-                            .any(|code| code.to_lowercase().contains(word))
-                };
-                let keywords = keywords(emoji);
-                let mut words = query.split_whitespace();
-                let by_name = words.clone().all(named);
-                let found = by_name || words.all(|word| named(word) || keywords.contains(word));
-                found.then_some((by_name, emoji.as_str()))
-            })
-            .collect();
-        // Matches by name stay first, in the order they had before keywords.
-        found.sort_by_key(|(by_name, _)| !by_name);
-        let found: Vec<&'static str> = found.into_iter().map(|(_, emoji)| emoji).collect();
+        let found = chirpy_core::emoji_set::search(&query);
         if found.is_empty() {
             rows.push(Row::Header("Nothing matches"));
         } else {
@@ -319,14 +258,7 @@ fn rows_for(
     }
     for group in emojis::Group::iter() {
         rows.push(Row::Header(group_name(group)));
-        chunk(
-            &mut rows,
-            group
-                .emojis()
-                .filter(|emoji| emoji::offered(emoji))
-                .map(|emoji| emoji.as_str())
-                .collect(),
-        );
+        chunk(&mut rows, chirpy_core::emoji_set::group_emoji(group));
     }
     rows
 }
@@ -970,6 +902,7 @@ mod emoji_tests {
 
     #[test]
     fn nearly_every_emoji_has_keywords() {
+        use chirpy_core::emoji_set::keywords;
         let missing = emoji::catalogue()
             .filter(|emoji| keywords(emoji).is_empty())
             .count();

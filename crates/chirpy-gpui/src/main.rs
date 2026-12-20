@@ -27,6 +27,7 @@ mod motion;
 mod newchat;
 mod notify;
 mod palette;
+mod picker;
 mod pins;
 mod prefs;
 mod probe;

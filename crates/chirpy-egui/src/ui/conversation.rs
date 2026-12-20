@@ -1131,29 +1131,8 @@ struct EmojiSuggestion {
     name: &'static str,
 }
 
-fn emoji_match_score(emoji: &emojis::Emoji, query: &str) -> Option<u8> {
-    let name = emoji.name();
-    let shortcodes = emoji.shortcodes();
-    if shortcodes.clone().any(|code| code == query) {
-        Some(0)
-    } else if shortcodes.clone().any(|code| code.starts_with(query)) {
-        Some(1)
-    } else if name == query {
-        Some(2)
-    } else if name.starts_with(query)
-        || name
-            .split([' ', '-', '_'])
-            .any(|word| word.starts_with(query))
-    {
-        Some(3)
-    } else if shortcodes.clone().any(|code| code.contains(query)) {
-        Some(4)
-    } else if name.contains(query) {
-        Some(5)
-    } else {
-        None
-    }
-}
+#[cfg(test)]
+use chirpy_core::emoji_set::match_score as emoji_match_score;
 
 fn emoji_suggestion(emoji: &'static emojis::Emoji) -> EmojiSuggestion {
     let shortcode = emoji
@@ -1166,38 +1145,11 @@ fn emoji_suggestion(emoji: &'static emojis::Emoji) -> EmojiSuggestion {
     }
 }
 
-/// Completions for `:query`. `emojis::iter` yields each emoji once, and a
-/// skin-tone-capable one such as 👍 reports `Some(SkinTone::Default)`.
+/// Completions for `:query`.
 fn emoji_candidates(app: &App, query: &str) -> Vec<EmojiSuggestion> {
-    const LIMIT: usize = 6;
-    let query = query.to_lowercase();
-    let mut seen = HashSet::new();
-    if query.is_empty() {
-        let recent = app
-            .settings
-            .recent_emoji
-            .iter()
-            .filter_map(|emoji| crate::emoji::lookup(emoji))
-            .chain(crate::emoji::catalogue())
-            .filter(|emoji| seen.insert(emoji.as_str()))
-            .take(LIMIT)
-            .map(emoji_suggestion)
-            .collect();
-        return recent;
-    }
-
-    let mut found: Vec<_> = crate::emoji::catalogue()
-        .enumerate()
-        .filter_map(|(order, emoji)| {
-            emoji_match_score(emoji, &query).map(|score| (score, order, emoji))
-        })
-        .collect();
-    found.sort_by_key(|(score, order, _)| (*score, *order));
-    found
+    chirpy_core::emoji_set::complete(query, &app.settings.recent_emoji)
         .into_iter()
-        .filter(|(_, _, emoji)| seen.insert(emoji.as_str()))
-        .take(LIMIT)
-        .map(|(_, _, emoji)| emoji_suggestion(emoji))
+        .map(emoji_suggestion)
         .collect()
 }
 

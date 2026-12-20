@@ -1,6 +1,6 @@
 //! The list above the composer that completes what is being typed: group
-//! members after an `@`. Up and Down move through it, Enter picks, Escape
-//! closes; a click picks too.
+//! members after an `@`, emoji after a `:` and two letters. Up and Down move
+//! through it, Enter picks, Escape closes; a click picks too.
 //!
 //! A picked member is written as `@Name` and remembered in
 //! [`Thread::mentions`]; the send rewrites it to WhatsApp's `@number` token
@@ -14,22 +14,28 @@ use gpui::{
 };
 use gpui_component::{h_flex, v_flex};
 
-use chirpy_core::mentions;
 use chirpy_core::model::{ChatKind, ComposerMention};
+use chirpy_core::{emoji_set, mentions};
 
 use crate::conversation::Thread;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Reachable as _, avatar, translated};
 
-/// The most rows the list shows; typing narrows it.
+/// The most member rows the list shows; typing narrows it.
 const MOST_ROWS: usize = 6;
+
+/// How many letters after a `:` before emoji are offered, so a lone colon
+/// or a smiley does not open a list.
+const SHORTCODE_LEAST: usize = 2;
 
 /// What picking a row writes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Pick {
     /// A group member, by chat id; `mentions::ALL_ID` is everyone.
     Mention(String),
+    /// An emoji, written in place of its `:shortcode`.
+    Emoji(&'static str),
 }
 
 /// One row of the list.
@@ -49,6 +55,18 @@ pub(crate) struct Suggest {
     pub(crate) range: std::ops::Range<usize>,
     pub(crate) items: Vec<Suggestion>,
     pub(crate) selected: usize,
+}
+
+impl Suggest {
+    /// A list for the `query` that starts at byte `at` (its `@` or `:`),
+    /// unless nothing matched.
+    fn of(at: usize, query: &str, items: Vec<Suggestion>) -> Option<Self> {
+        (!items.is_empty()).then(|| Suggest {
+            range: at..at + 1 + query.len(),
+            items,
+            selected: 0,
+        })
+    }
 }
 
 impl Shell {
@@ -116,14 +134,22 @@ impl Shell {
                 }
             })
             .collect();
-            if !items.is_empty() {
-                let end = at + 1 + query.len();
-                suggest = Some(Suggest {
-                    range: at..end,
-                    items,
-                    selected: 0,
-                });
-            }
+            suggest = Suggest::of(at, query, items);
+        } else if chat.is_some_and(|chat| chat.can_send())
+            && let Some((colon, query)) = emoji_set::active_shortcode(&text, cursor)
+            && query.chars().count() >= SHORTCODE_LEAST
+        {
+            let items: Vec<Suggestion> = emoji_set::complete(query, &self.prefs.recent_emoji)
+                .into_iter()
+                .map(|emoji| Suggestion {
+                    label: emoji.as_str().to_owned(),
+                    detail: emoji
+                        .shortcode()
+                        .map_or_else(|| emoji.name().to_owned(), |code| format!(":{code}:")),
+                    pick: Pick::Emoji(emoji.as_str()),
+                })
+                .collect();
+            suggest = Suggest::of(colon, query, items);
         }
         if let Some(thread) = &mut self.thread {
             // Typing on keeps the row the person moved to.
@@ -193,19 +219,23 @@ impl Shell {
         else {
             return false;
         };
-        let Pick::Mention(id) = &row.pick;
-        let everyone = id == mentions::ALL_ID;
-        let written = if everyone {
-            format!("@{} ", mentions::ALL_USER)
-        } else {
-            format!("@{} ", row.label)
+        let written = match &row.pick {
+            Pick::Mention(id) if id == mentions::ALL_ID => format!("@{} ", mentions::ALL_USER),
+            Pick::Mention(id) => {
+                thread.mentions.push(ComposerMention {
+                    id: id.clone(),
+                    name: row.label.clone(),
+                });
+                format!("@{} ", row.label)
+            }
+            Pick::Emoji(emoji) => (*emoji).to_owned(),
         };
-        if !everyone {
-            thread.mentions.push(ComposerMention {
-                id: id.clone(),
-                name: row.label.clone(),
-            });
+        if let Pick::Emoji(emoji) = row.pick {
+            self.remember_emoji(emoji);
         }
+        let Some(thread) = &self.thread else {
+            return false;
+        };
         thread.composer.update(cx, |composer, cx| {
             composer.set_selected_range(suggest.range.clone(), cx);
             composer.replace(written, window, cx);
@@ -226,10 +256,15 @@ impl Shell {
         let rows = suggest.items.iter().enumerate().map(|(index, row)| {
             let active = index == suggest.selected;
             let everyone = row.pick == Pick::Mention(mentions::ALL_ID.to_owned());
+            let emoji = matches!(row.pick, Pick::Emoji(_));
             h_flex()
                 .id(("suggestion", index))
                 .reachable(tokens)
-                .labelled(row.label.clone().into())
+                .labelled(if emoji {
+                    row.detail.clone().into()
+                } else {
+                    row.label.clone().into()
+                })
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(4.))
@@ -237,26 +272,44 @@ impl Shell {
                 .cursor_pointer()
                 .when(active, |row| row.bg(tokens.selected))
                 .hover(|style| style.bg(tokens.muted))
-                .child(avatar(
-                    &row.label,
-                    if everyone {
-                        ChatKind::Group
-                    } else {
-                        ChatKind::Direct
-                    },
-                    tokens,
-                ))
+                .child(if let Pick::Emoji(glyph) = row.pick {
+                    div()
+                        .size(px(40.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(px(24.))
+                        .child(glyph)
+                        .into_any_element()
+                } else {
+                    avatar(
+                        &row.label,
+                        if everyone {
+                            ChatKind::Group
+                        } else {
+                            ChatKind::Direct
+                        },
+                        tokens,
+                    )
+                    .into_any_element()
+                })
                 .child(
                     v_flex()
                         .min_w_0()
-                        .child(div().truncate().child(row.label.clone()))
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(size::META)
-                                .text_color(tokens.muted_foreground)
-                                .child(row.detail.clone()),
-                        ),
+                        .child(div().truncate().child(if emoji {
+                            row.detail.clone()
+                        } else {
+                            row.label.clone()
+                        }))
+                        .when(!emoji, |text| {
+                            text.child(
+                                div()
+                                    .truncate()
+                                    .text_size(size::META)
+                                    .text_color(tokens.muted_foreground)
+                                    .child(row.detail.clone()),
+                            )
+                        }),
                 )
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     this.pick_suggestion(Some(index), window, cx);
@@ -265,7 +318,7 @@ impl Shell {
         Some(
             v_flex()
                 .id("suggestions")
-                .aria_label(translated(self.locale, "Group members"))
+                .aria_label(translated(self.locale, "Suggestions"))
                 .p(px(4.))
                 .rounded(size::RADIUS)
                 .border_1()

@@ -222,7 +222,7 @@ impl Shell {
             .into_any_element()
     }
 
-    /// The composer's buttons for a poll and a voice note.
+    /// The composer's buttons for files, emoji, a poll and a voice note.
     pub(crate) fn compose_tools(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let tool = |id: &'static str, icon: IconName, tip: SharedString| {
             div()
@@ -248,6 +248,16 @@ impl Shell {
                     translated(self.locale, "Attach files"),
                 )
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.pick_files(cx))),
+            )
+            .child(
+                tool(
+                    "compose-emoji",
+                    IconName::FaceSlightlySmiling,
+                    translated(self.locale, "Emoji"),
+                )
+                .on_click(
+                    cx.listener(|this, _: &ClickEvent, window, cx| this.toggle_picker(window, cx)),
+                ),
             )
             .child(
                 tool(

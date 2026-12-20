@@ -1220,8 +1220,6 @@ group-invite-1a15d399 = group invite
 
 group-invite-dfbb79dd = Group invite
 
-group-members-c9d007ff = Group members
-
 group-name-1f8de81f = Group name
 
 group-name-required-740a4d79 = Group name (required)
@@ -2605,6 +2603,8 @@ storage-34eddf06 = Storage
 storage-used-b99a1073 = Storage used
 
 strikethrough-2504f1e4 = Strikethrough
+
+suggestions-d2aee5fa = Suggestions
 
 summary-details-details-the-524fc661 = { $summary }{"\u000A"}{"\u000A"}Details: { $details }{"\u000A"}{"\u000A"}The log may say more: { $log }
 
