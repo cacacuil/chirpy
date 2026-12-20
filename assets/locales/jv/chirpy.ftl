@@ -1841,3 +1841,1395 @@ read-cedfa3c5 = diwaca
 played-4299e5a2 = diputer
 
 not-sent-cc63a7f4 = ora kekirim
+
+a-group-description-can-620a7587 = Katrangan grup maksimal mung oleh { $arg } aksara.
+
+a-group-name-can-9dbde2a4 = Jeneng grup maksimal mung oleh { $arg } aksara.
+
+a-new-code-in-9fa04cb2 =
+    { $form ->
+        [0] Kode anyar ing { $n } detik
+       *[1] Kode anyar ing { $n } detik
+    }
+
+a-pack-needs-a-4c619f32 = Paket butuh jeneng
+
+about-chirpy-2ffe3ab1 = Babagan Chirpy
+
+accounts-5ceb8c3d = AKUN
+
+activities-8092fcb8 = Aktivitas
+
+actual-size-970fd7cc = Ukuran Asli
+
+add-2-12-answers-45cdd227 = Tambahna 2–12 wangsulan, saben wangsulan 1–100 aksara.
+
+add-a-picture-7a138429 = Tambahake gambar
+
+add-a-sticker-pack-fe9969b5 = Tambahake paket stiker
+
+add-an-answer-415d5103 = Tambahake wangsulan
+
+add-attachments-a339cd1e = Tambahake lampiran
+
+add-to-contacts-7b67433e = Tambahake menyang kontak
+
+added-name-to-contacts-38734e28 = { $name } wis ditambahake menyang kontak
+
+added-sticker-pack-name-773b9d9a = Paket stiker "{ $name }" wis ditambahake
+
+admins-7e2da425 = admin
+
+ai-assistant-71b32edf = Asisten AI
+
+all-accounts-6d624270 = Kabeh akun
+
+all-synced-37abfd8e = kabeh wis sinkron
+
+allow-chirpy-in-system-f09d95c5 = Ijinna Chirpy ing Setelan Sistem, ing Item Login.
+
+allow-more-than-one-f40a3dd4 = Ijinna luwih saka siji wangsulan
+
+always-reply-from-the-b9d1747d = Mesthi mangsuli saka nomer sing nduweni obrolan
+
+an-archived-message-could-ea0e5e88 = Pesen sing diarsipake ora bisa diwaca
+
+an-attachment-could-not-7307dbac = Lampiran ora bisa diwaca; coba ekspor tanpa lampiran
+
+an-attachment-is-not-702c1817 = Lampiran dudu berkas biasa
+
+animals-nature-431413db = Kewan & Alam
+
+announcements-3f2266eb = Pengumuman
+
+another-whatsapp-web-session-d1693b28 = Sesi WhatsApp Web liyane nggantekake sesi iki
+
+answer-f94ea0ff = Wangsulan
+
+april-6b732ea9 = April
+
+archive-has-no-parent-467cb42f = Arsip ora duwe direktori induk
+
+archive-or-unarchive-the-0aa7f258 = Arsipna utawa copot saka arsip obrolan sing lagi dibukak
+
+archive-path-is-not-45728ad1 = Path arsip dudu UTF-8
+
+archive-unlock-worker-failed-b3604954 = Pambukaan arsip gagal
+
+archived-chats-appear-here-449b4895 = Obrolan sing diarsipake muncul ing kene.
+
+attach-files-01ac02eb = Lampirna berkas
+
+attachment-3aa3fe8c = Lampiran { $arg }
+
+attachment-download-keys-are-9b867246 = Kunci undhuhan lampiran ora ana
+
+august-4dd62b7e = Agustus
+
+back-esc-fd885786 = Bali (Esc)
+
+back-online-a589705d = Wis online maneh
+
+back-to-chats-83185b04 = Bali menyang obrolan
+
+back-to-communities-9db8afb2 = Bali menyang komunitas
+
+back-to-settings-a03abd2c = Bali menyang setelan
+
+behaviour-3856d9b4 = Prilaku
+
+block-bd074002 = Blokir
+
+block-contact-1de75906 = Blokir kontak
+
+block-contact-4c3174bb = Blokir kontak?
+
+block-name-you-will-c9419bd4 = Blokir { $name }? Kowe ora bakal nampa pesen langsung utawa telpon saka dheweke maneh. Riwayat obrolanmu tetep ana.
+
+blue-e9dd1fed = Biru
+
+call-3697317d = telpon
+
+call-back-2610c084 = Telpon bali
+
+calls-are-one-to-a3657af5 = Telpon mung bisa siji lawan siji
+
+cancel-reply-esc-0efad323 = Batalna wangsulan (Esc)
+
+caption-1fbbf805 = Katrangan
+
+chat-name-account-9cbdcb57 = { $chat_name } · { $account }
+
+chat-with-attachments-3c9de36b = Obrolan nganggo lampiran
+
+chats-fb5388eb = Obrolan
+
+checking-87f62cb7 = Mriksa…
+
+chirpy-c4466532 = Chirpy
+
+chirpy-could-not-display-ba7fec16 = Chirpy ora bisa nampilake berkas iki
+
+chirpy-could-not-start-aa343065 = Chirpy ora bisa diwiwiti amarga driver grafis ora nyedhiyakake OpenGL 2.1 utawa sing luwih anyar, sing dibutuhake Chirpy kanggo nggambar jendhela.{"\u000A"}{"\u000A"}Instal driver paling anyar saka pembuat chip grafis (Intel, AMD utawa NVIDIA). Microsoft Basic Display Adapter, sawetara mesin virtual lan sawetara sesi remote desktop ora nyedhiyakake OpenGL sing bisa digunakake.
+
+chirpy-could-not-start-cb05d040 = Chirpy ora bisa diwiwiti.
+
+chirpy-help-f8df5c79 = Bantuan Chirpy
+
+chirpy-is-an-unofficial-4dabf5f9 = Chirpy iku klien ora resmi kanggo akun WhatsApp. Ora ana sambungane karo Meta.
+
+chirpy-is-an-unofficial-7cd0aa70 = Chirpy iku klien ora resmi kanggo akun WhatsApp, ora ana sambungane karo Meta. WhatsApp bisa mbatesi nomer sing nganggo klien ora resmi, mula tautna nomer sing ora dadi masalah yen ilang.
+
+chirpy-is-available-d12d9ad9 = Chirpy { $arg } wis kasedhiya
+
+chirpy-is-not-connected-054382d9 = Chirpy ora nyambung menyang WhatsApp
+
+chirpy-logs-this-number-79e8e3c7 = Chirpy ngetokake nomer iki saka WhatsApp ing kene lan mbusak obrolan, media lan kunci saka komputer iki. HP lan piranti liyane tetep nyimpen kabeh.
+
+choose-a-community-on-d1bf10eb = Pilih komunitas ing sisih kiwa kanggo ndelok pengumuman lan grupe.
+
+choose-a-folder-for-aa0eeaeb = Pilih folder kanggo unduhan
+
+choose-a-folder-outside-324d0943 = Pilih folder ing njaba data aplikasi Chirpy
+
+choose-a-group-photo-3957fb24 = Pilih foto grup
+
+choose-a-notification-sound-c06bcdd5 = Pilih swara notifikasi
+
+choose-a-picture-for-27c49bb5 = Pilih gambar kanggo statusmu
+
+choose-a-profile-picture-3b4b6114 = Pilih foto profil
+
+choose-a-wallpaper-image-1b997914 = Pilih gambar wallpaper
+
+choose-all-to-see-bed90cf8 = Pilih Kabeh kanggo ndelok kabeh obrolan.
+
+choose-an-export-folder-f33a4c09 = Pilih folder ekspor
+
+clear-what-account-downloaded-e6bd03a1 = Busak sing diundhuh { $account }? Berkas ing folder unduhan sing kokpilih tetep kasimpen.
+
+click-a-person-to-26f86dad = Klik wong kanggo ndelok statuse. Pembaruan ilang sawise 24 jam.
+
+click-to-download-d60a434c = Klik kanggo ngundhuh
+
+click-to-download-size-5cfb9876 = Klik kanggo ngundhuh ({ $size })
+
+clipboard-image-data-is-0bd3e843 = Data gambar clipboard ora valid
+
+close-esc-653214db = Tutup (Esc)
+
+close-other-programs-using-6ece0241 = Tutup program liyane sing nganggo arsip sadurunge migrasi
+
+close-settings-ctrl-ae3e1e71 = Tutup setelan (Ctrl+,)
+
+close-the-window-chirpy-7f58afc9 = Tutup jendhela (Chirpy tetep ing tray)
+
+close-window-c8b458e9 = Tutup Jendhela
+
+closing-the-window-keeps-a0bb1d8d = Nutup jendhela nggawe Chirpy tetep ing Dock. Metu nganggo Ctrl+Q.
+
+code-795db914 = Kode
+
+collapse-or-expand-the-2459249c = Ciutna utawa jembarna dhaptar obrolan
+
+color-e5b43cf8 = Warna
+
+commands-971550f3 = Prentah
+
+communities-f0874356 = Komunitas
+
+communities-you-participate-in-d7e421ee = Komunitas sing kok tutui ing WhatsApp muncul ing kene.
+
+community-d559270e = Komunitas
+
+community-info-8d10c4f2 = Info komunitas
+
+community-name-83ff0999 = Komunitas: { $name }
+
+connect-to-whatsapp-to-00ff6c11 = Sambungna menyang WhatsApp kanggo ngganti foto profilmu.
+
+connect-to-whatsapp-to-03e765db = Sambungna menyang WhatsApp kanggo ngganti katrangan grup.
+
+connect-to-whatsapp-to-166122bf = Sambungna menyang WhatsApp kanggo ngganti profilmu.
+
+connect-to-whatsapp-to-2987fd49 = Sambungna menyang WhatsApp kanggo ngganti foto grup.
+
+connect-to-whatsapp-to-51e38a12 = Sambungna menyang WhatsApp kanggo mbusak obrolan iki
+
+connect-to-whatsapp-to-6752c108 = Sambungna menyang WhatsApp kanggo mblokir utawa mbukak blokir kontak.
+
+connect-to-whatsapp-to-a9bc9a33 = Sambungna menyang WhatsApp kanggo mbusak pesen iki
+
+connect-to-whatsapp-to-add90512 = Sambungna menyang WhatsApp kanggo ngganti jeneng grup.
+
+connect-to-whatsapp-to-bf7d338e = Sambungna menyang WhatsApp kanggo ngresiki obrolan iki
+
+connect-to-whatsapp-to-ce275b73 = Sambungna menyang WhatsApp kanggo mbukak paket stiker iki
+
+connected-7bf69370 = Nyambung
+
+contacts-c8ae1110 = Kontak
+
+copied-8dc21305 = Wis disalin
+
+copy-658f3664 = Salin
+
+copy-the-message-in-ba28c668 = Salin pesen (ing dhaptar pesen)
+
+copy-the-selected-messages-bc2bc410 = Salin pesen sing dipilih
+
+could-not-add-an-c1492752 = Ora bisa nambah akun: { $error }
+
+could-not-add-sticker-374b985e = Ora bisa nambah paket stiker: { $error }
+
+could-not-add-to-1fbec5b6 = Ora bisa nambah menyang favorit: { $error }
+
+could-not-attach-the-bff9e5a4 = Ora bisa nyambungake konteks wangsulan
+
+could-not-build-the-395d9e52 = Ora bisa nggawe pesen paket
+
+could-not-change-the-09c130e1 = Ora bisa ngganti katrangan grup.
+
+could-not-change-the-52b9b0d0 = Ora bisa ngganti item login: { $error }
+
+could-not-change-the-949af273 = Ora bisa ngganti foto grup.
+
+could-not-change-this-0337b455 = Ora bisa ngganti blokir kontak iki. Coba maneh, utawa nganggoa WhatsApp ing HP-mu.
+
+could-not-change-your-06799129 = Ora bisa ngganti Tentang-mu: { $error }
+
+could-not-change-your-ba47ef1f = Ora bisa ngganti foto profilmu: { $error }
+
+could-not-change-your-f1914563 = Ora bisa ngganti jenengmu: { $error }
+
+could-not-clear-the-7dacfde4 = Ora bisa mbusak pambusakan sing ditundha
+
+could-not-confirm-the-4d81a010 = Ora bisa ngonfirmasi pambusakan. Bakal dicoba maneh sawise nyambung maneh
+
+could-not-create-a-9a75d103 = Ora bisa nggawe berkas staging lampiran sing unik
+
+could-not-create-the-8581d4db = Ora bisa nggawe paket: { $error }
+
+could-not-create-the-e607561d = Ora bisa nggawe folder paket: { $error }
+
+could-not-decrypt-the-c363965f = Ora bisa ndekripsi paket stiker
+
+could-not-delete-the-fd8a66c4 = Ora bisa mbusak pesen kanggo kabeh wong: { $error }
+
+could-not-derive-the-634814e1 = Ora bisa nurunake kunci stiker
+
+could-not-display-this-034dbe37 = Ora bisa nampilake gambar iki. Klik kanggo mbukak.
+
+could-not-download-the-a5155d11 = Ora bisa ngundhuh video
+
+could-not-download-the-cb145758 = Ora bisa ngundhuh paket stiker: { $error }
+
+could-not-download-the-dfdbe2a0 = Ora bisa ngundhuh gambar
+
+could-not-draw-the-0a1ae30c = Ora bisa nggambar sampul paket
+
+could-not-encode-the-0e53dac1 = Ora bisa ngenkode lampiran
+
+could-not-encode-the-3782a3f3 = Ora bisa ngenkode stiker
+
+could-not-generate-an-625b4158 = Ora bisa nggawe kunci arsip
+
+could-not-identify-the-6186514e = Ora bisa ngenali akun kanggo pambusakan sing wis dikonfirmasi
+
+could-not-identify-the-a82324b9 = Ora bisa ngenali pesen sing arep dibusak
+
+could-not-identify-the-ebda2d18 = Ora bisa ngenali akun kanggo pambusakan iki
+
+could-not-leave-the-8545b0b2 = Ora bisa metu saka saluran.
+
+could-not-leave-the-a6e95b82 = Ora bisa metu saka grup.
+
+could-not-link-by-80c367d9 = Ora bisa nautake nganggo nomer telpon: { $arg }
+
+could-not-link-by-8da93bef = Ora bisa nautake nganggo nomer telpon: { $error }
+
+could-not-load-blocked-4423d8d0 = Ora bisa ngemuat kontak sing diblokir.
+
+could-not-load-the-3c4fbfeb = Ora bisa ngemuat panampa grup
+
+could-not-make-the-c69e7877 = Ora bisa nggawe stiker: { $error }
+
+could-not-open-path-8ba5f3f3 = Ora bisa mbukak { $path }: { $error }. Bukak saka folder-e wae.
+
+could-not-open-the-6b8cd8bd = Ora bisa mbukak panyimpenan piranti: { $error }
+
+could-not-open-the-797ff95e = Ora bisa mbukak berkas: { $error }
+
+could-not-open-the-a3367ca5 = Ora bisa mbukak panyimpenan piranti
+
+could-not-prepare-the-4ddcd1f8 = Ora bisa nyiapake suntingan pesen
+
+could-not-read-part-c4e4148c = Ora bisa maca sebagian riwayat obrolan: { $error }
+
+could-not-read-the-2fed4aa5 = Ora bisa maca sertifikat Signal: { $error }
+
+could-not-read-the-411342fe = Ora bisa maca status pambusakan pesen
+
+could-not-read-the-4ba05561 = Ora bisa maca pesen sing arep dibusak
+
+could-not-read-the-7cec0566 = Ora bisa maca wangsulan signal.art: { $error }
+
+could-not-read-the-7d25c872 = Ora bisa maca obrolan: { $error }
+
+could-not-read-this-4f2fcdae = Ora bisa maca pesen obrolan iki. Coba maneh
+
+could-not-record-the-869f72f7 = Ora bisa nyathet berkas sing diundhuh ing arsip. Berkas tetep disimpen
+
+could-not-recover-confirmed-54d3b8f9 = Ora bisa mbalekake pambusakan sing wis dikonfirmasi
+
+could-not-recover-pending-8916a873 = Ora bisa mbalekake pambusakan sing ditundha
+
+could-not-refresh-communities-bf60ac6d = Ora bisa nganyari komunitas: { $error }
+
+could-not-refresh-deleted-8daed293 = Ora bisa nganyari pesen sing dibusak
+
+could-not-remove-the-47e0ac33 = Ora bisa mbusak foto grup.
+
+could-not-rename-the-927a948f = Ora bisa ngganti jeneng grup.
+
+could-not-replace-the-aac69551 = Ora bisa nggantekake arsip nganggo salinan sing wis dienkripsi
+
+could-not-request-older-502d99c3 = Ora bisa njaluk pesen sing luwih lawas saka HP-mu: { $error }
+
+could-not-save-contact-eed3d626 = Ora bisa nyimpen kontak: { $error }
+
+could-not-save-the-5431b54a = Ora bisa nyimpen pambusakan sing ditundha
+
+could-not-save-the-c70aa47e = Ora bisa nyimpen lampiran: { $error }
+
+could-not-save-the-e61b3221 = Ora bisa nyimpen panampa pesen grup
+
+could-not-save-the-f568a715 = Ora bisa nyimpen kunci arsip ing keyring OS
+
+could-not-save-the-fb6b6f8f = Ora bisa nyimpen pambusakan sing wis dikonfirmasi kanggo pemulihan lokal
+
+could-not-search-error-21e1f631 = Ora bisa nggoleki: { $error }
+
+could-not-send-the-188a6d77 = Ora bisa ngirim stiker: { $error }
+
+could-not-send-the-6452e57c = Ora bisa ngirim gambar: { $error }
+
+could-not-send-the-8c579a3a = Ora bisa ngirim suntingan: { $error }
+
+could-not-send-the-8db4db1e = Ora bisa ngirim paket stiker: { $error }
+
+could-not-send-the-af503a48 = Ora bisa ngirim GIF: { $error }
+
+could-not-send-the-be2ff581 = Ora bisa ngirim pesen swara: { $error }
+
+could-not-send-the-cd595278 = Ora bisa ngirim berkas: { $error }
+
+could-not-send-the-f4c95782 = Ora bisa ngirim polling. Coba maneh.
+
+could-not-send-your-97467393 = Ora bisa ngirim votemu. Coba maneh.
+
+could-not-set-the-7fa93eb3 = Ora bisa nyisihake arsip lawas: { $error }
+
+could-not-start-whatsapp-36a5a35b = Ora bisa miwiti WhatsApp: { $error }
+
+could-not-update-privacy-1c98eec5 = Ora bisa nganyari setelan privasi.
+
+could-not-use-this-25b1f218 = Ora bisa nggunakake gambar iki: { $error }
+
+could-not-verify-the-0a780d3c = Ora bisa verifikasi kunci arsip sing disalin
+
+could-not-verify-the-5c49b505 = Ora bisa verifikasi kunci arsip sing disimpen
+
+could-not-write-the-7085bfad = Ora bisa nulis paket stiker: { $error }
+
+could-not-write-the-f6a2bd51 = Ora bisa nulis gambar: { $error }
+
+couldn-t-confirm-which-fceb7ee5 = Durung bisa ngonfirmasi obrolan endi sing dikunci ing HP-mu. Obrolan sing dikunci ing kana bisa muncul nganti disinkronake.
+
+count-new-716d752a = { $count } anyar
+
+count-unread-messages-0c840d89 = { $count } pesen durung diwaca
+
+count-updates-a7cdf1fa = { $count } pembaruan
+
+custom-themes-could-not-04233440 = Tema kustom ora bisa dimuat. Jalanna chirpy reload-themes kanggo nyoba maneh.
+
+cut-58e25863 = Potong
+
+dark-45570065 = Peteng
+
+december-276e6f64 = Desember
+
+default-4abfd4d5 = Standar ({ $arg })
+
+delete-the-message-for-7fa491fe = Busak pesen kanggo kabeh wong (ing dhaptar pesen)
+
+delete-the-message-for-9a847861 = Busak pesen kanggo aku (ing dhaptar pesen)
+
+device-store-compatibility-task-869db5ec = Tugas kompatibilitas panyimpenan piranti gagal
+
+discard-1e706c21 = Buwang
+
+discard-attachments-6ca6c657 = Buwang lampiran
+
+dismiss-the-current-action-b7abaefa = Tutup tindakan saiki, tutup obrolan, utawa bali saka panggolekan, Telpon, Berbintang utawa Arsip
+
+download-all-01b02b3e = Undhuh kabeh
+
+download-card-image-fc403c4c = Undhuh gambar kartu
+
+download-failed-click-to-40857cd8 = Gagal ngundhuh · klik kanggo nyoba maneh
+
+download-timed-out-0e196b0a = Undhuhan kebacut wektune
+
+downloading-8d063a47 = Ngundhuh
+
+downloading-card-image-fa20e912 = Ngundhuh gambar kartu
+
+downloading-percent-643205a5 = Ngundhuh { $percent }%
+
+downloading-the-picture-97f8a0a6 = Ngundhuh gambar…
+
+downloading-the-video-17d25e89 = Ngundhuh video…
+
+draft-text-2f5739e7 = Konsep: { $text }
+
+drag-a-number-to-c38e8151 = Seret nomer kanggo ngganti panggonane ing sidebar.
+
+each-answer-must-be-10cdb519 = Saben wangsulan kudu beda.
+
+earlier-c50cd8bb = Sadurunge
+
+edit-aafab0e8 = Sunting
+
+edit-picture-faa3055b = Sunting gambar
+
+edit-the-previous-message-62c93c0b = Sunting pesen sadurunge (nalika kothak input kosong)
+
+edited-message-af3e3aef = pesen disunting
+
+editing-message-3e8e797c = Nyunting pesen
+
+emoji-gifs-and-stickers-b333df45 = Emoji, GIF, lan stiker
+
+enter-a-question-of-00bbc807 = Lebokna pitakon nganti 255 aksara.
+
+enter-the-phone-number-f11a9592 = Lebokna nomer telpon sing nganggo kode negara, mung nganggo angka
+
+enter-your-code-to-c001c884 = Lebokna kodemu kanggo ndelok obrolan sing dikunci.
+
+enter-your-password-to-7d621ec3 = Lebokna tembung sandimu kanggo ndelok obrolanmu.
+
+error-click-to-retry-79d998b5 = { $error } · Klik kanggo nyoba maneh.
+
+error-click-to-retry-fc9f4ca0 = { $error }. Klik kanggo nyoba maneh.
+
+event-1cadbed3 = acara
+
+every-number-b8a770dd = Saben nomer
+
+export-c8865b2d = Ekspor…
+
+export-cancellation-is-pending-6bb0bb87 = Pambatalan ekspor lagi ditundha nalika panyimpenan rampung nanggapi
+
+export-cancelled-8770c248 = Ekspor dibatalake
+
+export-chat-0450b757 = Ekspor obrolan
+
+exported-files-are-not-79934f2a = Berkas sing diekspor ora dienkripsi. Obrolan sing dikunci ora bisa diekspor.
+
+exporting-d239865b = Ngekspor…
+
+failed-error-79230ff6 = Gagal: { $error }
+
+february-8c67eb25 = Februari
+
+fetching-your-whatsapp-communities-5bf3b5e0 = Njupuk Komunitas WhatsApp lan subgrupmu…
+
+file-2b183663 = Berkas
+
+find-1ecb565a = Goleki…
+
+flags-4222ebcc = Gendera
+
+focus-the-message-input-e78c05e3 = Fokusna kothak input pesen
+
+follow-system-becc0e51 = Manut sistem
+
+food-drink-8ff59be1 = Panganan & Ombenan
+
+for-safety-open-this-f7c018a7 = Kanggo keamanan, bukak berkas iki dhewe saka folder-e
+
+forgot-it-unlinking-every-86337b9a = Lali? Medhot tautan saben nomer saka HP-mu lan nautake maneh nggawe wiwitan anyar.
+
+forward-the-message-in-b4f54066 = Terusna pesen (ing dhaptar pesen)
+
+forward-to-27f6e56d = Terusna menyang…
+
+forwarded-7d14ed4b = Diterusake
+
+frequently-used-4949bbc1 = Kerep Digunakake
+
+gif-search-needs-a-bd831409 = Panggolekan GIF butuh kunci API GIPHY.
+
+giphy-message-92b0a6b1 = GIPHY: { $message }
+
+giphy-rejected-the-api-27301990 = GIPHY nolak kunci API (kesalahan { $code }).
+
+giphy-request-failed-error-3a8430e0 = Panyuwunan GIPHY gagal: { $error }
+
+go-to-settings-then-a10b14ea = Bukak Setelan, banjur Piranti sing ditautake, banjur Tautna piranti.
+
+go-to-the-message-4d4a90e0 = Menyang dhaptar pesen
+
+go-to-the-replied-03de0f29 = Menyang pesen sing diwangsuli (ing dhaptar pesen)
+
+gray-3ac6ffba = Abu-abu
+
+green-a953c75c = Ijo
+
+group-0574902c = Grup
+
+group-calls-experimental-a22809e2 = Telpon grup (eksperimental)
+
+group-f2fdb106 =
+    { $form ->
+        [0] { $arg } grup
+       *[1] { $arg } grup
+    }
+
+group-has-a-group-54c41f03 = { $group } nduweni telpon grup. Telpon grup mati ing Setelan: wangsulana ing HP-mu.
+
+group-in-common-bd74aa5e =
+    { $form ->
+        [0] { $arg } grup bareng
+       *[1] { $arg } grup bareng
+    }
+
+group-invite-1a15d399 = undangan grup
+
+group-video-can-freeze-e8e6bce8 = Video grup bisa macet saben sawetara detik. Yen mati, telpon grup mung muni ing HP-mu.
+
+groups-you-can-join-3e598f90 = Grup sing bisa kok tutui
+
+groups-you-re-in-5f26fa61 = Grup sing kok tutui
+
+help-b89df01a = Bantuan
+
+hide-chirpy-0dd158c4 = Delikna Chirpy
+
+hide-the-chat-list-4924c633 = Delikna dhaptar obrolan (⌘B)
+
+hide-the-chat-list-c76d2c77 = Delikna dhaptar obrolan (Ctrl+B)
+
+history-is-already-being-0700d53f = Riwayat lagi dijaluk kanggo obrolan iki
+
+history-loaded-8650dd28 = Riwayat wis dimuat
+
+in-40e8c8be = Ing
+
+inbox-880e46db = Kothak mlebu
+
+include-downloaded-attachments-zip-2b888440 = Sertakna lampiran sing diundhuh (ZIP)
+
+interactive-message-c1f85188 = Pesen interaktif
+
+invalid-giphy-response-error-f0500414 = Wangsulan GIPHY ora valid: { $error }
+
+january-8e8b742f = Januari
+
+join-30025399 = Gabung
+
+join-the-call-c9173173 = Melu telpon?
+
+joined-community-group-b301a148 = Wis gabung grup komunitas.
+
+july-1e0896b5 = Juli
+
+jump-to-the-newest-41633f49 = Mlumpat menyang pesen paling anyar (nalika kothak input kosong)
+
+june-0e040057 = Juni
+
+keyboard-shortcuts-ba51bd57 = Pintasan Keyboard
+
+keyboard-shortcuts-when-not-f2c3853f = Pintasan keyboard (? nalika ora ngetik)
+
+label-9eccf29d = Label
+
+labels-09c8638a = LABEL
+
+last-seen-when-a3577b28 = pungkasan katon { $when }
+
+light-8ad2f8cf = Padhang
+
+link-a-number-cd1d67a7 = Tautna nomer
+
+linked-numbers-39625a46 = Nomer sing ditautake
+
+loading-communities-6d3b7386 = Ngemuat komunitas
+
+loading-local-themes-6213a3ca = Ngemuat tema lokal…
+
+loading-messages-from-your-46c1f7aa = Ngemuat pesen saka HP-mu…
+
+loading-older-messages-from-3bc5eb10 = Ngemuat pesen sing luwih lawas saka HP-mu…
+
+loading-your-chats-54c73679 = Ngemuat obrolanmu
+
+lock-a-chat-from-3b764963 = Kunci obrolan saka menu konteks kanggo ndhelikake ing kene.
+
+lock-chirpy-58fa92ad = Kunci Chirpy
+
+lock-chirpy-with-an-bc4568d2 = Kunci Chirpy (nganggo tembung sandi kunci aplikasi)
+
+lock-now-1aa78686 = Kunci saiki
+
+locked-chats-cannot-be-c24fd4b3 = Obrolan sing dikunci ora bisa diekspor
+
+looking-for-devices-e99bd022 = Nggoleki piranti…
+
+m-1-555-0100-362a777b = +1 555 0100
+
+m-1-update-75abfc55 = 1 pembaruan
+
+march-ae4489b6 = Maret
+
+mark-all-as-read-5ee661ad = Tandai kabeh wis diwaca ing { $number }
+
+may-6f7d0fcc = Mei
+
+measuring-6657e654 = Ngukur…
+
+members-68921daf = Anggota ({ $arg })
+
+members-ed3c96b0 = Anggota
+
+mentions-43e4fe52 = Sebutan
+
+message-59aded70 = pesen
+
+message-menu-in-the-07266bcb = Menu pesen (ing dhaptar pesen)
+
+message-not-sent-error-df043e89 = Pesen ora kekirim: { $error }
+
+messages-can-be-forwarded-4a43070d = Pesen bisa diterusake menyang nganti { $limit } obrolan bebarengan
+
+messages-f8611fd5 = Pesen
+
+messages-forwarded-many-times-018e032e = Pesen sing wis kaping-kaping diterusake mung bisa diterusake menyang siji obrolan
+
+messages-messages-files-attachments-77f39b71 = { $messages } pesen, { $files } lampiran; { $missing } ora kasedhiya
+
+missing-or-invalid-pack-61f4d5d4 = pack_key ora ana utawa ora sah. Salinen tautan signal.art kanthi lengkap
+
+missing-pack-id-copy-134e4430 = pack_id ora ana. Salinen tautan signal.art kanthi lengkap
+
+more-content-in-whatsapp-929997e1 = Isi liyane ana ing WhatsApp Web utawa ing HP-mu
+
+move-through-messages-in-6e1133af = Pindhah antarane pesen (ing dhaptar pesen)
+
+mute-all-channels-87b06415 = Bisukna kabeh saluran
+
+mute-always-7e3dd4d9 = Bisukna terus
+
+mute-for-8-hours-b3dfe730 = Bisukna 8 jam
+
+muted-d51a6630 = Dibisukake
+
+muted-until-6b72022c = Dibisukake nganti { $arg }
+
+my-status-302f0f4b = Statusku
+
+n-number-ec30b494 =
+    { $form ->
+        [0] { $n } nomer
+       *[1] { $n } nomer
+    }
+
+n-page-5d917e2a =
+    { $form ->
+        [0] { $n } kaca
+       *[1] { $n } kaca
+    }
+
+n-reconnecting-2e21051e =
+    { $form ->
+        [0] { $n } nyambung maneh
+       *[1] { $n } nyambung maneh
+    }
+
+n-unread-chat-9c8187ac =
+    { $form ->
+        [0] { $n } obrolan durung diwaca
+       *[1] { $n } obrolan durung diwaca
+    }
+
+n-vote-8afe1569 =
+    { $form ->
+        [0] { $n } swara
+       *[1] { $n } swara
+    }
+
+name-called-number-while-02e63fb1 = { $name } nelpon { $number } nalika kowe lagi telpon liyane
+
+name-is-typing-1a4853d1 = { $name } lagi ngetik…
+
+names-and-last-are-c7e9d4cb = { $names } lan { $last } lagi ngetik…
+
+new-chat-b167ac83 = Obrolan anyar…
+
+new-chat-or-message-7069ab8a = Obrolan anyar utawa kirim pesen menyang awakmu dhewe
+
+new-message-207f0fea = Pesen anyar
+
+new-messages-from-every-248b1b92 = Pesen anyar saka saben akun bakal muncul ing kene.
+
+new-number-1dd0b7a2 = Nomer anyar
+
+new-password-6a3aaab2 = Tembung sandi anyar
+
+new-poll-2c4978c2 = Polling anyar
+
+new-status-3abaae75 = Status anyar
+
+newer-positions-are-on-a456814e = Posisi sing luwih anyar ana ing HP
+
+newest-message-0c9ca288 = Pesen paling anyar
+
+next-card-6b6b5d76 = Kartu candhake
+
+no-blocked-contacts-6c8645c7 = Ora ana kontak sing diblokir
+
+no-channels-7d9a0a5e = Ora ana saluran
+
+no-chats-here-ab88ba25 = Ora ana obrolan ing kene
+
+no-chats-yet-16a2c6d7 = Durung ana obrolan
+
+no-communities-yet-ef2ba9f9 = Durung ana komunitas
+
+no-contacts-to-share-6bd80e36 = Ora ana kontak kanggo dibagi statuse
+
+no-groups-4c564b36 = Ora ana grup
+
+no-locked-chats-4a979a1f = Ora ana obrolan sing dikunci
+
+no-longer-available-on-c1553053 = Ora kasedhiya maneh ing server WhatsApp
+
+no-matching-communities-469a7680 = Ora ana komunitas sing cocog
+
+no-messages-here-yet-28e8bd8a = Durung ana pesen ing kene
+
+no-messages-loaded-yet-28a94b0d = Durung ana pesen sing dimuat
+
+no-private-chats-3fddc76e = Ora ana obrolan pribadi
+
+no-results-dd4785bc = Ora ana asil
+
+no-stickers-could-be-b6ed10dd = Ora ana stiker sing bisa diwaca saka paket iki
+
+no-unread-chats-36daa9be = Ora ana obrolan sing durung diwaca
+
+no-updates-2e62ac0c = Ora ana pembaruan
+
+no-writable-chats-found-05b8c78d = Ora ana obrolan sing bisa ditulis
+
+none-304ff7fb = Ora ana
+
+not-connected-to-whatsapp-2445274e = Durung nyambung menyang WhatsApp
+
+not-connected-to-whatsapp-d864c0dd = Ora nyambung menyang WhatsApp: pesen terusan sing isih kari ora dikirim
+
+not-joined-7bb69d7b = Durung melu
+
+not-sent-1ea76214 = Ora kekirim
+
+nothing-archived-82278ca8 = Ora ana sing diarsipake
+
+nothing-found-4a09827a = Ora ana sing ditemokake
+
+nothing-matches-da76133f = Ora ana sing cocog
+
+notify-me-of-new-269220f3 = Wartani aku yen ana pesen anyar
+
+notify-only-5b45eb4e = Notifikasi wae
+
+november-ed7199e5 = November
+
+numbers-d63c77c9 = Nomer
+
+objects-0828760b = Barang
+
+october-b7108f21 = Oktober
+
+off-a-password-hides-55a6065d = Mati. Tembung sandi ndhelikake obrolanmu saka wong liya sing nggunakake komputer iki.
+
+olive-0fcd236c = Zaitun
+
+on-a-call-with-86fd6da3 = Lagi telpon karo { $name } · { $status }
+
+on-chirpy-locks-at-893a839d = Urip. Chirpy dikunci nalika diwiwiti, sawise 15 menit tanpa input, lan nganggo Ctrl+L.
+
+online-8f73308a = online
+
+only-128-custom-palettes-e0f79955 = Mung 128 palet khusus sing bisa didhaftar. Kurangana berkas JSON ing folder tema kanggo ndeleng sisane.
+
+only-admins-can-change-45411bb6 = Mung admin sing bisa ngganti jeneng lan foto grup iki.
+
+only-admins-can-send-8ffd51e5 = Mung { $admins } sing bisa ngirim pesen
+
+open-a-chat-by-8a5befa4 = Bukak obrolan miturut posisine ing dhaptar obrolan
+
+open-a-chat-first-3b218962 = Bukak obrolan dhisik
+
+open-announcements-ecc74ad1 = Bukak Woro-woro
+
+open-card-image-769125dc = Bukak gambar kartu
+
+open-whatsapp-on-your-f3b1743d = Bukak WhatsApp ing HP-mu.
+
+opening-the-camera-c22c2cbd = Mbukak kamera…
+
+other-groups-b2470dbf = Grup liyane
+
+paste-b34a0288 = Tempelna
+
+paste-text-or-stage-a5e322f6 = Tempelna teks, utawa siapna gambar saka clipboard
+
+payment-bf97c0ed = pembayaran
+
+people-body-4e0bef68 = Wong & Awak
+
+personal-work-30ef1cd0 = Pribadi, Gawean…
+
+phone-not-heard-from-85cc94a7 =
+    { $form ->
+        [0] HP ora ana kabare suwene { $n } dina
+       *[1] HP ora ana kabare suwene { $n } dina
+    }
+
+phone-number-3ade6bf8 = Nomer HP
+
+phone-seen-when-f1e0cdc2 = HP katon { $when }
+
+photo-276bd261 = Foto { $arg }
+
+photos-videos-stickers-and-fb6fab73 = Foto, video, stiker lan berkas, saben-sakabehe wis diundhuh menyang komputer iki. Mbusak iku ora mbusak pesenmu; lampiran bakal diundhuh maneh yen kokbukak.
+
+picked-of-limit-chats-5dafd97e = { $picked } saka { $limit } obrolan
+
+pictures-0d70feae = Gambar
+
+pin-d4479a34 = Sematna
+
+play-the-sticker-s-9fa323e2 = Setel swara stiker
+
+playback-speed-label-2afa478f = Kacepetan puter { $label }
+
+playback-speed-right-click-6b1f7fdf = Kacepetan puter. Klik tengen kanggo kabeh kacepetan.
+
+point-your-phone-at-1dfe8002 = Arahna HP-mu menyang kode iki.
+
+poll-creation-in-disappearing-400a0fd7 = Nggawe polling ing obrolan pesen sementara durung didhukung.
+
+polls-cannot-be-sent-cf800456 = Polling ora bisa dikirim menyang obrolan iki.
+
+post-f0c79167 = Kirim
+
+preparing-playback-speed-388e9f37 = Nyiapake kacepetan puter
+
+previous-card-ad125636 = Kartu sadurunge
+
+previous-ead1fb48 = Sadurunge
+
+previous-next-chat-as-87974367 = Obrolan sadurunge / candhake, kaya ing WhatsApp
+
+previous-next-chat-e30d0454 = Obrolan sadurunge / candhake
+
+previous-next-item-in-0f8c5e77 = Item sadurunge / candhake ing panampil media
+
+product-0e4f3f48 = produk
+
+purple-b682ba1f = Ungu
+
+qr-code-ba6c61c3 = Kode QR
+
+quit-c7b3d356 = Metu
+
+quit-chirpy-30add329 = Metu saka Chirpy
+
+react-to-the-message-99c65c11 = Reaksi menyang pesen (ing dhaptar pesen)
+
+react-with-emoji-4e683138 = Reaksi nganggo { $emoji }
+
+read-more-e82849aa = Waca candhake
+
+read-receipts-68b19886 = Tandha wis diwaca
+
+reading-this-account-s-a11bdeea = Maca pembaruan status akun iki.
+
+receiving-history-from-your-aa9b32c8 = Nampa riwayat saka HP-mu.
+
+reconnecting-cbdbf3ca = Nyambung maneh…
+
+record-a-voice-message-df0a2aca = Rekam pesen swara
+
+record-a-voice-note-d9aa7d83 = Rekam cathetan swara
+
+red-a37f187c = Abang
+
+redo-7412e5e9 = Baleni
+
+refresh-0815aad4 = Segerake
+
+refresh-communities-f1cbf435 = Segerake komunitas
+
+refreshing-9e9f5810 = Nyegerake…
+
+remove-attachment-2d603512 = Busak lampiran
+
+remove-the-picture-88b3c0ac = Busak gambar
+
+rename-c80631f3 = Ganti jeneng
+
+repeat-the-code-8cd6e02e = Baleni kode
+
+repeat-the-password-73766b36 = Baleni tembung sandi
+
+reply-as-9166b16d = Wangsuli minangka
+
+reply-to-the-message-83c62308 = Wangsuli pesen (ing dhaptar pesen)
+
+replying-to-who-3f1a305c = Mangsuli { $who }
+
+request-sent-an-admin-06811b6f = Panyuwunan wis dikirim. Admin kudu nyetujoni sadurunge kowe melu.
+
+requesting-earlier-messages-from-9d314381 = Nyuwun pesen sadurunge saka HP-mu
+
+reset-zoom-b3fca67b = Reset zoom
+
+retry-card-image-download-6b90b74c = Coba ngundhuh gambar kartu maneh
+
+return-to-call-7d4992d4 = Bali menyang telpon
+
+ringing-on-d9c3d3f2 = Muni ing
+
+save-album-5c02b757 = Simpen album
+
+save-all-messages-stored-1c52c406 = Simpen kabeh pesen sing kasimpen ing komputer iki. Riwayat lan lampiran sing ora ana ora bakal diundhuh.
+
+save-attachment-6db5bdc5 = Simpen lampiran
+
+saved-e12b9b78 = Kasimpen { $arg }
+
+saved-saved-album-attachments-6fd434a2 = { $saved } lampiran album kasimpen
+
+saved-saved-failed-could-b992c511 = { $saved } kasimpen; { $failed } ora bisa disimpen: { $names }
+
+scroll-the-open-chat-0b60d62c = Gulung obrolan sing dibukak saben kaca
+
+search-chats-60441f52 = Goleki obrolan
+
+search-chats-messages-and-c17fce43 = Goleki obrolan, pesen lan prentah
+
+search-communities-or-groups-8eea339f = Goleki komunitas utawa grup
+
+search-the-open-chat-176d9d5b = Goleki obrolan sing dibukak utawa setelan
+
+select-a-chat-to-6c4e1ed0 = Pilih obrolan kanggo maca
+
+select-all-6af21072 = Pilih kabeh
+
+select-all-cd7e3b12 = Pilih Kabeh
+
+select-one-5cfe3935 = Pilih siji
+
+select-one-or-more-c02338ab = Pilih siji utawa luwih
+
+send-as-files-in-50604a09 = Kirim minangka berkas, kanthi kualitas asli
+
+send-as-name-2e3a592e = Kirim minangka { $name }
+
+send-shift-enter-for-d88562d3 = Kirim (Shift+Enter kanggo baris anyar)
+
+send-to-whatsapp-8f423f1a = Kirim menyang WhatsApp
+
+sender-summary-f7c5ceda = { $sender }: { $summary }
+
+sending-file-4873120d =
+    { $form ->
+        [0] Ngirim { $arg } berkas…
+       *[1] Ngirim { $arg } berkas…
+    }
+
+sending-from-sender-not-c0797517 = Ngirim saka { $sender }, dudu { $owner }, nomer sing duwe obrolan iki.
+
+sending-gif-7007d29d = Ngirim GIF…
+
+september-44f862ea = September
+
+set-a-code-to-15d7abd5 = Setel kode kanggo mbukak obrolan sing dikunci ing komputer iki. Kode iki beda karo kode rahasia ing HP-mu lan karo kunci aplikasi.
+
+set-a-password-c52cc3b1 = Setel tembung sandi
+
+set-chat-wallpaper-dd269509 = Setel latar mburi obrolan
+
+settings-64d0d0b4 = Setelan…
+
+settings-ctrl-94e56285 = Setelan (Ctrl+,)
+
+sharing-ended-c7a872ef = Nuduhake wis rampung
+
+show-chirpy-48f1ebc3 = Tuduhna Chirpy
+
+show-in-the-menu-e962b92a = Tuduhna ing bar menu
+
+show-or-hide-chirpy-f14aef1e = Tuduhna utawa delikna Chirpy
+
+show-the-chat-list-ee5a8b24 = Tuduhna dhaptar obrolan (Ctrl+B)
+
+show-who-wrote-and-02596a0d = Tuduhna sapa sing nulis lan apa ing notifikasi
+
+signal-art-request-failed-6d54951a = Panyuwunan signal.art gagal: { $error }
+
+smileys-emotion-81a45614 = Smiley & Emosi
+
+some-of-this-works-a22b5030 = Sawetara iki mung mlaku ing HP-mu.
+
+status-updates-from-your-863814e2 = Pembaruan status saka kontakmu, lan sing kokkirim, bakal muncul ing kene suwene 24 jam.
+
+sticker-packs-c12731b2 = Paket stiker
+
+still-fetching-from-your-5736ffa7 = Isih njupuk saka HP-mu. Coba maneh sedhela maneh
+
+stop-4b7f7705 = Mandheg
+
+stop-editing-esc-656fd6e5 = Mandheg nyunting (Esc)
+
+stop-the-sticker-s-227d19b0 = Mandhegna swara stiker
+
+storage-34eddf06 = Panyimpenan
+
+summary-details-details-the-524fc661 = { $summary }{"\u000A"}{"\u000A"}Rincian: { $details }{"\u000A"}{"\u000A"}Log bisa nyritakake luwih akeh: { $log }
+
+switch-to-number-a694d46d = Pindhah menyang { $number }
+
+switch-to-that-number-58aff034 = Pindhah menyang nomer kuwi
+
+switch-to-the-next-d8d91708 = Pindhah menyang nomer tertaut candhake
+
+symbols-e9c4c6a6 = Simbol
+
+tab-changes-what-is-40f6b750 = Tab ngganti sing digoleki · Enter mbukak
+
+tab-changes-what-is-540921b1 = Tab ngganti sing digoleki · Enter nglakokake
+
+take-photo-d520b6ea = Jepret foto
+
+take-photo-enter-edccef47 = Jepret foto (Enter)
+
+tap-link-with-phone-4a90e86f = Tutul Tautake nganggo nomer HP wae, banjur ketik kode iki.
+
+text-file-f8f2191c = Berkas teks
+
+the-account-changed-while-0a8fd9b0 = Akun owah nalika polling lagi dikirim.
+
+the-application-is-shutting-271c2ecc = Aplikasi lagi mati
+
+the-archive-could-not-74cd527a = Arsip ora bisa dibukak nganggo kunci keyring OS
+
+the-archive-is-encrypted-575cfcf5 = Arsip dienkripsi nanging kunci keyring OS-e ilang. Pulihna keyring asli; arsip durung owah
+
+the-archive-is-unavailable-bbad21e8 = Arsip ora kasedhiya
+
+the-archive-key-in-a250e491 = Kunci arsip ing keyring OS ora sah
+
+the-call-could-not-23197ab9 = Telpon ora bisa diwiwiti: { $detail }
+
+the-call-could-not-29f0f7ca = Telpon ora bisa dijawab: { $error }
+
+the-call-could-not-cdff7db6 = Telpon ora bisa diwiwiti: { $error }
+
+the-call-link-could-fc7ea78c = Tautan telpon ora bisa diterak: { $error }
+
+the-camera-could-not-85aad50d = Kamera ora bisa dibukak
+
+the-clip-has-not-5d6e85f6 = Klip durung teka
+
+the-codes-differ-a0b69294 = Kode ora padha.
+
+the-encrypted-archive-failed-81137a0e = Arsip sing dienkripsi gagal mriksa integritas
+
+the-export-stopped-unexpectedly-f1440c59 = Ekspor mandheg dadakan
+
+the-folder-is-unavailable-f8be1552 = Folder ora kasedhiya
+
+the-key-does-not-5b0693d5 = Kunci ora cocog karo paket iki
+
+the-omarchy-palette-could-76c104cb = Palet Omarchy ora bisa dimuat. Tetep nganggo tampilan pungkasan sing bisa dienggo. Deleng log kanggo rincian.
+
+the-original-message-data-ef517686 = Data pesen asli ora kasedhiya kanggo diterusake
+
+the-original-message-data-f908afcf = Data pesen asli ora bisa diwaca
+
+the-os-keyring-could-f21b47bb = Keyring OS ora bisa mbukak kunci arsip Chirpy
+
+the-os-keyring-did-3d01ee8e = Keyring OS ora nyimpen kunci arsip
+
+the-os-keyring-did-c637f64c = Keyring OS ora nyimpen kunci arsip sing disalin
+
+the-passwords-differ-a071a498 = Tembung sandi ora padha.
+
+the-phone-cleared-this-4f141b38 = HP wis ngresiki obrolan iki, nanging Chirpy ora bisa ngresiki ing kene
+
+the-phone-did-not-0265e175 = HP ora ngresiki obrolan iki. Coba maneh yen wis nyambung
+
+the-phone-did-not-4f924ae7 = HP ora mbusak obrolan iki. Coba maneh yen wis nyambung
+
+the-phone-has-been-6c7d1f7c =
+    { $form ->
+        [0] HP wis { $days } dina ora ana kabare. WhatsApp bakal medhot tautan nomer iki yen isih ora ana kabare { $left } dina maneh; bukak WhatsApp ing HP kanggo njaga.
+       *[1] HP wis { $days } dina ora ana kabare. WhatsApp bakal medhot tautan nomer iki yen isih ora ana kabare { $left } dina maneh; bukak WhatsApp ing HP kanggo njaga.
+    }
+
+the-phone-refused-the-2b93d8e3 = HP nolak tautan. Tutup iki lan coba maneh.
+
+the-poll-was-sent-d98c7c9d = Polling wis dikirim, nanging kunci pamilihane ora bisa disimpen.
+
+the-selected-theme-is-ae55b32b = Tema sing dipilih ora kasedhiya. Tetep nganggo tampilan pungkasan sing bisa dienggo. Deleng log kanggo rincian.
+
+the-sticker-data-is-5b0cdb7d = Data stiker ora lengkap
+
+the-sticker-manifest-contains-526ee5da = Manifes stiker ngemot kolom sing ora dikenal
+
+the-sticker-manifest-contains-9ed13a9c = Manifes stiker ngemot nomer sing ora sah
+
+the-sticker-manifest-is-62219554 = Manifes stiker ora lengkap
+
+the-themes-folder-could-e8d48250 = Folder tema ora bisa diwaca. Deleng log kanggo rincian.
+
+the-themes-folder-has-94ce05aa = Folder tema ngemot luwih saka 512 entri. Kurangana berkas ing kana kanggo ndhaftar palet khusus.
+
+this-attachment-is-larger-7757cb7f = Lampiran iki luwih gedhe tinimbang watesan undhuh otomatis 64 MiB
+
+this-attachment-is-no-854d79a4 = Lampiran iki ora ana maneh ing arsip
+
+this-build-does-not-ac40a54f = Build iki ora ndhukung arsip sing dienkripsi
+
+this-card-has-no-28bef2d9 = Kartu iki ora duwe gambar sing bisa diundhuh
+
+this-chat-is-no-6098a0bc = Obrolan iki ora kasedhiya maneh
+
+this-chat-is-no-bdd05587 = Obrolan iki ora kasedhiya maneh kanggo diekspor
+
+this-chat-is-not-c87a24f0 = Obrolan iki ora kasedhiya kanggo diekspor
+
+this-conversation-is-read-f565fe4f = Obrolan iki mung bisa diwaca ing Chirpy
+
+this-device-was-unlinked-2d3f9361 = Piranti iki wis dipedhot tautane saka HP-mu
+
+this-file-is-not-f6e80c9a = Berkas iki dudu arsip stiker: { $error }
+
+this-group-is-full-599c5963 = Grup iki wis kebak.
+
+this-invite-link-has-bb2fba67 = Tautan undangan iki wis kadaluwarsa.
+
+this-invite-link-is-e7f83fd7 = Tautan undangan iki ora sah utawa wis direset.
+
+this-is-not-a-fa98aaa3 = Iki dudu paket stiker: { $error }
+
+this-link-joins-a-bc46a9be = Tautan iki melu telpon swara. Mikrofonmu urip nalika kowe melu.
+
+this-link-joins-a-f82d6370 = Tautan iki melu telpon video. Mikrofon lan kameramu urip nalika kowe melu.
+
+this-link-type-cannot-522ad68d = Jenis tautan iki ora bisa dibukak saka Chirpy
+
+this-link-was-reset-b3948aed = Tautan iki wis direset utawa kowe ora oleh melu.
+
+this-message-cannot-be-c4021bfe = Pesen iki ora bisa diterusake
+
+this-message-could-not-df3ce1dd = Pesen iki ora bisa dikirim, lan Chirpy ora bakal nyoba maneh. Kirimen maneh dhewe.
+
+this-message-has-no-880f9b27 = Pesen iki ora duwe berkas sing bisa diundhuh
+
+this-message-is-no-acb60be0 = Pesen iki ora ana maneh ing arsip
+
+this-message-is-not-14d08629 = Pesen iki ora ana ing komputer iki
+
+this-message-is-not-9d4fd832 = Pesen iki ora kasimpen ing komputer iki
+
+this-message-is-only-c25f07fe = Pesen iki mung ana ing HP-mu.
+
+this-option-is-unavailable-3b7a3898 = Opsi iki ora kasedhiya ing Chirpy. Bukak pesen ing WhatsApp Web utawa ing HP-mu.
+
+this-pack-contains-no-edb4c296 = Paket iki ora ngemot stiker
+
+this-pack-has-no-feab8983 = Paket iki ora duwe stiker
+
+this-picture-could-not-32946128 = Gambar iki ora bisa diwaca
+
+this-picture-could-not-b835a55a = Gambar iki ora bisa diwaca: { $error }
+
+this-poll-is-not-4224fd4d = Polling iki durung siyap kanggo dipilih. Sambungna maneh lan coba maneh.
+
+this-sticker-pack-is-6a2c0342 = Paket stiker iki ora kasedhiya maneh
+
+toggle-sidebar-1824bc01 = Ganti Bilah Sisih
+
+toggle-sidebar-e77be061 = Ganti bilah sisih
+
+too-many-sticker-packs-fe177cca = Kakehan paket stiker sing jenenge padha
+
+top-bottom-of-the-6f7a227b = Ndhuwur / ngisor obrolan sing dibukak (yen input kosong)
+
+travel-places-be503c7d = Lelungan & Panggonan
+
+try-another-community-or-9a9cec9d = Coba jeneng komunitas utawa grup liyane.
+
+try-another-name-number-5c7ddeec = Coba jeneng, nomer, utawa teks pesen liyane.
+
+turn-camera-off-63dca7b4 = Pateni kamera
+
+turn-camera-on-80d54d02 = Urupna kamera
+
+type-a-status-ebe1b368 = Ketik status
+
+typing-54886946 = lagi ngetik…
+
+unblock-987c7d5f = Bukak blokir
+
+unblock-contact-6a3c835b = Bukak blokir kontak
+
+unblock-contact-a142d66c = Bukak blokir kontak?
+
+unblock-name-you-will-f93a4165 = Bukak blokir { $name }? Kowe bisa tukar pesen lan telpon maneh.
+
+undo-71fd4acf = Batalna
+
+unknown-cc200e59 = Ora dikenal
+
+unlink-c29fc302 = Pedhot tautan…
+
+unlink-name-0e92e75c = Pedhot tautan { $name }?
+
+unlinked-by-the-phone-4064e423 = Tautan dipedhot dening HP
+
+unlock-your-os-keyring-9aa4e6d4 = Bukak keyring OS-mu lan wiwiti Chirpy maneh
+
+unmute-all-channels-280318b0 = Bukak bisu kabeh saluran
+
+unread-chat-8838f97a =
+    { $form ->
+        [0] { $arg } obrolan durung diwaca
+       *[1] { $arg } obrolan durung diwaca
+    }
+
+unread-e1f20462 = durung diwaca
+
+unread-in-every-account-5ec471e5 = Durung diwaca ing saben akun
+
+unread-message-mentioned-you-3c24e82d =
+    { $form ->
+        [0] { $arg } pesen durung diwaca, nyebut kowe
+       *[1] { $arg } pesen durung diwaca, nyebut kowe
+    }
+
+unsupported-what-c52cdf4c = Ora didhukung: { $what }
+
+updates-483075a5 = Pembaruan
+
+upload-cancelled-1249862f = Unggahan dibatalake
+
+use-at-least-6-1e1a26e4 = Gunakna paling ora 6 aksara.
+
+use-new-chat-to-44dcd9a7 = Gunakna Obrolan anyar kanggo ngirim pesen menyang kontak utawa awakmu dhewe.
+
+view-5e4baa18 = Deleng
+
+view-all-4a4ffecb = Deleng kabeh
+
+view-all-more-c9194aeb =
+    { $form ->
+        [0] Deleng kabeh ({ $arg } maneh)
+       *[1] Deleng kabeh ({ $arg } maneh)
+    }
+
+view-community-67031fbd = Deleng komunitas
+
+view-once-is-only-372eb2a8 = Sepisan delok mung kasedhiya kanggo foto
+
+view-once-open-it-bc483c32 = Sepisan delok. Bukak ing HP-mu.
+
+voice-message-playing-in-70e88563 = Pesen swara lagi disetel ing { $chat }
+
+voice-message-speed-3f65c9f9 = Kacepetan pesen swara
+
+waiting-for-a-code-0aaa1b77 = Ngenteni kode…
+
+waiting-for-the-microphone-a0b82ca0 = Ngenteni mikrofon…
+
+waiting-for-this-message-7ff08cc6 = Ngenteni pesen iki. Bukak WhatsApp ing HP-mu
+
+waiting-to-be-linked-742ea87f = Ngenteni ditautake
+
+walk-the-open-chat-8070dcb3 = Telusuri asil panelusuran ing obrolan sing dibukak lan mlumpata menyang salah sijine
+
+wallpaper-preview-2788435d = Pratinjau latar mburi
+
+whatsapp-accepted-the-deletion-41a6ee22 = WhatsApp nampa pambusakan, nanging Chirpy ora bisa mbusak salinane. Pambersihan lokal disimpen kanggo wiwitan maneh utawa nyambung maneh
+
+whatsapp-connection-failed-detail-23c3095d = Sambungan WhatsApp gagal ({"{"}:?{"}"}){ $detail }
+
+whatsapp-could-not-open-844edbf9 = WhatsApp ora bisa mbukak tautan undangan iki. Coba maneh mengko.
+
+whatsapp-has-temporarily-blocked-8b213d36 = WhatsApp lagi mblokir akun iki sauntara ({"{"}:?{"}"})
+
+whatsapp-rejected-this-version-ff9eeaa2 = WhatsApp nolak versi Chirpy iki. Anyarna aplikasine
+
+when-a-message-arrives-734551ed = Yen ana pesen teka ing nomer sing ora ana ing layar
+
+window-e78631fd = Jendhela
+
+windows-credential-manager-is-29c7eedf = Windows Credential Manager wis kebak. Busaken entri sing ora dibutuhake ing Credential Manager banjur coba maneh
+
+write-a-message-aec5c1bc = Tulis pesen
+
+wrong-code-22b07613 = Kode salah.
+
+wrong-password-30db69d3 = Tembung sandi salah.
+
+wrong-password-try-again-be249ed9 = Tembung sandi salah. Coba maneh ing { $seconds } dtk.
+
+you-are-already-in-ead46d7e = Kowe wis ana ing grup iki.
+
+your-number-with-its-93d80a66 = Nomermu karo kode negara
+
+your-phone-did-not-5b653cad = HP-mu ora ngirim pesen sing luwih lawas. Priksa apa HP-mu online
+
+your-status-audience-has-ecadbc21 = Pamirsa statusmu durung tekan piranti iki
+
+your-status-audience-names-cbf9fa65 = Pamirsa statusmu nyebut wong sing durung dikenal piranti iki
+
+your-vote-was-sent-8fe603a6 = Swaramu wis dikirim, nanging ora bisa disimpen sacara lokal.
+
+zoom-a36bfdef = Zoom
+
+zoom-in-a3a7ea79 = Zoom Mlebu
+
+zoom-in-out-20abcf98 = Zoom mlebu / metu
+
+zoom-out-22e6669a = Zoom Metu
+
+link-again-353675b1 = Sambungaké manèh
+
+link-several-numbers-and-ee16d6b3 = Sambungaké sawetara nomer lan waca kabèh ing siji kothak mlebu. Saben wangsulan dikirim saka nomer sing duwé obrolan.
+
+offline-reconnecting-21e2ffef = Luring. Nyambung manèh…
+
+unlinked-from-the-phone-2116179f = Sambungan karo telpon pedhot. Sambungaké manèh kanggo njupuk obrolané.
+
+welcome-to-chirpy-44260197 = Sugeng rawuh ing Chirpy
+
+your-chats-stay-on-2f5ba928 = Obrolanmu tetep ana ing komputer iki, dienkripsi. Ora ana akun, ora ana server saka kita, ora ana pelacakan.
+
+your-whatsapp-chats-in-06d16fcb = Obrolan WhatsApp-mu ing jendhéla native sing cilik, diwaca lan ditulis dhéwé.

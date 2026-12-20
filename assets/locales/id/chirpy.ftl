@@ -1841,3 +1841,1395 @@ read-cedfa3c5 = dibaca
 played-4299e5a2 = diputar
 
 not-sent-cc63a7f4 = tidak terkirim
+
+a-group-description-can-620a7587 = Deskripsi grup paling banyak { $arg } karakter.
+
+a-group-name-can-9dbde2a4 = Nama grup paling banyak { $arg } karakter.
+
+a-new-code-in-9fa04cb2 =
+    { $form ->
+        [0] Kode baru dalam { $n } detik
+       *[1] Kode baru dalam { $n } detik
+    }
+
+a-pack-needs-a-4c619f32 = Paket perlu diberi nama
+
+about-chirpy-2ffe3ab1 = Tentang Chirpy
+
+accounts-5ceb8c3d = AKUN
+
+activities-8092fcb8 = Aktivitas
+
+actual-size-970fd7cc = Ukuran Asli
+
+add-2-12-answers-45cdd227 = Tambahkan 2–12 jawaban, masing-masing 1–100 karakter.
+
+add-a-picture-7a138429 = Tambahkan gambar
+
+add-a-sticker-pack-fe9969b5 = Tambahkan paket stiker
+
+add-an-answer-415d5103 = Tambahkan jawaban
+
+add-attachments-a339cd1e = Tambahkan lampiran
+
+add-to-contacts-7b67433e = Tambahkan ke kontak
+
+added-name-to-contacts-38734e28 = { $name } ditambahkan ke kontak
+
+added-sticker-pack-name-773b9d9a = Paket stiker "{ $name }" ditambahkan
+
+admins-7e2da425 = admin
+
+ai-assistant-71b32edf = Asisten AI
+
+all-accounts-6d624270 = Semua akun
+
+all-synced-37abfd8e = semua tersinkron
+
+allow-chirpy-in-system-f09d95c5 = Izinkan Chirpy di Pengaturan Sistem, di bagian Item Login.
+
+allow-more-than-one-f40a3dd4 = Izinkan lebih dari satu jawaban
+
+always-reply-from-the-b9d1747d = Selalu balas dari nomor pemilik chat
+
+an-archived-message-could-ea0e5e88 = Pesan yang diarsipkan tidak dapat dibaca
+
+an-attachment-could-not-7307dbac = Lampiran tidak dapat dibaca; coba ekspor tanpa lampiran
+
+an-attachment-is-not-702c1817 = Lampiran bukan berkas biasa
+
+animals-nature-431413db = Hewan & Alam
+
+announcements-3f2266eb = Pengumuman
+
+another-whatsapp-web-session-d1693b28 = Sesi WhatsApp Web lain menggantikan sesi ini
+
+answer-f94ea0ff = Jawab
+
+april-6b732ea9 = April
+
+archive-has-no-parent-467cb42f = Arsip tidak memiliki direktori induk
+
+archive-or-unarchive-the-0aa7f258 = Arsipkan atau batalkan pengarsipan chat yang terbuka
+
+archive-path-is-not-45728ad1 = Jalur arsip bukan UTF-8
+
+archive-unlock-worker-failed-b3604954 = Proses pembukaan kunci arsip gagal
+
+archived-chats-appear-here-449b4895 = Chat yang diarsipkan muncul di sini.
+
+attach-files-01ac02eb = Lampirkan berkas
+
+attachment-3aa3fe8c = Lampiran { $arg }
+
+attachment-download-keys-are-9b867246 = Kunci unduhan lampiran tidak ada
+
+august-4dd62b7e = Agustus
+
+back-esc-fd885786 = Kembali (Esc)
+
+back-online-a589705d = Kembali online
+
+back-to-chats-83185b04 = Kembali ke chat
+
+back-to-communities-9db8afb2 = Kembali ke komunitas
+
+back-to-settings-a03abd2c = Kembali ke pengaturan
+
+behaviour-3856d9b4 = Perilaku
+
+block-bd074002 = Blokir
+
+block-contact-1de75906 = Blokir kontak
+
+block-contact-4c3174bb = Blokir kontak?
+
+block-name-you-will-c9419bd4 = Blokir { $name }? Anda tidak akan lagi menerima pesan langsung atau panggilan dari mereka. Riwayat chat Anda tetap tersimpan.
+
+blue-e9dd1fed = Biru
+
+call-3697317d = panggilan
+
+call-back-2610c084 = Telepon balik
+
+calls-are-one-to-a3657af5 = Panggilan hanya satu lawan satu
+
+cancel-reply-esc-0efad323 = Batalkan balasan (Esc)
+
+caption-1fbbf805 = Keterangan
+
+chat-name-account-9cbdcb57 = { $chat_name } · { $account }
+
+chat-with-attachments-3c9de36b = Chat dengan lampiran
+
+chats-fb5388eb = Chat
+
+checking-87f62cb7 = Memeriksa…
+
+chirpy-c4466532 = Chirpy
+
+chirpy-could-not-display-ba7fec16 = Chirpy tidak dapat menampilkan berkas ini
+
+chirpy-could-not-start-aa343065 = Chirpy tidak dapat dimulai karena driver grafis tidak menyediakan OpenGL 2.1 atau yang lebih baru, yang dibutuhkan Chirpy untuk menggambar jendelanya.{"\u000A"}{"\u000A"}Pasang driver terbaru dari pembuat chip grafis (Intel, AMD, atau NVIDIA). Microsoft Basic Display Adapter, beberapa mesin virtual, dan beberapa sesi desktop jarak jauh tidak menyediakan OpenGL yang dapat digunakan.
+
+chirpy-could-not-start-cb05d040 = Chirpy tidak dapat dimulai.
+
+chirpy-help-f8df5c79 = Bantuan Chirpy
+
+chirpy-is-an-unofficial-4dabf5f9 = Chirpy adalah klien tidak resmi untuk akun WhatsApp. Chirpy tidak berafiliasi dengan Meta.
+
+chirpy-is-an-unofficial-7cd0aa70 = Chirpy adalah klien tidak resmi untuk akun WhatsApp, tidak berafiliasi dengan Meta. WhatsApp dapat membatasi nomor yang menggunakan klien tidak resmi, jadi tautkan dulu nomor yang siap Anda relakan.
+
+chirpy-is-available-d12d9ad9 = Chirpy { $arg } tersedia
+
+chirpy-is-not-connected-054382d9 = Chirpy tidak terhubung ke WhatsApp
+
+chirpy-logs-this-number-79e8e3c7 = Chirpy mengeluarkan nomor ini dari WhatsApp di sini dan menghapus chat, media, dan kuncinya dari komputer ini. Ponsel dan perangkat Anda yang lain tetap menyimpan semuanya.
+
+choose-a-community-on-d1bf10eb = Pilih komunitas di sebelah kiri untuk melihat pengumuman dan grupnya.
+
+choose-a-folder-for-aa0eeaeb = Pilih folder untuk unduhan
+
+choose-a-folder-outside-324d0943 = Pilih folder di luar data aplikasi Chirpy
+
+choose-a-group-photo-3957fb24 = Pilih foto grup
+
+choose-a-notification-sound-c06bcdd5 = Pilih suara notifikasi
+
+choose-a-picture-for-27c49bb5 = Pilih gambar untuk status Anda
+
+choose-a-profile-picture-3b4b6114 = Pilih foto profil
+
+choose-a-wallpaper-image-1b997914 = Pilih gambar wallpaper
+
+choose-all-to-see-bed90cf8 = Pilih Semua untuk melihat setiap chat.
+
+choose-an-export-folder-f33a4c09 = Pilih folder ekspor
+
+clear-what-account-downloaded-e6bd03a1 = Hapus yang diunduh { $account }? Berkas di folder unduhan yang Anda pilih tetap disimpan.
+
+click-a-person-to-26f86dad = Klik seseorang untuk melihat statusnya. Pembaruan hilang setelah 24 jam.
+
+click-to-download-d60a434c = Klik untuk mengunduh
+
+click-to-download-size-5cfb9876 = Klik untuk mengunduh ({ $size })
+
+clipboard-image-data-is-0bd3e843 = Data gambar papan klip tidak valid
+
+close-esc-653214db = Tutup (Esc)
+
+close-other-programs-using-6ece0241 = Tutup program lain yang menggunakan arsip sebelum memigrasikannya
+
+close-settings-ctrl-ae3e1e71 = Tutup pengaturan (Ctrl+,)
+
+close-the-window-chirpy-7f58afc9 = Tutup jendela (Chirpy tetap berjalan di baki sistem)
+
+close-window-c8b458e9 = Tutup Jendela
+
+closing-the-window-keeps-a0bb1d8d = Menutup jendela membuat Chirpy tetap berada di Dock. Keluar dengan Ctrl+Q.
+
+code-795db914 = Kode
+
+collapse-or-expand-the-2459249c = Ciutkan atau perluas daftar chat
+
+color-e5b43cf8 = Warna
+
+commands-971550f3 = Perintah
+
+communities-f0874356 = Komunitas
+
+communities-you-participate-in-d7e421ee = Komunitas yang Anda ikuti di WhatsApp muncul di sini.
+
+community-d559270e = Komunitas
+
+community-info-8d10c4f2 = Info komunitas
+
+community-name-83ff0999 = Komunitas: { $name }
+
+connect-to-whatsapp-to-00ff6c11 = Hubungkan ke WhatsApp untuk mengubah foto profil Anda.
+
+connect-to-whatsapp-to-03e765db = Hubungkan ke WhatsApp untuk mengubah deskripsi grup.
+
+connect-to-whatsapp-to-166122bf = Hubungkan ke WhatsApp untuk mengubah profil Anda.
+
+connect-to-whatsapp-to-2987fd49 = Hubungkan ke WhatsApp untuk mengubah foto grup.
+
+connect-to-whatsapp-to-51e38a12 = Hubungkan ke WhatsApp untuk menghapus chat ini
+
+connect-to-whatsapp-to-6752c108 = Hubungkan ke WhatsApp untuk memblokir atau membuka blokir kontak.
+
+connect-to-whatsapp-to-a9bc9a33 = Hubungkan ke WhatsApp untuk menghapus pesan ini
+
+connect-to-whatsapp-to-add90512 = Hubungkan ke WhatsApp untuk mengubah nama grup.
+
+connect-to-whatsapp-to-bf7d338e = Hubungkan ke WhatsApp untuk mengosongkan chat ini
+
+connect-to-whatsapp-to-ce275b73 = Hubungkan ke WhatsApp untuk membuka paket stiker ini
+
+connected-7bf69370 = Terhubung
+
+contacts-c8ae1110 = Kontak
+
+copied-8dc21305 = Disalin
+
+copy-658f3664 = Salin
+
+copy-the-message-in-ba28c668 = Salin pesan (di daftar pesan)
+
+copy-the-selected-messages-bc2bc410 = Salin pesan yang dipilih
+
+could-not-add-an-c1492752 = Tidak dapat menambahkan akun: { $error }
+
+could-not-add-sticker-374b985e = Tidak dapat menambahkan paket stiker: { $error }
+
+could-not-add-to-1fbec5b6 = Tidak dapat menambahkan ke favorit: { $error }
+
+could-not-attach-the-bff9e5a4 = Tidak dapat melampirkan konteks balasan
+
+could-not-build-the-395d9e52 = Tidak dapat membuat pesan paket
+
+could-not-change-the-09c130e1 = Tidak dapat mengubah deskripsi grup.
+
+could-not-change-the-52b9b0d0 = Tidak dapat mengubah item login: { $error }
+
+could-not-change-the-949af273 = Tidak dapat mengubah foto grup.
+
+could-not-change-this-0337b455 = Tidak dapat mengubah pemblokiran kontak ini. Coba lagi, atau gunakan WhatsApp di ponsel Anda.
+
+could-not-change-your-06799129 = Tidak dapat mengubah Info Anda: { $error }
+
+could-not-change-your-ba47ef1f = Tidak dapat mengubah foto profil Anda: { $error }
+
+could-not-change-your-f1914563 = Tidak dapat mengubah nama Anda: { $error }
+
+could-not-clear-the-7dacfde4 = Tidak dapat menghapus penghapusan yang tertunda
+
+could-not-confirm-the-4d81a010 = Tidak dapat mengonfirmasi penghapusan. Akan dicoba lagi setelah terhubung kembali
+
+could-not-create-a-9a75d103 = Tidak dapat membuat berkas pementasan lampiran yang unik
+
+could-not-create-the-8581d4db = Tidak dapat membuat paket: { $error }
+
+could-not-create-the-e607561d = Tidak dapat membuat folder paket: { $error }
+
+could-not-decrypt-the-c363965f = Tidak dapat mendekripsi paket stiker
+
+could-not-delete-the-fd8a66c4 = Tidak dapat menghapus pesan untuk semua orang: { $error }
+
+could-not-derive-the-634814e1 = Tidak dapat menurunkan kunci stiker
+
+could-not-display-this-034dbe37 = Tidak dapat menampilkan gambar ini. Klik untuk membukanya.
+
+could-not-download-the-a5155d11 = Tidak dapat mengunduh video
+
+could-not-download-the-cb145758 = Tidak dapat mengunduh paket stiker: { $error }
+
+could-not-download-the-dfdbe2a0 = Tidak dapat mengunduh gambar
+
+could-not-draw-the-0a1ae30c = Tidak dapat menggambar sampul paket
+
+could-not-encode-the-0e53dac1 = Tidak dapat mengenkode lampiran
+
+could-not-encode-the-3782a3f3 = Tidak dapat mengenkode stiker
+
+could-not-generate-an-625b4158 = Tidak dapat membuat kunci arsip
+
+could-not-identify-the-6186514e = Tidak dapat mengenali akun untuk penghapusan yang dikonfirmasi
+
+could-not-identify-the-a82324b9 = Tidak dapat mengenali pesan yang akan dihapus
+
+could-not-identify-the-ebda2d18 = Tidak dapat mengenali akun untuk penghapusan ini
+
+could-not-leave-the-8545b0b2 = Tidak dapat keluar dari saluran.
+
+could-not-leave-the-a6e95b82 = Tidak dapat keluar dari grup.
+
+could-not-link-by-80c367d9 = Tidak dapat menautkan dengan nomor telepon: { $arg }
+
+could-not-link-by-8da93bef = Tidak dapat menautkan dengan nomor telepon: { $error }
+
+could-not-load-blocked-4423d8d0 = Tidak dapat memuat kontak yang diblokir.
+
+could-not-load-the-3c4fbfeb = Tidak dapat memuat penerima grup
+
+could-not-make-the-c69e7877 = Tidak dapat membuat stiker: { $error }
+
+could-not-open-path-8ba5f3f3 = Tidak dapat membuka { $path }: { $error }. Buka dari foldernya.
+
+could-not-open-the-6b8cd8bd = Tidak dapat membuka penyimpanan perangkat: { $error }
+
+could-not-open-the-797ff95e = Tidak dapat membuka berkas: { $error }
+
+could-not-open-the-a3367ca5 = Tidak dapat membuka penyimpanan perangkat
+
+could-not-prepare-the-4ddcd1f8 = Tidak dapat menyiapkan suntingan pesan
+
+could-not-read-part-c4e4148c = Tidak dapat membaca sebagian riwayat chat: { $error }
+
+could-not-read-the-2fed4aa5 = Tidak dapat membaca sertifikat Signal: { $error }
+
+could-not-read-the-411342fe = Tidak dapat membaca status penghapusan pesan
+
+could-not-read-the-4ba05561 = Tidak dapat membaca pesan yang akan dihapus
+
+could-not-read-the-7cec0566 = Tidak dapat membaca respons signal.art: { $error }
+
+could-not-read-the-7d25c872 = Tidak dapat membaca chat: { $error }
+
+could-not-read-this-4f2fcdae = Tidak dapat membaca pesan chat ini. Coba lagi
+
+could-not-record-the-869f72f7 = Tidak dapat mencatat berkas yang diunduh di arsip. Berkas tetap disimpan
+
+could-not-recover-confirmed-54d3b8f9 = Tidak dapat memulihkan penghapusan yang dikonfirmasi
+
+could-not-recover-pending-8916a873 = Tidak dapat memulihkan penghapusan yang tertunda
+
+could-not-refresh-communities-bf60ac6d = Tidak dapat menyegarkan komunitas: { $error }
+
+could-not-refresh-deleted-8daed293 = Tidak dapat menyegarkan pesan yang dihapus
+
+could-not-remove-the-47e0ac33 = Tidak dapat menghapus foto grup.
+
+could-not-rename-the-927a948f = Tidak dapat mengganti nama grup.
+
+could-not-replace-the-aac69551 = Tidak dapat mengganti arsip dengan salinan terenkripsinya
+
+could-not-request-older-502d99c3 = Tidak dapat meminta pesan lama dari ponsel Anda: { $error }
+
+could-not-save-contact-eed3d626 = Tidak dapat menyimpan kontak: { $error }
+
+could-not-save-the-5431b54a = Tidak dapat menyimpan penghapusan yang tertunda
+
+could-not-save-the-c70aa47e = Tidak dapat menyimpan lampiran: { $error }
+
+could-not-save-the-e61b3221 = Tidak dapat menyimpan penerima pesan grup
+
+could-not-save-the-f568a715 = Tidak dapat menyimpan kunci arsip di keyring OS
+
+could-not-save-the-fb6b6f8f = Tidak dapat menyimpan penghapusan yang dikonfirmasi untuk pemulihan lokal
+
+could-not-search-error-21e1f631 = Tidak dapat mencari: { $error }
+
+could-not-send-the-188a6d77 = Tidak dapat mengirim stiker: { $error }
+
+could-not-send-the-6452e57c = Tidak dapat mengirim gambar: { $error }
+
+could-not-send-the-8c579a3a = Tidak dapat mengirim suntingan: { $error }
+
+could-not-send-the-8db4db1e = Tidak dapat mengirim paket stiker: { $error }
+
+could-not-send-the-af503a48 = Tidak dapat mengirim GIF: { $error }
+
+could-not-send-the-be2ff581 = Tidak dapat mengirim pesan suara: { $error }
+
+could-not-send-the-cd595278 = Tidak dapat mengirim berkas: { $error }
+
+could-not-send-the-f4c95782 = Tidak dapat mengirim polling. Silakan coba lagi.
+
+could-not-send-your-97467393 = Tidak dapat mengirim suara Anda. Silakan coba lagi.
+
+could-not-set-the-7fa93eb3 = Tidak dapat menyisihkan arsip lama: { $error }
+
+could-not-start-whatsapp-36a5a35b = Tidak dapat memulai WhatsApp: { $error }
+
+could-not-update-privacy-1c98eec5 = Tidak dapat memperbarui pengaturan privasi.
+
+could-not-use-this-25b1f218 = Tidak dapat menggunakan gambar ini: { $error }
+
+could-not-verify-the-0a780d3c = Tidak dapat memverifikasi kunci arsip yang disalin
+
+could-not-verify-the-5c49b505 = Tidak dapat memverifikasi kunci arsip yang tersimpan
+
+could-not-write-the-7085bfad = Tidak dapat menulis paket stiker: { $error }
+
+could-not-write-the-f6a2bd51 = Tidak dapat menulis gambar: { $error }
+
+couldn-t-confirm-which-fceb7ee5 = Belum dapat memastikan chat mana yang terkunci di ponsel Anda. Chat yang dikunci di sana mungkin muncul hingga tersinkron.
+
+count-new-716d752a = { $count } baru
+
+count-unread-messages-0c840d89 = { $count } pesan belum dibaca
+
+count-updates-a7cdf1fa = { $count } pembaruan
+
+custom-themes-could-not-04233440 = Tema kustom tidak dapat dimuat. Jalankan chirpy reload-themes untuk mencoba lagi.
+
+cut-58e25863 = Potong
+
+dark-45570065 = Gelap
+
+december-276e6f64 = Desember
+
+default-4abfd4d5 = Bawaan ({ $arg })
+
+delete-the-message-for-7fa491fe = Hapus pesan untuk semua orang (di daftar pesan)
+
+delete-the-message-for-9a847861 = Hapus pesan untuk saya (di daftar pesan)
+
+device-store-compatibility-task-869db5ec = Tugas kompatibilitas penyimpanan perangkat gagal
+
+discard-1e706c21 = Buang
+
+discard-attachments-6ca6c657 = Buang lampiran
+
+dismiss-the-current-action-b7abaefa = Tutup tindakan saat ini, tutup chat, atau kembali dari pencarian, Panggilan, Berbintang, atau Arsip
+
+download-all-01b02b3e = Unduh semua
+
+download-card-image-fc403c4c = Unduh gambar kartu
+
+download-failed-click-to-40857cd8 = Gagal mengunduh · klik untuk mencoba lagi
+
+download-timed-out-0e196b0a = Waktu unduhan habis
+
+downloading-8d063a47 = Mengunduh
+
+downloading-card-image-fa20e912 = Mengunduh gambar kartu
+
+downloading-percent-643205a5 = Mengunduh { $percent }%
+
+downloading-the-picture-97f8a0a6 = Mengunduh gambar…
+
+downloading-the-video-17d25e89 = Mengunduh video…
+
+draft-text-2f5739e7 = Draf: { $text }
+
+drag-a-number-to-c38e8151 = Seret nomor untuk mengubah posisinya di bilah samping.
+
+each-answer-must-be-10cdb519 = Setiap jawaban harus berbeda.
+
+earlier-c50cd8bb = Sebelumnya
+
+edit-aafab0e8 = Edit
+
+edit-picture-faa3055b = Edit gambar
+
+edit-the-previous-message-62c93c0b = Edit pesan sebelumnya (saat kolom ketik kosong)
+
+edited-message-af3e3aef = pesan diedit
+
+editing-message-3e8e797c = Mengedit pesan
+
+emoji-gifs-and-stickers-b333df45 = Emoji, GIF, dan stiker
+
+enter-a-question-of-00bbc807 = Masukkan pertanyaan hingga 255 karakter.
+
+enter-the-phone-number-f11a9592 = Masukkan nomor telepon beserta kode negara, hanya angka
+
+enter-your-code-to-c001c884 = Masukkan kode Anda untuk melihat chat terkunci.
+
+enter-your-password-to-7d621ec3 = Masukkan kata sandi Anda untuk melihat chat Anda.
+
+error-click-to-retry-79d998b5 = { $error } · Klik untuk mencoba lagi.
+
+error-click-to-retry-fc9f4ca0 = { $error }. Klik untuk mencoba lagi.
+
+event-1cadbed3 = acara
+
+every-number-b8a770dd = Semua nomor
+
+export-c8865b2d = Ekspor…
+
+export-cancellation-is-pending-6bb0bb87 = Pembatalan ekspor tertunda selagi penyimpanan selesai merespons
+
+export-cancelled-8770c248 = Ekspor dibatalkan
+
+export-chat-0450b757 = Ekspor chat
+
+exported-files-are-not-79934f2a = Berkas yang diekspor tidak dienkripsi. Chat terkunci tidak dapat diekspor.
+
+exporting-d239865b = Mengekspor…
+
+failed-error-79230ff6 = Gagal: { $error }
+
+february-8c67eb25 = Februari
+
+fetching-your-whatsapp-communities-5bf3b5e0 = Mengambil Komunitas dan subgrup WhatsApp Anda…
+
+file-2b183663 = Berkas
+
+find-1ecb565a = Cari…
+
+flags-4222ebcc = Bendera
+
+focus-the-message-input-e78c05e3 = Fokus ke kolom pesan
+
+follow-system-becc0e51 = Ikuti sistem
+
+food-drink-8ff59be1 = Makanan & Minuman
+
+for-safety-open-this-f7c018a7 = Demi keamanan, buka berkas ini sendiri dari foldernya
+
+forgot-it-unlinking-every-86337b9a = Lupa? Memutuskan tautan setiap nomor dari ponsel Anda lalu menautkan lagi akan memulai dari awal.
+
+forward-the-message-in-b4f54066 = Teruskan pesan (di daftar pesan)
+
+forward-to-27f6e56d = Teruskan ke…
+
+forwarded-7d14ed4b = Diteruskan
+
+frequently-used-4949bbc1 = Sering Digunakan
+
+gif-search-needs-a-bd831409 = Pencarian GIF memerlukan kunci API GIPHY.
+
+giphy-message-92b0a6b1 = GIPHY: { $message }
+
+giphy-rejected-the-api-27301990 = GIPHY menolak kunci API (error { $code }).
+
+giphy-request-failed-error-3a8430e0 = Permintaan GIPHY gagal: { $error }
+
+go-to-settings-then-a10b14ea = Buka Pengaturan, lalu Perangkat tertaut, lalu Tautkan perangkat.
+
+go-to-the-message-4d4a90e0 = Buka daftar pesan
+
+go-to-the-replied-03de0f29 = Buka pesan yang dibalas (di daftar pesan)
+
+gray-3ac6ffba = Abu-abu
+
+green-a953c75c = Hijau
+
+group-0574902c = Grup
+
+group-calls-experimental-a22809e2 = Panggilan grup (eksperimental)
+
+group-f2fdb106 =
+    { $form ->
+        [0] { $arg } grup
+       *[1] { $arg } grup
+    }
+
+group-has-a-group-54c41f03 = { $group } sedang ada panggilan grup. Panggilan grup nonaktif di Pengaturan: jawab di ponsel Anda.
+
+group-in-common-bd74aa5e =
+    { $form ->
+        [0] { $arg } grup yang sama
+       *[1] { $arg } grup yang sama
+    }
+
+group-invite-1a15d399 = undangan grup
+
+group-video-can-freeze-e8e6bce8 = Video grup dapat macet setiap beberapa detik. Jika nonaktif, panggilan grup hanya berdering di ponsel Anda.
+
+groups-you-can-join-3e598f90 = Grup yang dapat Anda ikuti
+
+groups-you-re-in-5f26fa61 = Grup yang Anda ikuti
+
+help-b89df01a = Bantuan
+
+hide-chirpy-0dd158c4 = Sembunyikan Chirpy
+
+hide-the-chat-list-4924c633 = Sembunyikan daftar chat (⌘B)
+
+hide-the-chat-list-c76d2c77 = Sembunyikan daftar chat (Ctrl+B)
+
+history-is-already-being-0700d53f = Riwayat sudah diminta untuk chat ini
+
+history-loaded-8650dd28 = Riwayat dimuat
+
+in-40e8c8be = Di
+
+inbox-880e46db = Kotak masuk
+
+include-downloaded-attachments-zip-2b888440 = Sertakan lampiran yang diunduh (ZIP)
+
+interactive-message-c1f85188 = Pesan interaktif
+
+invalid-giphy-response-error-f0500414 = Respons GIPHY tidak valid: { $error }
+
+january-8e8b742f = Januari
+
+join-30025399 = Gabung
+
+join-the-call-c9173173 = Gabung ke panggilan?
+
+joined-community-group-b301a148 = Bergabung dengan grup komunitas.
+
+july-1e0896b5 = Juli
+
+jump-to-the-newest-41633f49 = Lompat ke pesan terbaru (saat kolom ketik kosong)
+
+june-0e040057 = Juni
+
+keyboard-shortcuts-ba51bd57 = Pintasan Keyboard
+
+keyboard-shortcuts-when-not-f2c3853f = Pintasan keyboard (? saat tidak mengetik)
+
+label-9eccf29d = Label
+
+labels-09c8638a = LABEL
+
+last-seen-when-a3577b28 = terakhir dilihat { $when }
+
+light-8ad2f8cf = Terang
+
+link-a-number-cd1d67a7 = Tautkan nomor
+
+linked-numbers-39625a46 = Nomor tertaut
+
+loading-communities-6d3b7386 = Memuat komunitas
+
+loading-local-themes-6213a3ca = Memuat tema lokal…
+
+loading-messages-from-your-46c1f7aa = Memuat pesan dari ponsel Anda…
+
+loading-older-messages-from-3bc5eb10 = Memuat pesan lama dari ponsel Anda…
+
+loading-your-chats-54c73679 = Memuat chat Anda
+
+lock-a-chat-from-3b764963 = Kunci chat dari menu konteksnya untuk menyembunyikannya di sini.
+
+lock-chirpy-58fa92ad = Kunci Chirpy
+
+lock-chirpy-with-an-bc4568d2 = Kunci Chirpy (dengan kata sandi kunci aplikasi)
+
+lock-now-1aa78686 = Kunci sekarang
+
+locked-chats-cannot-be-c24fd4b3 = Chat terkunci tidak dapat diekspor
+
+looking-for-devices-e99bd022 = Mencari perangkat…
+
+m-1-555-0100-362a777b = +1 555 0100
+
+m-1-update-75abfc55 = 1 pembaruan
+
+march-ae4489b6 = Maret
+
+mark-all-as-read-5ee661ad = Tandai semua sudah dibaca di { $number }
+
+may-6f7d0fcc = Mei
+
+measuring-6657e654 = Mengukur…
+
+members-68921daf = Anggota ({ $arg })
+
+members-ed3c96b0 = Anggota
+
+mentions-43e4fe52 = Sebutan
+
+message-59aded70 = pesan
+
+message-menu-in-the-07266bcb = Menu pesan (di daftar pesan)
+
+message-not-sent-error-df043e89 = Pesan tidak terkirim: { $error }
+
+messages-can-be-forwarded-4a43070d = Pesan dapat diteruskan ke hingga { $limit } chat sekaligus
+
+messages-f8611fd5 = Pesan
+
+messages-forwarded-many-times-018e032e = Pesan yang sering diteruskan hanya dapat diteruskan ke satu chat
+
+messages-messages-files-attachments-77f39b71 = { $messages } pesan, { $files } lampiran; { $missing } tidak tersedia
+
+missing-or-invalid-pack-61f4d5d4 = pack_key tidak ada atau tidak valid. Salin tautan signal.art selengkapnya
+
+missing-pack-id-copy-134e4430 = pack_id tidak ada. Salin tautan signal.art selengkapnya
+
+more-content-in-whatsapp-929997e1 = Konten lainnya ada di WhatsApp Web atau di ponsel Anda
+
+move-through-messages-in-6e1133af = Pindah antar pesan (di daftar pesan)
+
+mute-all-channels-87b06415 = Bisukan semua saluran
+
+mute-always-7e3dd4d9 = Bisukan selamanya
+
+mute-for-8-hours-b3dfe730 = Bisukan selama 8 jam
+
+muted-d51a6630 = Dibisukan
+
+muted-until-6b72022c = Dibisukan hingga { $arg }
+
+my-status-302f0f4b = Status saya
+
+n-number-ec30b494 =
+    { $form ->
+        [0] { $n } nomor
+       *[1] { $n } nomor
+    }
+
+n-page-5d917e2a =
+    { $form ->
+        [0] { $n } halaman
+       *[1] { $n } halaman
+    }
+
+n-reconnecting-2e21051e =
+    { $form ->
+        [0] { $n } menyambung kembali
+       *[1] { $n } menyambung kembali
+    }
+
+n-unread-chat-9c8187ac =
+    { $form ->
+        [0] { $n } chat belum dibaca
+       *[1] { $n } chat belum dibaca
+    }
+
+n-vote-8afe1569 =
+    { $form ->
+        [0] { $n } suara
+       *[1] { $n } suara
+    }
+
+name-called-number-while-02e63fb1 = { $name } menelepon { $number } saat Anda sedang menelepon
+
+name-is-typing-1a4853d1 = { $name } sedang mengetik…
+
+names-and-last-are-c7e9d4cb = { $names } dan { $last } sedang mengetik…
+
+new-chat-b167ac83 = Chat baru…
+
+new-chat-or-message-7069ab8a = Chat baru atau kirim pesan ke diri sendiri
+
+new-message-207f0fea = Pesan baru
+
+new-messages-from-every-248b1b92 = Pesan baru dari semua akun muncul di sini.
+
+new-number-1dd0b7a2 = Nomor baru
+
+new-password-6a3aaab2 = Kata sandi baru
+
+new-poll-2c4978c2 = Polling baru
+
+new-status-3abaae75 = Status baru
+
+newer-positions-are-on-a456814e = Posisi yang lebih baru ada di ponsel
+
+newest-message-0c9ca288 = Pesan terbaru
+
+next-card-6b6b5d76 = Kartu berikutnya
+
+no-blocked-contacts-6c8645c7 = Tidak ada kontak yang diblokir
+
+no-channels-7d9a0a5e = Tidak ada saluran
+
+no-chats-here-ab88ba25 = Tidak ada chat di sini
+
+no-chats-yet-16a2c6d7 = Belum ada chat
+
+no-communities-yet-ef2ba9f9 = Belum ada komunitas
+
+no-contacts-to-share-6bd80e36 = Tidak ada kontak untuk membagikan status
+
+no-groups-4c564b36 = Tidak ada grup
+
+no-locked-chats-4a979a1f = Tidak ada chat terkunci
+
+no-longer-available-on-c1553053 = Tidak lagi tersedia di server WhatsApp
+
+no-matching-communities-469a7680 = Tidak ada komunitas yang cocok
+
+no-messages-here-yet-28e8bd8a = Belum ada pesan di sini
+
+no-messages-loaded-yet-28a94b0d = Belum ada pesan yang dimuat
+
+no-private-chats-3fddc76e = Tidak ada chat pribadi
+
+no-results-dd4785bc = Tidak ada hasil
+
+no-stickers-could-be-b6ed10dd = Tidak ada stiker yang dapat dibaca dari paket ini
+
+no-unread-chats-36daa9be = Tidak ada chat belum dibaca
+
+no-updates-2e62ac0c = Tidak ada pembaruan
+
+no-writable-chats-found-05b8c78d = Tidak ada chat yang dapat ditulisi
+
+none-304ff7fb = Tidak ada
+
+not-connected-to-whatsapp-2445274e = Belum terhubung ke WhatsApp
+
+not-connected-to-whatsapp-d864c0dd = Tidak terhubung ke WhatsApp: sisa pesan yang diteruskan tidak terkirim
+
+not-joined-7bb69d7b = Belum bergabung
+
+not-sent-1ea76214 = Tidak terkirim
+
+nothing-archived-82278ca8 = Tidak ada yang diarsipkan
+
+nothing-found-4a09827a = Tidak ditemukan
+
+nothing-matches-da76133f = Tidak ada yang cocok
+
+notify-me-of-new-269220f3 = Beri tahu saya tentang pesan baru
+
+notify-only-5b45eb4e = Hanya notifikasi
+
+november-ed7199e5 = November
+
+numbers-d63c77c9 = Nomor
+
+objects-0828760b = Objek
+
+october-b7108f21 = Oktober
+
+off-a-password-hides-55a6065d = Nonaktif. Kata sandi menyembunyikan chat Anda dari orang lain yang memakai komputer ini.
+
+olive-0fcd236c = Zaitun
+
+on-a-call-with-86fd6da3 = Sedang menelepon { $name } · { $status }
+
+on-chirpy-locks-at-893a839d = Aktif. Chirpy terkunci saat dibuka, setelah 15 menit tanpa aktivitas, dan dengan Ctrl+L.
+
+online-8f73308a = online
+
+only-128-custom-palettes-e0f79955 = Hanya 128 palet kustom yang dapat ditampilkan. Simpan lebih sedikit file JSON di folder tema untuk melihat sisanya.
+
+only-admins-can-change-45411bb6 = Hanya admin yang dapat mengubah nama dan foto grup ini.
+
+only-admins-can-send-8ffd51e5 = Hanya { $admins } yang dapat mengirim pesan
+
+open-a-chat-by-8a5befa4 = Buka chat berdasarkan posisinya di daftar chat
+
+open-a-chat-first-3b218962 = Buka chat terlebih dahulu
+
+open-announcements-ecc74ad1 = Buka Pengumuman
+
+open-card-image-769125dc = Buka gambar kartu
+
+open-whatsapp-on-your-f3b1743d = Buka WhatsApp di ponsel Anda.
+
+opening-the-camera-c22c2cbd = Membuka kamera…
+
+other-groups-b2470dbf = Grup lainnya
+
+paste-b34a0288 = Tempel
+
+paste-text-or-stage-a5e322f6 = Tempel teks, atau siapkan gambar dari papan klip
+
+payment-bf97c0ed = pembayaran
+
+people-body-4e0bef68 = Orang & Tubuh
+
+personal-work-30ef1cd0 = Pribadi, Kerja…
+
+phone-not-heard-from-85cc94a7 =
+    { $form ->
+        [0] Ponsel tidak ada kabar selama { $n } hari
+       *[1] Ponsel tidak ada kabar selama { $n } hari
+    }
+
+phone-number-3ade6bf8 = Nomor telepon
+
+phone-seen-when-f1e0cdc2 = ponsel terlihat { $when }
+
+photo-276bd261 = Foto { $arg }
+
+photos-videos-stickers-and-fb6fab73 = Foto, video, stiker, dan file yang diunduh setiap nomor ke komputer ini. Mengosongkannya tetap menyimpan pesan Anda; lampiran diunduh lagi saat dibuka.
+
+picked-of-limit-chats-5dafd97e = { $picked } dari { $limit } chat
+
+pictures-0d70feae = Gambar
+
+pin-d4479a34 = Sematkan
+
+play-the-sticker-s-9fa323e2 = Putar suara stiker
+
+playback-speed-label-2afa478f = Kecepatan pemutaran { $label }
+
+playback-speed-right-click-6b1f7fdf = Kecepatan pemutaran. Klik kanan untuk melihat semua kecepatan.
+
+point-your-phone-at-1dfe8002 = Arahkan ponsel Anda ke kode ini.
+
+poll-creation-in-disappearing-400a0fd7 = Pembuatan polling di chat dengan pesan sementara belum didukung.
+
+polls-cannot-be-sent-cf800456 = Polling tidak dapat dikirim ke chat ini.
+
+post-f0c79167 = Kirim
+
+preparing-playback-speed-388e9f37 = Menyiapkan kecepatan pemutaran
+
+previous-card-ad125636 = Kartu sebelumnya
+
+previous-ead1fb48 = Sebelumnya
+
+previous-next-chat-as-87974367 = Chat sebelumnya / berikutnya, seperti di WhatsApp
+
+previous-next-chat-e30d0454 = Chat sebelumnya / berikutnya
+
+previous-next-item-in-0f8c5e77 = Item sebelumnya / berikutnya di penampil media
+
+product-0e4f3f48 = produk
+
+purple-b682ba1f = Ungu
+
+qr-code-ba6c61c3 = Kode QR
+
+quit-c7b3d356 = Keluar
+
+quit-chirpy-30add329 = Keluar dari Chirpy
+
+react-to-the-message-99c65c11 = Beri reaksi pada pesan (di daftar pesan)
+
+react-with-emoji-4e683138 = Beri reaksi dengan { $emoji }
+
+read-more-e82849aa = Selengkapnya
+
+read-receipts-68b19886 = Laporan dibaca
+
+reading-this-account-s-a11bdeea = Membaca pembaruan status akun ini.
+
+receiving-history-from-your-aa9b32c8 = Menerima riwayat dari ponsel Anda.
+
+reconnecting-cbdbf3ca = Menyambung kembali…
+
+record-a-voice-message-df0a2aca = Rekam pesan suara
+
+record-a-voice-note-d9aa7d83 = Rekam catatan suara
+
+red-a37f187c = Merah
+
+redo-7412e5e9 = Ulangi
+
+refresh-0815aad4 = Segarkan
+
+refresh-communities-f1cbf435 = Segarkan komunitas
+
+refreshing-9e9f5810 = Menyegarkan…
+
+remove-attachment-2d603512 = Hapus lampiran
+
+remove-the-picture-88b3c0ac = Hapus gambar
+
+rename-c80631f3 = Ubah nama
+
+repeat-the-code-8cd6e02e = Ulangi kode
+
+repeat-the-password-73766b36 = Ulangi kata sandi
+
+reply-as-9166b16d = Balas sebagai
+
+reply-to-the-message-83c62308 = Balas pesan (di daftar pesan)
+
+replying-to-who-3f1a305c = Membalas { $who }
+
+request-sent-an-admin-06811b6f = Permintaan terkirim. Admin harus menyetujuinya sebelum Anda bergabung.
+
+requesting-earlier-messages-from-9d314381 = Meminta pesan sebelumnya dari ponsel Anda
+
+reset-zoom-b3fca67b = Atur ulang zoom
+
+retry-card-image-download-6b90b74c = Coba lagi mengunduh gambar kartu
+
+return-to-call-7d4992d4 = Kembali ke panggilan
+
+ringing-on-d9c3d3f2 = Berdering di
+
+save-album-5c02b757 = Simpan album
+
+save-all-messages-stored-1c52c406 = Simpan semua pesan yang tersimpan di komputer ini. Riwayat dan lampiran yang hilang tidak akan diunduh.
+
+save-attachment-6db5bdc5 = Simpan lampiran
+
+saved-e12b9b78 = Disimpan { $arg }
+
+saved-saved-album-attachments-6fd434a2 = { $saved } lampiran album disimpan
+
+saved-saved-failed-could-b992c511 = { $saved } disimpan; { $failed } tidak dapat disimpan: { $names }
+
+scroll-the-open-chat-0b60d62c = Gulir chat yang terbuka satu halaman
+
+search-chats-60441f52 = Cari chat
+
+search-chats-messages-and-c17fce43 = Cari chat, pesan, dan perintah
+
+search-communities-or-groups-8eea339f = Cari komunitas atau grup
+
+search-the-open-chat-176d9d5b = Cari di chat yang terbuka atau di pengaturan
+
+select-a-chat-to-6c4e1ed0 = Pilih chat untuk membacanya
+
+select-all-6af21072 = Pilih semua
+
+select-all-cd7e3b12 = Pilih Semua
+
+select-one-5cfe3935 = Pilih satu
+
+select-one-or-more-c02338ab = Pilih satu atau lebih
+
+send-as-files-in-50604a09 = Kirim sebagai file, dalam kualitas asli
+
+send-as-name-2e3a592e = Kirim sebagai { $name }
+
+send-shift-enter-for-d88562d3 = Kirim (Shift+Enter untuk baris baru)
+
+send-to-whatsapp-8f423f1a = Kirim ke WhatsApp
+
+sender-summary-f7c5ceda = { $sender }: { $summary }
+
+sending-file-4873120d =
+    { $form ->
+        [0] Mengirim { $arg } file…
+       *[1] Mengirim { $arg } file…
+    }
+
+sending-from-sender-not-c0797517 = Mengirim dari { $sender }, bukan { $owner }, nomor pemilik chat ini.
+
+sending-gif-7007d29d = Mengirim GIF…
+
+september-44f862ea = September
+
+set-a-code-to-15d7abd5 = Atur kode untuk membuka chat terkunci di komputer ini. Kode ini terpisah dari kode rahasia di ponsel Anda dan dari kunci aplikasi.
+
+set-a-password-c52cc3b1 = Atur kata sandi
+
+set-chat-wallpaper-dd269509 = Atur wallpaper chat
+
+settings-64d0d0b4 = Pengaturan…
+
+settings-ctrl-94e56285 = Pengaturan (Ctrl+,)
+
+sharing-ended-c7a872ef = Berbagi berakhir
+
+show-chirpy-48f1ebc3 = Tampilkan Chirpy
+
+show-in-the-menu-e962b92a = Tampilkan di bilah menu
+
+show-or-hide-chirpy-f14aef1e = Tampilkan atau sembunyikan Chirpy
+
+show-the-chat-list-ee5a8b24 = Tampilkan daftar chat (Ctrl+B)
+
+show-who-wrote-and-02596a0d = Tampilkan siapa yang menulis dan isinya di notifikasi
+
+signal-art-request-failed-6d54951a = Permintaan signal.art gagal: { $error }
+
+smileys-emotion-81a45614 = Smiley & Emosi
+
+some-of-this-works-a22b5030 = Sebagian fitur ini hanya berfungsi di ponsel Anda.
+
+status-updates-from-your-863814e2 = Pembaruan status dari kontak Anda, dan yang Anda posting, muncul di sini selama 24 jam.
+
+sticker-packs-c12731b2 = Paket stiker
+
+still-fetching-from-your-5736ffa7 = Masih mengambil dari ponsel Anda. Coba lagi sebentar lagi
+
+stop-4b7f7705 = Berhenti
+
+stop-editing-esc-656fd6e5 = Berhenti mengedit (Esc)
+
+stop-the-sticker-s-227d19b0 = Hentikan suara stiker
+
+storage-34eddf06 = Penyimpanan
+
+summary-details-details-the-524fc661 = { $summary }{"\u000A"}{"\u000A"}Detail: { $details }{"\u000A"}{"\u000A"}Log mungkin memuat info lebih lanjut: { $log }
+
+switch-to-number-a694d46d = Beralih ke { $number }
+
+switch-to-that-number-58aff034 = Beralih ke nomor itu
+
+switch-to-the-next-d8d91708 = Beralih ke nomor tertaut berikutnya
+
+symbols-e9c4c6a6 = Simbol
+
+tab-changes-what-is-40f6b750 = Tab mengubah yang dicari · Enter untuk membuka
+
+tab-changes-what-is-540921b1 = Tab mengubah yang dicari · Enter untuk menjalankan
+
+take-photo-d520b6ea = Ambil foto
+
+take-photo-enter-edccef47 = Ambil foto (Enter)
+
+tap-link-with-phone-4a90e86f = Ketuk Tautkan dengan nomor telepon sebagai gantinya, lalu ketik kode ini.
+
+text-file-f8f2191c = File teks
+
+the-account-changed-while-0a8fd9b0 = Akun berubah saat polling dikirim.
+
+the-application-is-shutting-271c2ecc = Aplikasi sedang ditutup
+
+the-archive-could-not-74cd527a = Arsip tidak dapat dibuka dengan kunci keyring OS
+
+the-archive-is-encrypted-575cfcf5 = Arsip terenkripsi tetapi kunci keyring OS-nya tidak ada. Pulihkan keyring asli; arsip tidak diubah
+
+the-archive-is-unavailable-bbad21e8 = Arsip tidak tersedia
+
+the-archive-key-in-a250e491 = Kunci arsip di keyring OS tidak valid
+
+the-call-could-not-23197ab9 = Panggilan tidak dapat dimulai: { $detail }
+
+the-call-could-not-29f0f7ca = Panggilan tidak dapat dijawab: { $error }
+
+the-call-could-not-cdff7db6 = Panggilan tidak dapat dimulai: { $error }
+
+the-call-link-could-fc7ea78c = Tautan panggilan tidak dapat diikuti: { $error }
+
+the-camera-could-not-85aad50d = Kamera tidak dapat dibuka
+
+the-clip-has-not-5d6e85f6 = Klip belum diterima
+
+the-codes-differ-a0b69294 = Kode tidak sama.
+
+the-encrypted-archive-failed-81137a0e = Arsip terenkripsi gagal pemeriksaan integritas
+
+the-export-stopped-unexpectedly-f1440c59 = Ekspor berhenti tiba-tiba
+
+the-folder-is-unavailable-f8be1552 = Folder tidak tersedia
+
+the-key-does-not-5b0693d5 = Kunci tidak cocok dengan paket ini
+
+the-omarchy-palette-could-76c104cb = Palet Omarchy tidak dapat dimuat. Tampilan terakhir yang dapat digunakan dipertahankan. Lihat log untuk detailnya.
+
+the-original-message-data-ef517686 = Data pesan asli tidak tersedia untuk diteruskan
+
+the-original-message-data-f908afcf = Data pesan asli tidak dapat dibaca
+
+the-os-keyring-could-f21b47bb = Keyring OS tidak dapat membuka kunci arsip Chirpy
+
+the-os-keyring-did-3d01ee8e = Keyring OS tidak menyimpan kunci arsip
+
+the-os-keyring-did-c637f64c = Keyring OS tidak menyimpan kunci arsip yang disalin
+
+the-passwords-differ-a071a498 = Kata sandi tidak sama.
+
+the-phone-cleared-this-4f141b38 = Ponsel mengosongkan chat ini, tetapi Chirpy tidak dapat mengosongkannya di sini
+
+the-phone-did-not-0265e175 = Ponsel tidak mengosongkan chat ini. Coba lagi saat terhubung
+
+the-phone-did-not-4f924ae7 = Ponsel tidak menghapus chat ini. Coba lagi saat terhubung
+
+the-phone-has-been-6c7d1f7c =
+    { $form ->
+        [0] Ponsel sudah tidak aktif selama { $days } hari. WhatsApp akan memutuskan tautan nomor ini jika tidak aktif { $left } hari lagi; buka WhatsApp di ponsel untuk mempertahankannya.
+       *[1] Ponsel sudah tidak aktif selama { $days } hari. WhatsApp akan memutuskan tautan nomor ini jika tidak aktif { $left } hari lagi; buka WhatsApp di ponsel untuk mempertahankannya.
+    }
+
+the-phone-refused-the-2b93d8e3 = Ponsel menolak tautan. Tutup ini lalu coba lagi.
+
+the-poll-was-sent-d98c7c9d = Polling terkirim, tetapi kunci pemungutan suaranya tidak dapat disimpan.
+
+the-selected-theme-is-ae55b32b = Tema yang dipilih tidak tersedia. Tampilan terakhir yang dapat digunakan dipertahankan. Lihat log untuk detailnya.
+
+the-sticker-data-is-5b0cdb7d = Data stiker tidak lengkap
+
+the-sticker-manifest-contains-526ee5da = Manifes stiker berisi kolom yang tidak dikenal
+
+the-sticker-manifest-contains-9ed13a9c = Manifes stiker berisi angka yang tidak valid
+
+the-sticker-manifest-is-62219554 = Manifes stiker tidak lengkap
+
+the-themes-folder-could-e8d48250 = Folder tema tidak dapat dibaca. Lihat log untuk detailnya.
+
+the-themes-folder-has-94ce05aa = Folder tema berisi lebih dari 512 entri. Simpan lebih sedikit file di sana agar palet kustom dapat ditampilkan.
+
+this-attachment-is-larger-7757cb7f = Lampiran ini lebih besar dari batas unduhan otomatis 64 MiB
+
+this-attachment-is-no-854d79a4 = Lampiran ini tidak lagi ada di arsip
+
+this-build-does-not-ac40a54f = Versi ini tidak mendukung arsip terenkripsi
+
+this-card-has-no-28bef2d9 = Kartu ini tidak memiliki gambar yang dapat diunduh
+
+this-chat-is-no-6098a0bc = Chat ini tidak lagi tersedia
+
+this-chat-is-no-bdd05587 = Chat ini tidak lagi tersedia untuk diekspor
+
+this-chat-is-not-c87a24f0 = Chat ini tidak tersedia untuk diekspor
+
+this-conversation-is-read-f565fe4f = Percakapan ini hanya-baca di Chirpy
+
+this-device-was-unlinked-2d3f9361 = Perangkat ini telah diputus tautannya dari ponsel Anda
+
+this-file-is-not-f6e80c9a = File ini bukan arsip stiker: { $error }
+
+this-group-is-full-599c5963 = Grup ini sudah penuh.
+
+this-invite-link-has-bb2fba67 = Tautan undangan ini sudah kedaluwarsa.
+
+this-invite-link-is-e7f83fd7 = Tautan undangan ini tidak valid atau telah diatur ulang.
+
+this-is-not-a-fa98aaa3 = Ini bukan paket stiker: { $error }
+
+this-link-joins-a-bc46a9be = Tautan ini untuk bergabung ke panggilan suara. Mikrofon Anda menyala saat bergabung.
+
+this-link-joins-a-f82d6370 = Tautan ini untuk bergabung ke panggilan video. Mikrofon dan kamera Anda menyala saat bergabung.
+
+this-link-type-cannot-522ad68d = Jenis tautan ini tidak dapat dibuka dari Chirpy
+
+this-link-was-reset-b3948aed = Tautan ini telah diatur ulang atau Anda tidak diizinkan bergabung.
+
+this-message-cannot-be-c4021bfe = Pesan ini tidak dapat diteruskan
+
+this-message-could-not-df3ce1dd = Pesan ini tidak dapat dikirim, dan Chirpy tidak akan mencobanya lagi. Kirim ulang sendiri.
+
+this-message-has-no-880f9b27 = Pesan ini tidak memiliki file yang dapat diunduh
+
+this-message-is-no-acb60be0 = Pesan ini tidak lagi ada di arsip
+
+this-message-is-not-14d08629 = Pesan ini tidak ada di komputer ini
+
+this-message-is-not-9d4fd832 = Pesan ini tidak tersimpan di komputer ini
+
+this-message-is-only-c25f07fe = Pesan ini hanya ada di ponsel Anda.
+
+this-option-is-unavailable-3b7a3898 = Opsi ini tidak tersedia di Chirpy. Buka pesan di WhatsApp Web atau di ponsel Anda.
+
+this-pack-contains-no-edb4c296 = Paket ini tidak berisi stiker
+
+this-pack-has-no-feab8983 = Paket ini tidak memiliki stiker
+
+this-picture-could-not-32946128 = Gambar ini tidak dapat dibaca
+
+this-picture-could-not-b835a55a = Gambar ini tidak dapat dibaca: { $error }
+
+this-poll-is-not-4224fd4d = Polling ini belum siap untuk pemungutan suara. Sambungkan kembali lalu coba lagi.
+
+this-sticker-pack-is-6a2c0342 = Paket stiker ini tidak lagi tersedia
+
+toggle-sidebar-1824bc01 = Tampilkan/Sembunyikan Bilah Samping
+
+toggle-sidebar-e77be061 = Tampilkan/sembunyikan bilah samping
+
+too-many-sticker-packs-fe177cca = Terlalu banyak paket stiker dengan nama ini
+
+top-bottom-of-the-6f7a227b = Atas / bawah chat yang terbuka (saat kolom input kosong)
+
+travel-places-be503c7d = Perjalanan & Tempat
+
+try-another-community-or-9a9cec9d = Coba nama komunitas atau grup lain.
+
+try-another-name-number-5c7ddeec = Coba nama, nomor, atau teks pesan lain.
+
+turn-camera-off-63dca7b4 = Matikan kamera
+
+turn-camera-on-80d54d02 = Nyalakan kamera
+
+type-a-status-ebe1b368 = Ketik status
+
+typing-54886946 = sedang mengetik…
+
+unblock-987c7d5f = Buka blokir
+
+unblock-contact-6a3c835b = Buka blokir kontak
+
+unblock-contact-a142d66c = Buka blokir kontak?
+
+unblock-name-you-will-f93a4165 = Buka blokir { $name }? Anda akan dapat bertukar pesan dan panggilan lagi.
+
+undo-71fd4acf = Urungkan
+
+unknown-cc200e59 = Tidak diketahui
+
+unlink-c29fc302 = Putuskan tautan…
+
+unlink-name-0e92e75c = Putuskan tautan { $name }?
+
+unlinked-by-the-phone-4064e423 = Tautan diputus oleh ponsel
+
+unlock-your-os-keyring-9aa4e6d4 = Buka kunci keyring OS Anda lalu mulai ulang Chirpy
+
+unmute-all-channels-280318b0 = Batalkan bisu semua saluran
+
+unread-chat-8838f97a =
+    { $form ->
+        [0] { $arg } chat belum dibaca
+       *[1] { $arg } chat belum dibaca
+    }
+
+unread-e1f20462 = belum dibaca
+
+unread-in-every-account-5ec471e5 = Belum dibaca di semua akun
+
+unread-message-mentioned-you-3c24e82d =
+    { $form ->
+        [0] { $arg } pesan belum dibaca, menyebut Anda
+       *[1] { $arg } pesan belum dibaca, menyebut Anda
+    }
+
+unsupported-what-c52cdf4c = Tidak didukung: { $what }
+
+updates-483075a5 = Pembaruan
+
+upload-cancelled-1249862f = Unggahan dibatalkan
+
+use-at-least-6-1e1a26e4 = Gunakan minimal 6 karakter.
+
+use-new-chat-to-44dcd9a7 = Gunakan Chat baru untuk mengirim pesan ke kontak atau diri sendiri.
+
+view-5e4baa18 = Lihat
+
+view-all-4a4ffecb = Lihat semua
+
+view-all-more-c9194aeb =
+    { $form ->
+        [0] Lihat semua ({ $arg } lagi)
+       *[1] Lihat semua ({ $arg } lagi)
+    }
+
+view-community-67031fbd = Lihat komunitas
+
+view-once-is-only-372eb2a8 = Sekali lihat hanya tersedia untuk foto
+
+view-once-open-it-bc483c32 = Sekali lihat. Buka di ponsel Anda.
+
+voice-message-playing-in-70e88563 = Pesan suara diputar di { $chat }
+
+voice-message-speed-3f65c9f9 = Kecepatan pesan suara
+
+waiting-for-a-code-0aaa1b77 = Menunggu kode…
+
+waiting-for-the-microphone-a0b82ca0 = Menunggu mikrofon…
+
+waiting-for-this-message-7ff08cc6 = Menunggu pesan ini. Buka WhatsApp di ponsel Anda
+
+waiting-to-be-linked-742ea87f = Menunggu ditautkan
+
+walk-the-open-chat-8070dcb3 = Telusuri hasil pencarian chat yang terbuka dan lompat ke salah satunya
+
+wallpaper-preview-2788435d = Pratinjau wallpaper
+
+whatsapp-accepted-the-deletion-41a6ee22 = WhatsApp menerima penghapusan, tetapi Chirpy tidak dapat menghapus salinannya. Pembersihan lokal disimpan untuk dijalankan saat mulai ulang atau tersambung kembali
+
+whatsapp-connection-failed-detail-23c3095d = Koneksi WhatsApp gagal ({"{"}:?{"}"}){ $detail }
+
+whatsapp-could-not-open-844edbf9 = WhatsApp tidak dapat membuka tautan undangan ini. Coba lagi nanti.
+
+whatsapp-has-temporarily-blocked-8b213d36 = WhatsApp memblokir akun ini untuk sementara ({"{"}:?{"}"})
+
+whatsapp-rejected-this-version-ff9eeaa2 = WhatsApp menolak versi Chirpy ini. Perbarui aplikasi
+
+when-a-message-arrives-734551ed = Saat pesan masuk ke nomor yang tidak sedang ditampilkan
+
+window-e78631fd = Jendela
+
+windows-credential-manager-is-29c7eedf = Windows Credential Manager penuh. Hapus entri yang tidak diperlukan di Credential Manager lalu coba lagi
+
+write-a-message-aec5c1bc = Tulis pesan
+
+wrong-code-22b07613 = Kode salah.
+
+wrong-password-30db69d3 = Kata sandi salah.
+
+wrong-password-try-again-be249ed9 = Kata sandi salah. Coba lagi dalam { $seconds } dtk.
+
+you-are-already-in-ead46d7e = Anda sudah ada di grup ini.
+
+your-number-with-its-93d80a66 = Nomor Anda beserta kode negaranya
+
+your-phone-did-not-5b653cad = Ponsel Anda tidak mengirim pesan yang lebih lama. Pastikan ponsel online
+
+your-status-audience-has-ecadbc21 = Audiens status Anda belum sampai ke perangkat ini
+
+your-status-audience-names-cbf9fa65 = Audiens status Anda menyebut seseorang yang belum dikenal perangkat ini
+
+your-vote-was-sent-8fe603a6 = Suara Anda terkirim, tetapi tidak dapat disimpan secara lokal.
+
+zoom-a36bfdef = Zoom
+
+zoom-in-a3a7ea79 = Perbesar
+
+zoom-in-out-20abcf98 = Perbesar / perkecil
+
+zoom-out-22e6669a = Perkecil
+
+link-again-353675b1 = Tautkan lagi
+
+link-several-numbers-and-ee16d6b3 = Tautkan beberapa nomor dan baca semuanya dalam satu kotak masuk. Setiap balasan dikirim dari nomor pemilik chat.
+
+offline-reconnecting-21e2ffef = Luring. Menyambungkan ulang…
+
+unlinked-from-the-phone-2116179f = Tautan dengan ponsel terputus. Tautkan lagi untuk mendapatkan chat-nya.
+
+welcome-to-chirpy-44260197 = Selamat datang di Chirpy
+
+your-chats-stay-on-2f5ba928 = Chat Anda tetap di komputer ini, terenkripsi. Tanpa akun, tanpa server kami, tanpa pelacakan.
+
+your-whatsapp-chats-in-06d16fcb = Chat WhatsApp Anda dalam jendela native yang ringkas, dibaca dan ditulis sendiri.
