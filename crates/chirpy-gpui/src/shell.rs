@@ -210,6 +210,8 @@ pub enum Overlay {
     NewChat,
     /// Choosing and naming a new group, or adding people to one.
     NewGroup,
+    /// A group's permissions.
+    GroupPermissions(ChatKey),
     /// Asking before a chat is cleared or deleted.
     ConfirmChat(ChatKey, crate::chat_admin::Danger),
     /// Exporting a chat to a file.
@@ -277,6 +279,10 @@ pub struct Shell {
     pub(crate) group_sequence: u64,
     /// A group just made, to open once the window is at hand.
     pub(crate) group_open: Option<ChatKey>,
+    /// The group's name or description being edited in the info panel.
+    pub(crate) info_edit: Option<crate::group_info::InfoEdit>,
+    /// Groups with a change waiting on WhatsApp's answer.
+    pub(crate) group_saving: std::collections::HashSet<ChatKey>,
     /// The Locked folders, and whether their code was given.
     pub(crate) locked: crate::locked::LockedChats,
     /// The one call across every number, and the call history.
@@ -431,6 +437,8 @@ impl Shell {
             group_form: None,
             group_sequence: 0,
             group_open: None,
+            info_edit: None,
+            group_saving: Default::default(),
             export: None,
             timer_saving: Default::default(),
             export_sequence: 0,
@@ -480,6 +488,7 @@ impl Shell {
                 self.follow_forwarding(&account, &event);
                 self.follow_chat_admin(&account, &event, cx);
                 self.follow_new_group(&account, &event, cx);
+                self.follow_group_info(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
                 self.follow_pins(&account, &event, cx);
                 self.follow_message_info(&account, &event);
@@ -667,12 +676,14 @@ impl Render for Shell {
         // shell holds focus again.
         // The same holds for an overlay that has no field of its own: a
         // picture opened from a grid replaces the tile that was focused.
-        let fieldless = self.overlay.as_ref().is_none_or(|overlay| {
-            matches!(
-                overlay,
-                Overlay::Viewer(..) | Overlay::SharedMedia(_) | Overlay::MessageInfo(..)
-            )
-        });
+        // The info panel's editor is a field too, new on its first frame.
+        let fieldless = self.info_edit.is_none()
+            && self.overlay.as_ref().is_none_or(|overlay| {
+                matches!(
+                    overlay,
+                    Overlay::Viewer(..) | Overlay::SharedMedia(_) | Overlay::MessageInfo(..)
+                )
+            });
         if fieldless && self.lock.is_none() && !self.focus.contains_focused(window, cx) {
             window.focus(&self.focus, cx);
         }
@@ -739,7 +750,7 @@ impl Render for Shell {
                         } else {
                             row.child(self.chat_list(&tokens, cx))
                                 .child(self.conversation(&tokens, cx))
-                                .when(self.info_open, |row| row.child(self.info(&tokens)))
+                                .when(self.info_open, |row| row.child(self.info(&tokens, cx)))
                         }
                     }),
             )
@@ -1675,6 +1686,7 @@ impl Shell {
             Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
             Overlay::NewGroup => self.new_group_panel(tokens, cx),
+            Overlay::GroupPermissions(key) => self.permissions_panel(key, tokens, cx),
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
             Overlay::Export(_) => self.export_panel(tokens, cx),
             Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
@@ -1704,6 +1716,7 @@ impl Shell {
             | Overlay::Forward
             | Overlay::NewChat
             | Overlay::NewGroup
+            | Overlay::GroupPermissions(_)
             | Overlay::ConfirmChat(..)
             | Overlay::Export(_)
             | Overlay::MessageInfo(..)

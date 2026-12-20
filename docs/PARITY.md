@@ -137,7 +137,7 @@ features away from people.
 | Group messages with sender names | ✅ | One colour for every sender; egui gives each a colour of their own |
 | Group info: members | 🟡 | Info panel shows the chat; member list and admin tools are not there |
 | Create a group | ✅ | "New group" in the New chat form (`new_group.rs`): check boxes and removable chips over the chosen number's contacts and chats, then a name and an optional photo (`PickNewGroupPicture`); the steps and limits are the core's `new_group::Draft`, shared with egui. The group opens when WhatsApp accepts it, and people it refused are named in a toast |
-| Rename, photo, description, permissions | ❌ | `SetGroupName`, `SetGroupPicture`, `SetGroupPermission` |
+| Rename, photo, description, permissions | ✅ | In the group's info panel (`group_info.rs`), offered by `Chat::can_edit_info` and `can_manage_group`: a pencil edits the name, Change photo / Remove photo (the worker opens the file dialog and crops), Add or Edit group description, and a Group permissions page of four switches that move once WhatsApp accepts. Nothing more is offered while a change is on its way (`GroupSaving`). The panel shows no group photo itself, since the GPUI window loads no avatars yet, so Remove photo is always offered |
 | Add, remove, promote members; invite link | ❌ | `AddGroupMembers`, `ChangeGroupMember`, `GroupInviteLink` |
 | Join by invite; leave | ❌ | `JoinInvite`, `LeaveGroup` |
 

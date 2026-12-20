@@ -232,6 +232,7 @@ impl Shell {
             return;
         };
         self.info_open = false;
+        self.info_edit = None;
         if thread.composing_at.is_some() {
             self.manager.send_in_chat(
                 &thread.key,
@@ -1099,7 +1100,7 @@ impl Shell {
     }
 
     /// The info panel, with its edge dragged to resize it.
-    pub(crate) fn info(&self, tokens: &Tokens) -> impl IntoElement {
+    pub(crate) fn info(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let chat = self
             .open_key()
             .and_then(|key| self.manager.store().chat(key).map(|chat| (key, chat)));
@@ -1125,22 +1126,30 @@ impl Shell {
             )
             .child(
                 v_flex()
+                    .id("info-body")
                     .flex_1()
                     .min_w_0()
                     .h_full()
+                    .overflow_y_scroll()
                     .p(px(16.))
                     .gap(px(8.))
                     .bg(tokens.panel)
                     .items_center()
-                    .when_some(chat, |panel, (_, chat)| {
+                    .when_some(chat, |panel, (key, chat)| {
+                        let group = chat.is_group();
                         panel
                             .child(avatar(&chat.name, chat.kind, tokens))
-                            .child(
-                                div()
-                                    .text_size(size::TITLE)
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(chat.name.clone()),
-                            )
+                            .when(group, |panel| {
+                                panel.child(self.group_head(key, chat, tokens, cx))
+                            })
+                            .when(!group, |panel| {
+                                panel.child(
+                                    div()
+                                        .text_size(size::TITLE)
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(chat.name.clone()),
+                                )
+                            })
                             .when(chat.kind == ChatKind::Direct, |panel| {
                                 panel.child(div().text_color(tokens.muted_foreground).child(
                                     chirpy_core::util::phone(
@@ -1162,6 +1171,9 @@ impl Shell {
                                     )
                                 },
                             )
+                            .when(group, |panel| {
+                                panel.child(self.group_body(key, chat, tokens, cx))
+                            })
                     })
                     .when_some(owner, |panel, profile| {
                         panel.child(

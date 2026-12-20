@@ -201,6 +201,20 @@ impl DemoClient {
         }
     }
 
+    /// Changes a group as WhatsApp's answer would, with the saving marks
+    /// the worker puts around it.
+    fn edit_group(&self, chat: &str, pending: &mut Vec<Event>, change: impl FnOnce(&mut Chat)) {
+        pending.push(Event::GroupSaving {
+            chat: chat.to_owned(),
+            saving: true,
+        });
+        self.change_chat(chat, pending, change);
+        pending.push(Event::GroupSaving {
+            chat: chat.to_owned(),
+            saving: false,
+        });
+    }
+
     /// Changes one message of a chat's history and says so.
     fn change_message(
         &self,
@@ -373,6 +387,43 @@ impl WaClient for DemoClient {
                 pending.push(Event::DownloadFolderPicked(self.media.join("Downloads")));
             }
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
+            // As the worker does: the change waits on WhatsApp's answer, which
+            // the demo gives at once, and lands in the group.
+            Command::SetGroupName { chat, name } => {
+                self.edit_group(&chat, &mut pending, |group| group.name = name);
+            }
+            Command::SetGroupDescription { chat, description } => {
+                self.edit_group(&chat, &mut pending, |group| {
+                    group.group_description = Some(description);
+                });
+            }
+            Command::PickGroupPicture(chat) => {
+                self.edit_group(&chat, &mut pending, |_| {});
+            }
+            Command::SetGroupPicture { chat, .. } => {
+                self.edit_group(&chat, &mut pending, |_| {});
+            }
+            Command::SetGroupPermission {
+                chat,
+                permission,
+                members,
+            } => {
+                use chirpy_core::group_admin::Permission;
+                self.edit_group(&chat, &mut pending, |group| {
+                    let settings = group.group_settings.get_or_insert_with(Default::default);
+                    match permission {
+                        Permission::EditInfo => group.info_locked = Some(!members),
+                        Permission::SendMessages => settings.announce = !members,
+                        Permission::AddMembers => settings.members_add = members,
+                        Permission::ApproveMembers => settings.approval = members,
+                    }
+                });
+                pending.push(Event::GroupPermissionSaved {
+                    chat,
+                    permission,
+                    result: Ok(()),
+                });
+            }
             // As the worker does: a made-up picture, staged as a file.
             Command::PickNewGroupPicture => {
                 pending.push(Event::NewGroupPicture(
@@ -1665,6 +1716,26 @@ fn script(account: &str, now: i64) -> Vec<Event> {
             .chain([format!("{number}@s.whatsapp.net")])
             .collect();
     }
+    // Who runs each group: in Personal we do, in Work Kai does and the
+    // group's info is locked to admins, so both views can be seen.
+    let me = format!("{number}@s.whatsapp.net");
+    for group in chats.iter_mut().filter(|chat| chat.kind == ChatKind::Group) {
+        let ours = account == "1";
+        group.admin = ours;
+        group.info_locked = Some(!ours);
+        group.group_description = Some("Weekly plans, photos and who is bringing what.".into());
+        let mut admins = vec![MEMBERS[0].0.to_owned()];
+        if ours {
+            admins.push(me.clone());
+        }
+        group.group_settings = Some(chirpy_core::model::GroupSettings {
+            members_add: !ours,
+            members_share_link: false,
+            admins,
+            super_admins: vec![MEMBERS[0].0.to_owned()],
+            ..Default::default()
+        });
+    }
     let members: Vec<Contact> = MEMBERS
         .iter()
         .map(|(id, name)| Contact {
@@ -2012,6 +2083,61 @@ mod tests {
         assert_eq!(group.name, "Hike");
         assert!(group.can_manage_group());
         assert!(!group.participants.contains(&created.unadded[0]));
+    }
+
+    #[test]
+    fn the_demo_changes_a_groups_name_description_and_permissions() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-group-info"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let key = chirpy_core::store::ChatKey::new(account.clone(), "120363000000000001@g.us");
+        let group = |manager: &AccountManager<DemoFactory>| {
+            manager.store().chat(&key).expect("the group").clone()
+        };
+        assert!(group(&manager).can_edit_info());
+        assert!(group(&manager).can_manage_group());
+        manager.send(
+            &account,
+            Command::SetGroupName {
+                chat: key.chat.clone(),
+                name: "Club".into(),
+            },
+        );
+        manager.send(
+            &account,
+            Command::SetGroupDescription {
+                chat: key.chat.clone(),
+                description: "Tuesdays".into(),
+            },
+        );
+        manager.send(
+            &account,
+            Command::SetGroupPermission {
+                chat: key.chat.clone(),
+                permission: chirpy_core::group_admin::Permission::AddMembers,
+                members: true,
+            },
+        );
+        manager.poll();
+        let group = group(&manager);
+        assert_eq!(group.name, "Club");
+        assert_eq!(group.group_description.as_deref(), Some("Tuesdays"));
+        assert!(
+            group
+                .group_settings
+                .is_some_and(|settings| settings.members_add)
+        );
     }
 
     #[test]

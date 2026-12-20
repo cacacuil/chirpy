@@ -16,6 +16,7 @@ mod crop;
 mod demo;
 mod demo_calls;
 mod forward;
+mod group_info;
 mod inbox;
 mod instance;
 mod link;
