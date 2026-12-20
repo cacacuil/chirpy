@@ -229,32 +229,44 @@ impl Shell {
                             })
                             .child(body)
                             .children(preview)
-                            .when(!message.reactions.is_empty(), |bubble| {
-                                bubble.child(self.reactions(message, tokens, cx))
-                            })
+                            // Reactions and the time share the last line, as on the
+                            // phone, instead of a line each.
                             .child(
                                 h_flex()
-                                    .justify_end()
-                                    .gap(px(4.))
-                                    .text_size(px(11.))
-                                    .text_color(tokens.muted_foreground)
-                                    .when(pinned, |meta| {
-                                        meta.child(icon_of(IconName::Pin, tokens.muted_foreground))
+                                    .items_end()
+                                    .gap(px(6.))
+                                    .when(!message.reactions.is_empty(), |footer| {
+                                        footer.child(self.reactions(message, tokens, cx))
                                     })
-                                    .child(meta)
-                                    .when(mine, |meta| {
-                                        meta.child(ticks(
-                                            self.shown_delivery(
-                                                account,
-                                                message.status,
-                                                message.from_me,
-                                                chirpy_core::model::ChatKind::from_id(
-                                                    &thread.key.chat,
-                                                ),
-                                            ),
-                                            tokens,
-                                        ))
-                                    }),
+                                    .child(
+                                        h_flex()
+                                            .ml_auto()
+                                            .flex_shrink_0()
+                                            .items_center()
+                                            .gap(px(3.))
+                                            .text_size(px(11.))
+                                            .text_color(tokens.muted_foreground)
+                                            .when(pinned, |meta| {
+                                                meta.child(
+                                                    icon_of(IconName::Pin, tokens.muted_foreground)
+                                                        .size(px(12.)),
+                                                )
+                                            })
+                                            .child(meta)
+                                            .when(mine, |meta| {
+                                                meta.children(ticks(
+                                                    self.shown_delivery(
+                                                        account,
+                                                        message.status,
+                                                        message.from_me,
+                                                        chirpy_core::model::ChatKind::from_id(
+                                                            &thread.key.chat,
+                                                        ),
+                                                    ),
+                                                    tokens,
+                                                ))
+                                            }),
+                                    ),
                             ),
                     )
                     .when(
@@ -705,18 +717,28 @@ fn tally(reactions: &[Reaction]) -> Vec<(String, usize, bool)> {
     tallied
 }
 
-/// The delivery marks on one of our messages.
-fn ticks(status: chirpy_core::model::Delivery, tokens: &Tokens) -> impl IntoElement {
+/// The delivery marks on one of our messages, drawn as icons: two
+/// check marks typed as text sat a space apart.
+fn ticks(
+    status: chirpy_core::model::Delivery,
+    tokens: &Tokens,
+) -> Option<impl IntoElement + use<>> {
     use chirpy_core::model::Delivery;
-    let (marks, color) = match status {
-        Delivery::Pending => ("◷", tokens.muted_foreground),
-        Delivery::Sent => ("✓", tokens.muted_foreground),
-        Delivery::Delivered => ("✓✓", tokens.muted_foreground),
-        Delivery::Read | Delivery::Played => ("✓✓", tokens.accent),
-        Delivery::Failed => ("!", tokens.warning),
-        Delivery::None => ("", tokens.muted_foreground),
+    let (icon, color) = match status {
+        Delivery::Pending => (IconName::Clock, tokens.muted_foreground),
+        Delivery::Sent => (IconName::Check, tokens.muted_foreground),
+        Delivery::Delivered => (IconName::CheckCheck, tokens.muted_foreground),
+        Delivery::Read | Delivery::Played => (IconName::CheckCheck, tokens.accent),
+        Delivery::Failed => (IconName::CircleAlert, tokens.warning),
+        Delivery::None => return None,
     };
-    div().text_color(color).child(SharedString::from(marks))
+    Some(icon_of(icon, color).size(px(14.)))
+}
+
+/// The two check marks of a delivered or read message, for the message's
+/// details.
+pub(crate) fn check_marks(color: gpui::Hsla) -> impl IntoElement {
+    icon_of(IconName::CheckCheck, color).size(px(14.))
 }
 
 #[cfg(test)]

@@ -178,7 +178,7 @@ impl Shell {
         h_flex()
             .gap(px(10.))
             .items_center()
-            .child(div().w(px(24.)).text_color(color).child("✓✓"))
+            .child(div().w(px(24.)).child(crate::bubble::check_marks(color)))
             .child(
                 v_flex()
                     .child(div().font_weight(FontWeight::MEDIUM).child(label))
@@ -279,7 +279,7 @@ impl Shell {
         let mut section = v_flex().gap(px(6.)).child(
             h_flex()
                 .gap(px(8.))
-                .child(div().text_color(color).child("✓✓"))
+                .child(crate::bubble::check_marks(color))
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
