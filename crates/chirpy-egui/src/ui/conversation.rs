@@ -7030,24 +7030,7 @@ fn shown_delivery(view: &View<'_>, message: &Message) -> Delivery {
     )
 }
 
-/// A DM read receipt is not visible in WhatsApp when our account has read
-/// receipts off. Keep the archived status intact, but match that display here.
-pub(super) fn display_delivery(
-    status: Delivery,
-    from_me: bool,
-    chat_kind: crate::model::ChatKind,
-    account_receipts_off: bool,
-) -> Delivery {
-    if account_receipts_off
-        && chat_kind == crate::model::ChatKind::Direct
-        && from_me
-        && status == Delivery::Read
-    {
-        Delivery::Delivered
-    } else {
-        status
-    }
-}
+pub(super) use crate::privacy::display_delivery;
 
 /// Whether a picture stands without a bubble, as Messages draws a photo
 /// with nothing else in its message: it takes the bubble's round shape

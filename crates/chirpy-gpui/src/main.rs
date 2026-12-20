@@ -6,6 +6,7 @@
 //! prints how long the first frame took and quits, and `--frame-times`
 //! prints the gaps between frames on quit, both for BENCHMARKS.md.
 
+mod account_privacy;
 mod avatars;
 mod bubble;
 mod calls;

@@ -111,9 +111,16 @@ impl Shell {
                 ),
             };
         } else {
-            let read = matches!(message.status, Delivery::Read | Delivery::Played);
-            let delivered = read || message.status == Delivery::Delivered;
-            let label = if message.status == Delivery::Played {
+            // As the ticks: read stays delivered while receipts are off.
+            let status = self.shown_delivery(
+                &key.account,
+                message.status,
+                message.from_me,
+                ChatKind::Direct,
+            );
+            let read = matches!(status, Delivery::Read | Delivery::Played);
+            let delivered = read || status == Delivery::Delivered;
+            let label = if status == Delivery::Played {
                 translated(locale, "Played")
             } else {
                 translated(locale, "Read")

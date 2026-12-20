@@ -11,7 +11,9 @@ use std::collections::HashMap;
 
 use whatsapp_rust::wacore::iq::privacy::{PrivacyCategory, PrivacySettingsResponse, PrivacyValue};
 
+use crate::backend::Event;
 use crate::i18n::{Locale, gettext, pgettext};
+use crate::model::{ChatKind, Delivery};
 
 /// Account privacy category shown in Settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -285,6 +287,66 @@ impl Snapshot {
     }
 }
 
+/// One account's privacy as a window keeps it: the phone's values and
+/// whether read receipts are off for the whole account.
+#[derive(Clone, Debug, Default)]
+pub struct AccountPrivacy {
+    /// The phone's values, with writes in flight applied.
+    pub snapshot: Snapshot,
+    /// Read receipts are off for the account.
+    pub receipts_off: bool,
+}
+
+impl AccountPrivacy {
+    /// Takes in one of the account's events; answers whether it was a
+    /// privacy event.
+    pub fn apply(&mut self, event: &Event) -> bool {
+        apply_event(&mut self.snapshot, &mut self.receipts_off, event)
+    }
+}
+
+/// Applies a privacy event to a window's snapshot and its read-receipts
+/// flag; answers whether the event was one. The account's value wins over
+/// the local switch: it is what the phone and the other linked devices
+/// enforce.
+pub fn apply_event(snapshot: &mut Snapshot, receipts_off: &mut bool, event: &Event) -> bool {
+    match event {
+        Event::ReceiptsPrivacy { disabled } => *receipts_off = *disabled,
+        Event::AccountPrivacy { values, failed } => {
+            snapshot.apply_fetch(values.clone(), *failed);
+            if let Some(choice) = snapshot.get(PrivacyKind::ReadReceipts) {
+                *receipts_off = choice != PrivacyChoice::Everyone;
+            }
+        }
+        // A confirmation nothing waits for belongs to an account that has
+        // since been unlinked.
+        Event::AccountPrivacySaved { kind } => {
+            if snapshot.finish_set(*kind) && *kind == PrivacyKind::ReadReceipts {
+                *receipts_off = snapshot.get(*kind) != Some(PrivacyChoice::Everyone);
+            }
+        }
+        Event::AccountPrivacyFailed { kind } => snapshot.fail_set(*kind),
+        _ => return false,
+    }
+    true
+}
+
+/// A DM read receipt is not visible in WhatsApp when our account has read
+/// receipts off. The archived status stays intact; this is what to show.
+pub fn display_delivery(
+    status: Delivery,
+    from_me: bool,
+    chat_kind: ChatKind,
+    account_receipts_off: bool,
+) -> Delivery {
+    if account_receipts_off && chat_kind == ChatKind::Direct && from_me && status == Delivery::Read
+    {
+        Delivery::Delivered
+    } else {
+        status
+    }
+}
+
 /// The categories and values the phone reported that Chirpy shows. A value
 /// the library does not consider valid for its category is left out.
 pub fn values_from_response(
@@ -329,6 +391,40 @@ mod tests {
         PrivacyChoice::SameAsLastSeen,
         PrivacyChoice::Known,
     ];
+
+    #[test]
+    fn read_ticks_hide_in_direct_chats_while_receipts_are_off() {
+        use Delivery::*;
+        let show = |status, from_me, kind, off| display_delivery(status, from_me, kind, off);
+        assert_eq!(show(Read, true, ChatKind::Direct, true), Delivered);
+        assert_eq!(show(Read, true, ChatKind::Direct, false), Read);
+        assert_eq!(show(Read, true, ChatKind::Group, true), Read);
+        assert_eq!(show(Played, true, ChatKind::Direct, true), Played);
+        assert_eq!(show(Read, false, ChatKind::Direct, true), Read);
+    }
+
+    #[test]
+    fn privacy_events_move_the_snapshot_and_the_receipts_flag_together() {
+        let mut privacy = AccountPrivacy::default();
+        assert!(!privacy.apply(&Event::Error("x".into())));
+        let fetched = |choice| Event::AccountPrivacy {
+            values: vec![(PrivacyKind::ReadReceipts, choice)],
+            failed: false,
+        };
+        privacy.apply(&fetched(PrivacyChoice::Nobody));
+        assert!(privacy.receipts_off, "the account's value wins");
+        assert!(
+            privacy
+                .snapshot
+                .begin_set(PrivacyKind::ReadReceipts, PrivacyChoice::Everyone)
+        );
+        privacy.apply(&Event::AccountPrivacySaved {
+            kind: PrivacyKind::ReadReceipts,
+        });
+        assert!(!privacy.receipts_off);
+        privacy.apply(&Event::ReceiptsPrivacy { disabled: true });
+        assert!(privacy.receipts_off);
+    }
 
     #[test]
     fn only_offered_values_are_written() {

@@ -5180,29 +5180,17 @@ impl App {
                 // Page the archive again after phone history arrives.
                 conversation.complete = false;
             }
-            Event::ReceiptsPrivacy { disabled } => self.account_receipts_off = disabled,
-            Event::AccountPrivacy { values, failed } => {
-                self.account_privacy.apply_fetch(values, failed);
-                // The account value wins over the local switch: it is what
-                // the phone and the other linked devices enforce.
-                if let Some(choice) = self
-                    .account_privacy
-                    .get(crate::privacy::PrivacyKind::ReadReceipts)
-                {
-                    self.account_receipts_off = choice != crate::privacy::PrivacyChoice::Everyone;
-                }
+            Event::ReceiptsPrivacy { .. }
+            | Event::AccountPrivacy { .. }
+            | Event::AccountPrivacySaved { .. }
+            | Event::AccountPrivacyFailed { .. } => {
+                let account: &mut crate::account::Account = self;
+                crate::privacy::apply_event(
+                    &mut account.account_privacy,
+                    &mut account.account_receipts_off,
+                    &event,
+                );
             }
-            Event::AccountPrivacySaved { kind } => {
-                // A confirmation nothing waits for belongs to an account
-                // that has since been unlinked.
-                if self.account_privacy.finish_set(kind)
-                    && kind == crate::privacy::PrivacyKind::ReadReceipts
-                {
-                    self.account_receipts_off = self.account_privacy.get(kind)
-                        != Some(crate::privacy::PrivacyChoice::Everyone);
-                }
-            }
-            Event::AccountPrivacyFailed { kind } => self.account_privacy.fail_set(kind),
             Event::PinLimit(limit) => self.pin_limit = limit,
             Event::Receipts(receipts) => {
                 // A late answer for a dialog that has since closed is stale.

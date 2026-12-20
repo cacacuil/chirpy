@@ -241,7 +241,19 @@ impl Shell {
                                         meta.child(icon_of(IconName::Pin, tokens.muted_foreground))
                                     })
                                     .child(meta)
-                                    .when(mine, |meta| meta.child(ticks(message.status, tokens))),
+                                    .when(mine, |meta| {
+                                        meta.child(ticks(
+                                            self.shown_delivery(
+                                                account,
+                                                message.status,
+                                                message.from_me,
+                                                chirpy_core::model::ChatKind::from_id(
+                                                    &thread.key.chat,
+                                                ),
+                                            ),
+                                            tokens,
+                                        ))
+                                    }),
                             ),
                     )
                     .when(

@@ -42,6 +42,8 @@ account-59f8a2fc = Account
 
 account-id-94167b6f = Account { $id }
 
+account-privacy-aa841a14 = Account privacy
+
 accounts-5ceb8c3d = ACCOUNTS
 
 activities-8092fcb8 = Activities

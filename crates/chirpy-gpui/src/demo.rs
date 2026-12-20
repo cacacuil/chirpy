@@ -20,6 +20,7 @@ use chirpy_core::model::{
     AccountId, Chat, ChatActivity, ChatId, ChatKind, Contact, Content, Delivery, Label,
     LastMessage, LinkPreview, Message, Quoted, Reaction,
 };
+use chirpy_core::privacy::{PrivacyChoice, PrivacyKind};
 
 /// How long after its pairing code a demo account links (at once in tests).
 pub const DEMO_LINK_DELAY: Duration = if cfg!(test) {
@@ -56,6 +57,24 @@ pub struct DemoClient {
     me: RefCell<Option<DemoMe>>,
     /// How many profile pictures were picked.
     pictures: Cell<u8>,
+    /// The account privacy the phone holds.
+    privacy: RefCell<Vec<(PrivacyKind, PrivacyChoice)>>,
+}
+
+/// The account privacy of a demo number: Work sends no read receipts, so
+/// its chats show delivered where the others show read.
+fn demo_privacy(account: &str) -> Vec<(PrivacyKind, PrivacyChoice)> {
+    use PrivacyChoice::*;
+    use PrivacyKind::*;
+    vec![
+        (LastSeen, Except),
+        (Online, SameAsLastSeen),
+        (Profile, Contacts),
+        (About, Everyone),
+        (GroupAdd, Contacts),
+        (ReadReceipts, if account == "2" { Nobody } else { Everyone }),
+        (CallAdd, Everyone),
+    ]
 }
 
 /// Who the demo number is.
@@ -424,6 +443,19 @@ impl WaClient for DemoClient {
                         about: me.about.clone(),
                     });
                 }
+            }
+            Command::FetchAccountPrivacy => pending.push(Event::AccountPrivacy {
+                values: self.privacy.borrow().clone(),
+                failed: false,
+            }),
+            // The phone accepts at once and keeps the value.
+            Command::SetAccountPrivacy { kind, choice } => {
+                for (each, value) in self.privacy.borrow_mut().iter_mut() {
+                    if *each == kind {
+                        *value = choice;
+                    }
+                }
+                pending.push(Event::AccountPrivacySaved { kind });
             }
             // No dialog in the demo: a made-up picture is "picked".
             Command::PickProfilePicture => {
@@ -1604,6 +1636,7 @@ impl ClientFactory for DemoFactory {
             export_allowed: Cell::new(false),
             me: RefCell::new(me),
             pictures: Cell::new(0),
+            privacy: RefCell::new(demo_privacy(account.as_str())),
         })
     }
 
@@ -2041,6 +2074,10 @@ fn script(account: &str, now: i64) -> Vec<Event> {
             name: Some(name.into()),
             about: None,
         },
+        Event::AccountPrivacy {
+            values: demo_privacy(account),
+            failed: false,
+        },
         Event::Labels(labels),
         Event::Contacts(members),
         Event::Chats(chats),
@@ -2176,6 +2213,35 @@ mod tests {
             })
             .count();
         assert_eq!(pictures, 2, "a small and a full-size picture");
+    }
+
+    #[test]
+    fn the_demo_keeps_a_changed_account_privacy_value() {
+        let (mut manager, account) = started("privacy");
+        manager.send(
+            &account,
+            Command::SetAccountPrivacy {
+                kind: PrivacyKind::Profile,
+                choice: PrivacyChoice::Nobody,
+            },
+        );
+        assert!(manager.poll().iter().any(|(_, event)| matches!(
+            event,
+            Event::AccountPrivacySaved {
+                kind: PrivacyKind::Profile
+            }
+        )));
+        manager.send(&account, Command::FetchAccountPrivacy);
+        let fetched = manager
+            .poll()
+            .into_iter()
+            .find_map(|(_, event)| match event {
+                Event::AccountPrivacy { values, failed } => Some((values, failed)),
+                _ => None,
+            });
+        let (values, failed) = fetched.expect("the phone's values");
+        assert!(!failed);
+        assert!(values.contains(&(PrivacyKind::Profile, PrivacyChoice::Nobody)));
     }
 
     #[test]

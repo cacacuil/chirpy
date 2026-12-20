@@ -305,6 +305,8 @@ pub struct Shell {
     pub(crate) communities: crate::communities::Communities,
     /// Every number's profile pictures.
     pub(crate) avatars: crate::avatars::Avatars,
+    /// Every number's account privacy.
+    pub(crate) privacy: crate::account_privacy::Privacies,
     /// The window has focus: only then is the open chat marked read.
     pub(crate) focused: bool,
     /// The lock screen, while the app lock is on.
@@ -472,6 +474,7 @@ impl Shell {
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
             avatars: Default::default(),
+            privacy: Default::default(),
             communities: crate::communities::Communities::default(),
             focused: window.is_window_active(),
             lock: None,
@@ -508,6 +511,7 @@ impl Shell {
                     self.set_download_folder(Some(path.clone()), cx);
                 }
                 self.follow_avatars(&account, &event, cx);
+                self.follow_privacy(&account, &event);
                 self.follow_activity(&account, &event);
                 self.follow_link_previews(&account, &event, cx);
                 self.follow_picker(&account, &event, cx);
@@ -593,6 +597,7 @@ impl Shell {
         self.forget_calls(account);
         self.communities.forget(account);
         self.avatars.forget(account);
+        self.forget_privacy(account);
         self.shown.clear_account(account, cx);
         self.overlay = Some(Overlay::Settings);
         cx.notify();
@@ -738,6 +743,7 @@ impl Render for Shell {
             self.prepare_settings(window, cx);
         }
         self.measure_storage();
+        self.ask_privacy();
         self.prepare_chat_code(window, cx);
         // A closed overlay can take the focused field with it, and its
         // handle can outlive it: the keys then reach nothing until the
