@@ -53,6 +53,7 @@ pub mod transcript;
 pub mod transport;
 pub mod updates;
 pub mod util;
+pub mod video;
 pub(crate) mod video_rate;
 pub mod voice;
 pub mod wake;

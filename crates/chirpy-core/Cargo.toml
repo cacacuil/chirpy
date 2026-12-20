@@ -137,6 +137,9 @@ mp4 = { git = "https://github.com/crmne/mp4-rust", rev = "35560e94f5e871a2b2d88b
 # its sound (0.23.0 was cut from the 0.22 branch without it). Drop the pin at
 # the first release with it.
 rodio = { git = "https://github.com/crmne/rodio", rev = "742090d57a4c83b23bd990ba0dcf939d09dbeb94", default-features = false, features = ["mp3", "mp4", "wav", "vorbis"] }
+# rodio's own copy, named to decode a video's AAC track that `mp4` reads:
+# symphonia 0.5's MP4 reader refuses the sound of WhatsApp's videos (#265).
+symphonia = { version = "0.5.5", default-features = false, features = ["aac"] }
 # The ring a microphone's samples cross from the audio thread to the reader,
 # which never waits or allocates on the audio thread. Already in the tree.
 rtrb = "0.3"

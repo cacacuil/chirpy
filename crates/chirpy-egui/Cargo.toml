@@ -138,9 +138,6 @@ sonora = "0.2"
 # AEC3 itself, driven directly with a configuration for speakers in a room,
 # which sonora's pipeline does not take. Already included through sonora.
 sonora-aec3 = "0.2"
-# rodio's own copy, named to decode a video's AAC track that `mp4` reads:
-# symphonia 0.5's MP4 reader refuses the sound of WhatsApp's videos (#265).
-symphonia = { version = "0.5.5", default-features = false, features = ["aac"] }
 opus = "0.4"
 ogg = "0.9"
 # Converts animated Signal APNG stickers to the animated WebP used by WhatsApp.
