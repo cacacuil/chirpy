@@ -1,0 +1,115 @@
+---
+title: Memory and startup measurements
+description: How much memory Chirpy uses and how fast it opens, measured, with the method to repeat it.
+nav_order: 10
+---
+
+Chirpy is meant to be small: one native process, no browser engine. This page
+holds what has actually been measured, where, and how, so anyone can check it
+or add a row. A comparison with WhatsApp's own apps has not been measured yet;
+[Measure it yourself](#measure-it-yourself) shows how, and the results will go
+here when they exist.
+
+MB are decimal (1,000,000 bytes) throughout.
+
+## Results
+
+| Measurement | Chirpy | Where |
+|---|---|---|
+| Idle memory, several linked numbers | **181 MB** | A MacBook Air (Apple silicon), 0.1.0-beta.1, `phys_footprint` |
+| Idle memory, demo with one number | **220 MB** | Linux container without a GPU, PSS, median of three |
+| Memory added by sixteen 3000×2000 photos | **131 MB**, bounded | Same container, 0.1.0-beta.2 (496 MB, never returned, in beta.1) |
+| Process start to first window | **234 ms** | Same container, median of ten |
+
+**The Mac figure is the one to read.** It is a real session with linked
+numbers on ordinary hardware. The container's figures are dominated by its
+software renderer, about 80 MB of the 220 MB, which a machine with a graphics
+card does not load.
+
+## The runs
+
+**macOS, December 2026.** Chirpy 0.1.0-beta.1, installed from the release,
+with linked numbers, idle. One reading with `footprint chirpy`: 181 MB, of
+which 83 MB small heap allocations, 49 MB graphics memory, 19 MB large
+allocations and 12 MB window surfaces. The highest the session had reached
+was 321 MB. This was before 0.1.0-beta.2 stopped photos from accumulating,
+so a session that scrolled through many photos grew past it.
+
+**Linux container, 19 and 20 December 2026.** A cloud container with 4 vCPU
+(Xeon at 2.3 GHz) and no GPU, drawing with Mesa's software Vulkan (llvmpipe)
+under Xvfb, window 1280×800. Release builds, the demo's made-up chats.
+
+| Run | Readings | Median |
+|---|---|---|
+| Idle, demo, one number (PSS) | 219.7, 220.3, 220.6 MB | 220.3 MB |
+| Idle, demo, three numbers (PSS) | 224.4, 225.3, 221.4 MB | 224.4 MB |
+| Start to first window | ten runs, 229 to 525 ms (the first, cold) | 234 ms |
+
+**Photos, 20 December 2026.** Same container, the demo with sixteen
+3000×2000 pictures pasted and sent into one chat and scrolled through. With
+0.1.0-beta.1 they added 496 MB, which stayed after leaving the chat. With
+0.1.0-beta.2 they added 131 MB.
+
+0.1.0-beta.2 decodes a picture no larger than it is shown and lets it go
+once out of sight for three seconds past a 64 MB budget, so the cost of
+photos stops growing with the number scrolled past.
+
+## How we measured
+
+- **Memory** is resident memory of every process the app runs, summed. On
+  macOS that is `phys_footprint` as `footprint` reports it, the figure
+  Activity Monitor shows as Memory. On Linux it is `Pss` from
+  `/proc/PID/smaps_rollup`, which counts a page shared by several processes
+  once, split between them.
+- **Idle** means the chat list on screen, a chat open, nothing typed, for at
+  least ten seconds before reading (sixty in the Linux runs).
+- **Start to first window** uses `chirpy --demo --startup-time`, which prints
+  the time from the start of `main` to the frame after the first, so the
+  window has already shown its contents.
+
+The exact commands, and every earlier reading, are in
+[BENCHMARKS.md](https://github.com/cacacuil/chirpy/blob/main/docs/BENCHMARKS.md)
+in the repository.
+
+## What the numbers cover
+
+- **Few machines.** One Mac reading and one Linux container. Windows has not
+  been measured, and the Mac figure is a single reading, not a median.
+- **No comparison yet.** Nothing on this page measures WhatsApp's own apps.
+  A native app and a browser tab are both plausible baselines; they should be
+  measured on the same machine, with the same account, before anything is
+  claimed about them.
+- **Memory changes with use.** More numbers, longer history and more pictures
+  on screen cost more; the figures are a snapshot of one session each.
+- **Resident memory only.** Memory the graphics card holds on its own, and the
+  system's and compositor's share, are not counted separately.
+
+The readings hold only counts and timings: no messages, names, numbers or
+screenshots of chats.
+
+## Measure it yourself
+
+`scripts/idle-memory.sh` in the repository takes five readings a second apart
+of one app and everything it started, and prints their median. It works on
+macOS and Linux, and reads only memory figures.
+
+```sh
+scripts/idle-memory.sh LABEL PATTERN
+```
+
+To compare Chirpy with WhatsApp on a Mac, link the same account to each,
+quit the others, and for each in turn open it, show the chat list with one
+chat open, wait ten seconds, and run:
+
+```sh
+# Chirpy
+scripts/idle-memory.sh Chirpy Chirpy.app
+# WhatsApp for Mac
+scripts/idle-memory.sh WhatsApp WhatsApp.app
+# WhatsApp Web, in a Chrome profile of its own so other tabs are not counted
+open -na "Google Chrome" --args --user-data-dir="$HOME/.cache/chirpy-bench-chrome" --app=https://web.whatsapp.com
+scripts/idle-memory.sh "WhatsApp Web" chirpy-bench-chrome
+```
+
+Run each three times, alternating the order, and send the medians with the
+Mac's model and macOS version in an issue; they will be added here.
