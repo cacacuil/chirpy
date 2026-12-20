@@ -1066,6 +1066,25 @@ impl WaClient for DemoClient {
                     self.send_own(chat, content, summary, quoting, false, &mut pending);
                 }
             }
+            // Written by the worker's own code, so the crop is real.
+            Command::ApplyPictureEdit {
+                target,
+                source,
+                width,
+                height,
+                crop,
+                turns,
+            } => pending.push(Event::PictureEdited {
+                target,
+                result: chirpy_core::backend::picture_edit::write(
+                    &source,
+                    width,
+                    height,
+                    crop,
+                    turns,
+                    &self.media.join("edited"),
+                ),
+            }),
             Command::ForwardLimit {
                 from_chat,
                 messages,

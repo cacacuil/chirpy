@@ -470,6 +470,11 @@ impl std::fmt::Debug for Pasted {
 }
 
 impl Pasted {
+    /// What the strip shows of it.
+    pub(crate) fn preview(&self) -> Arc<RenderImage> {
+        self.preview.clone()
+    }
+
     /// A picture from `image`, or `None` when it has no pixels.
     pub(crate) fn new(image: image::RgbaImage) -> Option<Self> {
         let (width, height) = image.dimensions();
@@ -665,6 +670,21 @@ impl Shell {
                             .text_color(tokens.muted_foreground)
                             .child(size),
                     )
+                    .when(crate::crop::is_picture_file(path), |chip| {
+                        let path = path.clone();
+                        chip.child(
+                            div()
+                                .id(("crop-file", index))
+                                .flex_shrink_0()
+                                .reachable(tokens)
+                                .labelled(translated(self.locale, "Edit picture"))
+                                .cursor_pointer()
+                                .child(icon_of(IconName::Crop, tokens.muted_foreground))
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    this.edit_staged_file(path.clone(), cx)
+                                })),
+                        )
+                    })
                     .child(
                         div()
                             .id(("unattach", index))
@@ -691,6 +711,23 @@ impl Shell {
                             .size(px(64.))
                             .rounded(px(6.))
                             .object_fit(ObjectFit::Cover),
+                    )
+                    .child(
+                        div()
+                            .id(("crop-picture", index))
+                            .absolute()
+                            .bottom(px(2.))
+                            .right(px(2.))
+                            .p(px(2.))
+                            .rounded_full()
+                            .bg(tokens.panel)
+                            .reachable(tokens)
+                            .labelled(translated(self.locale, "Edit picture"))
+                            .cursor_pointer()
+                            .child(icon_of(IconName::Crop, tokens.foreground))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.edit_pasted_picture(index, cx)
+                            })),
                     )
                     .child(
                         div()

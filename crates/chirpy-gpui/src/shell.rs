@@ -197,6 +197,8 @@ pub enum Overlay {
     Poll,
     /// Writing a location.
     Location,
+    /// Cropping a staged picture.
+    Crop,
     /// Asking before the selected messages are deleted.
     ConfirmSelection {
         /// For everyone, or only here.
@@ -293,6 +295,12 @@ pub struct Shell {
     pub(crate) recording: Option<crate::compose::Recording>,
     /// The poll being written.
     pub(crate) poll_form: Option<crate::compose::PollForm>,
+    /// The picture being cropped.
+    pub(crate) picture_editor: Option<crate::crop::PictureEditor>,
+    /// Crops the worker is writing, by the id they were asked under.
+    pub(crate) cropping: HashMap<u64, (ChatKey, crate::crop::Staged)>,
+    /// The last id given to a crop.
+    pub(crate) next_attachment: u64,
     /// The location being written.
     pub(crate) location_form: Option<crate::location::LocationForm>,
     /// Runs on made-up numbers: the microphone is simulated.
@@ -401,6 +409,9 @@ impl Shell {
             recording: None,
             poll_form: None,
             location_form: None,
+            picture_editor: None,
+            cropping: HashMap::new(),
+            next_attachment: 0,
             demo: false,
             player: chirpy_core::audio::Player::new(waker.clone()),
             waker,
@@ -451,6 +462,7 @@ impl Shell {
                 self.follow_activity(&account, &event);
                 self.follow_link_previews(&account, &event, cx);
                 self.follow_picker(&account, &event, cx);
+                self.follow_crops(&account, &event, cx);
                 self.follow_calls(&account, &event, cx);
                 self.follow_alerts(&account, &event, cx);
                 self.follow_storage(&account, &event);
@@ -1640,6 +1652,7 @@ impl Shell {
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Location => self.location_panel(tokens, cx),
+            Overlay::Crop => self.crop_panel(tokens, cx),
             Overlay::ConfirmSelection { for_everyone } => {
                 self.confirm_selection_panel(*for_everyone, tokens, cx)
             }
@@ -1669,6 +1682,7 @@ impl Shell {
             | Overlay::Unlink(_)
             | Overlay::Poll
             | Overlay::Location
+            | Overlay::Crop
             | Overlay::ConfirmSelection { .. }
             | Overlay::Forward
             | Overlay::NewChat

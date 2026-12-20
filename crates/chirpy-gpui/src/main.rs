@@ -12,6 +12,7 @@ mod chat_admin;
 mod chat_search;
 mod compose;
 mod conversation;
+mod crop;
 mod demo;
 mod demo_calls;
 mod forward;
