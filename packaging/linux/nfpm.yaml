@@ -1,0 +1,87 @@
+# The .deb and .rpm, written by nfpm from the binary the release built.
+# packaging/linux/package.sh sets ARCH and VERSION, which nfpm expands, and
+# stages the binary at target/package/chirpy (nfpm expands no variable in
+# a source path).
+name: chirpy
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: Chirpy contributors
+homepage: https://github.com/cacacuil/chirpy
+description: |-
+  A small native WhatsApp client.
+  Chirpy links to your phone as a companion device, keeps your chats in an
+  encrypted archive on this computer, and holds several numbers in one
+  window. It is an unofficial client, not affiliated with WhatsApp or Meta.
+license: MIT
+section: net
+contents:
+  - src: target/package/chirpy
+    dst: /usr/bin/chirpy
+    file_info:
+      mode: 0755
+  - src: packaging/applications/chirpy.desktop
+    dst: /usr/share/applications/chirpy.desktop
+    file_info:
+      mode: 0644
+  - src: packaging/icons/chirpy.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/chirpy.svg
+    file_info:
+      mode: 0644
+  - src: packaging/flatpak/io.github.cacacuil.chirpy.metainfo.xml
+    dst: /usr/share/metainfo/io.github.cacacuil.chirpy.metainfo.xml
+    file_info:
+      mode: 0644
+  - src: LICENSE
+    dst: /usr/share/licenses/chirpy/LICENSE
+    file_info:
+      mode: 0644
+  - src: THIRD-PARTY-NOTICES.md
+    dst: /usr/share/doc/chirpy/THIRD-PARTY-NOTICES.md
+    file_info:
+      mode: 0644
+# What the binary links (sound, the C++ runtime) and what it opens while
+# running (OpenGL, the window system, the keyboard). Debian names packages,
+# with the t64 names of Ubuntu 24.04 and Debian 13 first; the RPM names the
+# libraries, as Fedora and openSUSE package them under different names.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+      - libstdc++6
+      - libasound2t64 | libasound2
+      - libpipewire-0.3-0t64 | libpipewire-0.3-0
+      - libgl1
+      - libegl1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libxrandr2
+    recommends:
+      - gnome-keyring | kwalletmanager
+  rpm:
+    depends:
+      - libasound.so.2()(64bit)
+      - libpipewire-0.3.so.0()(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libstdc++.so.6()(64bit)
+      - libGL.so.1()(64bit)
+      - libEGL.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libwayland-cursor.so.0()(64bit)
+      - libwayland-egl.so.1()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+      - libXrandr.so.2()(64bit)
+rpm:
+  group: Applications/Internet

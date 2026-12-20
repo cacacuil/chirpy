@@ -1,0 +1,63 @@
+# Chirpy as a Flatpak, built from source. For a local build from this
+# checkout, write the offline crate list first (flatpak-cargo-generator
+# from flatpak/flatpak-builder-tools) and then build:
+#
+#   flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
+#   flatpak-builder --user --install --force-clean build-dir \
+#       packaging/flatpak/io.github.cacacuil.chirpy.yml
+#
+# The release workflow does not build from source twice: it packages the
+# binary the Linux job already built through the bundle manifest beside
+# this one, whose finish-args are the same as these.
+id: io.github.cacacuil.chirpy
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  # libclang, for the bindings the PipeWire output generates against the
+  # SDK's libpipewire headers.
+  - org.freedesktop.Sdk.Extension.llvm22
+command: chirpy
+finish-args:
+  # Wayland first, X11 when that is what there is.
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  # The GPU, and the cameras for video calls: Flatpak has no narrower
+  # permission for Video4Linux devices.
+  - --device=all
+  # Sound: PulseAudio, which PipeWire also answers.
+  - --socket=pulseaudio
+  # WhatsApp and attachment downloads.
+  - --share=network
+  # The archive's key in the keyring, and the tray.
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Desktop notifications.
+  - --talk-name=org.freedesktop.Notifications
+  # Older Flatpak versions leave XDG_STATE_HOME unset: keep the fallback
+  # state directory (session, archive, logs) durable.
+  - --persist=.local/state
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin
+  env:
+    CARGO_HOME: /run/build/chirpy/cargo
+    LIBCLANG_PATH: /usr/lib/sdk/llvm22/lib
+modules:
+  - name: chirpy
+    buildsystem: simple
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml --verbose
+      - cargo --offline build --release --locked
+      - install -Dm755 target/release/chirpy /app/bin/chirpy
+      - install -Dm644 packaging/applications/chirpy.desktop /app/share/applications/io.github.cacacuil.chirpy.desktop
+      - sed -i 's/^Icon=.*$/Icon=io.github.cacacuil.chirpy/;s/^StartupWMClass=chirpy$/StartupWMClass=io.github.cacacuil.chirpy/' /app/share/applications/io.github.cacacuil.chirpy.desktop
+      - install -Dm644 packaging/icons/chirpy.svg /app/share/icons/hicolor/scalable/apps/io.github.cacacuil.chirpy.svg
+      - install -Dm644 packaging/flatpak/io.github.cacacuil.chirpy.metainfo.xml /app/share/metainfo/io.github.cacacuil.chirpy.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/chirpy/LICENSE
+    sources:
+      - type: dir
+        path: ../..
+      # Every crate the lockfile names, for the offline build.
+      - cargo-sources.json

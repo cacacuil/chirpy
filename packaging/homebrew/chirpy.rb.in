@@ -1,0 +1,21 @@
+cask "chirpy" do
+  version "@VERSION@"
+  sha256 "@MACOS_SHA256@"
+
+  url "https://github.com/cacacuil/chirpy/releases/download/v#{version}/chirpy-v#{version}-macos-universal.dmg"
+  name "Chirpy"
+  desc "Small native client for WhatsApp accounts"
+  homepage "https://github.com/cacacuil/chirpy"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  app "Chirpy.app"
+
+  zap trash: [
+    "~/Library/Application Support/io.github.cacacuil.chirpy",
+    "~/Library/Caches/io.github.cacacuil.chirpy",
+  ]
+end

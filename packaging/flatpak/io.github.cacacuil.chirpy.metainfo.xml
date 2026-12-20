@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.cacacuil.chirpy</id>
+  <name>Chirpy</name>
+  <summary>A small native client for WhatsApp accounts</summary>
+  <developer id="io.github.cacacuil">
+    <name>Chirpy contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Chirpy links to your phone as a companion device and keeps your chats
+    in an encrypted archive on this computer. It is written in Rust without a
+    browser engine, and holds several numbers in one window: each reply goes
+    from the number that owns the chat.</p>
+    <p>Read and write messages, pictures, voice messages, polls and calls by
+    hand. There is no account of ours, no server of ours and no tracking.
+    Chirpy is an unofficial client for WhatsApp accounts, not affiliated with
+    WhatsApp or Meta.</p>
+  </description>
+  <launchable type="desktop-id">io.github.cacacuil.chirpy.desktop</launchable>
+  <url type="homepage">https://github.com/cacacuil/chirpy</url>
+  <url type="bugtracker">https://github.com/cacacuil/chirpy/issues</url>
+  <url type="vcs-browser">https://github.com/cacacuil/chirpy</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <requires>
+    <display_length compare="ge">760</display_length>
+    <internet>always</internet>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-20"/>
+  </releases>
+</component>

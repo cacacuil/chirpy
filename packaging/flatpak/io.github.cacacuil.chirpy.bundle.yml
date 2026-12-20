@@ -1,0 +1,35 @@
+# The release workflow's Flatpak: the binary the Linux job built, packaged
+# into the same sandbox io.github.cacacuil.chirpy.yml describes. The job
+# unpacks the release tarball into built/ beside this file first.
+id: io.github.cacacuil.chirpy
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: chirpy
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=all
+  - --socket=pulseaudio
+  - --share=network
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+  - --persist=.local/state
+modules:
+  - name: chirpy
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 chirpy /app/bin/chirpy
+      - install -Dm644 packaging/applications/chirpy.desktop /app/share/applications/io.github.cacacuil.chirpy.desktop
+      - sed -i 's/^Icon=.*$/Icon=io.github.cacacuil.chirpy/;s/^StartupWMClass=chirpy$/StartupWMClass=io.github.cacacuil.chirpy/' /app/share/applications/io.github.cacacuil.chirpy.desktop
+      - install -Dm644 packaging/icons/chirpy.svg /app/share/icons/hicolor/scalable/apps/io.github.cacacuil.chirpy.svg
+      - install -Dm644 metainfo/io.github.cacacuil.chirpy.metainfo.xml /app/share/metainfo/io.github.cacacuil.chirpy.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/chirpy/LICENSE
+    sources:
+      - type: dir
+        path: built
+      - type: file
+        path: io.github.cacacuil.chirpy.metainfo.xml
+        dest: metainfo

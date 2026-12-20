@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+
+PackageIdentifier: cacacuil.Chirpy
+PackageVersion: @VERSION@
+InstallerType: wix
+Scope: user
+MinimumOSVersion: 10.0.0.0
+UpgradeBehavior: install
+ReleaseDate: @RELEASE_DATE@
+InstallationMetadata:
+  DefaultInstallLocation: '%LocalAppData%\Programs\Chirpy'
+AppsAndFeaturesEntries:
+- UpgradeCode: '{572DFFF1-5CF2-4C2E-BC7F-6249F78ECA6C}'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/cacacuil/chirpy/releases/download/v@VERSION@/chirpy-v@VERSION@-x86_64-pc-windows-msvc.msi
+  InstallerSha256: @X64_SHA256@
+- Architecture: arm64
+  InstallerUrl: https://github.com/cacacuil/chirpy/releases/download/v@VERSION@/chirpy-v@VERSION@-aarch64-pc-windows-msvc.msi
+  InstallerSha256: @ARM64_SHA256@
+ManifestType: installer
+ManifestVersion: 1.12.0

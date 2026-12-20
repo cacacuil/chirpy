@@ -1,11 +1,33 @@
 # Update signatures
 
-> **Status:** not set up for Chirpy yet. `assets/update-public-key*.hex` are
-> still ZapFast's public keys and `release.yml` publishes no signed manifest,
-> so the opt-in updater cannot verify, and never installs, a Chirpy release.
-> Generating Chirpy's own key and signing step is an open item in
-> docs/DECISIONS.md. The rest of this page describes the mechanism as
-> inherited from ZapFast.
+> **Status:** the signing step exists, Chirpy's key does not.
+> `release.yml` signs `checksums.txt` with `packaging/sign-checksums.sh` when
+> the `release-signing` environment holds `CHIRPY_UPDATE_SIGNING_KEY`, and
+> checks the signature against `assets/update-public-key.hex` before it
+> publishes. That file is still ZapFast's public key, so until the
+> maintainer makes Chirpy's own (below) the step would fail, and without the
+> secret releases publish unsigned: the opt-in updater refuses them and
+> installs nothing.
+
+## Making Chirpy's key
+
+The maintainer does this once, on a machine they trust, never in CI and
+never through an agent: the private key must not pass through anything that
+logs.
+
+```sh
+openssl genpkey -algorithm ed25519 -out chirpy-update-key.pem
+openssl pkey -in chirpy-update-key.pem -pubout -outform DER \
+  | tail -c 32 | od -An -tx1 | tr -d ' \n' > assets/update-public-key.hex
+```
+
+Then put the PEM's text in the `release-signing` environment as
+`CHIRPY_UPDATE_SIGNING_KEY` (restricted to `v*` tags, with required
+reviewers), back it up outside GitHub, and commit only the `.hex`. Make the
+next key the same way into `assets/update-public-key-next.hex`, keeping its
+private half offline. The first release built with the new `.hex` is the
+first one copies can update to; earlier ones carry ZapFast's key and must be
+replaced by hand.
 
 Chirpy verifies `checksums.txt.sig`, a raw 64-byte Ed25519 signature over the
 exact bytes of `checksums.txt`, before parsing checksums or downloading a package.
@@ -23,15 +45,13 @@ maintainer approval. Only the final signing/publishing job uses it, never PR
 builds or compilation. Approve the candidate's exact commit and build results
 before allowing that job to run. Do not bypass the approval gate.
 
-The pinned `native-packages` `sign-release` action generates the manifest,
-checks that the secret matches the embedded public key, checks the artifact
-hashes, signs the checksums, and verifies its output. The key is read in-process;
-no temporary private-key file is created. Never enable shell tracing in this
-step or print the signing secret. Signing and attestation machinery are shared;
-Chirpy still owns its key, approval environment and updater verification.
-See the [shared signing guide](https://github.com/crmne/native-packages/blob/dc0cb1586894ca0239c53fd02d4da8064712671c/docs/_guides/release-signing.md).
+`packaging/sign-checksums.sh` signs with OpenSSL (pure Ed25519, the form
+ring verifies) and then verifies its output against the embedded public key,
+so a secret that does not match the key in the app stops the release. The
+key reaches OpenSSL through a pipe; no private-key file is written. Never
+enable shell tracing in that step or print the secret.
 
-Build jobs also publish GitHub artifact attestations. These identify the
+The publish job also records GitHub artifact attestations. These identify the
 repository, workflow and commit that built each file; they do not replace the
 updater's publisher-signature check or prove the source is safe. Consumers can
 run `gh attestation verify FILE -R cacacuil/chirpy`. See

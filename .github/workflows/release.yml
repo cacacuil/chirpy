@@ -1,16 +1,20 @@
 name: Release
 
-# Builds Chirpy for Windows and macOS and publishes them as a GitHub release.
+# Builds Chirpy for Windows, macOS and Linux and publishes them as a GitHub
+# release.
 #
 #   git tag v0.1.0 && git push origin v0.1.0
 #
 # The tag must match `version` in Cargo.toml. A tag with a hyphen
 # (v0.2.0-beta.1) becomes a draft prerelease. Running the workflow by hand
 # (workflow_dispatch) builds the same packages as artifacts and publishes
-# nothing. Linux packages come later (Phase 9).
+# nothing.
 #
 # Builds are unsigned until signing secrets exist: Windows SmartScreen and
-# macOS Gatekeeper warn on first launch (README.md, "Install").
+# macOS Gatekeeper warn on first launch (README.md, "Install"). Linux
+# packages come as a tarball, .deb, .rpm and AppImage per architecture, and
+# a Flatpak bundle; the Homebrew cask and winget manifests for a stable tag
+# are a workflow artifact to submit by hand (PACKAGING.md).
 
 on:
   push:
@@ -99,7 +103,7 @@ jobs:
           Copy-Item "target\${{ matrix.target }}\release\chirpy.exe", README.md, LICENSE, `
             THIRD-PARTY-NOTICES.md, packaging\windows\chirpy-installer.txt $payload
           $version = $env:TAG.TrimStart("v")
-          ruby packaging/windows/msi.rb $payload "dist\chirpy-$env:TAG-windows-${{ matrix.arch }}.msi" $version ${{ matrix.arch }}
+          ruby packaging/windows/msi.rb $payload "dist\chirpy-$env:TAG-${{ matrix.target }}.msi" $version ${{ matrix.arch }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v7
@@ -152,15 +156,112 @@ jobs:
           path: dist/*.dmg
           if-no-files-found: error
 
+  linux:
+    name: linux (${{ matrix.arch }})
+    needs: version
+    # Ubuntu 22.04's glibc (2.35) is the oldest the packages ask for.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            arch: x86_64
+            nfpm: nfpm_2.43.0_Linux_x86_64.tar.gz
+            nfpm_sha256: a80d5f724ed70b192ffa8a2bde469c013cef559c8afa3441eb51dd9a918beb6b
+            appimagetool_sha256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          - os: ubuntu-22.04-arm
+            arch: aarch64
+            nfpm: nfpm_2.43.0_Linux_arm64.tar.gz
+            nfpm_sha256: cfafa3bee852c45a52f2ebbfb063d715235f934d082dc64301a1b9957f3a4032
+            appimagetool_sha256: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      # Runners have no FUSE: AppImages, appimagetool's own included,
+      # unpack themselves to run.
+      APPIMAGE_EXTRACT_AND_RUN: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+      - run: cargo build --locked --release
+      - name: Packaging tools (pinned, checked)
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP/tools"
+          curl -fsSL -o nfpm.tar.gz "https://github.com/goreleaser/nfpm/releases/download/v2.43.0/${{ matrix.nfpm }}"
+          echo "${{ matrix.nfpm_sha256 }}  nfpm.tar.gz" | sha256sum -c -
+          tar xzf nfpm.tar.gz nfpm
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-${{ matrix.arch }}.AppImage"
+          echo "${{ matrix.appimagetool_sha256 }}  appimagetool" | sha256sum -c -
+          chmod +x appimagetool
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Tarball, .deb, .rpm and AppImage
+        run: bash packaging/linux/package.sh target/release/chirpy "${TAG#v}" ${{ matrix.arch }} dist
+      - name: Install the .deb and start it
+        if: matrix.arch == 'x86_64'
+        run: |
+          sudo apt-get install -y ./dist/chirpy-${TAG}-x86_64-unknown-linux-gnu.deb
+          chirpy --version
+          ./dist/chirpy-${TAG#v}-x86_64.AppImage --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak (x86_64)
+    needs: [version, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-25.08
+      options: --privileged
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x86_64
+          path: linux
+      - name: Unpack the release tarball beside the manifest
+        run: |
+          mkdir -p packaging/flatpak/built
+          tar -xzf "linux/chirpy-${TAG}-x86_64-unknown-linux-gnu.tar.gz" --strip-components=1 -C packaging/flatpak/built
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: packaging/flatpak/io.github.cacacuil.chirpy.bundle.yml
+          bundle: chirpy-${{ env.TAG }}-x86_64-unknown-linux-gnu.flatpak
+          upload-artifact: false
+          cache: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak
+          path: chirpy-*.flatpak
+          if-no-files-found: error
+
   publish:
     name: GitHub release
     if: github.ref_type == 'tag'
-    needs: [version, windows, macos]
+    needs: [version, windows, macos, linux, flatpak]
     runs-on: ubuntu-latest
+    # Holds the updater's signing key; restricted to v* tags and gated on a
+    # maintainer's approval (packaging/UPDATE_SIGNING.md).
+    environment: release-signing
     permissions:
       contents: write
+      # Build provenance attestations for every published file.
+      id-token: write
+      attestations: write
     env:
       TAG: ${{ needs.version.outputs.tag }}
+      SIGNED: ${{ secrets.CHIRPY_UPDATE_SIGNING_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -168,7 +269,30 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd dist && sha256sum * > checksums.txt && cat checksums.txt
+      # The updater installs only what this signature covers. Without the key
+      # the release still publishes, and every copy's updater refuses it.
+      - name: Sign checksums for the updater
+        if: env.SIGNED == 'true'
+        env:
+          CHIRPY_UPDATE_SIGNING_KEY: ${{ secrets.CHIRPY_UPDATE_SIGNING_KEY }}
+        run: bash packaging/sign-checksums.sh dist/checksums.txt assets/update-public-key.hex
+      # Which repository, workflow and commit built each file:
+      # `gh attestation verify FILE -R cacacuil/chirpy`.
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*
+      # The cask and the winget manifests, filled with this release's hashes
+      # for a maintainer to submit (PACKAGING.md); prereleases have none.
+      - name: Store manifests
+        if: ${{ !contains(env.TAG, '-') }}
+        run: python3 packaging/manifests.py "$TAG" dist/checksums.txt "$(date -u +%F)" store-manifests
+      - uses: actions/upload-artifact@v7
+        if: ${{ !contains(env.TAG, '-') }}
+        with:
+          name: store-manifests
+          path: store-manifests
+          if-no-files-found: error
       # Reviewed notes in packaging/release-notes/<tag>.md when they exist,
       # GitHub's generated summary otherwise.
       - name: Release notes

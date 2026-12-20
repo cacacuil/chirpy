@@ -53,9 +53,9 @@ Download the latest build from
 | Platform | File |
 |---|---|
 | macOS (Apple silicon and Intel) | `chirpy-vX.Y.Z-macos-universal.dmg` |
-| Windows x64 | `chirpy-vX.Y.Z-windows-x64.msi` (installer) or `…-x86_64-pc-windows-msvc.zip` (portable) |
-| Windows on Arm | `chirpy-vX.Y.Z-windows-arm64.msi` or `…-aarch64-pc-windows-msvc.zip` |
-| Linux | Build from source for now (below) |
+| Windows x64 | `chirpy-vX.Y.Z-x86_64-pc-windows-msvc.msi` (installer) or `.zip` (portable) |
+| Windows on Arm | `chirpy-vX.Y.Z-aarch64-pc-windows-msvc.msi` or `.zip` |
+| Linux | `.deb`, `.rpm`, AppImage, Flatpak or a tarball, for `x86_64` and `aarch64` |
 
 Builds are not code-signed yet:
 
