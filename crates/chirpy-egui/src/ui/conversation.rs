@@ -9,6 +9,8 @@ use egui::{
     Rect, Sense, Stroke, Vec2, pos2, vec2,
 };
 
+use chirpy_core::messages::has_message_info;
+
 use crate::animation;
 use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
 use crate::archive::{live_pins, next_pin, shown_pin};
@@ -7333,16 +7335,6 @@ fn footer_over_picture(
 /// Where a message's time and ticks were drawn, for layout tests.
 pub fn footer_id(chat: &str, message: &str) -> egui::Id {
     bubble_id(chat, message).with("footer")
-}
-
-/// Whether "Message info" has receipts to show: our own sent message.
-fn has_message_info(message: &Message) -> bool {
-    message.from_me
-        && !matches!(message.content, Content::Revoked)
-        && !matches!(
-            message.status,
-            Delivery::None | Delivery::Pending | Delivery::Failed
-        )
 }
 
 /// Clicking our time and ticks opens "Message info", as in WhatsApp.

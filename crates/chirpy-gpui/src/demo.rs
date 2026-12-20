@@ -508,6 +508,43 @@ impl WaClient for DemoClient {
                     saving: false,
                 });
             }
+            // A group message's receipts: the made-up members, each one
+            // further along than the next, and one the message has not
+            // reached. A message stops being followed with `None`.
+            Command::WatchReceipts(Some((chat, message))) => {
+                let sent = self
+                    .history
+                    .borrow()
+                    .get(&chat)
+                    .and_then(|messages| messages.iter().find(|one| one.id == message))
+                    .map_or_else(chirpy_core::util::now, |one| one.timestamp);
+                let member =
+                    |index: usize, delivered, read, played| chirpy_core::model::Recipient {
+                        id: MEMBERS[index].0.to_owned(),
+                        expected: true,
+                        delivered_at: delivered,
+                        read_at: read,
+                        played_at: played,
+                    };
+                let mut recipients = vec![
+                    member(0, Some(sent + 15), Some(sent + 80), None),
+                    member(1, Some(sent + 40), None, None),
+                    member(2, None, None, None),
+                ];
+                recipients.push(chirpy_core::model::Recipient {
+                    id: "15550100904@s.whatsapp.net".to_owned(),
+                    expected: true,
+                    delivered_at: Some(sent + 25),
+                    read_at: Some(sent + 300),
+                    played_at: None,
+                });
+                pending.push(Event::Receipts(chirpy_core::model::MessageReceipts {
+                    chat,
+                    message,
+                    recipients,
+                }));
+            }
+            Command::WatchReceipts(None) => {}
             Command::LoadPins(chat) => {
                 let items = self.pins.borrow().get(&chat).cloned().unwrap_or_default();
                 pending.push(Event::Pins { chat, items });
@@ -1085,6 +1122,8 @@ fn history(chat: &Chat) -> Vec<Message> {
         message.from_me = !incoming;
         if message.from_me {
             message.status = Delivery::Read;
+            message.delivered_at = Some(timestamp + 20);
+            message.read_at = Some(timestamp + 95);
             message.sender = String::new();
         }
         messages.push(message);
@@ -1509,6 +1548,40 @@ mod tests {
         manager.poll();
         assert!(manager.store().chat(&key).is_none());
         let _ = std::fs::remove_dir_all(media);
+    }
+
+    #[test]
+    fn the_demo_reports_who_read_a_group_message() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        manager.send(
+            &account,
+            Command::WatchReceipts(Some(("g".into(), "m".into()))),
+        );
+        let receipts = manager
+            .poll()
+            .into_iter()
+            .find_map(|(_, event)| match event {
+                Event::Receipts(receipts) => Some(receipts),
+                _ => None,
+            })
+            .expect("receipts");
+        assert_eq!(receipts.read().len(), 2);
+        assert_eq!(receipts.delivered().len(), 1);
+        assert_eq!(receipts.remaining(), 1);
+        manager.send(&account, Command::WatchReceipts(None));
     }
 
     #[test]

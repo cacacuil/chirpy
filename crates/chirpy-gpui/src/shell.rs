@@ -203,6 +203,8 @@ pub enum Overlay {
     ConfirmChat(ChatKey, crate::chat_admin::Danger),
     /// Exporting a chat to a file.
     Export(ChatKey),
+    /// Who has received, read or played one of our messages.
+    MessageInfo(ChatKey, String),
     /// The code that opens locked chats.
     ChatCode,
     /// Every number's calls.
@@ -251,6 +253,8 @@ pub struct Shell {
     pub(crate) timer_saving: std::collections::HashSet<ChatKey>,
     /// Numbers the exports, so a late answer is told apart.
     pub(crate) export_sequence: u64,
+    /// The receipts of the group message "Message info" shows.
+    pub(crate) message_receipts: Option<chirpy_core::model::MessageReceipts>,
     /// The New chat form, while it is open.
     pub(crate) new_chat: Option<crate::newchat::NewChat>,
     /// The Locked folders, and whether their code was given.
@@ -393,6 +397,7 @@ impl Shell {
             export: None,
             timer_saving: Default::default(),
             export_sequence: 0,
+            message_receipts: None,
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
             focused: window.is_window_active(),
@@ -434,6 +439,7 @@ impl Shell {
                 self.follow_chat_admin(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
                 self.follow_pins(&account, &event, cx);
+                self.follow_message_info(&account, &event);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
@@ -536,6 +542,11 @@ impl Shell {
             Some(Overlay::Link) => self.cancel_linking(cx),
             Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
             Some(Overlay::Export(_)) => self.cancel_export(cx),
+            Some(Overlay::MessageInfo(ref key, _)) => {
+                let key = key.clone();
+                self.stop_watching_receipts(&key);
+                self.overlay = None;
+            }
             _ => {
                 self.overlay = None;
                 self.palette = None;
@@ -1593,6 +1604,7 @@ impl Shell {
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
             Overlay::Export(_) => self.export_panel(tokens, cx),
+            Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
@@ -1615,6 +1627,7 @@ impl Shell {
             | Overlay::NewChat
             | Overlay::ConfirmChat(..)
             | Overlay::Export(_)
+            | Overlay::MessageInfo(..)
             | Overlay::Calls
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode => px(420.),

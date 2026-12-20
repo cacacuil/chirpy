@@ -69,7 +69,7 @@ features away from people.
 | Forward | ✅ | Within the message's own number, up to the worker's limit |
 | Select several messages | ❌ | Forward and delete one at a time for now |
 | Pin a message | ✅ | "Pin message" in a message's menu (three at a time, refused here when full) and a bar under the header: one pin at a time, newest first, a click goes to it and on to the next (`archive::{live_pins, shown_pin, next_pin}`, now shared with the egui window); a pin mark on the bubble; the pin is written only once WhatsApp accepted it |
-| Message info (who read it) | ❌ | `WatchReceipts` |
+| Message info (who read it) | ✅ | "Message info" in the menu of our own sent messages: a direct chat shows when it was delivered and read (or played), a group follows each person's receipts while the panel is open and stops when it closes |
 | Drafts kept per chat | ✅ | |
 | @-mention completion while typing | ❌ | Mentions arrive and show; the composer sends none |
 | Link previews while typing | ❌ | `FetchLinkPreview` |

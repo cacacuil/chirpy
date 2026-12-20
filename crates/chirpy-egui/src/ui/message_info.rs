@@ -8,6 +8,7 @@ use crate::app::App;
 use crate::i18n::{gettext, ngettext};
 use crate::model::{Action, Delivery, Message, MessageReceipts, Recipient};
 use crate::theme::{self, Icon, Palette};
+use chirpy_core::messages::known_time;
 
 pub fn show(app: &mut App, ui: &mut egui::Ui, chat: &str, id: &str) {
     let palette = app.palette;
@@ -353,12 +354,6 @@ fn section(
     }
 }
 
-/// A receipt time of zero or less is unknown, not the Unix epoch. Archives
-/// filed before history receipts dropped it still hold a zero.
-fn known_time(at: Option<i64>) -> Option<i64> {
-    at.filter(|&at| at > 0)
-}
-
 /// Secondary text wrapped over as many lines as it needs.
 fn note(ui: &mut egui::Ui, text: &str, palette: &Palette) {
     let width = ui.available_width().max(1.0);
@@ -372,17 +367,4 @@ fn note(ui: &mut egui::Ui, text: &str, palette: &Palette) {
     );
     let (rect, _) = ui.allocate_exact_size(vec2(width, line.size().y), Sense::hover());
     line.paint(ui, rect.min, palette.secondary);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::known_time;
-
-    #[test]
-    fn a_zero_receipt_time_is_unknown() {
-        assert_eq!(known_time(Some(0)), None);
-        assert_eq!(known_time(Some(-1)), None);
-        assert_eq!(known_time(None), None);
-        assert_eq!(known_time(Some(1_700_000_000)), Some(1_700_000_000));
-    }
 }

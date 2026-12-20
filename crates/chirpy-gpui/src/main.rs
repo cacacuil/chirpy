@@ -22,6 +22,7 @@ mod lock;
 mod locked;
 mod markup;
 mod media;
+mod message_info;
 mod motion;
 mod newchat;
 mod notify;

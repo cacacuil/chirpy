@@ -309,6 +309,7 @@ impl Shell {
     + 'static {
         let now = chirpy_core::util::now();
         let revoked = matches!(message.content, Content::Revoked);
+        let has_info = chirpy_core::messages::has_message_info(message);
         let forwardable = message.content.can_forward();
         let editable = can_edit(message, now);
         let revocable = can_revoke(message, now);
@@ -373,6 +374,12 @@ impl Shell {
             if editable {
                 menu = menu.item(
                     PopupMenuItem::new(translated(locale, "Edit")).on_click(act(Shell::start_edit)),
+                );
+            }
+            if has_info {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Message info"))
+                        .on_click(act(Shell::show_message_info)),
                 );
             }
             menu = menu.separator();

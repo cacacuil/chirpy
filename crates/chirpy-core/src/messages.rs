@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use crate::model::{Content, Message};
+use crate::model::{Content, Delivery, Message};
 
 /// How long WhatsApp lets the sender edit a text message.
 pub const EDIT_WINDOW: Duration = Duration::from_secs(15 * 60);
@@ -22,6 +22,23 @@ pub fn can_edit(message: &Message, now: i64) -> bool {
     message.from_me
         && matches!(message.content, Content::Text { .. })
         && now - message.timestamp <= EDIT_WINDOW.as_secs() as i64
+}
+
+/// Whether "Message info" has receipts to show: one of our own messages that
+/// was sent and has not been revoked.
+pub fn has_message_info(message: &Message) -> bool {
+    message.from_me
+        && !matches!(message.content, Content::Revoked)
+        && !matches!(
+            message.status,
+            Delivery::None | Delivery::Pending | Delivery::Failed
+        )
+}
+
+/// A receipt time of zero or less is unknown, not the Unix epoch. Archives
+/// filed before history receipts dropped it still hold a zero.
+pub fn known_time(at: Option<i64>) -> Option<i64> {
+    at.filter(|&at| at > 0)
 }
 
 /// Whether one of our messages can still be deleted for everyone at `now`.
@@ -85,6 +102,33 @@ pub fn sort(messages: &mut [Message]) {
 mod tests {
     use super::*;
     use crate::model::{Content, Delivery};
+
+    #[test]
+    fn a_zero_receipt_time_is_unknown() {
+        assert_eq!(known_time(Some(0)), None);
+        assert_eq!(known_time(Some(-1)), None);
+        assert_eq!(known_time(None), None);
+        assert_eq!(known_time(Some(1_700_000_000)), Some(1_700_000_000));
+    }
+
+    #[test]
+    fn only_our_sent_messages_have_receipts() {
+        let mut one = message("a", 1, "hi");
+        assert!(!has_message_info(&one));
+        one.from_me = true;
+        for (status, expected) in [
+            (Delivery::None, false),
+            (Delivery::Pending, false),
+            (Delivery::Failed, false),
+            (Delivery::Sent, true),
+            (Delivery::Read, true),
+        ] {
+            one.status = status;
+            assert_eq!(has_message_info(&one), expected, "{status:?}");
+        }
+        one.content = Content::Revoked;
+        assert!(!has_message_info(&one));
+    }
 
     fn message(id: &str, timestamp: i64, text: &str) -> Message {
         Message {
