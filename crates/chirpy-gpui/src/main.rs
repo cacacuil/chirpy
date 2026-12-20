@@ -279,6 +279,7 @@ fn main() {
                 titlebar: Some(TitleBar::title_bar_options()),
                 window_min_size: Some(size(px(prefs::MIN_WIDTH), px(prefs::MIN_HEIGHT))),
                 app_id: Some(APP_ID.into()),
+                window_background: theme::window_background(),
                 ..Default::default()
             };
             let opened = cx.open_window(options, move |window, cx| {

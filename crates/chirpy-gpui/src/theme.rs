@@ -5,7 +5,9 @@
 //! inputs and scrollbars match.
 
 use crate::scale::px;
-use gpui::{App, Global, Hsla, Pixels, Rgba, Window, WindowAppearance, rgb};
+use gpui::{
+    App, Global, Hsla, Pixels, Rgba, Window, WindowAppearance, WindowBackgroundAppearance, rgb,
+};
 
 use gpui_component::{Theme, ThemeMode};
 use serde::{Deserialize, Serialize};
@@ -214,6 +216,43 @@ pub mod size {
 }
 
 /// The tokens in use.
+/// Whether the window lets the desktop show, blurred, through the sidebar:
+/// on macOS (the system's vibrancy, which follows Reduce transparency) and
+/// Windows (its acrylic). Linux has no blur every desktop draws, so its
+/// window stays opaque.
+pub const TRANSLUCENT: bool = cfg!(any(target_os = "macos", target_os = "windows"));
+
+/// How the window's own background is drawn, by [`TRANSLUCENT`].
+pub fn window_background() -> WindowBackgroundAppearance {
+    if TRANSLUCENT {
+        WindowBackgroundAppearance::Blurred
+    } else {
+        WindowBackgroundAppearance::Opaque
+    }
+}
+
+impl Tokens {
+    /// The sidebar's and the rail's background: the panel colour, letting
+    /// the blurred desktop through where the window is translucent.
+    pub fn sidebar(&self) -> Hsla {
+        if TRANSLUCENT {
+            self.panel.opacity(0.72)
+        } else {
+            self.panel
+        }
+    }
+
+    /// The window's own background behind every pane: clear where the
+    /// window is translucent, so only the sidebar shows the desktop.
+    pub fn window(&self) -> Hsla {
+        if TRANSLUCENT {
+            gpui::transparent_black()
+        } else {
+            self.background
+        }
+    }
+}
+
 pub fn tokens(cx: &App) -> &Tokens {
     cx.global::<Tokens>()
 }

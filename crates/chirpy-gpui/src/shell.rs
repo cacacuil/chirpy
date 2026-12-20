@@ -907,7 +907,7 @@ impl Render for Shell {
             .capture_any_mouse_down(cx.listener(|this, _, _, _| this.touched()))
             .capture_key_down(cx.listener(|this, _, _, _| this.touched()))
             .size_full()
-            .bg(tokens.background)
+            .bg(tokens.window())
             .text_color(tokens.foreground)
             .text_size(size::body())
             .child(self.title_bar(&tokens))
@@ -921,17 +921,29 @@ impl Render for Shell {
                     } else {
                         self.sidebar(&tokens, cx)
                     })
-                    .map(|row| {
-                        // Before any number is linked there are no chats to
-                        // list: the window says what Chirpy is instead.
-                        if self.manager.roster().accounts.is_empty() {
-                            row.child(self.welcome(&tokens, cx))
-                        } else {
-                            row.child(self.chat_list(&tokens, cx))
-                                .child(self.conversation(&tokens, cx))
-                                .when(self.info_open, |row| row.child(self.info(&tokens, cx)))
-                        }
-                    }),
+                    .child(
+                        // Everything right of the sidebar is opaque, so only
+                        // the sidebar lets a translucent window through.
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .bg(tokens.background)
+                            .map(|row| {
+                                // Before any number is linked there are no
+                                // chats to list: the window says what Chirpy
+                                // is instead.
+                                if self.manager.roster().accounts.is_empty() {
+                                    row.child(self.welcome(&tokens, cx))
+                                } else {
+                                    row.child(self.chat_list(&tokens, cx))
+                                        .child(self.conversation(&tokens, cx))
+                                        .when(self.info_open, |row| {
+                                            row.child(self.info(&tokens, cx))
+                                        })
+                                }
+                            }),
+                    ),
             )
             .on_drag_move(cx.listener(Self::drag_info_edge))
             .on_drop(cx.listener(|this, _: &InfoEdge, _, _| this.save_prefs()))
@@ -970,7 +982,7 @@ impl Shell {
             .w(size::sidebar())
             .h_full()
             .flex_shrink_0()
-            .bg(tokens.panel)
+            .bg(tokens.sidebar())
             .border_r_1()
             .border_color(tokens.border)
             .p(px(8.))
@@ -1391,7 +1403,7 @@ impl Shell {
             .h_full()
             .flex_shrink_0()
             .items_center()
-            .bg(tokens.panel)
+            .bg(tokens.sidebar())
             .border_r_1()
             .border_color(tokens.border)
             .py(px(8.))

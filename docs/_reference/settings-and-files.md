@@ -120,6 +120,11 @@ where a good default exists, there is no switch.
 
 **Appearance**
 
+On macOS and Windows the sidebar is translucent: the desktop behind the window
+shows through it, blurred, as in the system's own apps. macOS draws it solid
+while **Reduce transparency** is on in its Accessibility settings. On Linux the
+window stays opaque, since not every desktop can blur behind it.
+
 - **System**, **Dark** and **Light**, followed by every palette Chirpy knows:
   the live Omarchy palette first (Linux), the built-in palettes, and the JSON
   files in your themes folder. **Open themes folder** opens that folder. See
