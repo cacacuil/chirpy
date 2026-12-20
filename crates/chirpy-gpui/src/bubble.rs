@@ -26,6 +26,7 @@ use crate::conversation::Reply;
 use crate::markup::Body;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
+use crate::widgets::Reachable as _;
 use crate::widgets::translated;
 
 /// The reactions a hover offers, as WhatsApp's quick row does.
@@ -183,6 +184,7 @@ impl Shell {
                                         .border_l_2()
                                         .border_color(tokens.accent)
                                         .bg(tokens.muted)
+                                        .reachable(tokens)
                                         .cursor_pointer()
                                         .text_size(size::META)
                                         .on_click(cx.listener(
@@ -231,6 +233,7 @@ impl Shell {
                                         .id(SharedString::from(format!("react-{index}-{emoji}")))
                                         .px(px(4.))
                                         .rounded(px(6.))
+                                        .reachable(tokens)
                                         .cursor_pointer()
                                         .hover(|style| style.bg(tokens.muted))
                                         .child(emoji)
@@ -276,6 +279,7 @@ impl Shell {
                             .border_color(if ours { tokens.accent } else { tokens.border })
                             .bg(tokens.background)
                             .text_size(size::META)
+                            .reachable(tokens)
                             .cursor_pointer()
                             .child(emoji)
                             .when(count > 1, |chip| chip.child(count.to_string()))
@@ -523,6 +527,7 @@ fn link_card(id: &str, preview: &LinkPreview, tokens: &Tokens) -> impl IntoEleme
         .py(px(6.))
         .rounded(px(6.))
         .bg(tokens.muted)
+        .reachable(tokens)
         .cursor_pointer()
         .text_size(size::META)
         .on_click(move |_: &ClickEvent, _, cx| cx.open_url(&url))

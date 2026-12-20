@@ -66,6 +66,8 @@ pub struct Tokens {
     pub accent_foreground: Hsla,
     /// Warnings (a phone away for days).
     pub warning: Hsla,
+    /// Ending things: hanging up, recording, a number that failed.
+    pub danger: Hsla,
 }
 
 fn color(hex: u32) -> Hsla {
@@ -90,6 +92,7 @@ impl Tokens {
             accent: color(0x22c55e),
             accent_foreground: color(0x052e16),
             warning: color(0xf59e0b),
+            danger: color(0xef4444),
         }
     }
 
@@ -103,12 +106,15 @@ impl Tokens {
             selected: color(0xe4e4e7),
             border: color(0xe4e4e7),
             foreground: color(0x09090b),
-            muted_foreground: color(0x71717a),
+            // The -700 shades from here down: the -600 ones fall short of
+            // 4.5:1 against the panels (see the contrast test).
+            muted_foreground: color(0x60606a),
             primary: color(0x18181b),
             primary_foreground: color(0xfafafa),
-            accent: color(0x16a34a),
+            accent: color(0x15803d),
             accent_foreground: color(0xffffff),
-            warning: color(0xd97706),
+            warning: color(0xb45309),
+            danger: color(0xb91c1c),
         }
     }
 
@@ -116,13 +122,13 @@ impl Tokens {
     pub fn tint(&self, tint: Tint) -> Hsla {
         match (tint, self.dark) {
             (Tint::Zinc, true) => color(0xa1a1aa),
-            (Tint::Zinc, false) => color(0x71717a),
+            (Tint::Zinc, false) => color(0x60606a),
             (Tint::Blue, true) => color(0x60a5fa),
-            (Tint::Blue, false) => color(0x2563eb),
+            (Tint::Blue, false) => color(0x1d4ed8),
             (Tint::Amber, true) => color(0xfbbf24),
-            (Tint::Amber, false) => color(0xd97706),
+            (Tint::Amber, false) => color(0xb45309),
             (Tint::Purple, true) => color(0xc084fc),
-            (Tint::Purple, false) => color(0x9333ea),
+            (Tint::Purple, false) => color(0x7e22ce),
         }
     }
 }
@@ -246,6 +252,69 @@ mod tests {
         assert_eq!(Tokens::dark().background, color(0x09090b));
         assert_eq!(Tokens::dark().accent, color(0x22c55e));
         assert_eq!(Tokens::light().panel, color(0xfafafa));
-        assert_eq!(Tokens::light().accent, color(0x16a34a));
+        assert_eq!(Tokens::light().accent, color(0x15803d));
+    }
+
+    /// WCAG 2's contrast ratio between two colours.
+    fn contrast(a: Hsla, b: Hsla) -> f32 {
+        let luminance = |colour: Hsla| {
+            let rgba = Rgba::from(colour);
+            let channel = |c: f32| {
+                if c <= 0.039_28 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * channel(rgba.r) + 0.7152 * channel(rgba.g) + 0.0722 * channel(rgba.b)
+        };
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn text_meets_wcag_aa_on_every_surface_in_both_palettes() {
+        use chirpy_core::accounts::Tint;
+        for tokens in [Tokens::dark(), Tokens::light()] {
+            let surfaces = [tokens.background, tokens.panel, tokens.muted];
+            let mut texts = vec![
+                ("foreground", tokens.foreground),
+                ("muted text", tokens.muted_foreground),
+                ("accent", tokens.accent),
+                ("warning", tokens.warning),
+                ("danger", tokens.danger),
+            ];
+            for tint in [Tint::Zinc, Tint::Blue, Tint::Amber, Tint::Purple] {
+                texts.push(("tint", tokens.tint(tint)));
+            }
+            for (name, text) in &texts {
+                for surface in surfaces {
+                    let ratio = contrast(*text, surface);
+                    assert!(ratio >= 4.5, "{name} at {ratio:.2} (dark {})", tokens.dark);
+                }
+                // A selected row keeps every label legible as a glyph
+                // (WCAG's 3:1 for interface parts).
+                let ratio = contrast(*text, tokens.selected);
+                assert!(ratio >= 3.0, "{name} selected at {ratio:.2}");
+            }
+            for (name, text) in [
+                ("foreground", tokens.foreground),
+                ("muted text", tokens.muted_foreground),
+            ] {
+                let ratio = contrast(text, tokens.selected);
+                assert!(
+                    ratio >= 4.5,
+                    "{name} selected at {ratio:.2} (dark {})",
+                    tokens.dark
+                );
+            }
+            for (name, text, fill) in [
+                ("primary button", tokens.primary_foreground, tokens.primary),
+                ("badge", tokens.accent_foreground, tokens.accent),
+            ] {
+                let ratio = contrast(text, fill);
+                assert!(ratio >= 4.5, "{name} at {ratio:.2} (dark {})", tokens.dark);
+            }
+        }
     }
 }

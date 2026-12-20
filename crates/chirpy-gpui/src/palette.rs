@@ -28,7 +28,7 @@ use chirpy_core::util::search_key;
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{self, size};
-use crate::widgets::{account_chip, icon_of, one_line, translated};
+use crate::widgets::{Reachable as _, account_chip, icon_of, one_line, translated};
 
 actions!(
     palette,
@@ -848,6 +848,14 @@ fn chip_toggle(
         .when(active, |chip| chip.bg(tokens.selected))
         .text_size(size::META)
         .hover(|style| style.bg(tokens.muted))
+        .reachable_on(
+            if active {
+                tokens.selected
+            } else {
+                tokens.muted
+            },
+            tokens,
+        )
         .cursor_pointer()
 }
 

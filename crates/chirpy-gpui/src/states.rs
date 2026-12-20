@@ -117,19 +117,26 @@ impl Shell {
                 ),
             };
             let relink = (found == Trouble::Unlinked).then(|| account.clone());
+            // A number that failed or was unlinked has stopped; the others
+            // only wait.
+            let tone = if matches!(found, Trouble::Failed(_) | Trouble::Unlinked) {
+                tokens.danger
+            } else {
+                tokens.warning
+            };
             column = column.child(
                 v_flex()
                     .gap(px(6.))
                     .p(px(10.))
                     .rounded(size::RADIUS)
                     .border_1()
-                    .border_color(tokens.warning)
+                    .border_color(tone)
                     .text_size(size::META)
                     .child(
                         h_flex()
                             .gap(px(8.))
                             .items_start()
-                            .child(icon_of(icon, tokens.warning))
+                            .child(icon_of(icon, tone))
                             .child(
                                 v_flex()
                                     .flex_1()

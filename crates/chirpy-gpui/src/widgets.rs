@@ -2,7 +2,8 @@
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, SharedString, Styled, div, px,
+    BoxShadow, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, Role,
+    SharedString, StatefulInteractiveElement, Styled, div, point, px,
 };
 use gpui_component::{Icon, h_flex};
 use gpui_kit_assets::IconName;
@@ -19,9 +20,61 @@ pub fn translated(locale: Locale, source: &'static str) -> SharedString {
     i18n::gettext(locale, source).into_owned().into()
 }
 
+/// Keyboard reach for anything clickable: a tab stop, announced as a
+/// button, with a ring in the accent colour while the keyboard put focus
+/// there. The ring is a shadow spread past the edge, so it moves nothing
+/// around it; the control's own fill is painted over its inside, since a
+/// shadow fills whatever it is under.
+pub trait Reachable: StatefulInteractiveElement + Styled + Sized {
+    /// For a control without a fill of its own: focused, it takes the
+    /// hover colour.
+    fn reachable(self, tokens: &Tokens) -> Self {
+        self.reachable_on(tokens.muted, tokens)
+    }
+
+    /// For a control filled with `fill`.
+    fn reachable_on(self, fill: Hsla, tokens: &Tokens) -> Self {
+        // On an accent fill an accent ring would only make it look bigger.
+        let ring = if fill == tokens.accent {
+            tokens.foreground
+        } else {
+            tokens.accent
+        };
+        self.tab_index(0)
+            .role(Role::Button)
+            .focus_visible(move |style| {
+                style.bg(fill).shadow(vec![BoxShadow {
+                    color: ring,
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(0.),
+                    spread_radius: px(2.),
+                    inset: false,
+                }])
+            })
+    }
+
+    /// Names an icon-only control twice: in its tooltip for the pointer and
+    /// to screen readers.
+    fn labelled(self, label: SharedString) -> Self {
+        self.aria_label(label.clone()).tooltip(move |window, cx| {
+            gpui_component::tooltip::Tooltip::new(label.clone()).build(window, cx)
+        })
+    }
+}
+
+impl<E: StatefulInteractiveElement + Styled> Reachable for E {}
+
 pub fn row_frame(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Stateful<gpui::Div> {
     h_flex()
         .id(id)
+        .reachable_on(
+            if active {
+                tokens.selected
+            } else {
+                tokens.muted
+            },
+            tokens,
+        )
         .min_h(size::NAV_ROW)
         .px(px(8.))
         .gap(px(10.))
@@ -211,6 +264,7 @@ pub fn button(
     let hover = tokens.muted;
     h_flex()
         .id(id.into())
+        .reachable_on(background, tokens)
         .h(px(32.))
         .px(px(12.))
         .flex_shrink_0()

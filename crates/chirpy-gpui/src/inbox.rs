@@ -19,7 +19,7 @@ use chirpy_core::store::{ChatKey, InboxTab, Recency, Selection, Store, recency};
 
 use crate::shell::{NextUnread, PreviousUnread, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{count_text, translated};
+use crate::widgets::{Reachable as _, count_text, translated};
 
 /// One row of the chat list.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -285,6 +285,14 @@ fn pill(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Stateful<gpui:
         .when(active, |pill| pill.bg(tokens.selected))
         .text_size(size::META)
         .hover(|style| style.bg(tokens.muted))
+        .reachable_on(
+            if active {
+                tokens.selected
+            } else {
+                tokens.muted
+            },
+            tokens,
+        )
         .cursor_pointer()
 }
 

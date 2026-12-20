@@ -35,8 +35,8 @@ use crate::prefs::Prefs;
 use crate::settings::LabelField;
 use crate::theme::{self, Appearance, Tokens, size};
 use crate::widgets::{
-    account_avatar, account_chip, avatar, badge, count_text, dot, hex, icon_of, one_line,
-    row_frame, section, shortcut, translated,
+    Reachable as _, account_avatar, account_chip, avatar, badge, count_text, dot, hex, icon_of,
+    one_line, row_frame, section, shortcut, translated,
 };
 
 /// A change a chat row's menu makes.
@@ -95,6 +95,10 @@ actions!(
         PreviousUnread,
         /// Locks the window behind the app lock's password.
         LockApp,
+        /// Moves keyboard focus to the next control.
+        FocusNext,
+        /// Moves keyboard focus to the previous control.
+        FocusPrevious,
     ]
 );
 
@@ -127,6 +131,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-down", NextUnread, None),
         KeyBinding::new("alt-up", PreviousUnread, None),
         KeyBinding::new(primary!("l"), LockApp, None),
+        // Without a context, so a text field or the palette that binds Tab
+        // itself keeps it.
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrevious, None),
     ];
     const KEYS: [&str; 9] = [
         primary!("1"),
@@ -583,6 +591,8 @@ impl Render for Shell {
             .on_action(cx.listener(Self::next_unread))
             .on_action(cx.listener(Self::previous_unread))
             .on_action(cx.listener(|this, _: &LockApp, window, cx| this.lock_now(window, cx)))
+            .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+            .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .capture_any_mouse_down(cx.listener(|this, _, _, _| this.touched()))
             .capture_key_down(cx.listener(|this, _, _, _| this.touched()))
             .size_full()
@@ -1012,6 +1022,7 @@ impl Shell {
             .child(self.rail_button(
                 "rail-inbox",
                 IconName::Inbox,
+                translated(self.locale, "Inbox"),
                 store.unread_everywhere() > 0,
                 self.selection == Selection::Inbox,
                 Selection::Inbox,
@@ -1021,6 +1032,7 @@ impl Shell {
             .child(self.rail_button(
                 "rail-mentions",
                 IconName::AtSign,
+                translated(self.locale, "Mentions"),
                 store.mentions_everywhere() > 0,
                 self.selection == Selection::Mentions,
                 Selection::Mentions,
@@ -1032,6 +1044,8 @@ impl Shell {
                     .id("rail-calls")
                     .p(px(10.))
                     .rounded(size::RADIUS)
+                    .reachable(tokens)
+                    .labelled(translated(self.locale, "Calls"))
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_calls(cx)))
@@ -1046,9 +1060,18 @@ impl Shell {
             column = column.child(
                 div()
                     .id(SharedString::from(format!("rail-{}", profile.id.as_str())))
+                    .labelled(self.account_name(profile).into())
                     .relative()
                     .p(px(3.))
                     .rounded_full()
+                    .reachable_on(
+                        if active {
+                            tokens.selected
+                        } else {
+                            tokens.muted
+                        },
+                        tokens,
+                    )
                     .cursor_pointer()
                     .when(active, |slot| slot.bg(tokens.selected))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -1075,6 +1098,7 @@ impl Shell {
                     .id("rail-link")
                     .p(px(8.))
                     .rounded(size::RADIUS)
+                    .reachable(tokens)
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -1088,6 +1112,8 @@ impl Shell {
                     .id("rail-settings")
                     .p(px(8.))
                     .rounded(size::RADIUS)
+                    .reachable(tokens)
+                    .labelled(translated(self.locale, "Settings"))
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -1103,6 +1129,7 @@ impl Shell {
         &self,
         id: &'static str,
         icon: IconName,
+        label: SharedString,
         unread: bool,
         active: bool,
         selection: Selection,
@@ -1111,9 +1138,18 @@ impl Shell {
     ) -> impl IntoElement {
         div()
             .id(id)
+            .labelled(label)
             .relative()
             .p(px(10.))
             .rounded(size::RADIUS)
+            .reachable_on(
+                if active {
+                    tokens.selected
+                } else {
+                    tokens.muted
+                },
+                tokens,
+            )
             .cursor_pointer()
             .when(active, |button| button.bg(tokens.selected))
             .hover(|style| style.bg(tokens.muted))

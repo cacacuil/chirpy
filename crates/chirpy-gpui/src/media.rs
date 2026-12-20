@@ -32,7 +32,7 @@ use chirpy_core::model::{
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{icon_of, translated};
+use crate::widgets::{Reachable as _, icon_of, translated};
 
 /// The largest a picture is drawn in a bubble.
 const PICTURE_WIDTH: f32 = 280.;
@@ -386,6 +386,7 @@ impl Shell {
         let id = message.id.clone();
         div()
             .id(SharedString::from(format!("media-{}", message.id)))
+            .reachable(crate::theme::tokens(cx))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 this.use_media(&id, then, window, cx)
@@ -670,6 +671,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
+                    .reachable_on(tokens.accent, tokens)
                     .cursor_pointer()
                     .on_click(toggle)
                     .child(icon_of(
@@ -695,6 +697,7 @@ impl Shell {
                                     .px(px(6.))
                                     .rounded_full()
                                     .bg(tokens.muted)
+                                    .reachable(tokens)
                                     .cursor_pointer()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                         let next = chirpy_core::audio::next_cycled_speed(
@@ -812,6 +815,7 @@ impl Shell {
             .p(px(10.))
             .rounded(px(8.))
             .bg(tokens.muted)
+            .reachable(tokens)
             .cursor_pointer()
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.open_url(&url)))
             .child(icon_of(IconName::MapPin, tokens.accent))
@@ -882,7 +886,7 @@ impl Shell {
                 v_flex()
                     .id(SharedString::from(format!("poll-{}-{index}", message.id)))
                     .gap(px(3.))
-                    .when(can_vote, |row| row.cursor_pointer())
+                    .when(can_vote, |row| row.reachable(tokens).cursor_pointer())
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         if can_vote {
                             this.vote(&id, index, cx)
@@ -1002,7 +1006,10 @@ impl Shell {
                         tokens.muted_foreground
                     })
                     .when(usable, |button| {
-                        button.cursor_pointer().hover(|s| s.bg(tokens.muted))
+                        button
+                            .reachable(tokens)
+                            .cursor_pointer()
+                            .hover(|s| s.bg(tokens.muted))
                     })
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if let Some(url) = &url {
@@ -1120,6 +1127,7 @@ impl Shell {
                     .px(px(10.))
                     .py(px(8.))
                     .rounded(px(6.))
+                    .reachable(tokens)
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {

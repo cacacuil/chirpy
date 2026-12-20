@@ -23,7 +23,7 @@ use chirpy_core::store::ChatKey;
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, button, icon_of, translated};
+use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
 /// How often the live bars redraw while recording.
 const RECORDING_TICK: Duration = Duration::from_millis(100);
@@ -178,11 +178,13 @@ impl Shell {
             .child(
                 div()
                     .id("recording-cancel")
+                    .reachable(tokens)
+                    .labelled(translated(self.locale, "Discard voice message"))
                     .cursor_pointer()
                     .child(icon_of(IconName::CircleX, tokens.muted_foreground))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.cancel_recording(cx))),
             )
-            .child(div().size(px(8.)).rounded_full().bg(gpui::red()))
+            .child(div().size(px(8.)).rounded_full().bg(tokens.danger))
             .child(
                 div()
                     .text_size(size::META)
@@ -225,16 +227,16 @@ impl Shell {
         let tool = |id: &'static str, icon: IconName, tip: SharedString| {
             div()
                 .id(id)
+                .reachable(tokens)
+                .labelled(tip)
                 .size(px(32.))
                 .flex()
                 .items_center()
                 .justify_center()
                 .rounded(px(6.))
+                .reachable(tokens)
                 .cursor_pointer()
                 .hover(|style| style.bg(tokens.muted))
-                .tooltip(move |window, cx| {
-                    gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
                 .child(icon_of(icon, tokens.muted_foreground))
         };
         h_flex()
@@ -516,6 +518,8 @@ impl Shell {
                         div()
                             .id(("unattach", index))
                             .flex_shrink_0()
+                            .reachable(tokens)
+                            .labelled(translated(self.locale, "Remove"))
                             .cursor_pointer()
                             .child(icon_of(IconName::X, tokens.muted_foreground))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {

@@ -19,7 +19,7 @@ use chirpy_core::store::{ChatKey, Folder, Selection};
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, button, icon_of, translated};
+use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
 /// How many chats the picker lists at once; the filter finds the rest.
 const SHOWN: usize = 50;
@@ -186,6 +186,7 @@ impl Shell {
                     .px(px(10.))
                     .py(px(6.))
                     .rounded(px(6.))
+                    .reachable(tokens)
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .child(

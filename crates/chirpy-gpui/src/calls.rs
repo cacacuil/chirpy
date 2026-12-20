@@ -32,7 +32,7 @@ use chirpy_core::store::ChatKey;
 
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, account_chip, avatar, button, icon_of, translated};
+use crate::widgets::{Look, Reachable as _, account_chip, avatar, button, icon_of, translated};
 
 /// How often a call on screen is redrawn: its timer, its farewell.
 const CALL_TICK: Duration = Duration::from_millis(500);
@@ -506,9 +506,7 @@ impl Shell {
         let button = |id: &'static str, icon: IconName, tip: SharedString, video: bool| {
             let key = key.clone();
             round(id, icon, tokens.muted_foreground, tokens)
-                .tooltip(move |window, cx| {
-                    gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                })
+                .labelled(tip)
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     // The header's own click opens the info panel.
                     cx.stop_propagation();
@@ -572,6 +570,7 @@ impl Shell {
                 .bg(tokens.accent)
                 .text_color(tokens.primary_foreground)
                 .text_size(size::META)
+                .reachable_on(tokens.accent, tokens)
                 .cursor_pointer()
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.calls.screen.hidden = false;
@@ -782,13 +781,7 @@ impl Shell {
                                 tokens.muted_foreground,
                                 tokens,
                             )
-                            .tooltip({
-                                let tip = translated(self.locale, "Back to chats");
-                                move |window, cx| {
-                                    gpui_component::tooltip::Tooltip::new(tip.clone())
-                                        .build(window, cx)
-                                }
-                            })
+                            .labelled(translated(self.locale, "Back to chats"))
                             .on_click(cx.listener(
                                 |this, _: &ClickEvent, _, cx| {
                                     this.calls.screen.hidden = true;
@@ -855,9 +848,7 @@ impl Shell {
             .size(px(48.))
             .border_1()
             .border_color(tokens.border)
-            .tooltip(move |window, cx| {
-                gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-            })
+            .labelled(tip)
         };
         h_flex()
             .flex_shrink_0()
@@ -924,21 +915,17 @@ impl Shell {
             .child(
                 div()
                     .id("call-hang-up")
+                    .reachable_on(tokens.danger, tokens)
                     .size(px(48.))
                     .flex()
                     .items_center()
                     .justify_center()
                     .rounded_full()
                     .cursor_pointer()
-                    .bg(gpui::red())
+                    .bg(tokens.danger)
                     .hover(|style| style.opacity(0.85))
                     .child(icon_of(IconName::PhoneOff, gpui::white()))
-                    .tooltip({
-                        let tip = translated(locale, "Hang up");
-                        move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                        }
-                    })
+                    .labelled(translated(locale, "Hang up"))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.hang_up(cx))),
             )
             .into_any_element()
@@ -1023,6 +1010,7 @@ impl Shell {
                         let picked = device == chosen;
                         h_flex()
                             .id(SharedString::from(format!("device-{id}-{index}")))
+                            .reachable(tokens)
                             .gap(px(6.))
                             .px(px(8.))
                             .py(px(4.))
@@ -1104,6 +1092,7 @@ impl Shell {
                     .px(px(8.))
                     .py(px(6.))
                     .rounded(size::RADIUS)
+                    .reachable(tokens)
                     .cursor_pointer()
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
@@ -1161,6 +1150,7 @@ impl Shell {
                                 tokens.accent,
                                 tokens,
                             )
+                            .labelled(translated(self.locale, "Call back"))
                             .on_click(cx.listener(
                                 move |this, _: &ClickEvent, _, cx| {
                                     cx.stop_propagation();
@@ -1237,12 +1227,7 @@ impl Shell {
                         tokens.accent,
                         tokens,
                     )
-                    .tooltip({
-                        let tip = translated(self.locale, "Call back");
-                        move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
-                        }
-                    })
+                    .labelled(translated(self.locale, "Call back"))
                     .on_click(cx.listener(
                         move |this, _: &ClickEvent, _, cx| {
                             cx.stop_propagation();
@@ -1277,6 +1262,7 @@ fn round(
     let hover = tokens.muted;
     div()
         .id(id)
+        .reachable(tokens)
         .size(px(32.))
         .flex()
         .flex_shrink_0()

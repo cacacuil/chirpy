@@ -45,5 +45,9 @@ fastframe-dock = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
 # The desktop entry a Flatpak exports, for the launcher's badge.
 ff-desktop = { path = "../../vendor/ff-desktop" }
 
+[target.'cfg(windows)'.dependencies]
+# The system's animation setting, for reduced motion.
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
 [dev-dependencies]
 tempfile = "3"

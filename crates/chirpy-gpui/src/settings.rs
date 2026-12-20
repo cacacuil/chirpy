@@ -25,7 +25,9 @@ use chirpy_core::store::PhoneAway;
 use crate::prefs::OnNewMessage;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Appearance, Tokens, size};
-use crate::widgets::{Look, account_avatar, button, icon_of, link_status, row_frame, translated};
+use crate::widgets::{
+    Look, Reachable as _, account_avatar, button, icon_of, link_status, row_frame, translated,
+};
 
 /// A number's label field in settings, kept while settings is open.
 pub struct LabelField {
@@ -401,6 +403,7 @@ impl Shell {
                 )))
                 .size(px(20.))
                 .rounded_full()
+                .reachable_on(tokens.tint(tint), tokens)
                 .cursor_pointer()
                 .border_2()
                 .border_color(if chosen {

@@ -32,7 +32,9 @@ use chirpy_core::store::{ChatKey, is_unread};
 
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, account_chip, avatar, button, icon_of, one_line, translated};
+use crate::widgets::{
+    Look, Reachable as _, account_chip, avatar, button, icon_of, one_line, translated,
+};
 
 /// How far past the visible rows the message list lays out.
 const OVERDRAW: f32 = 600.;
@@ -709,6 +711,7 @@ impl Shell {
                     .flex_shrink_0()
                     .border_b_1()
                     .border_color(tokens.border)
+                    .reachable(tokens)
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.info_open = !this.info_open;
@@ -820,6 +823,7 @@ impl Shell {
                             div()
                                 .id("cancel-compose-mode")
                                 .px(px(6.))
+                                .reachable(tokens)
                                 .cursor_pointer()
                                 .text_color(tokens.muted_foreground)
                                 .child("✕")
@@ -871,7 +875,7 @@ impl Shell {
                             .text_size(size::META)
                             .text_color(tokens.muted_foreground)
                             .when(can_switch, |chip| {
-                                chip.cursor_pointer().on_click(
+                                chip.reachable(tokens).cursor_pointer().on_click(
                                     cx.listener(|this, _: &ClickEvent, _, cx| this.next_sender(cx)),
                                 )
                             })

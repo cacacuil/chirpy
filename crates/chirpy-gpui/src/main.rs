@@ -19,6 +19,7 @@ mod lock;
 mod locked;
 mod markup;
 mod media;
+mod motion;
 mod notify;
 mod palette;
 mod prefs;
@@ -105,6 +106,7 @@ fn main() {
         .with_assets(gpui_kit_assets::AllAssets)
         .run(move |cx: &mut App| {
             gpui_component::init(cx);
+            cx.set_reduce_motion(motion::system_reduces_motion());
             shell::bind_keys(cx);
             palette::bind_keys(cx);
             // The Windows AppUserModelID and the name notifications carry;
