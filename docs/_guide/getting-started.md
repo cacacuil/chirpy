@@ -95,7 +95,9 @@ Drag a number in Settings to change its place in the sidebar. `Ctrl+1` to
 A chat always answers from the number that owns it. If you let the composer
 offer another number, it says so in a **Reply as** line and names the number
 on the send button; **Settings > Behaviour > Always reply from the number
-that owns the chat** removes the choice.
+that owns the chat** removes the choice. While the info panel is open, the
+**Reply as** line folds to the number's coloured dot to leave room for the
+message; point at it to see the number.
 
 ## Message history
 
