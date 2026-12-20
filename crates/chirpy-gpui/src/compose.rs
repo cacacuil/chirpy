@@ -2,7 +2,8 @@
 //! polls. Both go out from the number the text would, the chat's own unless
 //! the person explicitly picked another.
 
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -447,6 +448,11 @@ pub(crate) struct Attached {
     pub(crate) pictures: Vec<Pasted>,
     /// Send every file as a document with its original bytes.
     pub(crate) as_files: bool,
+    /// Where each cropped file came from, so cropping it again starts from
+    /// the original and its crop.
+    pub(crate) origins: HashMap<PathBuf, chirpy_core::model::PictureOrigin>,
+    /// What each cropped file shows in the strip.
+    pub(crate) thumbnails: HashMap<PathBuf, Pasted>,
 }
 
 /// A picture pasted from the clipboard: straight-alpha RGBA rows.
@@ -502,6 +508,12 @@ impl Attached {
                 self.paths.push(path);
             }
         }
+    }
+
+    /// Lets go of what is remembered about an edited file.
+    pub(crate) fn forget_edit(&mut self, path: &Path) {
+        self.origins.remove(path);
+        self.thumbnails.remove(path);
     }
 
     /// Whether nothing is staged.
@@ -562,7 +574,8 @@ impl Shell {
         if let Some(thread) = &mut self.thread
             && index < thread.attached.paths.len()
         {
-            thread.attached.paths.remove(index);
+            let path = thread.attached.paths.remove(index);
+            thread.attached.forget_edit(&path);
             cx.notify();
         }
     }
@@ -662,7 +675,14 @@ impl Shell {
                     .rounded(px(6.))
                     .bg(tokens.muted)
                     .text_size(size::META)
-                    .child(icon_of(IconName::File, tokens.muted_foreground))
+                    .child(match thread.attached.thumbnails.get(path) {
+                        Some(thumbnail) => img(thumbnail.preview())
+                            .size(px(28.))
+                            .rounded(px(4.))
+                            .object_fit(ObjectFit::Cover)
+                            .into_any_element(),
+                        None => icon_of(IconName::File, tokens.muted_foreground).into_any_element(),
+                    })
                     .child(div().min_w_0().truncate().child(name))
                     .child(
                         div()

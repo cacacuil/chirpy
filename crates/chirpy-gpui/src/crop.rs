@@ -11,15 +11,16 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, Bounds, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, RenderImage,
-    StatefulInteractiveElement as _, Styled, canvas, div, hsla, img, px,
+    AnyElement, Bounds, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    Point, RenderImage, StatefulInteractiveElement as _, Styled, Window, canvas, div, hsla, img,
+    px,
 };
 use gpui_component::{h_flex, v_flex};
 
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::model::{
-    AccountId, AttachmentId, CropEdge, PictureCrop, PictureEdit, PictureSource,
+    AccountId, AttachmentId, CropEdge, PictureCrop, PictureEdit, PictureOrigin, PictureSource,
 };
 use chirpy_core::store::ChatKey;
 
@@ -44,6 +45,15 @@ pub(crate) enum Staged {
     Picture(Arc<Vec<u8>>),
 }
 
+/// A crop on its way to the worker: what replaces the staged picture when
+/// the file lands, and what a second edit of it starts from.
+pub(crate) struct Cropping {
+    pub(crate) key: ChatKey,
+    staged: Staged,
+    origin: PictureOrigin,
+    thumbnail: Option<image::RgbaImage>,
+}
+
 /// The picture being cropped.
 pub(crate) struct PictureEditor {
     key: ChatKey,
@@ -55,6 +65,9 @@ pub(crate) struct PictureEditor {
     shown: Arc<RenderImage>,
     drag: Option<(CropEdge, Point<f32>)>,
     area: Rc<Cell<Bounds<Pixels>>>,
+    /// Takes the arrow keys while the dialog is up.
+    focus: FocusHandle,
+    focused: Cell<bool>,
 }
 
 impl PictureEditor {
@@ -63,6 +76,8 @@ impl PictureEditor {
         staged: Staged,
         source: PictureSource,
         picture: image::RgbaImage,
+        start: Option<(PictureCrop, u8)>,
+        focus: FocusHandle,
     ) -> Option<Self> {
         let (width, height) = picture.dimensions();
         let longest = width.max(height);
@@ -77,8 +92,12 @@ impl PictureEditor {
         } else {
             picture
         };
-        let edit = PictureEdit::new(0, source, width, height);
-        let shown = shown_of(&small, 0)?;
+        let mut edit = PictureEdit::new(0, source, width, height);
+        if let Some((crop, turns)) = start {
+            edit.crop = crop;
+            edit.turns = turns;
+        }
+        let shown = shown_of(&small, edit.turns)?;
         Some(Self {
             key,
             staged,
@@ -87,6 +106,8 @@ impl PictureEditor {
             shown,
             drag: None,
             area: Rc::new(Cell::new(Bounds::default())),
+            focus,
+            focused: Cell::new(false),
         })
     }
 
@@ -129,6 +150,15 @@ fn shown_of(small: &image::RgbaImage, turns: u8) -> Option<Arc<RenderImage>> {
     crate::compose::Pasted::new(turned).map(|pasted| pasted.preview())
 }
 
+/// The pixels of a pasted original, for a second edit.
+fn start_pixels(
+    rgba: &Arc<Vec<u8>>,
+    start: Option<(PictureCrop, u8, u32, u32)>,
+) -> Option<image::RgbaImage> {
+    let (_, _, width, height) = start?;
+    image::RgbaImage::from_raw(width, height, (**rgba).clone())
+}
+
 /// The edge or corner of `crop` within `tolerance` of `at`, the inside when
 /// it is not near one, and nothing outside the region.
 pub(crate) fn edge_at(crop: PictureCrop, at: Point<f32>, tolerance: f32) -> Option<CropEdge> {
@@ -166,16 +196,99 @@ pub(crate) fn is_picture_file(path: &Path) -> bool {
     image::ImageFormat::from_path(path).is_ok_and(|format| format.can_read())
 }
 
+/// How far an arrow key moves the region: a hundredth of the longer side.
+fn step_of(width: u32, height: u32) -> i64 {
+    i64::from((width.max(height) / 100).max(1))
+}
+
+/// The region after an arrow key: the keys move it, with Shift they resize
+/// it from its bottom right corner.
+pub(crate) fn nudged(
+    crop: PictureCrop,
+    key: &str,
+    resize: bool,
+    (width, height): (u32, u32),
+) -> Option<PictureCrop> {
+    let step = step_of(width, height);
+    let (dx, dy) = match key {
+        "left" => (-step, 0),
+        "right" => (step, 0),
+        "up" => (0, -step),
+        "down" => (0, step),
+        _ => return None,
+    };
+    let edge = if resize {
+        CropEdge::BottomRight
+    } else {
+        CropEdge::Inside
+    };
+    Some(crop.drag(edge, dx, dy, width, height))
+}
+
+/// A small picture of the kept region, made from the screen-size copy.
+fn thumbnail_of(small: &image::RgbaImage, edit: &PictureEdit) -> Option<image::RgbaImage> {
+    let turned = match edit.turns % 4 {
+        1 => image::imageops::rotate90(small),
+        2 => image::imageops::rotate180(small),
+        3 => image::imageops::rotate270(small),
+        _ => small.clone(),
+    };
+    let (width, _) = edit.displayed_size();
+    let by = turned.width() as f32 / width as f32;
+    let crop = edit.crop;
+    let x = ((crop.x as f32 * by) as u32).min(turned.width().saturating_sub(1));
+    let y = ((crop.y as f32 * by) as u32).min(turned.height().saturating_sub(1));
+    let w = ((crop.width as f32 * by).round() as u32)
+        .max(1)
+        .min(turned.width() - x);
+    let h = ((crop.height as f32 * by).round() as u32)
+        .max(1)
+        .min(turned.height() - y);
+    let kept = image::imageops::crop_imm(&turned, x, y, w, h).to_image();
+    let side = THUMBNAIL_SIDE as f32 / kept.width().max(kept.height()) as f32;
+    Some(if side < 1. {
+        image::imageops::resize(
+            &kept,
+            ((kept.width() as f32 * side) as u32).max(1),
+            ((kept.height() as f32 * side) as u32).max(1),
+            image::imageops::FilterType::Triangle,
+        )
+    } else {
+        kept
+    })
+}
+
+/// The longest side of a cropped file's thumbnail in the strip.
+const THUMBNAIL_SIDE: u32 = 128;
+
 impl Shell {
-    /// Opens the editor on a staged file: its pixels are read first.
+    /// Opens the editor on a staged file: its pixels are read first. A file
+    /// this editor made opens on the picture it was made from, with the crop
+    /// it had, so cropping again does not stack another lossy pass.
     pub(crate) fn edit_staged_file(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let Some(key) = self.open_key().cloned() else {
             return;
         };
-        let read = path.clone();
-        let decoded = cx
-            .background_executor()
-            .spawn(async move { image::open(&read).ok().map(|picture| picture.to_rgba8()) });
+        let origin = self
+            .thread
+            .as_ref()
+            .and_then(|thread| thread.attached.origins.get(&path))
+            .cloned();
+        let (source, start) = match origin {
+            Some(origin) => (
+                origin.source.clone(),
+                Some((origin.crop, origin.turns, origin.width, origin.height)),
+            ),
+            None => (PictureSource::File(path.clone()), None),
+        };
+        let read = source.clone();
+        let decoded = cx.background_executor().spawn(async move {
+            match read {
+                PictureSource::File(file) => image::open(&file).ok().map(|p| p.to_rgba8()),
+                PictureSource::Pasted(rgba) => start_pixels(&rgba, start),
+            }
+        });
+        let focus = cx.focus_handle();
         cx.spawn(async move |this, cx| {
             let picture = decoded.await;
             this.update(cx, |this, cx| {
@@ -186,9 +299,11 @@ impl Shell {
                 let editor = picture.and_then(|picture| {
                     PictureEditor::new(
                         key,
-                        Staged::Path(path.clone()),
-                        PictureSource::File(path),
+                        Staged::Path(path),
+                        source,
                         picture,
+                        start.map(|(crop, turns, ..)| (crop, turns)),
+                        focus,
                     )
                 });
                 match editor {
@@ -217,6 +332,7 @@ impl Shell {
         else {
             return;
         };
+        let focus = cx.focus_handle();
         let editor =
             image::RgbaImage::from_raw(pasted.width, pasted.height, (*pasted.rgba).clone())
                 .and_then(|picture| {
@@ -225,6 +341,8 @@ impl Shell {
                         Staged::Picture(pasted.rgba.clone()),
                         PictureSource::Pasted(pasted.rgba.clone()),
                         picture,
+                        None,
+                        focus,
                     )
                 });
         if let Some(editor) = editor {
@@ -247,9 +365,17 @@ impl Shell {
         self.overlay = None;
         self.next_attachment += 1;
         let target: AttachmentId = self.next_attachment;
+        let thumbnail = thumbnail_of(&editor.small, &editor.edit);
         let PictureEditor {
             key, staged, edit, ..
         } = editor;
+        let origin = PictureOrigin {
+            source: edit.source.clone(),
+            width: edit.width,
+            height: edit.height,
+            crop: edit.crop,
+            turns: edit.turns,
+        };
         self.manager.send_in_chat(
             &key,
             Command::ApplyPictureEdit {
@@ -261,7 +387,15 @@ impl Shell {
                 turns: edit.turns,
             },
         );
-        self.cropping.insert(target, (key, staged));
+        self.cropping.insert(
+            target,
+            Cropping {
+                key,
+                staged,
+                origin,
+                thumbnail,
+            },
+        );
         cx.notify();
     }
 
@@ -271,7 +405,13 @@ impl Shell {
         let Event::PictureEdited { target, result } = event else {
             return;
         };
-        let Some((key, staged)) = self.cropping.remove(target) else {
+        let Some(Cropping {
+            key,
+            staged,
+            origin,
+            thumbnail,
+        }) = self.cropping.remove(target)
+        else {
             return;
         };
         let path = match result {
@@ -288,28 +428,62 @@ impl Shell {
         match staged {
             Staged::Path(old) => {
                 if let Some(slot) = attached.paths.iter_mut().find(|one| **one == old) {
-                    *slot = path;
+                    *slot = path.clone();
+                    attached.forget_edit(&old);
+                } else {
+                    return;
                 }
             }
             Staged::Picture(rgba) => {
-                if let Some(at) = attached
+                let Some(at) = attached
                     .pictures
                     .iter()
                     .position(|one| Arc::ptr_eq(&one.rgba, &rgba))
-                {
-                    attached.pictures.remove(at);
-                    attached.add([path]);
-                }
+                else {
+                    return;
+                };
+                attached.pictures.remove(at);
+                attached.add([path.clone()]);
             }
+        }
+        attached.origins.insert(path.clone(), origin);
+        if let Some(thumbnail) = thumbnail.and_then(crate::compose::Pasted::new) {
+            attached.thumbnails.insert(path, thumbnail);
         }
         cx.notify();
     }
 
+    /// Moves or resizes the region with an arrow key, as a drag would.
+    fn nudge_crop(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let Some(editor) = &mut self.picture_editor else {
+            return;
+        };
+        let size = editor.edit.displayed_size();
+        if let Some(crop) = nudged(
+            editor.edit.crop,
+            &event.keystroke.key,
+            event.keystroke.modifiers.shift,
+            size,
+        ) {
+            editor.edit.crop = crop;
+            cx.stop_propagation();
+            cx.notify();
+        }
+    }
+
     /// The editor dialog.
-    pub(crate) fn crop_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn crop_panel(
+        &self,
+        tokens: &Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(editor) = &self.picture_editor else {
             return div().into_any_element();
         };
+        if !editor.focused.replace(true) {
+            window.focus(&editor.focus, cx);
+        }
         let zoom = editor.zoom();
         let (width, height) = editor.edit.displayed_size();
         let (view_width, view_height) = (width as f32 * zoom, height as f32 * zoom);
@@ -437,6 +611,11 @@ impl Shell {
             button(id, translated(self.locale, label), Look::Plain, tokens)
         };
         v_flex()
+            .key_context("Crop")
+            .track_focus(&editor.focus)
+            .on_key_down(
+                cx.listener(|this, event: &KeyDownEvent, _, cx| this.nudge_crop(event, cx)),
+            )
             .gap(px(12.))
             .items_center()
             .child(div().h(px(ROOM.1)).flex().items_center().child(picture))
@@ -525,5 +704,60 @@ mod tests {
         assert_eq!(turned.displayed_size(), (200, 400));
         assert_eq!(turned.crop, PictureCrop::full(200, 400));
         assert_eq!(turned.turned(false).turns, 0);
+    }
+
+    #[test]
+    fn arrow_keys_move_the_region_and_shift_resizes_it() {
+        let crop = PictureCrop {
+            x: 100,
+            y: 100,
+            width: 200,
+            height: 100,
+        };
+        let size = (1000, 800);
+        // A hundredth of the longer side.
+        let moved = nudged(crop, "right", false, size).unwrap();
+        assert_eq!((moved.x, moved.y, moved.width), (110, 100, 200));
+        let moved = nudged(crop, "up", false, size).unwrap();
+        assert_eq!((moved.x, moved.y), (100, 90));
+        let grown = nudged(crop, "down", true, size).unwrap();
+        assert_eq!((grown.x, grown.y, grown.height), (100, 100, 110));
+        assert_eq!(nudged(crop, "a", false, size), None);
+        // It stays inside the picture.
+        let edge = PictureCrop {
+            x: 800,
+            y: 0,
+            width: 200,
+            height: 100,
+        };
+        let moved = nudged(edge, "right", false, size).unwrap();
+        assert_eq!(moved.x + moved.width, 1000);
+    }
+
+    #[test]
+    fn a_cropped_files_thumbnail_shows_only_the_kept_region() {
+        // Left half red, right half blue; the screen copy is half size.
+        let small = image::RgbaImage::from_fn(100, 50, |x, _| {
+            if x < 50 {
+                image::Rgba([255, 0, 0, 255])
+            } else {
+                image::Rgba([0, 0, 255, 255])
+            }
+        });
+        let mut edit = PictureEdit::new(0, PictureSource::File("a.png".into()), 200, 100);
+        edit.crop = PictureCrop {
+            x: 120,
+            y: 0,
+            width: 80,
+            height: 100,
+        };
+        let thumbnail = thumbnail_of(&small, &edit).unwrap();
+        assert_eq!(thumbnail.dimensions(), (40, 50));
+        assert!(thumbnail.pixels().all(|pixel| pixel.0 == [0, 0, 255, 255]));
+        // Turned, the kept region follows the picture round.
+        let turned = edit.turned(true);
+        assert_eq!(turned.displayed_size(), (100, 200));
+        let thumbnail = thumbnail_of(&small, &turned).unwrap();
+        assert!(thumbnail.width() <= THUMBNAIL_SIDE);
     }
 }

@@ -358,7 +358,7 @@ pub struct Shell {
     /// The picture being cropped.
     pub(crate) picture_editor: Option<crate::crop::PictureEditor>,
     /// Crops the worker is writing, by the id they were asked under.
-    pub(crate) cropping: HashMap<u64, (ChatKey, crate::crop::Staged)>,
+    pub(crate) cropping: HashMap<u64, crate::crop::Cropping>,
     /// The last id given to a crop.
     pub(crate) next_attachment: u64,
     /// The location being written.
@@ -1878,7 +1878,7 @@ impl Shell {
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Location => self.location_panel(tokens, cx),
-            Overlay::Crop => self.crop_panel(tokens, cx),
+            Overlay::Crop => self.crop_panel(tokens, window, cx),
             Overlay::ConfirmSelection { for_everyone } => {
                 self.confirm_selection_panel(*for_everyone, tokens, cx)
             }
