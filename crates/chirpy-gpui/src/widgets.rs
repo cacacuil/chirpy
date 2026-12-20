@@ -163,22 +163,39 @@ pub fn avatar_with(
     kind: ChatKind,
     tokens: &Tokens,
 ) -> impl IntoElement {
+    avatar_sized(picture, name, kind, AVATAR, tokens)
+}
+
+/// The side of an avatar in lists and headers.
+pub const AVATAR: f32 = 40.;
+
+/// [`avatar_with`] at `side` points: its initials and icon grow with it.
+pub fn avatar_sized(
+    picture: Option<PathBuf>,
+    name: &str,
+    kind: ChatKind,
+    side: f32,
+    tokens: &Tokens,
+) -> impl IntoElement {
     // The core gives degrees; gpui wants a turn.
     let hue = chirpy_core::util::hue(name) / 360.;
     let background = gpui::hsla(hue, 0.35, if tokens.dark { 0.28 } else { 0.86 }, 1.);
+    let grown = side / AVATAR;
     div()
-        .size(px(40.))
+        .size(px(side))
         .flex_shrink_0()
         .rounded_full()
         .bg(background)
         .flex()
         .items_center()
         .justify_center()
-        .text_size(size::meta())
+        .text_size(size::meta() * grown)
         .font_weight(FontWeight::SEMIBOLD)
         .map(|avatar| match (picture, kind) {
             (Some(path), _) => avatar.child(picture_fill(path)),
-            (None, ChatKind::Group) => avatar.child(icon_of(IconName::Users, tokens.foreground)),
+            (None, ChatKind::Group) => {
+                avatar.child(icon_of(IconName::Users, tokens.foreground).size(px(16. * grown)))
+            }
             (None, _) => avatar.child(chirpy_core::util::initials(name)),
         })
 }

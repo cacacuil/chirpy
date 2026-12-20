@@ -1220,14 +1220,18 @@ impl Shell {
                     .when_some(chat, |panel, (key, chat)| {
                         let group = chat.is_group();
                         panel
-                            .child(avatar_with(
-                                self.profile_picture(&key.account, &chat.id, true)
-                                    .or_else(|| {
-                                        self.profile_picture(&key.account, &chat.id, false)
-                                    }),
-                                &chat.name,
-                                chat.kind,
-                                tokens,
+                            // Large: the panel has the room, and the full picture,
+                            // with air above it so it does not meet the edge.
+                            .child(div().pt(px(16.)).child(
+                                crate::widgets::avatar_sized(
+                                    self.profile_picture(&key.account, &chat.id, true).or_else(
+                                        || self.profile_picture(&key.account, &chat.id, false),
+                                    ),
+                                    &chat.name,
+                                    chat.kind,
+                                    INFO_AVATAR,
+                                    tokens,
+                                ),
                             ))
                             .when(group, |panel| {
                                 panel.child(self.group_head(key, chat, tokens, cx))
@@ -1300,6 +1304,9 @@ impl Shell {
         cx.notify();
     }
 }
+
+/// The side of the picture at the top of the info panel.
+const INFO_AVATAR: f32 = 120.;
 
 /// The grip between the conversation and the info panel.
 fn edge() -> Pixels {
