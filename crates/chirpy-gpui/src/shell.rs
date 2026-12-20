@@ -433,6 +433,7 @@ impl Shell {
                 self.follow_forwarding(&account, &event);
                 self.follow_chat_admin(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
+                self.follow_pins(&account, &event, cx);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }

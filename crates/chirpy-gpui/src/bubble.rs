@@ -27,7 +27,8 @@ use crate::markup::Body;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::Reachable as _;
-use crate::widgets::translated;
+use crate::widgets::{icon_of, translated};
+use gpui_kit_assets::IconName;
 
 /// The reactions a hover offers, as WhatsApp's quick row does.
 pub const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -87,6 +88,7 @@ impl Shell {
         let hue = chirpy_core::util::hue(&message.sender) / 360.;
         let name_color = gpui::hsla(hue, 0.55, if tokens.dark { 0.7 } else { 0.38 }, 1.);
         let starred = thread.stars.contains(&message.id);
+        let pinned = thread.is_pinned(&message.id);
         let meta = {
             let mut meta = chirpy_core::util::clock(message.timestamp);
             if message.edited {
@@ -217,6 +219,9 @@ impl Shell {
                                     .gap(px(4.))
                                     .text_size(px(11.))
                                     .text_color(tokens.muted_foreground)
+                                    .when(pinned, |meta| {
+                                        meta.child(icon_of(IconName::Pin, tokens.muted_foreground))
+                                    })
                                     .child(meta)
                                     .when(mine, |meta| meta.child(ticks(message.status, tokens))),
                             ),
@@ -311,6 +316,10 @@ impl Shell {
             .thread
             .as_ref()
             .is_some_and(|thread| thread.stars.contains(&message.id));
+        let pinned = self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| thread.is_pinned(&message.id));
         let text = match &message.content {
             Content::Text { text, .. } => Some(text.clone()),
             _ => None,
@@ -348,6 +357,12 @@ impl Shell {
                     translated(locale, "Star")
                 };
                 menu = menu.item(PopupMenuItem::new(label).on_click(act(Shell::toggle_star)));
+                let label = if pinned {
+                    translated(locale, "Unpin message")
+                } else {
+                    translated(locale, "Pin message")
+                };
+                menu = menu.item(PopupMenuItem::new(label).on_click(act(Shell::toggle_pin)));
             }
             if forwardable {
                 menu = menu.item(

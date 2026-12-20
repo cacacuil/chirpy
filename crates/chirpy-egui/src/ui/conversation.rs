@@ -11,6 +11,7 @@ use egui::{
 
 use crate::animation;
 use crate::app::{App, Conversation, JumpHighlight, KeyScroll, LinkPreviewState, RowHeight};
+use crate::archive::{live_pins, next_pin, shown_pin};
 use crate::geo::Spot;
 use crate::markup;
 use crate::model::{
@@ -146,20 +147,6 @@ const PIN_ICON: f32 = 16.0;
 /// The bar at the line's left edge: one segment per pin, the shown one lit.
 const PIN_BAR_WIDTH: f32 = 3.0;
 const PIN_BAR_GAP: f32 = 2.0;
-
-/// Which pin the line shows: the one it showed last, or the newest pin when
-/// that one is gone. `rows` is newest first.
-fn shown_pin(rows: &[crate::archive::Pinned], cursor: Option<&str>) -> usize {
-    cursor
-        .and_then(|id| rows.iter().position(|row| row.id == id))
-        .unwrap_or(0)
-}
-
-/// The pin a click leaves on the line: the next older one, back to the
-/// newest after the oldest, so repeated clicks walk every pin.
-fn next_pin(rows: usize, shown: usize) -> usize {
-    if rows == 0 { 0 } else { (shown + 1) % rows }
-}
 
 /// Where each segment of the pin count bar goes, top to bottom, for `count`
 /// pins in a bar `height` tall. The newest pin is the bottom segment, as on
@@ -3068,15 +3055,6 @@ fn pin_notice_label(
     }
     crate::i18n::gettext(locale, "{} pinned a message")
         .replace("{}", &names(&row.pinner.sender, None))
-}
-
-/// The pins the line under the header shows: one that has run out its seven
-/// days leaves, whether or not a refresh has reached this window yet.
-fn live_pins(rows: &[crate::archive::Pinned], now: i64) -> Vec<crate::archive::Pinned> {
-    rows.iter()
-        .filter(|row| row.expires_at > now)
-        .cloned()
-        .collect()
 }
 
 /// What one pin notice takes in the transcript: the chip and its spacing.

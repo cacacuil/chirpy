@@ -75,6 +75,10 @@ pub struct Thread {
     composing_at: Option<Instant>,
     /// The chat's attachments: what was asked for and what waits.
     pub(crate) media: crate::media::Media,
+    /// The chat's pins, newest first, as the worker last listed them.
+    pub(crate) pins: Vec<chirpy_core::archive::Pinned>,
+    /// The pin the bar shows, by message id.
+    pub(crate) pin_shown: Option<String>,
     /// The search bar, while it is open.
     pub(crate) search: Option<crate::chat_search::ChatSearch>,
     /// The message a jump asked history for, and the oldest one loaded then:
@@ -158,6 +162,7 @@ impl Shell {
                 before: None,
             },
         );
+        self.load_pins(&key);
         composer.update(cx, |composer, cx| composer.focus(window, cx));
         let unread_at_open = self
             .manager
@@ -181,6 +186,8 @@ impl Shell {
             first_unread: None,
             composing_at: None,
             media: Default::default(),
+            pins: Vec::new(),
+            pin_shown: None,
             search: None,
             until_asked: None,
             _subscription: subscription,
@@ -801,6 +808,9 @@ impl Shell {
                     )
                     .child(self.chat_menu_button(&thread.key, chat, cx)),
             )
+            .when_some(self.pin_bar(thread, tokens, cx), |column, bar| {
+                column.child(bar)
+            })
             .when_some(
                 self.chat_search_bar(thread, group, tokens, cx),
                 |column, bar| column.child(bar),

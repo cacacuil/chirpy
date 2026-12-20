@@ -68,6 +68,29 @@ pub struct Pinned {
     pub pinner: Pinner,
 }
 
+/// The pins the line under a chat's header shows: one that has run out its
+/// seven days leaves, whether or not a refresh has reached the window yet.
+pub fn live_pins(rows: &[Pinned], now: i64) -> Vec<Pinned> {
+    rows.iter()
+        .filter(|row| row.expires_at > now)
+        .cloned()
+        .collect()
+}
+
+/// Which pin the line shows: the one it showed last (`cursor`, an id), or the
+/// newest pin when that one is gone. `rows` is newest first.
+pub fn shown_pin(rows: &[Pinned], cursor: Option<&str>) -> usize {
+    cursor
+        .and_then(|id| rows.iter().position(|row| row.id == id))
+        .unwrap_or(0)
+}
+
+/// The pin a click leaves on the line: the next older one, back to the
+/// newest after the oldest, so repeated clicks walk every pin.
+pub fn next_pin(rows: usize, shown: usize) -> usize {
+    if rows == 0 { 0 } else { (shown + 1) % rows }
+}
+
 impl Archive {
     /// Whether this chat already holds the WhatsApp pin cap.
     pub fn pin_full(&self, chat: &str, id: &str, now: i64) -> Result<bool> {
@@ -212,5 +235,42 @@ impl Archive {
             list.push(row?);
         }
         Ok(list)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pin(id: &str, expires_at: i64) -> Pinned {
+        Pinned {
+            chat: "c".into(),
+            id: id.into(),
+            pinned_at: 0,
+            expires_at,
+            text: String::new(),
+            from_me: false,
+            sent_at: 0,
+            pinner: Pinner::here(),
+        }
+    }
+
+    #[test]
+    fn an_expired_pin_leaves_the_line() {
+        let rows = [pin("a", 50), pin("b", 150)];
+        let live = live_pins(&rows, 100);
+        assert_eq!(live.len(), 1);
+        assert_eq!(live[0].id, "b");
+    }
+
+    #[test]
+    fn the_line_shows_the_last_pin_it_showed_or_the_newest_and_walks_round() {
+        let rows = [pin("a", 9), pin("b", 9), pin("c", 9)];
+        assert_eq!(shown_pin(&rows, None), 0);
+        assert_eq!(shown_pin(&rows, Some("c")), 2);
+        assert_eq!(shown_pin(&rows, Some("gone")), 0);
+        assert_eq!(next_pin(3, 2), 0);
+        assert_eq!(next_pin(3, 0), 1);
+        assert_eq!(next_pin(0, 0), 0);
     }
 }

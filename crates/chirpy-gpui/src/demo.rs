@@ -47,6 +47,8 @@ pub struct DemoClient {
     media: std::path::PathBuf,
     /// The number's made-up call.
     calls: RefCell<crate::demo_calls::DemoCalls>,
+    /// Each chat's pinned messages.
+    pins: RefCell<HashMap<ChatId, Vec<chirpy_core::archive::Pinned>>>,
     /// Whether the window allows exports (it takes that back while locked).
     export_allowed: Cell<bool>,
 }
@@ -506,6 +508,48 @@ impl WaClient for DemoClient {
                     saving: false,
                 });
             }
+            Command::LoadPins(chat) => {
+                let items = self.pins.borrow().get(&chat).cloned().unwrap_or_default();
+                pending.push(Event::Pins { chat, items });
+            }
+            // As the worker does: the pin is written once WhatsApp accepted
+            // it, then the chat's pins are listed again, newest first.
+            Command::SetMessagePinned {
+                chat,
+                message,
+                pinned,
+            } => {
+                let found =
+                    self.history.borrow().get(&chat).and_then(|messages| {
+                        messages.iter().find(|one| one.id == message).cloned()
+                    });
+                let mut all = self.pins.borrow_mut();
+                let list = all.entry(chat.clone()).or_default();
+                list.retain(|pin| pin.id != message);
+                if let (true, Some(found)) = (pinned, found) {
+                    let now = chirpy_core::util::now();
+                    list.insert(
+                        0,
+                        chirpy_core::archive::Pinned {
+                            chat: chat.clone(),
+                            id: message.clone(),
+                            pinned_at: now,
+                            expires_at: now + 7 * 86_400,
+                            text: found.summary(),
+                            from_me: found.from_me,
+                            sent_at: found.timestamp,
+                            pinner: chirpy_core::archive::Pinner::here(),
+                        },
+                    );
+                }
+                let items = list.clone();
+                pending.push(Event::PinChanged {
+                    chat: chat.clone(),
+                    message,
+                    pinned,
+                });
+                pending.push(Event::Pins { chat, items });
+            }
             Command::SetChatExportAllowed(allowed) => self.export_allowed.set(allowed),
             Command::ExportChat {
                 request,
@@ -875,6 +919,7 @@ impl ClientFactory for DemoFactory {
             reply_at: RefCell::new(None),
             media: self.media.join(account.as_str()),
             calls: RefCell::default(),
+            pins: RefCell::default(),
             export_allowed: Cell::new(false),
         })
     }
@@ -1426,6 +1471,33 @@ mod tests {
             manager.store().chat(&key).unwrap().disappearing_timer(),
             Some(604_800)
         );
+        manager.send(
+            &account,
+            Command::LoadChat {
+                chat: chat.clone(),
+                before: None,
+            },
+        );
+        let id = manager
+            .poll()
+            .into_iter()
+            .find_map(|(_, event)| match event {
+                Event::Messages { messages, .. } => messages.first().map(|one| one.id.clone()),
+                _ => None,
+            })
+            .expect("the chat has messages");
+        manager.send(
+            &account,
+            Command::SetMessagePinned {
+                chat: chat.clone(),
+                message: id.clone(),
+                pinned: true,
+            },
+        );
+        assert!(manager.poll().iter().any(|(_, event)| matches!(
+            event,
+            Event::Pins { items, .. } if items.len() == 1 && items[0].id == id
+        )));
         manager.send(&account, Command::ClearChat(chat.clone()));
         assert!(
             manager

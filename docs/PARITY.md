@@ -68,7 +68,7 @@ features away from people.
 | Star | ✅ | |
 | Forward | ✅ | Within the message's own number, up to the worker's limit |
 | Select several messages | ❌ | Forward and delete one at a time for now |
-| Pin a message | ❌ | `SetMessagePinned`, `LoadPins` |
+| Pin a message | ✅ | "Pin message" in a message's menu (three at a time, refused here when full) and a bar under the header: one pin at a time, newest first, a click goes to it and on to the next (`archive::{live_pins, shown_pin, next_pin}`, now shared with the egui window); a pin mark on the bubble; the pin is written only once WhatsApp accepted it |
 | Message info (who read it) | ❌ | `WatchReceipts` |
 | Drafts kept per chat | ✅ | |
 | @-mention completion while typing | ❌ | Mentions arrive and show; the composer sends none |
