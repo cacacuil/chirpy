@@ -1,0 +1,210 @@
+//! The Updates page's data, shared by both windows: the account's status
+//! posts grouped by who posted them, what a row says, and the backgrounds a
+//! text status can be posted on.
+
+use std::borrow::Cow;
+
+use crate::i18n::{Locale, gettext};
+use crate::model::{ChatId, StatusUpdate};
+
+/// The backgrounds a text status can be posted on, as 0xAARRGGBB.
+pub const BACKGROUNDS: [u32; 6] = [
+    0xFF1E6E4F, 0xFF1F3A5F, 0xFF5B2A6E, 0xFF7A2E1D, 0xFF2E4A2E, 0xFF3A3A3A,
+];
+
+/// The name of a background, in the reader's language, for the swatches'
+/// accessible names. Each name is its own literal, so extraction finds it.
+pub fn background_name(locale: Locale, background: u32) -> Cow<'static, str> {
+    match BACKGROUNDS.iter().position(|known| *known == background) {
+        Some(0) => gettext(locale, "Green"),
+        Some(1) => gettext(locale, "Blue"),
+        Some(2) => gettext(locale, "Purple"),
+        Some(3) => gettext(locale, "Red"),
+        Some(4) => gettext(locale, "Olive"),
+        Some(5) => gettext(locale, "Gray"),
+        _ => gettext(locale, "Color"),
+    }
+}
+
+/// A background's channels: red, green, blue and alpha.
+pub fn background_rgba(background: u32) -> [u8; 4] {
+    let [alpha, red, green, blue] = background.to_be_bytes();
+    [red, green, blue, alpha]
+}
+
+/// One poster's run of statuses, oldest first, with their newest time.
+#[derive(Clone, Debug)]
+pub struct Group {
+    /// Who posted them.
+    pub sender: ChatId,
+    /// Their name for the list and the viewer.
+    pub name: String,
+    /// The posts still live, oldest first.
+    pub statuses: Vec<StatusUpdate>,
+}
+
+impl Group {
+    /// The newest time in the run.
+    pub fn latest(&self) -> i64 {
+        self.statuses
+            .last()
+            .map(|status| status.timestamp)
+            .unwrap_or(0)
+    }
+
+    /// Whether these are our own posts.
+    pub fn ours(&self) -> bool {
+        self.statuses.iter().any(|status| status.from_me)
+    }
+
+    /// The name the list and the viewer give the poster: ours are "My
+    /// status", as on the phone.
+    pub fn title(&self, locale: Locale) -> String {
+        if self.ours() {
+            gettext(locale, "My status").into_owned()
+        } else {
+            self.name.clone()
+        }
+    }
+
+    /// How many posts this device has not shown yet.
+    pub fn unseen(&self) -> usize {
+        self.statuses.iter().filter(|status| !status.viewed).count()
+    }
+
+    /// What a poster's row says under their name: how many posts, and how
+    /// many of them are new.
+    pub fn summary(&self, locale: Locale) -> String {
+        let count = self.statuses.len();
+        let summary = if count == 1 {
+            gettext(locale, "1 update").into_owned()
+        } else {
+            gettext(locale, "{count} updates").replace("{count}", &count.to_string())
+        };
+        match self.unseen() {
+            0 => summary,
+            unseen => format!(
+                "{summary} · {}",
+                gettext(locale, "{count} new").replace("{count}", &unseen.to_string())
+            ),
+        }
+    }
+}
+
+/// Groups the statuses still inside their 24 hours by poster: ours first,
+/// then the rest by their newest post, each run oldest first so the viewer
+/// plays them in order.
+pub fn grouped(statuses: &[StatusUpdate]) -> Vec<Group> {
+    let now = crate::util::now();
+    let mut groups: Vec<Group> = Vec::new();
+    for status in statuses.iter().filter(|status| status.is_live(now)) {
+        match groups
+            .iter_mut()
+            .find(|group| group.sender == status.sender)
+        {
+            Some(group) => group.statuses.push(status.clone()),
+            None => groups.push(Group {
+                sender: status.sender.clone(),
+                name: status.display_name(),
+                statuses: vec![status.clone()],
+            }),
+        }
+    }
+    for group in &mut groups {
+        group.statuses.sort_by_key(|status| status.timestamp);
+    }
+    groups.sort_by(|left, right| {
+        right
+            .ours()
+            .cmp(&left.ours())
+            .then_with(|| right.latest().cmp(&left.latest()))
+    });
+    groups
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Content, STATUS_LIFE_SECS};
+
+    fn status(id: &str, sender: &str, timestamp: i64, viewed: bool) -> StatusUpdate {
+        StatusUpdate {
+            id: id.into(),
+            sender: sender.into(),
+            sender_name: None,
+            timestamp,
+            from_me: sender == "me@s.whatsapp.net",
+            content: Content::text(format!("post {id}")),
+            background: None,
+            viewed,
+            download_failed: false,
+        }
+    }
+
+    #[test]
+    fn groups_put_ours_first_and_play_oldest_first() {
+        let now = crate::util::now();
+        let statuses = vec![
+            status("a-new", "ada@s.whatsapp.net", now - 100, false),
+            status("mine", "me@s.whatsapp.net", now - 300, true),
+            status("a-old", "ada@s.whatsapp.net", now - 200, true),
+            status("b", "bob@s.whatsapp.net", now - 50, false),
+        ];
+        let groups = grouped(&statuses);
+        assert_eq!(
+            groups
+                .iter()
+                .map(|group| group.sender.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "me@s.whatsapp.net",
+                "bob@s.whatsapp.net",
+                "ada@s.whatsapp.net"
+            ]
+        );
+        let ada = groups.last().unwrap();
+        assert_eq!(
+            ada.statuses
+                .iter()
+                .map(|status| status.id.as_str())
+                .collect::<Vec<_>>(),
+            ["a-old", "a-new"]
+        );
+        assert_eq!(ada.unseen(), 1);
+        assert_eq!(ada.latest(), now - 100);
+    }
+
+    #[test]
+    fn groups_drop_posts_past_their_24_hours() {
+        let now = crate::util::now();
+        let statuses = vec![
+            status("fresh", "ada@s.whatsapp.net", now - 60, false),
+            status(
+                "expired",
+                "bob@s.whatsapp.net",
+                now - STATUS_LIFE_SECS - 1,
+                false,
+            ),
+        ];
+        let groups = grouped(&statuses);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].statuses[0].id, "fresh");
+    }
+
+    #[test]
+    fn a_row_counts_its_posts_and_the_new_ones() {
+        let now = crate::util::now();
+        let group = &grouped(&[
+            status("one", "ada@s.whatsapp.net", now - 200, true),
+            status("two", "ada@s.whatsapp.net", now - 100, false),
+        ])[0];
+        assert_eq!(group.summary(Locale::default()), "2 updates · 1 new");
+        let single = &grouped(&[status("one", "bob@s.whatsapp.net", now - 200, true)])[0];
+        assert_eq!(single.summary(Locale::default()), "1 update");
+    }
+
+    #[test]
+    fn a_background_has_its_channels() {
+        assert_eq!(background_rgba(BACKGROUNDS[0]), [0x1E, 0x6E, 0x4F, 0xFF]);
+    }
+}

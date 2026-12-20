@@ -42,6 +42,7 @@ pub mod privacy;
 pub mod proxy;
 pub(crate) mod redact;
 pub mod safety;
+pub mod status_feed;
 pub mod sticker_meta;
 pub mod sticker_search;
 pub mod store;

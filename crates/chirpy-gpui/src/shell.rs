@@ -238,6 +238,8 @@ pub enum Overlay {
     /// Every number's calls.
     Calls,
     Communities,
+    /// The Updates page: statuses, a poster's run, the composer.
+    Updates,
     /// Asking before a person is blocked or unblocked, from a chat's menu
     /// or from the list in Settings (`from_list`, which Settings returns to).
     ConfirmBlock {
@@ -317,6 +319,8 @@ pub struct Shell {
     /// The one call across every number, and the call history.
     pub(crate) calls: crate::calls::Calls,
     pub(crate) communities: crate::communities::Communities,
+    /// The Updates page.
+    pub(crate) statuses: crate::statuses::Statuses,
     /// Every number's profile pictures.
     pub(crate) avatars: crate::avatars::Avatars,
     /// Every number's account privacy.
@@ -421,6 +425,8 @@ impl Shell {
                 this.mark_read(&key);
                 this.shown.clear(&key, cx);
             }
+            // A status on screen is seen once the window is looked at.
+            this.mark_status_seen(cx);
         })
         .detach();
         let focus = cx.focus_handle();
@@ -496,6 +502,7 @@ impl Shell {
             privacy: Default::default(),
             blocked: Default::default(),
             communities: crate::communities::Communities::default(),
+            statuses: Default::default(),
             focused: window.is_window_active(),
             lock: None,
             lock_form: None,
@@ -549,6 +556,7 @@ impl Shell {
                 self.follow_group_info(&account, &event, cx);
                 self.follow_invite(&account, &event, cx);
                 self.follow_communities(&account, &event, cx);
+                self.follow_statuses(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
                 self.follow_pins(&account, &event, cx);
                 self.follow_message_info(&account, &event);
@@ -620,6 +628,7 @@ impl Shell {
         self.manager.remove(account);
         self.forget_calls(account);
         self.communities.forget(account);
+        self.statuses.forget(account);
         self.avatars.forget(account);
         self.forget_privacy(account);
         self.forget_blocklist(account);
@@ -716,6 +725,10 @@ impl Shell {
             }
             Some(Overlay::JoinGroup) => {
                 self.joining = None;
+                self.overlay = None;
+            }
+            Some(Overlay::Updates) => {
+                self.statuses.leave();
                 self.overlay = None;
             }
             _ => {
@@ -927,6 +940,16 @@ impl Shell {
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_calls(cx)))
                     .child(icon_of(IconName::Phone, tokens.muted_foreground))
                     .child(div().flex_1().child(translated(self.locale, "Calls"))),
+            )
+            .child(
+                row_frame(
+                    "updates".into(),
+                    self.overlay == Some(Overlay::Updates),
+                    tokens,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_statuses(cx)))
+                .child(icon_of(IconName::CircleDashed, tokens.muted_foreground))
+                .child(div().flex_1().child(translated(self.locale, "Updates"))),
             )
             .child(
                 row_frame(
@@ -1299,6 +1322,18 @@ impl Shell {
                     .hover(|style| style.bg(tokens.muted))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_calls(cx)))
                     .child(icon_of(IconName::Phone, tokens.foreground)),
+            )
+            .child(
+                div()
+                    .id("rail-updates")
+                    .p(px(10.))
+                    .rounded(size::RADIUS)
+                    .reachable(tokens)
+                    .labelled(translated(self.locale, "Updates"))
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_statuses(cx)))
+                    .child(icon_of(IconName::CircleDashed, tokens.foreground)),
             )
             .child(
                 div()
@@ -1848,6 +1883,7 @@ impl Shell {
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
+            Overlay::Updates => self.statuses_panel(tokens, cx),
             Overlay::ConfirmBlock {
                 key,
                 blocked,
@@ -1888,6 +1924,7 @@ impl Shell {
             | Overlay::MessageInfo(..)
             | Overlay::Calls
             | Overlay::Communities
+            | Overlay::Updates
             | Overlay::ConfirmBlock { .. }
             | Overlay::PollResults(..)
             | Overlay::Choose { .. } => px(520.),

@@ -49,6 +49,8 @@ pub struct DemoClient {
     media: std::path::PathBuf,
     /// The number's made-up call.
     calls: RefCell<crate::demo_calls::DemoCalls>,
+    /// The number's made-up status updates.
+    statuses: RefCell<crate::demo_statuses::DemoStatuses>,
     /// Each chat's pinned messages.
     pins: RefCell<HashMap<ChatId, Vec<chirpy_core::archive::Pinned>>>,
     /// Whether the window allows exports (it takes that back while locked).
@@ -383,7 +385,12 @@ fn sent_file(path: &std::path::Path, documents: bool, caption: Option<String>) -
 
 /// A made-up picture for a sticker or a GIF still: a coloured plate with a
 /// round face, different for every `seed`, written under `dir` once.
-fn demo_art(dir: &std::path::Path, name: &str, seed: u8, side: u32) -> Option<std::path::PathBuf> {
+pub(crate) fn demo_art(
+    dir: &std::path::Path,
+    name: &str,
+    seed: u8,
+    side: u32,
+) -> Option<std::path::PathBuf> {
     let path = dir.join(name);
     if path.exists() {
         return Some(path);
@@ -436,6 +443,20 @@ impl WaClient for DemoClient {
         let mut pending = self.pending.borrow_mut();
         if let Some(events) = self.calls.borrow_mut().command(&command, &self.waker) {
             self.file_calls(&events);
+            pending.extend(events);
+            self.waker.wake();
+            return;
+        }
+        let me = self
+            .me
+            .borrow()
+            .as_ref()
+            .map_or_else(|| "me@s.whatsapp.net".to_owned(), |me| me.id.clone());
+        if let Some(events) =
+            self.statuses
+                .borrow_mut()
+                .command(&command, &me, chirpy_core::util::now())
+        {
             pending.extend(events);
             self.waker.wake();
             return;
@@ -1785,6 +1806,11 @@ impl ClientFactory for DemoFactory {
             reply_at: RefCell::new(None),
             media: self.media.join(account.as_str()),
             calls: RefCell::default(),
+            statuses: RefCell::new(crate::demo_statuses::DemoStatuses::new(
+                account.as_str(),
+                self.now,
+                self.media.join(account.as_str()).join("statuses"),
+            )),
             pins: RefCell::default(),
             export_allowed: Cell::new(false),
             me: RefCell::new(me),
