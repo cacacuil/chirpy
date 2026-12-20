@@ -998,6 +998,16 @@ impl WaClient for DemoClient {
                     } else if !state.selected.is_empty() && choices.is_empty() {
                         state.voters = state.voters.saturating_sub(1);
                     }
+                    state.votes.retain(|vote| !vote.from_me);
+                    if !choices.is_empty() {
+                        state.votes.push(chirpy_core::model::PollVoter {
+                            id: "me".into(),
+                            name: "You".into(),
+                            from_me: true,
+                            timestamp: chirpy_core::util::now(),
+                            choices: choices.clone(),
+                        });
+                    }
                     state.selected = choices;
                     pending.push(Event::MessageUpdated(Box::new(found.clone())));
                 }

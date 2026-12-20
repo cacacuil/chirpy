@@ -41,6 +41,7 @@ mod number_settings;
 mod palette;
 mod picker;
 mod pins;
+mod poll_results;
 mod prefs;
 mod probe;
 mod select;

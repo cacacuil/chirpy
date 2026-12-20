@@ -240,6 +240,8 @@ pub enum Overlay {
         blocked: bool,
         from_list: bool,
     },
+    /// Who voted for what in a poll of the open chat.
+    PollResults(ChatKey, String),
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -1837,6 +1839,7 @@ impl Shell {
                 blocked,
                 from_list,
             } => self.confirm_block_panel(key, *blocked, *from_list, tokens, cx),
+            Overlay::PollResults(key, id) => self.poll_results_panel(key, id, tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
             Overlay::Viewer(path, size) => {
                 let room = window.viewport_size();
@@ -1871,6 +1874,7 @@ impl Shell {
             | Overlay::Calls
             | Overlay::Communities
             | Overlay::ConfirmBlock { .. }
+            | Overlay::PollResults(..)
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),

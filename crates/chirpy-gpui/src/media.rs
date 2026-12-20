@@ -938,6 +938,13 @@ impl Shell {
                     .text_color(tokens.muted_foreground)
                     .child(voters),
             )
+            .child(crate::poll_results::show_votes_button(
+                &message.id,
+                state.voters > 0,
+                self.locale,
+                tokens,
+                cx,
+            ))
             .into_any_element()
     }
 

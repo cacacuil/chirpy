@@ -143,7 +143,7 @@ impl Shell {
         panel.child(self.close_row(tokens, cx)).into_any_element()
     }
 
-    fn close_row(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn close_row(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         h_flex()
             .justify_end()
             .child(

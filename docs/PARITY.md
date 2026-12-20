@@ -111,7 +111,7 @@ features away from people.
 | Unsupported actions | ✅ | Shown disabled with "use your phone"; nothing is guessed |
 | Polls: vote and see the counts | ✅ | |
 | Polls: create | ✅ | Checked by core's `PollDraft` |
-| Polls: who voted for what | ❌ | The results dialog |
+| Polls: who voted for what | ✅ | "Show votes" under a poll opens the results dialog: each option with its voters (picture, name, time), the earlier-votes note and the missing-details note, as in the egui window |
 | Locations (static) | ✅ | A card that opens OpenStreetMap in the browser |
 | Send a location | ✅ | A map-pin button in the composer opens "Send location": paste a map link or coordinates, the spot read is shown with "Open in a map" before Send (short links are refused, as in egui). Fixed pins only, no live location |
 | Contact cards | ✅ | |

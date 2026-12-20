@@ -99,6 +99,11 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
                     voters: 3,
                     can_vote: true,
                     history_complete: true,
+                    votes: vec![
+                        poll_voter("15550100901@s.whatsapp.net", "Jonas", false, 0),
+                        poll_voter("me", "You", true, 0),
+                        poll_voter("15550100903@s.whatsapp.net", "Rosa", false, 1),
+                    ],
                     ..PollState::default()
                 },
             },
@@ -304,6 +309,17 @@ fn bmp(width: u32, height: u32, from: [u8; 3], to: [u8; 3]) -> Vec<u8> {
         out.extend(std::iter::repeat_n(0, (row - width * 3) as usize));
     }
     out
+}
+
+/// A made-up vote for the sample poll, cast a few minutes ago.
+fn poll_voter(id: &str, name: &str, from_me: bool, choice: usize) -> chirpy_core::model::PollVoter {
+    chirpy_core::model::PollVoter {
+        id: id.into(),
+        name: name.into(),
+        from_me,
+        timestamp: chirpy_core::util::now() - 300,
+        choices: vec![choice],
+    }
 }
 
 #[cfg(test)]
