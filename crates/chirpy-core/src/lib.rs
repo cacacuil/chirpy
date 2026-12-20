@@ -9,6 +9,7 @@
 #![warn(missing_docs)]
 
 pub mod accounts;
+pub mod animation;
 pub mod app_icon;
 pub mod app_lock;
 pub mod archive;

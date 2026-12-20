@@ -8,7 +8,7 @@ use std::io::Read;
 use std::path::Path;
 use std::time::Duration;
 
-use egui::ColorImage;
+use crate::image::Rgba;
 use rasterlottie::{Animation, RenderConfig, Renderer, Rgba8};
 
 const MAX_ARCHIVE_BYTES: u64 = 4 * 1024 * 1024;
@@ -54,7 +54,7 @@ fn animation_json(path: &Path) -> Option<String> {
 
 /// Rasterize at most `requested` frames. One requested frame is the poster;
 /// the shared animation cache only requests the rest during actual playback.
-pub(crate) fn decode(path: &Path, requested: usize) -> Option<Vec<(ColorImage, Duration)>> {
+pub fn decode(path: &Path, requested: usize) -> Option<Vec<(Rgba, Duration)>> {
     if requested == 0 {
         return None;
     }
@@ -91,11 +91,12 @@ pub(crate) fn decode(path: &Path, requested: usize) -> Option<Vec<(ColorImage, D
     for index in 0..count {
         let at = animation.in_point + index as f32 * animation.duration_frames() / count as f32;
         let raster = prepared.render_frame(at, config).ok()?;
-        // rasterlottie uses premultiplied RGBA pixels, as egui expects here.
+        // rasterlottie uses premultiplied RGBA pixels, as `Rgba` holds them.
         frames.push((
-            ColorImage::from_rgba_premultiplied(
-                [raster.width as usize, raster.height as usize],
-                &raster.pixels,
+            Rgba::new(
+                raster.width as usize,
+                raster.height as usize,
+                raster.pixels.to_vec(),
             ),
             delay,
         ));
@@ -126,7 +127,7 @@ mod tests {
         archive(&path, JSON);
         let poster = decode(&path, 1).expect("poster");
         assert_eq!(poster.len(), 1);
-        assert_eq!(poster[0].0.resolution(), [64, 64]);
+        assert_eq!(poster[0].0.size(), [64, 64]);
         let playing = decode(&path, 150).expect("frames");
         assert_eq!(playing.len(), 24);
         assert!(

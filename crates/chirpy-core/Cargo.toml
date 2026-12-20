@@ -26,6 +26,8 @@ cbc = { version = "0.2", features = ["alloc", "block-padding"] }
 hkdf = "0.13"
 hmac = "0.13"
 # Reads .wastickers and WhatsApp Lottie (.was) archives.
+# In-process Lottie rasterizer; no GIF encoder or native rendering dependency.
+rasterlottie = { version = "0.2.4", default-features = false, features = ["images", "text"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tempfile = "3"
 serde = { version = "1", features = ["derive"] }
