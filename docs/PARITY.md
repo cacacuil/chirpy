@@ -239,7 +239,7 @@ all, and the deletion goes ahead knowing it.
 | Saving several attachments at once | One at a time, from each message's menu |
 
 The interface language and zoom are the two a person is most likely to miss;
-they are first on the list of next steps in docs/reports/phase-7.md.
+they are on the list of next steps in docs/reports/phase-7.md.
 
 ## Left out on purpose
 
