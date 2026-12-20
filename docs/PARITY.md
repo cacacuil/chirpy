@@ -93,7 +93,7 @@ features away from people.
 | Automatic download limit; click to download larger files | ✅ | The core's 64 MiB limit |
 | Send files and photos: picker, drag and drop, caption | ✅ | As media, or as documents in original quality |
 | Paste an image from the clipboard | ✅ | Ctrl/Cmd+V with a picture (or copied files) and no text stages it above the composer, with a thumbnail; the send goes as `SendImage` with the text as its caption. Not yet: view-once |
-| Send stickers and GIFs; sticker packs | ❌ | `SendSticker`, `SendGif`, `SearchGifs` |
+| Send stickers and GIFs; sticker packs | 🟡 | The composer's panel has Stickers (Recent, Favorites, Received and every pack, search by emoji, word or pack) and GIFs (trending or searched through GIPHY, Load more), each sent on a click. The key comes from the build or is pasted into the GIF tab, and the tab says so while there is none. Not yet: animated stickers and GIF tiles play (first frame only), favouriting, importing, making and removing packs, sending a pack |
 | Edit a picture before sending | ❌ | `ApplyPictureEdit` |
 | Save an attachment elsewhere, show in folder | ❌ | `SaveAttachmentAs`, `ShowFileInFolder` |
 | Media cache: size per number and clearing it | ✅ | Settings, Storage |

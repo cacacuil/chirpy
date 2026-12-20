@@ -37,6 +37,7 @@ mod shared_media;
 mod shell;
 mod showcase;
 mod states;
+mod stickers;
 mod storage;
 mod suggest;
 mod theme;

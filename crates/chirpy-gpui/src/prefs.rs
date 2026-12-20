@@ -58,6 +58,8 @@ pub struct Prefs {
     /// The emoji last picked, newest first: the picker's Recent tab and the
     /// first `:` completions. Not a setting; the window keeps it.
     pub recent_emoji: Vec<String>,
+    /// The GIPHY key pasted into the GIF tab; empty uses the build's, if any.
+    pub giphy_key: String,
 }
 
 impl Default for Prefs {
@@ -76,6 +78,7 @@ impl Default for Prefs {
             download_folder: None,
             proxy: String::new(),
             recent_emoji: Vec::new(),
+            giphy_key: String::new(),
         }
     }
 }
@@ -135,6 +138,7 @@ mod tests {
             download_folder: Some("/downloads".into()),
             proxy: "socks5h://127.0.0.1:9050".into(),
             recent_emoji: vec!["🚀".into()],
+            giphy_key: "abc".into(),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);

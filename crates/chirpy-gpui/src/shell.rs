@@ -440,6 +440,7 @@ impl Shell {
                 }
                 self.follow_activity(&account, &event);
                 self.follow_link_previews(&account, &event, cx);
+                self.follow_picker(&account, &event, cx);
                 self.follow_calls(&account, &event, cx);
                 self.follow_alerts(&account, &event, cx);
                 self.follow_storage(&account, &event);

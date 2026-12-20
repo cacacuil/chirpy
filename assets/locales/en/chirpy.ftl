@@ -1166,6 +1166,8 @@ gif-e90554a1 = GIF
 
 gif-search-needs-a-bd831409 = GIF search needs a GIPHY API key.
 
+gifs-a5648696 = GIFs
+
 giphy-api-key-0825cde3 = GIPHY API key
 
 giphy-message-92b0a6b1 = GIPHY: { $message }

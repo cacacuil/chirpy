@@ -1,13 +1,14 @@
-//! The panel above the composer that puts emoji into the message: a search
-//! box, a row of categories and a grid. The emoji come from
+//! The panel above the composer: emoji, stickers and GIFs. The emoji tab is
+//! a search box, a row of categories and a grid, read from
 //! [`chirpy_core::emoji_set`], which stops at the newest version the bundled
-//! font draws, so nothing here shows as an empty box.
+//! font draws, so nothing here shows as an empty box. The other two tabs are
+//! in [`crate::stickers`].
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, Entity, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Subscription, Window,
-    div, px,
+    AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
+    IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
+    Subscription, Window, div, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -35,11 +36,30 @@ pub(crate) enum Section {
     Group(emoji_set::Group),
 }
 
+/// The panel's tabs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Tab {
+    Emoji,
+    Stickers,
+    Gifs,
+}
+
 /// The open panel.
 pub(crate) struct Picker {
+    pub(crate) tab: Tab,
+    /// The emoji search.
     pub(crate) search: Entity<InputState>,
     pub(crate) section: Section,
-    _subscription: Subscription,
+    /// The sticker search, and what the archive listed once asked.
+    pub(crate) sticker_search: Entity<InputState>,
+    pub(crate) stickers: Option<crate::stickers::Stickers>,
+    pub(crate) shelf: crate::stickers::Shelf,
+    /// The GIF search, the key box that replaces it while there is no key,
+    /// and the search's results.
+    pub(crate) gif_search: Entity<InputState>,
+    pub(crate) key_field: Entity<InputState>,
+    pub(crate) gifs: crate::stickers::Gifs,
+    _subscriptions: Vec<Subscription>,
 }
 
 /// What a category's button shows.
@@ -77,9 +97,9 @@ impl Shell {
         }
     }
 
-    /// Opens or closes the emoji panel of the chat on screen.
+    /// Opens or closes the panel of the chat on screen.
     pub(crate) fn toggle_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let placeholder = translated(self.locale, "Search emoji");
+        let locale = self.locale;
         let recent = !emoji_set::usable_recent(&self.prefs.recent_emoji).is_empty();
         let Some(thread) = &mut self.thread else {
             return;
@@ -91,22 +111,59 @@ impl Shell {
             cx.notify();
             return;
         }
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-        let subscription = cx.subscribe_in(&search, window, |_, _, event, _, cx| {
-            if matches!(event, InputEvent::Change) {
-                cx.notify();
-            }
-        });
+        let field = |placeholder: SharedString, window: &mut Window, cx: &mut Context<Self>| {
+            cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
+        };
+        let search = field(translated(locale, "Search emoji"), window, cx);
+        let sticker_search = field(
+            translated(locale, "Search by emoji, word, or pack"),
+            window,
+            cx,
+        );
+        let gif_search = field(translated(locale, "Search GIFs via GIPHY"), window, cx);
+        let key_field = field(translated(locale, "GIPHY API key"), window, cx);
+        // Typing refilters the grids; Enter searches GIPHY or saves the key.
+        let mut subscriptions: Vec<Subscription> = [&search, &sticker_search]
+            .into_iter()
+            .map(|field| {
+                cx.subscribe_in(field, window, |_, _, event, _, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        cx.notify();
+                    }
+                })
+            })
+            .collect();
+        subscriptions.push(
+            cx.subscribe_in(&gif_search, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.submit_gif_search(cx);
+                }
+            }),
+        );
+        subscriptions.push(
+            cx.subscribe_in(&key_field, window, |this, _, event, _, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.save_giphy_key(cx);
+                }
+            }),
+        );
         let focus = search.clone();
         if let Some(thread) = &mut self.thread {
             thread.picker = Some(Picker {
+                tab: Tab::Emoji,
                 search,
                 section: if recent {
                     Section::Recent
                 } else {
                     Section::Group(emoji_set::Group::SmileysAndEmotion)
                 },
-                _subscription: subscription,
+                sticker_search,
+                stickers: None,
+                shelf: Default::default(),
+                gif_search,
+                key_field,
+                gifs: Default::default(),
+                _subscriptions: subscriptions,
             });
         }
         // The box exists only once the panel has drawn.
@@ -149,8 +206,8 @@ impl Shell {
         self.save_prefs();
     }
 
-    /// The panel: search, categories, and the grid.
-    pub(crate) fn picker_panel(
+    /// The emoji tab: search, categories, and the grid.
+    fn emoji_tab(
         &self,
         thread: &Thread,
         tokens: &Tokens,
@@ -222,13 +279,7 @@ impl Shell {
         });
         Some(
             v_flex()
-                .id("emoji-picker")
                 .gap(px(6.))
-                .p(px(8.))
-                .rounded(size::RADIUS)
-                .border_1()
-                .border_color(tokens.border)
-                .bg(tokens.panel)
                 .child(Input::new(&picker.search))
                 .child(h_flex().gap(px(2.)).children(tabs))
                 .child(if shown.is_empty() {
@@ -252,6 +303,58 @@ impl Shell {
                         .children(cells)
                         .into_any_element()
                 })
+                .into_any_element(),
+        )
+    }
+}
+
+impl Shell {
+    /// The panel above the composer: its tabs and the open one.
+    pub(crate) fn picker_panel(
+        &self,
+        thread: &Thread,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let picker = thread.picker.as_ref()?;
+        let body = match picker.tab {
+            Tab::Emoji => self.emoji_tab(thread, tokens, cx),
+            Tab::Stickers => self.stickers_tab(thread, tokens, cx),
+            Tab::Gifs => self.gifs_tab(thread, tokens, cx),
+        }?;
+        let tabs = [
+            (Tab::Emoji, translated(self.locale, "Emoji")),
+            (Tab::Stickers, translated(self.locale, "Stickers")),
+            (Tab::Gifs, translated(self.locale, "GIFs")),
+        ]
+        .into_iter()
+        .map(|(tab, name)| {
+            div()
+                .id(SharedString::from(format!("picker-tab-{tab:?}")))
+                .reachable(tokens)
+                .px(px(12.))
+                .py(px(5.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .font_weight(FontWeight::MEDIUM)
+                .when(tab == picker.tab, |button| button.bg(tokens.selected))
+                .hover(|style| style.bg(tokens.muted))
+                .child(name)
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.open_tab(tab, window, cx)
+                }))
+        });
+        Some(
+            v_flex()
+                .id("picker")
+                .gap(px(6.))
+                .p(px(8.))
+                .rounded(size::RADIUS)
+                .border_1()
+                .border_color(tokens.border)
+                .bg(tokens.panel)
+                .child(h_flex().gap(px(4.)).children(tabs))
+                .child(body)
                 .into_any_element(),
         )
     }

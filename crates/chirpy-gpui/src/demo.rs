@@ -299,6 +299,50 @@ fn sent_file(path: &std::path::Path, documents: bool, caption: Option<String>) -
     }
 }
 
+/// A made-up picture for a sticker or a GIF still: a coloured plate with a
+/// round face, different for every `seed`, written under `dir` once.
+fn demo_art(dir: &std::path::Path, name: &str, seed: u8, side: u32) -> Option<std::path::PathBuf> {
+    let path = dir.join(name);
+    if path.exists() {
+        return Some(path);
+    }
+    std::fs::create_dir_all(dir).ok()?;
+    let hue = f32::from(seed) * 47.0 % 360.0;
+    let rgb = |hue: f32, light: f32| {
+        let sector = (hue / 60.0) % 6.0;
+        let x = 1.0 - (sector % 2.0 - 1.0).abs();
+        let (r, g, b) = match sector as u32 {
+            0 => (1.0, x, 0.0),
+            1 => (x, 1.0, 0.0),
+            2 => (0.0, 1.0, x),
+            3 => (0.0, x, 1.0),
+            4 => (x, 0.0, 1.0),
+            _ => (1.0, 0.0, x),
+        };
+        let mix = |c: f32| ((c * 0.6 + 0.4 * light) * 255.0) as u8;
+        image::Rgba([mix(r), mix(g), mix(b), 255])
+    };
+    let centre = side as f32 / 2.0;
+    let picture = image::RgbaImage::from_fn(side, side, |x, y| {
+        let (dx, dy) = (x as f32 - centre, y as f32 - centre);
+        let distance = (dx * dx + dy * dy).sqrt();
+        let eye =
+            |ex: f32| ((dx - ex).powi(2) + (dy + centre * 0.2).powi(2)).sqrt() < centre * 0.08;
+        let mouth = dy > centre * 0.2
+            && dy < centre * 0.3
+            && dx.abs() < centre * (0.15 + f32::from(seed % 3) * 0.1);
+        if distance > centre * 0.9 {
+            image::Rgba([0, 0, 0, 0])
+        } else if eye(-centre * 0.3) || eye(centre * 0.3) || mouth {
+            image::Rgba([40, 30, 30, 255])
+        } else {
+            rgb((hue + 120.0) % 360.0, 0.7)
+        }
+    });
+    picture.save(&path).ok()?;
+    Some(path)
+}
+
 /// How long a demo chat takes to answer.
 const DEMO_REPLY_DELAY: Duration = Duration::from_secs(3);
 
@@ -894,6 +938,84 @@ impl WaClient for DemoClient {
                         false,
                         &mut pending,
                     );
+                }
+            }
+            Command::RecentStickers => {
+                let dir = self.media.join("stickers");
+                let make = |n: u8| demo_art(&dir, &format!("sticker-{n}.webp"), n, 128);
+                let all: Vec<_> = (0..8).filter_map(make).collect();
+                if all.len() == 8 {
+                    let emojis = HashMap::from([
+                        (all[0].clone(), vec!["😀".to_owned()]),
+                        (all[1].clone(), vec!["😮".to_owned()]),
+                    ]);
+                    pending.push(Event::Stickers {
+                        favorites: all[..2].to_vec(),
+                        packs: vec![chirpy_core::model::StickerPack {
+                            name: "Round faces".into(),
+                            dir: dir.join("pack"),
+                            stickers: all[2..].to_vec(),
+                            local: false,
+                        }],
+                        recent: all[2..5].to_vec(),
+                        received: all[5..6].to_vec(),
+                        emojis,
+                    });
+                }
+            }
+            Command::SendSticker {
+                chat,
+                path,
+                quoting,
+            } => {
+                let size = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
+                let mut media = crate::showcase::media("image/webp", size, Some(128), Some(128));
+                media.path = Some(path);
+                let content = Content::Sticker {
+                    media,
+                    animated: false,
+                    audio: None,
+                };
+                let summary = content.summary();
+                self.send_own(chat, content, summary, quoting, false, &mut pending);
+            }
+            // Two pages of made-up GIFs, stills only.
+            Command::SearchGifs {
+                query,
+                offset,
+                request,
+                ..
+            } => {
+                let dir = self.media.join("gifs");
+                let gifs: Vec<_> = (offset..offset + 6)
+                    .filter_map(|n| {
+                        let still = demo_art(&dir, &format!("gif-{n}.png"), n as u8 + 20, 160)?;
+                        Some(chirpy_core::model::Gif {
+                            id: format!("demo-gif-{n}"),
+                            still: Some(still),
+                            animated: None,
+                            animated_source: None,
+                            mp4: "https://example.com/demo.mp4".into(),
+                            width: 160,
+                            height: 160,
+                        })
+                    })
+                    .collect();
+                pending.push(Event::Gifs {
+                    query,
+                    offset,
+                    request,
+                    results: Ok(chirpy_core::model::GifPage {
+                        gifs,
+                        next_offset: (offset < 6).then_some(offset + 6),
+                    }),
+                });
+            }
+            Command::SendGif { chat, gif, quoting } => {
+                if let Some(still) = gif.still {
+                    let content = sent_file(&still, false, None);
+                    let summary = content.summary();
+                    self.send_own(chat, content, summary, quoting, false, &mut pending);
                 }
             }
             // Every page in the demo is the same made-up one.
