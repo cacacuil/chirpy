@@ -1265,6 +1265,9 @@ impl Shell {
                             .when(group, |panel| {
                                 panel.child(self.group_body(key, chat, tokens, cx))
                             })
+                            .when(chat.kind == ChatKind::Direct, |panel| {
+                                panel.child(self.person_body(key, chat, tokens, cx))
+                            })
                     })
                     .when_some(owner, |panel, profile| {
                         panel.child(

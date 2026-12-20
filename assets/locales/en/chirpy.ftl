@@ -518,6 +518,8 @@ could-not-write-the-f6a2bd51 = Could not write the picture: { $error }
 
 couldn-t-confirm-which-fceb7ee5 = Couldn't confirm which chats are locked on your phone yet. Chats locked there may appear until they sync.
 
+count-groups-in-common-17673e20 = { $count } groups in common
+
 count-new-716d752a = { $count } new
 
 count-person-added-to-40830f1c =
@@ -992,6 +994,8 @@ media-cache-cleared-13542005 = Media cache cleared
 
 media-d10fcaa3 = Media
 
+media-links-and-docs-82738eac = Media, links and docs
+
 member-eab3757d =
     { $form ->
         [0] { $arg } member
@@ -1053,6 +1057,8 @@ mute-3f609f74 = Mute
 mute-always-7e3dd4d9 = Mute always
 
 mute-for-8-hours-b3dfe730 = Mute for 8 hours
+
+mute-notifications-d06da210 = Mute notifications
 
 my-contacts-d5736158 = My contacts
 

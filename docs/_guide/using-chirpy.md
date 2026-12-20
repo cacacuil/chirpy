@@ -461,7 +461,9 @@ panel beside the chat. Drag its edge to change its width. It shows the picture,
 the name and number or the members, the disappearing-messages setting, and the
 chat's actions. For a person it has **Add to contacts** (or **Rename** once
 saved), which asks for a **First name** and **Surname** and saves them through
-your phone's contact sync. For a group, a pencil beside the name and beside the
+your phone's contact sync. Below it are **Media, links and docs**, a **Mute
+notifications** switch, the groups you share with them on that number (click one
+to open it), and **Block**. For a group, a pencil beside the name and beside the
 description edit them where WhatsApp lets you, and **Change photo** and **Remove
 photo** change the picture.
 

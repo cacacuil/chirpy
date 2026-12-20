@@ -43,7 +43,7 @@ use crate::widgets::{
 
 /// A change a chat row's menu makes.
 #[derive(Clone, Debug)]
-enum ChatChange {
+pub(crate) enum ChatChange {
     Pin(bool),
     Mute(Option<i64>),
     Archive(bool),
@@ -55,7 +55,7 @@ enum ChatChange {
 }
 
 impl ChatChange {
-    fn command(self, chat: ChatId) -> Command {
+    pub(crate) fn command(self, chat: ChatId) -> Command {
         match self {
             Self::Pin(pinned) => Command::SetPinned(chat, pinned),
             Self::Mute(until) => Command::SetMuted(chat, until),

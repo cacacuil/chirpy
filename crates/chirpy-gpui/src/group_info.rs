@@ -316,6 +316,144 @@ impl Shell {
             .into_any_element()
     }
 
+    /// A person's panel below their name: what is shared with them, their
+    /// notifications, the groups we share, and blocking. The same choices
+    /// the chat's menu offers, laid out where WhatsApp users look for them.
+    pub(crate) fn person_body(
+        &self,
+        key: &ChatKey,
+        chat: &Chat,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let now = chirpy_core::util::now();
+        let muted = chat.muted(now);
+        let media_key = key.clone();
+        let mute_key = key.clone();
+        let common = self.groups_in_common(key);
+        let block = self.block_item(key);
+        let block_key = key.clone();
+        v_flex()
+            .w_full()
+            .gap(px(2.))
+            .pt(px(8.))
+            .child(
+                row_frame("person-media".into(), false, tokens)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.show_shared_media(media_key.clone(), cx)
+                    }))
+                    .child(icon_of(IconName::Image, tokens.muted_foreground))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(translated(self.locale, "Media, links and docs")),
+                    )
+                    .child(icon_of(IconName::ChevronRight, tokens.muted_foreground)),
+            )
+            .child(
+                row_frame("person-mute".into(), false, tokens)
+                    .child(icon_of(
+                        if muted {
+                            IconName::BellOff
+                        } else {
+                            IconName::Bell
+                        },
+                        tokens.muted_foreground,
+                    ))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(translated(self.locale, "Mute notifications")),
+                    )
+                    .child(
+                        Switch::new("person-mute-switch")
+                            .checked(muted)
+                            .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                                let change = crate::shell::ChatChange::Mute(checked.then_some(0));
+                                this.manager
+                                    .send_in_chat(&mute_key, change.command(mute_key.chat.clone()));
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .when(!common.is_empty(), |column| {
+                let heading = chirpy_core::i18n::fill(
+                    &translated(self.locale, "{count} groups in common"),
+                    &[("count", &common.len().to_string())],
+                );
+                column
+                    .child(
+                        div()
+                            .pt(px(12.))
+                            .pb(px(4.))
+                            .px(px(8.))
+                            .text_size(size::meta())
+                            .text_color(tokens.muted_foreground)
+                            .child(heading),
+                    )
+                    .children(common.into_iter().map(|(group, name)| {
+                        let open = ChatKey {
+                            account: key.account.clone(),
+                            chat: group.clone(),
+                        };
+                        row_frame(format!("common-{group}").into(), false, tokens)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                this.info_person = None;
+                                this.open_chat(open.clone(), window, cx)
+                            }))
+                            .child(icon_of(IconName::Users, tokens.muted_foreground))
+                            .child(div().flex_1().min_w_0().truncate().child(name))
+                    }))
+            })
+            .when_some(block, |column, item| {
+                column.child(
+                    div().pt(px(12.)).child(
+                        row_frame("person-block".into(), false, tokens)
+                            .when(item.enabled, |row| {
+                                row.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    this.confirm_block(block_key.clone(), !item.blocked, false, cx)
+                                }))
+                            })
+                            .text_color(if item.enabled {
+                                tokens.danger
+                            } else {
+                                tokens.muted_foreground
+                            })
+                            .child(icon_of(
+                                IconName::Ban,
+                                if item.enabled {
+                                    tokens.danger
+                                } else {
+                                    tokens.muted_foreground
+                                },
+                            ))
+                            .child(div().flex_1().child(if item.blocked {
+                                translated(self.locale, "Unblock")
+                            } else {
+                                translated(self.locale, "Block")
+                            })),
+                    ),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// The groups of `key`'s number that `key`'s person is in, by name.
+    fn groups_in_common(&self, key: &ChatKey) -> Vec<(ChatId, String)> {
+        let Some(state) = self.manager.store().account(&key.account) else {
+            return Vec::new();
+        };
+        let mut groups: Vec<(ChatId, String)> = state
+            .chats
+            .values()
+            .filter(|chat| chat.is_group() && chat.participants.contains(&key.chat))
+            .filter(|chat| !self.hides_chat(chat))
+            .map(|chat| (chat.id.clone(), chat.name.clone()))
+            .collect();
+        groups.sort_by_key(|group| group.1.to_lowercase());
+        groups
+    }
+
     /// A person's name, with the button that saves it as a contact, or the
     /// first and last name fields while that is being edited. Nothing is
     /// offered for our own number or a chat that is not a phone number.
