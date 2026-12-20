@@ -14108,16 +14108,22 @@ fn is_same_file(source: &Path, target: &Path) -> bool {
     let (Ok(source_path), Ok(target_path)) = (source.canonicalize(), target.canonicalize()) else {
         return false;
     };
-    if source_path == target_path {
-        return true;
+    source_path == target_path || same_inode(source, target)
+}
+
+/// Whether both paths are one file on disk (hard links included).
+#[cfg(unix)]
+fn same_inode(source: &Path, target: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (std::fs::metadata(source), std::fs::metadata(target)) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if let (Ok(a), Ok(b)) = (std::fs::metadata(source), std::fs::metadata(target)) {
-            return a.dev() == b.dev() && a.ino() == b.ino();
-        }
-    }
+}
+
+/// Windows and others: canonical paths already settled it.
+#[cfg(not(unix))]
+fn same_inode(_source: &Path, _target: &Path) -> bool {
     false
 }
 
