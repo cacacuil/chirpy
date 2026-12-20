@@ -10,6 +10,8 @@ a-group-name-can-9dbde2a4 = A group name can have at most { $arg } characters.
 
 a-label-named-name-8a9a7873 = A label named “{ $name }” already exists.
 
+a-name-saves-them-b77f5c43 = A name saves them as a contact, also on your phone.
+
 a-new-code-in-9fa04cb2 =
     { $form ->
         [0] A new code in { $n } second
@@ -39,6 +41,8 @@ add-a-sticker-pack-fe9969b5 = Add a sticker pack
 add-an-answer-415d5103 = Add an answer
 
 add-b76333ef = Add
+
+add-contact-e5057420 = Add contact
 
 add-doodles-a51ce0de = Add doodles
 
@@ -188,6 +192,8 @@ change-the-group-s-79e831be = Change the group's name, photo, description and di
 
 change-who-is-excluded-ebad314b = Change who is excluded on your phone.
 
+channels-are-read-only-a263d0f0 = Channels are read-only in Chirpy
+
 channels-c9409495 = Channels
 
 chat-e65df4c1 =
@@ -211,6 +217,8 @@ chats-fdd029a8 = Chats
 check-for-updates-70ad7706 = Check for updates
 
 checking-87f62cb7 = Checking…
+
+checking-the-number-a415d039 = Checking the number…
 
 chirpy-c4466532 = Chirpy
 
@@ -361,6 +369,8 @@ could-not-change-your-06799129 = Could not change your About: { $error }
 could-not-change-your-ba47ef1f = Could not change your profile picture: { $error }
 
 could-not-change-your-f1914563 = Could not change your name: { $error }
+
+could-not-check-the-00235dae = Could not check the number. Please try again.
 
 could-not-clear-the-7dacfde4 = Could not clear the pending deletion
 
@@ -1012,6 +1022,8 @@ mentions-43e4fe52 = Mentions
 
 message-59aded70 = message
 
+message-ae0ed984 = Message
+
 message-info-5bf69e10 = Message info
 
 message-not-sent-error-df043e89 = Message not sent: { $error }
@@ -1099,6 +1111,8 @@ n-vote-8afe1569 =
 name-called-number-while-02e63fb1 = { $name } called { $number } while you were on another call
 
 name-changed-the-disappearing-21247bf5 = { $name } changed the disappearing messages setting to { $duration }
+
+name-is-calling-cd6da45c = { $name } is calling
 
 name-is-no-longer-9a761c3f = { $name } is no longer a group admin.
 
@@ -1246,6 +1260,8 @@ only-128-custom-palettes-e0f79955 = Only 128 custom palettes can be listed. Keep
 
 only-admins-can-change-45411bb6 = Only admins can change this group's name and photo.
 
+only-admins-can-send-719a3ef1 = Only admins can send messages
+
 only-group-admins-can-57244571 = Only group admins can see the invite link.
 
 only-group-admins-can-73985e0a = Only group admins can do that.
@@ -1392,6 +1408,8 @@ red-ffe50fe8 = Red
 
 release-notes-c52ab62f = Release notes
 
+reload-earlier-messages-2fcb0c54 = Reload earlier messages
+
 remaining-92747499 =
     { $form ->
         [0] { $arg } remaining
@@ -1439,6 +1457,8 @@ reply-privately-746b6b7b = Reply privately
 request-sent-an-admin-06811b6f = Request sent. An admin must approve it before you join.
 
 request-to-join-7d1219d5 = Request to join
+
+requesting-earlier-messages-from-9d314381 = Requesting earlier messages from your phone
 
 reset-link-dff15f70 = Reset link
 
@@ -1796,6 +1816,8 @@ this-message-is-only-c25f07fe = This message is only on your phone.
 
 this-message-was-deleted-3d9f546a = This message was deleted
 
+this-number-is-not-08f31e6a = This number is not on WhatsApp
+
 this-option-is-unavailable-3b7a3898 = This option is unavailable in Chirpy. Open the message in WhatsApp Web or on your phone.
 
 this-pack-contains-no-edb4c296 = This pack contains no stickers
@@ -2006,9 +2028,15 @@ you-are-already-in-ead46d7e = You are already in this group.
 
 you-b5bdd13c = You
 
+you-blocked-this-contact-d1058d74 = You blocked this contact
+
 you-have-created-too-12895ca6 = You have created too many groups recently. Try again later.
 
 you-have-limit-labels-4487294f = You have { $limit } labels, the most Chirpy keeps.
+
+you-left-this-channel-1e115aec = You left this channel
+
+you-left-this-group-ab8427c4 = You left this group
 
 you-will-not-receive-856e659c = You will not receive new messages. The local history stays on this computer.
 

@@ -2,6 +2,11 @@
 //! number, pick which linked number the chat starts from (the one on screen
 //! unless another is chosen), and the chat opens. Nothing is sent until the
 //! person writes; the chat only exists in that number's archive first.
+//!
+//! A name typed as well saves the person as a contact: WhatsApp is asked
+//! whether the number is on it (`NewContact`), the contact is saved, also to
+//! the phone's address book, and the chat opens once it answers. A shared
+//! contact card's Add contact opens the form filled in.
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -12,6 +17,8 @@ use gpui::{
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
 
+use chirpy_core::backend::{Command, Event};
+use chirpy_core::i18n::Locale;
 use chirpy_core::model::AccountId;
 use chirpy_core::store::ChatKey;
 
@@ -24,19 +31,25 @@ use crate::widgets::{Look, button, translated};
 /// The New chat form.
 pub(crate) struct NewChat {
     number: Entity<InputState>,
+    first: Entity<InputState>,
+    last: Entity<InputState>,
     /// The linked number the chat starts from.
     from: AccountId,
     /// What was wrong with the last try.
     problem: Option<Problem>,
-    _subscription: Subscription,
+    /// The contact being saved, while WhatsApp checks the number.
+    saving: Option<u64>,
+    _subscriptions: Vec<Subscription>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Problem {
     /// The text names no phone number.
     NotANumber,
     /// The chat exists and is locked: it opens from its own folder.
     Locked,
+    /// WhatsApp's answer when a contact could not be saved.
+    Refused(String),
 }
 
 /// The chat `typed` names on `from`, and the name it shows until the
@@ -66,21 +79,63 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let number = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(translated(self.locale, "Phone number"))
-        });
-        let subscription = cx.subscribe_in(&number, window, |this, _, event, window, cx| {
-            if let InputEvent::PressEnter { .. } = event {
-                this.submit_new_chat(window, cx);
-            }
-        });
+        self.open_new_chat(from, "", "", "", window, cx);
+    }
+
+    /// Opens the form filled in with a shared contact card's number and
+    /// name, to save the person.
+    pub(crate) fn start_add_contact(
+        &mut self,
+        from: AccountId,
+        number: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (first, last) = name.trim().split_once(' ').unwrap_or((name.trim(), ""));
+        self.open_new_chat(from, number, first, last.trim(), window, cx);
+    }
+
+    fn open_new_chat(
+        &mut self,
+        from: AccountId,
+        number: &str,
+        first: &str,
+        last: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut field = |hint: SharedString, text: &str, cx: &mut Context<Self>| {
+            let text = text.to_owned();
+            cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(hint)
+                    .default_value(text)
+            })
+        };
+        let number = field(translated(self.locale, "Phone number"), number, cx);
+        let first = field(translated(self.locale, "First name"), first, cx);
+        let last = field(translated(self.locale, "Surname"), last, cx);
+        let subscriptions = [&number, &first, &last]
+            .into_iter()
+            .map(|state| {
+                cx.subscribe_in(state, window, |this, _, event, window, cx| {
+                    if let InputEvent::PressEnter { .. } = event {
+                        this.submit_new_chat(window, cx);
+                    }
+                })
+            })
+            .collect();
         number.update(cx, |field, cx| field.focus(window, cx));
         self.palette = None;
         self.new_chat = Some(NewChat {
             number,
+            first,
+            last,
             from,
             problem: None,
-            _subscription: subscription,
+            saving: None,
+            _subscriptions: subscriptions,
         });
         self.overlay = Some(Overlay::NewChat);
         cx.notify();
@@ -90,6 +145,9 @@ impl Shell {
         let Some(form) = &mut self.new_chat else {
             return;
         };
+        if form.saving.is_some() {
+            return;
+        }
         let typed = form.number.read(cx).value().to_string();
         let Some((key, name)) = chat_for(&form.from, &typed) else {
             form.problem = Some(Problem::NotANumber);
@@ -107,10 +165,60 @@ impl Shell {
             cx.notify();
             return;
         }
+        let (full_name, first_name) = chirpy_core::util::compose_name(
+            &form.first.read(cx).value(),
+            &form.last.read(cx).value(),
+        );
+        if let Some(full_name) = full_name {
+            self.contact_sequence = self.contact_sequence.wrapping_add(1);
+            let request = self.contact_sequence;
+            form.saving = Some(request);
+            form.problem = None;
+            self.manager.send(
+                &form.from,
+                Command::NewContact {
+                    request,
+                    phone: typed,
+                    full_name: Some(full_name),
+                    first_name,
+                    to_phone: true,
+                },
+            );
+            cx.notify();
+            return;
+        }
         self.new_chat = None;
         self.overlay = None;
         self.manager.ensure_chat(&key.account, &key.chat, &name);
         self.show_chat(key, None, window, cx);
+    }
+
+    /// WhatsApp's answer to a contact being saved: the chat opens, or the
+    /// form says why not.
+    pub(crate) fn follow_new_contact(&mut self, account: &AccountId, event: &Event) {
+        let Some(form) = &mut self.new_chat else {
+            return;
+        };
+        if &form.from != account {
+            return;
+        }
+        match event {
+            Event::ContactReady { request, id, name } if form.saving == Some(*request) => {
+                let key = ChatKey::new(account.clone(), id.clone());
+                let shown = name.clone().unwrap_or_else(|| {
+                    chirpy_core::util::phone(id.split('@').next().unwrap_or_default())
+                });
+                self.manager.ensure_chat(account, id, &shown);
+                self.new_chat = None;
+                self.overlay = None;
+                self.group_open = Some(key);
+            }
+            Event::ContactFailed { request, error } if form.saving == Some(*request) => {
+                form.saving = None;
+                form.problem = Some(Problem::Refused(error.clone()));
+            }
+            _ => {}
+        }
     }
 
     /// The form: a number, and the linked number to start from.
@@ -119,7 +227,7 @@ impl Shell {
             return div().into_any_element();
         };
         let profiles: Vec<_> = self.manager.roster().shown().collect();
-        let note = form.problem.map(|problem| match problem {
+        let note = form.problem.clone().map(|problem| match problem {
             Problem::NotANumber => translated(
                 self.locale,
                 "That is not a phone number. Include the country code.",
@@ -128,7 +236,9 @@ impl Shell {
                 self.locale,
                 "That chat is locked. Open it from the Locked folder.",
             ),
+            Problem::Refused(error) => refusal(self.locale, &error),
         });
+        let saving = form.saving.is_some();
         v_flex()
             .gap(px(12.))
             .child(
@@ -144,6 +254,21 @@ impl Shell {
                 )),
             )
             .child(Input::new(&form.number))
+            .child(
+                div()
+                    .text_size(size::meta())
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(
+                        self.locale,
+                        "A name saves them as a contact, also on your phone.",
+                    )),
+            )
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(div().flex_1().child(Input::new(&form.first)))
+                    .child(div().flex_1().child(Input::new(&form.last))),
+            )
             .when(profiles.len() > 1, |column| {
                 column
                     .child(
@@ -217,16 +342,38 @@ impl Shell {
                     .child(
                         button(
                             "new-chat-start",
-                            translated(self.locale, "Start chat"),
+                            if saving {
+                                translated(self.locale, "Checking the number…")
+                            } else {
+                                translated(self.locale, "Start chat")
+                            },
                             Look::Primary,
                             tokens,
                         )
+                        .when(saving, |button| button.opacity(0.6))
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                             this.submit_new_chat(window, cx)
                         })),
                     ),
             )
             .into_any_element()
+    }
+}
+
+/// The worker's English reason, in the reader's language where it is one
+/// of those it gives.
+fn refusal(locale: Locale, error: &str) -> SharedString {
+    match error {
+        "Enter a valid international phone number" => translated(
+            locale,
+            "That is not a phone number. Include the country code.",
+        ),
+        "Not connected to WhatsApp" => translated(locale, "Not connected to WhatsApp"),
+        "This number is not on WhatsApp" => translated(locale, "This number is not on WhatsApp"),
+        "Could not check the number. Please try again." => {
+            translated(locale, "Could not check the number. Please try again.")
+        }
+        other => other.to_owned().into(),
     }
 }
 
@@ -249,5 +396,15 @@ mod tests {
         assert!(chat_for(&from, "hello").is_none());
         assert!(chat_for(&from, "  ").is_none());
         assert!(chat_for(&from, "123").is_none());
+    }
+
+    #[test]
+    fn the_worker_s_reasons_read_in_english_and_others_pass_through() {
+        let english = Locale::default();
+        assert_eq!(
+            refusal(english, "This number is not on WhatsApp").as_ref(),
+            "This number is not on WhatsApp"
+        );
+        assert_eq!(refusal(english, "odd failure").as_ref(), "odd failure");
     }
 }

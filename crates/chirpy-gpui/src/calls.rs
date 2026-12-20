@@ -109,9 +109,24 @@ fn read_call_tag(tag: &str) -> Option<ChatKey> {
 
 /// A frame from the core as a picture GPUI draws: its RGBA bytes as BGRA.
 pub(crate) fn render_image(frame: &chirpy_core::image::Rgba) -> Option<Arc<RenderImage>> {
+    render_image_as(frame, false)
+}
+
+/// [`render_image`], flipped left to right when `mirrored`: our own camera
+/// is shown as a mirror shows us, as every call app does. Only the preview
+/// is flipped; the peer gets the camera's picture as it is.
+pub(crate) fn render_image_as(
+    frame: &chirpy_core::image::Rgba,
+    mirrored: bool,
+) -> Option<Arc<RenderImage>> {
     let mut bytes = frame.pixels.to_vec();
     for pixel in bytes.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
+    }
+    if mirrored && frame.width > 0 {
+        for row in bytes.chunks_exact_mut(frame.width * 4) {
+            row.as_chunks_mut::<4>().0.reverse();
+        }
     }
     let buffer = image::RgbaImage::from_raw(frame.width as u32, frame.height as u32, bytes)?;
     Some(Arc::new(RenderImage::new([image::Frame::new(buffer)])))
@@ -146,7 +161,7 @@ impl Shell {
             } => {
                 if let Some(frame) = local {
                     let old = self.calls.local.take();
-                    self.calls.local = render_image(frame);
+                    self.calls.local = render_image_as(frame, true);
                     drop_image(old, cx);
                 }
                 // A group call keeps a picture per member for their tile.
@@ -874,6 +889,13 @@ impl Shell {
                 )
                 .child(div().text_color(status_color).child(status.clone()))
         });
+        // Who rang a group call here: the group alone does not say.
+        let caller = call
+            .group
+            .as_ref()
+            .filter(|_| call.phase == CallPhase::Incoming)
+            .and_then(|group| group.caller.as_deref())
+            .map(|id| self.person(account, id));
         let face = (picture.is_none() && grid.is_none()).then(|| {
             v_flex()
                 .items_center()
@@ -891,6 +913,17 @@ impl Shell {
                         .child(name.clone()),
                 )
                 .child(div().text_color(status_color).child(status.clone()))
+                .when_some(caller, |face, caller| {
+                    face.child(
+                        div()
+                            .text_size(size::meta())
+                            .text_color(tokens.muted_foreground)
+                            .child(i18n::fill(
+                                &translated(self.locale, "{name} is calling"),
+                                &[("name", &caller)],
+                            )),
+                    )
+                })
                 .when(call.video_requested, |face| {
                     // The camera button below answers it.
                     face.child(
@@ -1652,6 +1685,26 @@ pub(crate) fn round(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn our_own_picture_is_flipped_and_the_peer_s_is_not() {
+        // One row of two pixels: red, then blue.
+        let frame = chirpy_core::image::Rgba {
+            width: 2,
+            height: 1,
+            pixels: vec![255, 0, 0, 255, 0, 0, 255, 255].into(),
+        };
+        let bytes = |image: Arc<RenderImage>| image.as_bytes(0).unwrap().to_vec();
+        // GPUI's order is BGRA.
+        assert_eq!(
+            bytes(render_image(&frame).unwrap()),
+            [0, 0, 255, 255, 255, 0, 0, 255]
+        );
+        assert_eq!(
+            bytes(render_image_as(&frame, true).unwrap()),
+            [255, 0, 0, 255, 0, 0, 255, 255]
+        );
+    }
 
     #[test]
     fn a_call_tag_names_its_number_and_chat_and_no_message_tag_reads_as_one() {

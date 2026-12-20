@@ -394,6 +394,15 @@ impl Shell {
             let name = chirpy_core::messages::attachment_name(&message.content, &path);
             Some((path, name))
         });
+        // Asks the phone again for what came before this message, to fill a
+        // gap in the history; a message not on WhatsApp yet anchors nothing.
+        let reloadable = !matches!(
+            message.status,
+            chirpy_core::model::Delivery::Pending | chirpy_core::model::Delivery::Failed
+        ) && self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| self.connected(&thread.key.account));
         let id = message.id.clone();
         let shell = cx.entity().downgrade();
         let locale = self.locale;
@@ -495,6 +504,12 @@ impl Shell {
                         .on_click(act(Shell::show_message_info)),
                 );
             }
+            if reloadable {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Reload earlier messages"))
+                        .on_click(act(Shell::reload_history)),
+                );
+            }
             menu = menu.separator();
             if revocable {
                 menu = menu.item(
@@ -507,6 +522,26 @@ impl Shell {
                     .on_click(act(Shell::delete_for_me)),
             )
         }
+    }
+
+    /// Asks the phone for the messages before `id` again, for a gap inside
+    /// the chat's history; they arrive as any history does.
+    fn reload_history(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let key = thread.key.clone();
+        self.manager.send_in_chat(
+            &key,
+            Command::ReloadHistory {
+                chat: key.chat.clone(),
+                message: id.to_owned(),
+            },
+        );
+        self.toast(
+            translated(self.locale, "Requesting earlier messages from your phone"),
+            cx,
+        );
     }
 
     fn message(&self, id: &str) -> Option<&Message> {

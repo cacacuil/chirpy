@@ -28,7 +28,7 @@ use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::i18n;
-use chirpy_core::model::{AccountId, ChatActivity, ChatKind, Message};
+use chirpy_core::model::{AccountId, Chat, ChatActivity, ChatKind, Message};
 use chirpy_core::store::{ChatKey, is_unread};
 
 use crate::calls::round;
@@ -959,10 +959,77 @@ impl Shell {
             .child(body)
             .child(if thread.selecting() {
                 self.selection_bar(thread, tokens, cx)
+            } else if let Some(notice) = self.composer_notice(&thread.key, chat, tokens, cx) {
+                notice
             } else {
                 self.composer(thread, tokens, cx).into_any_element()
             })
             .into_any_element()
+    }
+
+    /// What stands in the composer's place where nothing can be written:
+    /// a blocked person (with Unblock), a channel, a group we left, or one
+    /// where only admins post. `None` where the composer is drawn.
+    fn composer_notice(
+        &self,
+        key: &ChatKey,
+        chat: &Chat,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let blocked = self.block_item(key).filter(|item| item.blocked);
+        let notice = match notice_of(chat, blocked.is_some(), self.our_ids(key)) {
+            Notice::None => return None,
+            Notice::Blocked => translated(self.locale, "You blocked this contact"),
+            Notice::Channel => translated(self.locale, "Channels are read-only in Chirpy"),
+            Notice::LeftChannel => translated(self.locale, "You left this channel"),
+            Notice::LeftGroup => translated(self.locale, "You left this group"),
+            Notice::AdminsOnly => translated(self.locale, "Only admins can send messages"),
+        };
+        let unblock = blocked.map(|item| {
+            let key = key.clone();
+            button(
+                "composer-unblock",
+                translated(self.locale, "Unblock"),
+                Look::Plain,
+                tokens,
+            )
+            .when(!item.enabled, |button| button.opacity(0.5))
+            .when(item.enabled, |button| {
+                button.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.confirm_block(key.clone(), false, false, cx)
+                }))
+            })
+        });
+        Some(
+            v_flex()
+                .id("composer-notice")
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(8.))
+                .px(px(16.))
+                .py(px(14.))
+                .border_t_1()
+                .border_color(tokens.border)
+                .text_color(tokens.muted_foreground)
+                .child(notice)
+                .children(unblock)
+                .into_any_element(),
+        )
+    }
+
+    /// Our own ids on `key`'s number, its phone id and its privacy id.
+    fn our_ids(&self, key: &ChatKey) -> Vec<String> {
+        self.manager
+            .store()
+            .account(&key.account)
+            .map(|state| {
+                [state.me.clone(), state.me_lid.clone()]
+                    .into_iter()
+                    .flatten()
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     fn composer(
@@ -1326,4 +1393,90 @@ const INFO_AVATAR: f32 = 120.;
 /// The grip between the conversation and the info panel.
 fn edge() -> Pixels {
     px(5.)
+}
+
+/// Why a chat has no composer, if it has none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Notice {
+    None,
+    Blocked,
+    Channel,
+    LeftChannel,
+    LeftGroup,
+    AdminsOnly,
+}
+
+/// The egui window's order: a blocked person first, then a channel, then a
+/// group we left (here, or the phone no longer lists us), then admins only.
+fn notice_of(chat: &Chat, blocked: bool, ours: Vec<String>) -> Notice {
+    if blocked {
+        return Notice::Blocked;
+    }
+    if chat.can_send() {
+        return Notice::None;
+    }
+    if chat.kind == ChatKind::Broadcast {
+        return if chat.left {
+            Notice::LeftChannel
+        } else {
+            Notice::Channel
+        };
+    }
+    let ours: Vec<&str> = ours.iter().map(String::as_str).collect();
+    let dropped = !ours.is_empty() && !chat.participants.is_empty() && !chat.lists_any(&ours);
+    if chat.left || dropped {
+        Notice::LeftGroup
+    } else {
+        Notice::AdminsOnly
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn group(participants: &[&str]) -> Chat {
+        let mut chat = Chat::new("g@g.us".into(), "Group".into());
+        chat.kind = ChatKind::Group;
+        chat.participants = participants.iter().map(|id| (*id).to_owned()).collect();
+        chat
+    }
+
+    fn ours() -> Vec<String> {
+        vec!["1@s.whatsapp.net".into()]
+    }
+
+    #[test]
+    fn a_chat_we_can_write_in_has_no_notice() {
+        assert_eq!(
+            notice_of(&group(&["1@s.whatsapp.net"]), false, ours()),
+            Notice::None
+        );
+    }
+
+    #[test]
+    fn a_blocked_person_says_so_before_anything_else() {
+        let mut chat = Chat::new("2@s.whatsapp.net".into(), "Ana".into());
+        chat.read_only = true;
+        assert_eq!(notice_of(&chat, true, ours()), Notice::Blocked);
+    }
+
+    #[test]
+    fn a_channel_reads_only_or_says_we_left() {
+        let mut channel = Chat::new("1@newsletter".into(), "News".into());
+        channel.kind = ChatKind::Broadcast;
+        assert_eq!(notice_of(&channel, false, ours()), Notice::Channel);
+        channel.left = true;
+        assert_eq!(notice_of(&channel, false, ours()), Notice::LeftChannel);
+    }
+
+    #[test]
+    fn a_group_that_no_longer_lists_us_is_left_and_otherwise_admins_post() {
+        let mut gone = group(&["2@s.whatsapp.net"]);
+        gone.read_only = true;
+        assert_eq!(notice_of(&gone, false, ours()), Notice::LeftGroup);
+        let mut announce = group(&["1@s.whatsapp.net"]);
+        announce.read_only = true;
+        assert_eq!(notice_of(&announce, false, ours()), Notice::AdminsOnly);
+    }
 }

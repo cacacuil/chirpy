@@ -695,6 +695,37 @@ impl WaClient for DemoClient {
                 ));
                 self.change_chat(&id, &mut pending, |chat| chat.name = full_name);
             }
+            // Every made-up number is on WhatsApp: the contact is saved as
+            // the real worker saves it and its chat opens.
+            Command::NewContact {
+                request,
+                phone,
+                full_name,
+                first_name,
+                ..
+            } => match chirpy_core::target::parse(&phone) {
+                Some(target) => {
+                    let id = target.chat.to_string();
+                    if let Some(full_name) = full_name.clone() {
+                        pending.push(Event::Contacts(vec![chirpy_core::model::Contact {
+                            id: id.clone(),
+                            full_name: Some(full_name),
+                            first_name,
+                            push_name: None,
+                            saved: true,
+                        }]));
+                    }
+                    pending.push(Event::ContactReady {
+                        request,
+                        id,
+                        name: full_name,
+                    });
+                }
+                None => pending.push(Event::ContactFailed {
+                    request,
+                    error: "Enter a valid international phone number".to_owned(),
+                }),
+            },
             // The picker answers at once with a file made up for the demo,
             // which plays nothing.
             Command::PickNotificationSound { mention } => {

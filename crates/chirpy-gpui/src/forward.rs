@@ -13,13 +13,13 @@ use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::i18n;
-use chirpy_core::model::{ChatId, FORWARD_LIMIT};
+use chirpy_core::model::{ChatId, ChatKind, FORWARD_LIMIT};
 use chirpy_core::store::{ChatKey, Folder, Selection};
 
 use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
+use crate::widgets::{Look, Reachable as _, avatar_sized, button, icon_of, translated};
 
 /// How many chats the picker lists at once; the filter finds the rest.
 const SHOWN: usize = 50;
@@ -152,7 +152,7 @@ impl Shell {
         &self,
         forwarding: &Forwarding,
         cx: &Context<Self>,
-    ) -> Vec<(ChatId, String)> {
+    ) -> Vec<(ChatId, String, ChatKind)> {
         let needle = chirpy_core::util::search_key(forwarding.filter.read(cx).value().trim());
         let store = self.manager.store();
         store
@@ -168,7 +168,7 @@ impl Shell {
                 let writable = chat.can_send() && !chat.locked;
                 let found = needle.is_empty()
                     || chirpy_core::util::search_key(&chat.name).contains(&needle);
-                (writable && found).then(|| (key.chat, chat.name.clone()))
+                (writable && found).then(|| (key.chat, chat.name.clone(), chat.kind))
             })
             .take(SHOWN)
             .collect()
@@ -192,8 +192,9 @@ impl Shell {
             .forward_targets(forwarding, cx)
             .into_iter()
             .enumerate()
-            .map(|(index, (chat, name))| {
+            .map(|(index, (chat, name, kind))| {
                 let on = forwarding.picked.contains(&chat);
+                let picture = self.profile_picture(&forwarding.from.account, &chat, false);
                 h_flex()
                     .id(("forward-to", index))
                     .gap(px(10.))
@@ -218,6 +219,7 @@ impl Shell {
                                     .child(icon_of(IconName::Check, tokens.accent_foreground))
                             }),
                     )
+                    .child(avatar_sized(picture, &name, kind, 28., tokens))
                     .child(div().flex_1().min_w_0().truncate().child(name))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         if let Some(forwarding) = &mut this.forwarding {

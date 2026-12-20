@@ -21,7 +21,7 @@ use crate::conversation::Thread;
 use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
-use crate::widgets::{Reachable as _, avatar, translated};
+use crate::widgets::{Reachable as _, avatar_with, translated};
 
 /// The most member rows the list shows; typing narrows it.
 const MOST_ROWS: usize = 6;
@@ -283,7 +283,14 @@ impl Shell {
                         .child(glyph)
                         .into_any_element()
                 } else {
-                    avatar(
+                    let picture = match &row.pick {
+                        Pick::Mention(id) if !everyone => {
+                            self.profile_picture(&thread.key.account, id, false)
+                        }
+                        _ => None,
+                    };
+                    avatar_with(
+                        picture,
                         &row.label,
                         if everyone {
                             ChatKind::Group

@@ -151,10 +151,6 @@ pub fn shortcut(key: &str) -> String {
     }
 }
 
-pub fn avatar(name: &str, kind: ChatKind, tokens: &Tokens) -> impl IntoElement {
-    avatar_with(None, name, kind, tokens)
-}
-
 /// An avatar showing `picture` when there is one, else the initials (or a
 /// group's icon) on a colour of the name's own.
 pub fn avatar_with(

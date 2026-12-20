@@ -29,7 +29,7 @@ use chirpy_core::util::search_key;
 use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{self, size};
-use crate::widgets::{Reachable as _, account_chip, icon_of, one_line, translated};
+use crate::widgets::{Reachable as _, account_chip, avatar_sized, icon_of, one_line, translated};
 
 actions!(
     palette,
@@ -170,9 +170,21 @@ pub(crate) fn rank(query: &str, text: &str) -> Option<u8> {
     Some(if word_start { 1 } else { 2 })
 }
 
+/// The side of a row's avatar.
+const FACE: f32 = 28.;
+
+/// Who a chat or person row stands for, drawn as their avatar.
+#[derive(Clone)]
+struct Face {
+    picture: Option<std::path::PathBuf>,
+    kind: ChatKind,
+}
+
 /// A result as the palette draws it.
 struct Row {
     icon: IconName,
+    /// A chat's or person's picture, drawn in place of the icon.
+    face: Option<Face>,
     title: String,
     detail: String,
     chip: Option<(String, Hsla)>,
@@ -435,6 +447,10 @@ impl Shell {
                             } else {
                                 IconName::MessageCircle
                             },
+                            face: Some(Face {
+                                picture: self.profile_picture(&key.account, &key.chat, false),
+                                kind: chat.kind,
+                            }),
                             title: chat.name.clone(),
                             detail,
                             chip: chip(&key.account),
@@ -476,6 +492,10 @@ impl Shell {
                         Pick::Open(key.clone()),
                         Row {
                             icon: IconName::User,
+                            face: Some(Face {
+                                picture: self.profile_picture(&key.account, &key.chat, false),
+                                kind: ChatKind::Direct,
+                            }),
                             title: name,
                             detail: chirpy_core::util::phone(digits),
                             chip: chip(&key.account),
@@ -513,6 +533,7 @@ impl Shell {
                         Pick::Message(key, hit.id.clone()),
                         Row {
                             icon: IconName::Search,
+                            face: None,
                             title,
                             detail: format!("{when} · {}", one_line(&summary)),
                             chip: chip(number),
@@ -584,6 +605,7 @@ impl Shell {
                         Pick::Number(number.clone()),
                         Row {
                             icon: IconName::ArrowRight,
+                            face: None,
                             title,
                             detail: String::new(),
                             chip: chip(&number),
@@ -597,6 +619,7 @@ impl Shell {
                         Pick::Run(act),
                         Row {
                             icon: IconName::ChevronRight,
+                            face: None,
                             title,
                             detail: String::new(),
                             chip: number.as_ref().and_then(chip),
@@ -640,6 +663,7 @@ impl Shell {
                         Pick::Number(profile.id.clone()),
                         Row {
                             icon: IconName::Smartphone,
+                            face: None,
                             title: name.clone(),
                             detail,
                             chip: Some((name, tokens.tint(profile.tint))),
@@ -688,6 +712,7 @@ impl Shell {
             let items = rows.into_iter().map(|(_, row)| {
                 let Row {
                     icon,
+                    face,
                     title,
                     detail,
                     chip,
@@ -700,7 +725,20 @@ impl Shell {
                             .w_full()
                             .gap(px(10.))
                             .py(px(2.))
-                            .child(icon_of(icon, tokens.muted_foreground))
+                            .child(match face.clone() {
+                                Some(face) => {
+                                    avatar_sized(face.picture, &title, face.kind, FACE, tokens)
+                                        .into_any_element()
+                                }
+                                None => div()
+                                    .size(px(FACE))
+                                    .flex()
+                                    .flex_shrink_0()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(icon_of(icon, tokens.muted_foreground))
+                                    .into_any_element(),
+                            })
                             .child(
                                 v_flex()
                                     .flex_1()

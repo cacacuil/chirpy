@@ -75,8 +75,10 @@ contacts addresses on this computer or your local network itself.
 Right-click a message (or press Shift+F10 on it) to open its menu: **Reply**,
 **Copy text**, **Star** or **Unstar**, **Pin message** or **Unpin message**,
 **Forward…**, **Select**, **Edit** (your own messages), **Message info** (your
-own messages), **Save as…** and **Show in folder** (downloaded files), **Delete
-for everyone** (your own recent messages) and **Delete for me**. Hover a
+own messages), **Reload earlier messages** (asks your phone again for what came
+before the message, to fill a gap), **Save as…** and **Show in folder**
+(downloaded files), **Delete for everyone** (your own recent messages) and
+**Delete for me**. Hover a
 message to see quick reactions (👍 ❤️ 😂 😮 😢 🙏) beside it. Under a message,
 a reaction chip shows each emoji and its count; click one to react with the same
 emoji, or to take your own reaction back.
@@ -400,7 +402,11 @@ press Enter. To start one with a number that is not in your contacts, press the
 the palette). Enter the number with its country code under **Phone number**,
 choose which of your numbers to **Start from** if you have several, and choose
 **Start chat**. The chat exists here until the first
-message goes out. A number written with a leading `+` or `00` is used as it is;
+message goes out. Type a **First name** or **Surname** as well to save the
+person as a contact, also in your phone's address book: WhatsApp checks the
+number first, and says so if it is not on WhatsApp. A contact someone shared
+with you has **Message** and, until you have saved the person, **Add contact**,
+which opens the same form filled in. A number written with a leading `+` or `00` is used as it is;
 one without is read the way someone in your account's country would dial it.
 
 To make a group, open the same form and choose **New group**. Search for
@@ -448,7 +454,9 @@ days**, with the current one checked, where the chat has a timer to set. In a
 group, only the people who may edit its info can change it.
 
 To block someone, choose **Block contact** and confirm. Blocking keeps the
-conversation and its history. **Settings > Number settings > Blocked contacts**
+conversation and its history; in its place of the message box the chat says
+**You blocked this contact**, with **Unblock**. A channel, a group you left and a
+group where only admins post say so there too. **Settings > Number settings > Blocked contacts**
 shows the number's blocked people and unblocks them, including people with no
 chat on this computer.
 

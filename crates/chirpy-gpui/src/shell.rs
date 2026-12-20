@@ -321,6 +321,8 @@ pub struct Shell {
     pub(crate) group_form: Option<crate::new_group::GroupForm>,
     /// Numbers the groups asked for, so a late answer is told apart.
     pub(crate) group_sequence: u64,
+    /// Orders the contacts New chat saves.
+    pub(crate) contact_sequence: u64,
     /// A group just made, to open once the window is at hand.
     pub(crate) group_open: Option<ChatKey>,
     /// The group's name or description being edited in the info panel.
@@ -534,6 +536,7 @@ impl Shell {
             new_chat: None,
             group_form: None,
             group_sequence: 0,
+            contact_sequence: 0,
             group_open: None,
             info_edit: None,
             group_saving: Default::default(),
@@ -610,6 +613,7 @@ impl Shell {
                 self.follow_forwarding(&account, &event);
                 self.follow_chat_admin(&account, &event, cx);
                 self.follow_new_group(&account, &event, cx);
+                self.follow_new_contact(&account, &event);
                 self.follow_group_info(&account, &event, cx);
                 self.follow_invite(&account, &event, cx);
                 self.follow_communities(&account, &event, cx);
@@ -1800,6 +1804,10 @@ impl Shell {
         let unread = is_unread(chat);
         let id = SharedString::from(format!("chat-{}-{}", key.account.as_str(), key.chat));
         let picture = self.profile_picture(&key.account, &chat.id, false);
+        // A community's group names its community (or Announcements).
+        let community = (group && !self.hides_chat(chat))
+            .then(|| self.community_line(&key.account, chat))
+            .flatten();
         row_frame(id, active, tokens)
             .h(size::row())
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
@@ -1836,6 +1844,7 @@ impl Shell {
                             .child(
                                 div()
                                     .flex_1()
+                                    .min_w(px(96.))
                                     .truncate()
                                     .font_weight(if unread {
                                         FontWeight::SEMIBOLD
@@ -1844,6 +1853,23 @@ impl Shell {
                                     })
                                     .child(chat.name.clone()),
                             )
+                            .when_some(community, |row, community| {
+                                row.child(
+                                    div()
+                                        .flex_shrink(1.)
+                                        .max_w(px(110.))
+                                        .min_w(px(36.))
+                                        .truncate()
+                                        .px(px(6.))
+                                        .rounded_full()
+                                        .border_1()
+                                        .border_color(tokens.accent.opacity(0.38))
+                                        .bg(tokens.accent.opacity(0.12))
+                                        .text_size(px(11.))
+                                        .text_color(tokens.foreground)
+                                        .child(community),
+                                )
+                            })
                             .child(
                                 div()
                                     .flex_shrink_0()

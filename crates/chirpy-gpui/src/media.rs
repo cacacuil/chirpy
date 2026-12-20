@@ -33,7 +33,7 @@ use chirpy_core::model::{
 use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
-use crate::widgets::{Reachable as _, icon_of, translated};
+use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
 /// The largest a picture is drawn in a bubble.
 const PICTURE_WIDTH: f32 = 280.;
@@ -320,7 +320,7 @@ impl Shell {
             Content::Contact {
                 display_name,
                 vcard,
-            } => contact_card(display_name, vcard, tokens),
+            } => self.contact_card(message, display_name, vcard, tokens, cx),
             Content::Poll {
                 question,
                 options,
@@ -346,6 +346,120 @@ impl Shell {
                 .child(other.summary_in(locale))
                 .into_any_element(),
         }
+    }
+
+    /// A shared contact: its name and number, with Message (the person's
+    /// chat on this number) and, while they are not saved, Add contact.
+    fn contact_card(
+        &self,
+        message: &Message,
+        name: &str,
+        vcard: &str,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let number = vcard_number(vcard);
+        let account = self
+            .thread
+            .as_ref()
+            .map(|thread| thread.key.account.clone());
+        let target = account.as_ref().and_then(|account| {
+            let request = chirpy_core::target::parse(&number)?;
+            Some(chirpy_core::store::ChatKey::new(
+                account.clone(),
+                request.chat,
+            ))
+        });
+        let saved = target.as_ref().is_some_and(|key| {
+            self.manager
+                .store()
+                .account(&key.account)
+                .and_then(|state| state.contacts.get(&key.chat))
+                .is_some_and(|contact| contact.saved)
+        });
+        let actions = target.map(|key| {
+            let open = key.clone();
+            let open_name = name.to_owned();
+            let add_name = name.to_owned();
+            let add_number = number.clone();
+            h_flex()
+                .gap(px(6.))
+                .child(
+                    button(
+                        SharedString::from(format!("contact-message-{}", message.id)),
+                        translated(self.locale, "Message"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            if this
+                                .manager
+                                .store()
+                                .chat(&open)
+                                .is_some_and(|chat| chat.locked)
+                            {
+                                return;
+                            }
+                            this.manager
+                                .ensure_chat(&open.account, &open.chat, &open_name);
+                            this.show_chat(open.clone(), None, window, cx);
+                        },
+                    )),
+                )
+                .when(!saved, |row| {
+                    row.child(
+                        button(
+                            SharedString::from(format!("contact-add-{}", message.id)),
+                            translated(self.locale, "Add contact"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, window, cx| {
+                                this.start_add_contact(
+                                    key.account.clone(),
+                                    &add_number,
+                                    &add_name,
+                                    window,
+                                    cx,
+                                )
+                            },
+                        )),
+                    )
+                })
+        });
+        v_flex()
+            .w(px(260.))
+            .gap(px(8.))
+            .p(px(10.))
+            .rounded(px(8.))
+            .bg(tokens.muted)
+            .child(
+                h_flex()
+                    .gap(px(10.))
+                    .child(icon_of(IconName::User, tokens.accent))
+                    .child(
+                        v_flex()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(name.to_owned()),
+                            )
+                            .when(!number.is_empty(), |column| {
+                                column.child(
+                                    div()
+                                        .text_size(size::meta())
+                                        .text_color(tokens.muted_foreground)
+                                        .child(number.clone()),
+                                )
+                            }),
+                    ),
+            )
+            .children(actions)
+            .into_any_element()
     }
 
     /// Asks once for `message`'s attachment when it downloads on its own.
@@ -1391,40 +1505,15 @@ fn captioned(body: AnyElement, caption: Option<&str>) -> AnyElement {
 }
 
 /// A contact card: the name and the first number its vCard holds.
-fn contact_card(name: &str, vcard: &str, tokens: &Tokens) -> AnyElement {
-    let number = vcard
+/// The first telephone number of a vCard, as written there.
+fn vcard_number(vcard: &str) -> String {
+    vcard
         .lines()
         .find(|line| line.to_ascii_uppercase().starts_with("TEL"))
         .and_then(|line| line.rsplit(':').next())
         .map(str::trim)
         .unwrap_or_default()
-        .to_owned();
-    h_flex()
-        .w(px(260.))
-        .gap(px(10.))
-        .p(px(10.))
-        .rounded(px(8.))
-        .bg(tokens.muted)
-        .child(icon_of(IconName::User, tokens.accent))
-        .child(
-            v_flex()
-                .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(name.to_owned()),
-                )
-                .when(!number.is_empty(), |column| {
-                    column.child(
-                        div()
-                            .text_size(size::meta())
-                            .text_color(tokens.muted_foreground)
-                            .child(number),
-                    )
-                }),
-        )
-        .into_any_element()
+        .to_owned()
 }
 
 /// A muted note that something is on the phone only.
@@ -1460,6 +1549,13 @@ pub(crate) fn toggled_choice(selected: &[usize], index: usize, most: usize) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vcard_gives_its_first_telephone_number() {
+        let vcard = "BEGIN:VCARD\nVERSION:3.0\nFN:Ana\nTEL;type=CELL;waid=15550001111:+1 555-000-1111\nTEL:+1 555-000-2222\nEND:VCARD";
+        assert_eq!(vcard_number(vcard), "+1 555-000-1111");
+        assert_eq!(vcard_number("BEGIN:VCARD\nFN:Ana\nEND:VCARD"), "");
+    }
 
     #[test]
     fn a_gif_downloads_on_its_own_but_another_video_waits() {
