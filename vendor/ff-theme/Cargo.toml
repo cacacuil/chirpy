@@ -1,0 +1,48 @@
+# Vendored from fastframe v0.19.0 (https://github.com/crmne/fastframe,
+# crates/fastframe-theme, MIT, Copyright (c) 2026 Carmine Paolino; see LICENSE).
+# Renamed so no external crate named fastframe remains in chirpy-core
+# (docs/ARCHITECTURE.md). Unlike the other vendored crates it also loses its
+# egui dependency, which is why it exists (docs/DECISIONS.md, Phase 7): colours
+# are this crate's own `Rgba`, and `transition.rs` (egui painting) is gone.
+[package]
+publish = false
+name = "ff-theme"
+description = "JSON colour palettes, a background palette catalogue, shared palettes and Omarchy theme following, without a toolkit"
+version = "0.19.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+authors = ["Carmine Paolino <carmine@paolino.me>"]
+repository = "https://github.com/crmne/fastframe"
+readme = "README.md"
+keywords = ["theme", "dark-mode", "color-scheme", "omarchy"]
+categories = ["gui"]
+
+[dependencies]
+# Palette files, the settings cache, and Omarchy's rendered palettes.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+# Filesystem notifications for the themes folder and Omarchy's current theme.
+notify = "9.0"
+# The home directory Omarchy keeps its state in.
+directories = "6"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
