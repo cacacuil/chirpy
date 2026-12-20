@@ -3,7 +3,7 @@
 ## Users and purpose
 
 Chirpy serves people reading and sending WhatsApp messages on Linux, macOS,
-and Windows. It is a small native companion client built with Rust and egui.
+and Windows. It is a small native companion client built with Rust and GPUI.
 The conversation is the primary workspace, with chats beside it and a composer
 below it.
 

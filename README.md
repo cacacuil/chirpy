@@ -107,12 +107,13 @@ built with GPUI, and its binary is `chirpy`. See [docs/ARCHITECTURE.md](docs/ARC
 | Phase | What |
 |---|---|
 | 0 | Fork and rebrand ✅ |
-| 1 · 1b | Extract a UI-free `chirpy-core` crate behind the `Command`/`Event` boundary (1 ✅) |
-| 2 | Multi-account runtime and a protocol seam (`WaClient`) |
-| 3 · 4 · 5 | GPUI app shell, linking and managing numbers, chats and conversation |
-| 6 | Unified inbox, mentions, labels, search, ⌘K command palette |
+| 1 · 1b | Extract a UI-free `chirpy-core` crate behind the `Command`/`Event` boundary ✅ |
+| 2 | Multi-account runtime and a protocol seam (`WaClient`) ✅ |
+| 3 · 4 · 5 | GPUI app shell, linking and managing numbers, chats and conversation ✅ |
+| 6 | Unified inbox, mentions, labels, search, ⌘K command palette ✅ |
 | 7 · 8 | Media, notifications, tray, calls; the egui app is removed ✅ |
-| 9 | Polish, accessibility, signed packages for all three systems |
+| 9 | Polish, accessibility, packages for all three systems (code signing pending) |
+| 10 | Following ZapFast and whatsapp-rust upstream (ongoing) |
 
 Chirpy will never ship bots, a message-sending API, scripting, telemetry or
 a server of its own.
