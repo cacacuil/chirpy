@@ -600,9 +600,17 @@ impl Render for Shell {
                     } else {
                         self.sidebar(&tokens, cx)
                     })
-                    .child(self.chat_list(&tokens, cx))
-                    .child(self.conversation(&tokens, cx))
-                    .when(self.info_open, |row| row.child(self.info(&tokens))),
+                    .map(|row| {
+                        // Before any number is linked there are no chats to
+                        // list: the window says what Chirpy is instead.
+                        if self.manager.roster().accounts.is_empty() {
+                            row.child(self.welcome(&tokens, cx))
+                        } else {
+                            row.child(self.chat_list(&tokens, cx))
+                                .child(self.conversation(&tokens, cx))
+                                .when(self.info_open, |row| row.child(self.info(&tokens)))
+                        }
+                    }),
             )
             .on_drag_move(cx.listener(Self::drag_info_edge))
             .on_drop(cx.listener(|this, _: &InfoEdge, _, _| this.save_prefs()))
@@ -960,14 +968,18 @@ impl Shell {
             .pt(px(8.))
             .border_t_1()
             .border_color(tokens.border)
-            .child(
-                div()
-                    .px(px(8.))
-                    .py(px(4.))
-                    .text_size(size::META)
-                    .text_color(tokens.muted_foreground)
-                    .child(format!("{numbers} · {sync}")),
-            )
+            // With nothing linked there is nothing to count: the welcome
+            // says what to do instead.
+            .when(total > 0, |footer| {
+                footer.child(
+                    div()
+                        .px(px(8.))
+                        .py(px(4.))
+                        .text_size(size::META)
+                        .text_color(tokens.muted_foreground)
+                        .child(format!("{numbers} · {sync}")),
+                )
+            })
             .child(
                 row_frame("settings".into(), false, tokens)
                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -1188,6 +1200,9 @@ impl Shell {
                     ),
             )
             .when_some(controls, |column, controls| column.child(controls))
+            .when_some(self.trouble_banners(tokens, cx), |column, banners| {
+                column.child(banners)
+            })
             .child(list)
     }
 
@@ -1548,10 +1563,6 @@ pub fn open(
     shell.update(cx, |shell, cx| {
         shell.manager.start();
         shell.pump(cx);
-        // With no number yet there is nothing to show but the way to link one.
-        if shell.manager.roster().accounts.is_empty() {
-            shell.start_linking(window, cx);
-        }
         shell.lock_now(window, cx);
         Shell::watch_idle(window, cx);
         shell.outside.attach();

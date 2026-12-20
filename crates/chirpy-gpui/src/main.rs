@@ -26,6 +26,7 @@ mod probe;
 mod settings;
 mod shell;
 mod showcase;
+mod states;
 mod storage;
 mod theme;
 mod tray;

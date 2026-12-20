@@ -45,6 +45,8 @@ pub enum LinkTab {
 pub struct Linking {
     /// The account being linked.
     pub account: AccountId,
+    /// A number linked before, linked again: leaving the flow keeps it.
+    existing: bool,
     tab: LinkTab,
     label: Entity<InputState>,
     phone: Entity<InputState>,
@@ -84,6 +86,33 @@ impl Shell {
                 return;
             }
         };
+        self.open_linking(account, false, window, cx);
+    }
+
+    /// Links a number again after the phone ended its link: the same
+    /// number, its label and colour, a new code.
+    pub(crate) fn relink(
+        &mut self,
+        account: AccountId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.linking.is_some() {
+            self.overlay = Some(Overlay::Link);
+            cx.notify();
+            return;
+        }
+        self.manager.send(&account, Command::Relink);
+        self.open_linking(account, true, window, cx);
+    }
+
+    fn open_linking(
+        &mut self,
+        account: AccountId,
+        existing: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let label = cx.new(|cx| {
             InputState::new(window, cx).placeholder(translated(self.locale, "Personal, Work…"))
         });
@@ -117,6 +146,7 @@ impl Shell {
         });
         self.linking = Some(Linking {
             account,
+            existing,
             tab: LinkTab::Qr,
             label,
             phone,
@@ -176,7 +206,7 @@ impl Shell {
                 .store()
                 .account(&linking.account)
                 .is_some_and(|state| state.me.is_some());
-            if !linked {
+            if !linked && !linking.existing {
                 self.manager.remove(&linking.account);
             }
         }

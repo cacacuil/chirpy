@@ -709,7 +709,8 @@ impl ClientFactory for DemoFactory {
     fn forget(&mut self, _account: &AccountId) {}
 }
 
-/// The demo's three accounts.
+/// The demo's three accounts, or its first `numbers` of them (none
+/// shows the first-run welcome).
 pub fn roster(numbers: usize) -> Roster {
     let profile = |id: &str, label: &str, tint| Profile::new(AccountId(id.into()), label, tint);
     let mut accounts = vec![
@@ -717,7 +718,7 @@ pub fn roster(numbers: usize) -> Roster {
         profile("2", "Work", Tint::Blue),
         profile("3", "Shop", Tint::Amber),
     ];
-    accounts.truncate(numbers.max(1));
+    accounts.truncate(numbers);
     Roster {
         next_id: 4,
         accounts,

@@ -1384,6 +1384,10 @@ limit-repeat-notifications-11433503 = Limit repeat notifications
 
 link-a-number-cd1d67a7 = Link a number
 
+link-again-353675b1 = Link again
+
+link-several-numbers-and-ee16d6b3 = Link several numbers and read them in one inbox. Each reply goes from the number that owns the chat.
+
 link-this-computer-7e89b974 = Link this computer
 
 link-with-a-phone-c043b25d = Link with a phone number
@@ -1879,6 +1883,8 @@ off-a-password-hides-55a6065d = Off. A password hides your chats from others usi
 off-for-your-account-a9a63af7 = Off for your account, so only groups get them.
 
 offline-reason-reconnecting-265189f2 = Offline ({ $reason }). Reconnecting…
+
+offline-reconnecting-21e2ffef = Offline. Reconnecting…
 
 olive-0fcd236c = Olive
 
@@ -2926,6 +2932,8 @@ unlink-this-computer-2d30b6d7 = Unlink this computer
 
 unlinked-by-the-phone-4064e423 = Unlinked by the phone
 
+unlinked-from-the-phone-2116179f = Unlinked from the phone. Link it again to get its chats.
+
 unlinking-this-computer-995b492d = Unlinking this computer…
 
 unlock-9c799975 = Unlock
@@ -3104,6 +3112,8 @@ wednesday-e8239b77 = Wednesday
 
 weekday-at-time-e5318463 = { $weekday } at { $time }
 
+welcome-to-chirpy-44260197 = Welcome to Chirpy
+
 whatsapp-accepted-the-deletion-41a6ee22 = WhatsApp accepted the deletion, but Chirpy could not remove its copy. Local cleanup is saved for restart or reconnect
 
 whatsapp-connection-failed-detail-23c3095d = WhatsApp connection failed ({"{"}:?{"}"}){ $detail }
@@ -3194,6 +3204,8 @@ you-will-not-receive-856e659c = You will not receive new messages. The local his
 
 your-chats-appear-on-3f236015 = Your chats appear on the left as they load.
 
+your-chats-stay-on-2f5ba928 = Your chats stay on this computer, encrypted. No account, no server of ours, no tracking.
+
 your-name-3a0663bd = Your name
 
 your-number-with-its-93d80a66 = Your number with its country code
@@ -3205,6 +3217,8 @@ your-status-audience-has-ecadbc21 = Your status audience has not reached this de
 your-status-audience-names-cbf9fa65 = Your status audience names someone this device does not know yet
 
 your-vote-was-sent-8fe603a6 = Your vote was sent, but could not be saved locally.
+
+your-whatsapp-chats-in-06d16fcb = Your WhatsApp chats in a small native window, read and written by hand.
 
 zoom-62399752 = Zoom
 
