@@ -1628,8 +1628,6 @@ repeat-the-code-8cd6e02e = Baleni kode
 
 repeat-the-password-73766b36 = Baleni tembung sandi
 
-reply-as-9166b16d = Wangsuli minangka
-
 request-sent-an-admin-06811b6f = Panyuwunan wis dikirim. Admin kudu nyetujoni sadurunge kowe melu.
 
 return-to-call-7d4992d4 = Bali menyang telpon

@@ -1628,8 +1628,6 @@ repeat-the-code-8cd6e02e = Ulangi kode
 
 repeat-the-password-73766b36 = Ulangi kata sandi
 
-reply-as-9166b16d = Balas sebagai
-
 request-sent-an-admin-06811b6f = Permintaan terkirim. Admin harus menyetujuinya sebelum Anda bergabung.
 
 return-to-call-7d4992d4 = Kembali ke panggilan

@@ -13,7 +13,9 @@ use gpui::{
     FontWeight, InteractiveElement, IntoElement, ObjectFit, ParentElement, RenderImage,
     SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, Window, div, img,
 };
+use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::input::{Input, InputState};
+use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_component::switch::Switch;
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
@@ -225,71 +227,39 @@ impl Shell {
             .into_any_element()
     }
 
-    /// The composer's buttons for files, emoji, a poll and a voice note.
-    pub(crate) fn compose_tools(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let tool = |id: &'static str, icon: IconName, tip: SharedString| {
-            div()
-                .id(id)
-                .reachable(tokens)
-                .labelled(tip)
-                .size(px(32.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(6.))
-                .reachable(tokens)
-                .cursor_pointer()
-                .hover(|style| style.bg(tokens.muted))
-                .child(icon_of(icon, tokens.muted_foreground))
-        };
-        h_flex()
-            .gap(px(2.))
-            .child(
-                tool(
-                    "compose-attach",
-                    IconName::Paperclip,
-                    translated(self.locale, "Attach files"),
+    /// The composer's +: what is sent besides text (files, a poll, a
+    /// place), in a menu, so the field keeps the row's room.
+    pub(crate) fn attach_menu(&self, cx: &mut Context<Self>) -> AnyElement {
+        let shell = cx.entity().downgrade();
+        let locale = self.locale;
+        Button::new("compose-more")
+            .ghost()
+            .icon(IconName::Plus)
+            .tooltip(translated(locale, "Attach"))
+            .accessibility_label(translated(locale, "Attach"))
+            .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |menu, _, _| {
+                let act = |run: fn(&mut Shell, &mut Window, &mut Context<Shell>)| {
+                    let shell = shell.clone();
+                    move |_: &ClickEvent, window: &mut Window, cx: &mut gpui::App| {
+                        let _ = shell.update(cx, |shell, cx| run(shell, window, cx));
+                    }
+                };
+                menu.item(
+                    PopupMenuItem::new(translated(locale, "Attach files"))
+                        .icon(IconName::Paperclip)
+                        .on_click(act(|shell, _, cx| shell.pick_files(cx))),
                 )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.pick_files(cx))),
-            )
-            .child(
-                tool(
-                    "compose-emoji",
-                    IconName::FaceSlightlySmiling,
-                    translated(self.locale, "Emoji"),
+                .item(
+                    PopupMenuItem::new(translated(locale, "Poll"))
+                        .icon(IconName::ChartPie)
+                        .on_click(act(Shell::open_poll_form)),
                 )
-                .on_click(
-                    cx.listener(|this, _: &ClickEvent, window, cx| this.toggle_picker(window, cx)),
-                ),
-            )
-            .child(
-                tool(
-                    "compose-poll",
-                    IconName::ChartPie,
-                    translated(self.locale, "Poll"),
+                .item(
+                    PopupMenuItem::new(translated(locale, "Send location"))
+                        .icon(IconName::MapPin)
+                        .on_click(act(Shell::open_location_form)),
                 )
-                .on_click(
-                    cx.listener(|this, _: &ClickEvent, window, cx| this.open_poll_form(window, cx)),
-                ),
-            )
-            .child(
-                tool(
-                    "compose-location",
-                    IconName::MapPin,
-                    translated(self.locale, "Send location"),
-                )
-                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                    this.open_location_form(window, cx)
-                })),
-            )
-            .child(
-                tool(
-                    "compose-voice",
-                    IconName::Mic,
-                    translated(self.locale, "Record a voice note"),
-                )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.start_recording(cx))),
-            )
+            })
             .into_any_element()
     }
 

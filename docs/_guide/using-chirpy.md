@@ -50,10 +50,11 @@ adds a line. Text that could not be sent while offline goes back to its chat's
 composer. Chirpy reconnects by itself after a lost connection. Unsent text is
 kept as a draft for each chat, and the chat list shows it.
 
-Beside the box are buttons to **Attach files**, open the **Emoji** picker (it
-also holds stickers and GIFs), create a **Poll**, **Send location**, and
-**Record a voice note**. When the box is empty, the send button is the
-microphone.
+The message box is one row. The **+** before it holds **Attach files**,
+**Poll** and **Send location**. Inside the box, **Reply as** names the number
+the message goes out from, and the **Emoji** button at its end opens the
+picker (it also holds stickers and GIFs). The round button after the box sends;
+while there is nothing to send, it is a microphone that records a voice note.
 
 `:` followed by a name completes an emoji in the box. The emoji picker has a
 search field, category tabs, and **Recent**. It has no skin-tone chooser, and
@@ -79,7 +80,9 @@ own messages), **Reload earlier messages** (asks your phone again for what came
 before the message, to fill a gap), **Save as…** and **Show in folder**
 (downloaded files), **Delete for everyone** (your own recent messages) and
 **Delete for me**. Hover a
-message to see quick reactions (👍 ❤️ 😂 😮 😢 🙏) beside it. Under a message,
+message to see two round buttons beside it: **React** opens a bar of quick
+reactions (👍 ❤️ 😂 😮 😢 🙏) and a **+** that opens the emoji picker to react
+with any emoji, and **Forward** forwards the message. Under a message,
 a reaction chip shows each emoji and its count; click one to react with the same
 emoji, or to take your own reaction back.
 

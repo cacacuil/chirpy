@@ -75,6 +75,8 @@ pub struct Thread {
     pub(crate) preview_pause: u64,
     /// The emoji panel above the composer, while it is open.
     pub(crate) picker: Option<crate::picker::Picker>,
+    /// The message whose reaction bar is open, from its hover button.
+    pub(crate) reacting: Option<String>,
     /// The list above the composer completing what is typed.
     pub(crate) suggest: Option<crate::suggest::Suggest>,
     /// The messages ticked while selecting several.
@@ -215,6 +217,7 @@ impl Shell {
             preview: None,
             preview_pause: 0,
             picker: None,
+            reacting: None,
             suggest: None,
             selection: None,
             stars: HashSet::new(),
@@ -1165,68 +1168,129 @@ impl Shell {
                 )
             })
             .child(
-                h_flex()
-                    .gap(px(8.))
-                    .items_end()
-                    .child(
-                        h_flex()
-                            .id("reply-as")
-                            .h(px(32.))
-                            .gap(px(6.))
-                            .flex_shrink_0()
-                            .text_size(size::meta())
-                            .text_color(tokens.muted_foreground)
-                            .when(can_switch, |chip| {
-                                chip.reachable(tokens).cursor_pointer().on_click(
+                // One row, as on the phone: + for what is not text, the field
+                // with who replies and the emoji button inside it, and one
+                // round button that sends, or records while there is nothing
+                // to send.
+                h_flex().gap(px(8.)).items_end().map(|row| {
+                    if self.recording_here() {
+                        return row.child(self.recording_row(tokens, cx));
+                    }
+                    let editing = thread.editing.is_some();
+                    let empty = thread.composer.read(cx).value().trim().is_empty()
+                        && thread.attached.is_empty();
+                    let reply_as = h_flex()
+                        .id("reply-as")
+                        .h(px(28.))
+                        .gap(px(4.))
+                        .flex_shrink_0()
+                        .px(px(8.))
+                        .rounded_full()
+                        .text_size(size::meta())
+                        .text_color(tokens.muted_foreground)
+                        .bg(tokens.muted)
+                        .when(can_switch, |chip| {
+                            chip.reachable(tokens)
+                                .cursor_pointer()
+                                .hover(|style| style.bg(tokens.selected))
+                                .on_click(
                                     cx.listener(|this, _: &ClickEvent, _, cx| this.next_sender(cx)),
                                 )
-                            })
-                            // With the info panel open the chip folds to the
-                            // number's colour, leaving the field its room; the
-                            // tooltip still names the number.
-                            .when(!compact, |row| {
-                                row.child(translated(self.locale, "Reply as"))
-                            })
-                            .when_some(sender, |row, (name, tint)| {
-                                if compact {
-                                    let label = i18n::fill(
-                                        &translated(self.locale, "Reply as {name}"),
-                                        &[("name", &name)],
-                                    );
-                                    row.labelled(label.into())
-                                        .child(div().size(px(10.)).rounded_full().bg(tint))
-                                } else {
-                                    row.child(account_chip(name, tint, tokens))
-                                }
-                            })
-                            .when(can_switch, |row| {
-                                row.child(icon_of(
-                                    IconName::ChevronsUpDown,
-                                    tokens.muted_foreground,
-                                ))
+                        })
+                        .when_some(sender.clone(), |chip, (name, tint)| {
+                            let label = i18n::fill(
+                                &translated(self.locale, "Reply as {name}"),
+                                &[("name", &name)],
+                            );
+                            chip.labelled(label.clone().into())
+                                .child(div().size(px(8.)).rounded_full().bg(tint))
+                                // Beside the info panel only the colour
+                                // stays, leaving the field its room.
+                                .when(!compact, |chip| {
+                                    chip.child(div().max_w(px(180.)).truncate().child(label))
+                                })
+                        })
+                        .when(can_switch, |chip| {
+                            chip.child(
+                                icon_of(IconName::ChevronsUpDown, tokens.muted_foreground)
+                                    .size(px(12.)),
+                            )
+                        });
+                    // The + sits on the field's middle line, not its bottom
+                    // edge: a box as tall as one line of the field holds it.
+                    row.when(!editing, |row| {
+                        row.child(
+                            h_flex()
+                                .h(px(40.))
+                                .flex_shrink_0()
+                                .items_center()
+                                .child(self.attach_menu(cx)),
+                        )
+                    })
+                    .child(
+                        h_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_end()
+                            .gap(px(6.))
+                            .pl(px(6.))
+                            .pr(px(4.))
+                            .py(px(4.))
+                            .rounded(px(20.))
+                            .bg(tokens.muted)
+                            .child(div().py(px(2.)).child(reply_as))
+                            .child(
+                                div().flex_1().min_w_0().child(
+                                    Textarea::new(&thread.composer)
+                                        .appearance(false)
+                                        .on_paste(paste),
+                                ),
+                            )
+                            .when(!editing, |field| {
+                                field.child(
+                                    round(
+                                        "compose-emoji",
+                                        IconName::FaceSlightlySmiling,
+                                        tokens.muted_foreground,
+                                        tokens,
+                                    )
+                                    .labelled(translated(self.locale, "Emoji"))
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.toggle_picker(window, cx)
+                                        },
+                                    )),
+                                )
                             }),
                     )
-                    .map(|row| {
-                        if self.recording_here() {
-                            return row.child(self.recording_row(tokens, cx));
-                        }
-                        row.when(thread.editing.is_none(), |row| {
-                            row.child(self.compose_tools(tokens, cx))
-                        })
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(Textarea::new(&thread.composer).on_paste(paste)),
+                    .child(if empty && !editing {
+                        send_round(
+                            "compose-voice",
+                            IconName::Mic,
+                            translated(self.locale, "Record a voice note"),
+                            false,
+                            tokens,
                         )
-                        .child(
-                            button("send", send_label, Look::Primary, tokens).on_click(
-                                cx.listener(|this, _: &ClickEvent, window, cx| {
-                                    this.send_composed(window, cx)
-                                }),
-                            ),
+                        .on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| this.start_recording(cx)),
                         )
-                    }),
+                    } else {
+                        send_round(
+                            "send",
+                            if editing {
+                                IconName::Check
+                            } else {
+                                IconName::SendHorizontal
+                            },
+                            send_label.clone(),
+                            true,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| this.send_composed(window, cx),
+                        ))
+                    })
+                }),
             )
     }
 
@@ -1393,6 +1457,36 @@ const INFO_AVATAR: f32 = 120.;
 /// The grip between the conversation and the info panel.
 fn edge() -> Pixels {
     px(5.)
+}
+
+/// The round button at the end of the composer: filled in the accent when it
+/// sends, quiet when it records.
+fn send_round(
+    id: &'static str,
+    icon: IconName,
+    label: gpui::SharedString,
+    filled: bool,
+    tokens: &Tokens,
+) -> gpui::Stateful<gpui::Div> {
+    let (background, foreground) = if filled {
+        (tokens.accent, tokens.accent_foreground)
+    } else {
+        (tokens.muted, tokens.foreground)
+    };
+    div()
+        .id(id)
+        .reachable(tokens)
+        .labelled(label)
+        .size(px(40.))
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .cursor_pointer()
+        .bg(background)
+        .hover(|style| style.opacity(0.85))
+        .child(icon_of(icon, foreground))
 }
 
 /// Why a chat has no composer, if it has none.

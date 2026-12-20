@@ -124,6 +124,8 @@ archived-af5c5293 = Archived
 
 asks-github-once-a-500c993a = Asks GitHub once a day, sending only the Chirpy version.
 
+attach-88a92e64 = Attach
+
 attach-files-01ac02eb = Attach files
 
 attachment-download-keys-are-9b867246 = Attachment download keys are missing
@@ -1062,6 +1064,8 @@ missing-pack-id-copy-134e4430 = Missing pack_id. Copy the full signal.art link
 
 monday-3a56e759 = Monday
 
+more-reactions-ca34b588 = More reactions
+
 music-and-videos-in-0618af0e = Music and videos in other apps resume afterwards.
 
 mute-3f609f74 = Mute
@@ -1382,6 +1386,8 @@ question-00a70065 = Question
 
 quit-c7b3d356 = Quit
 
+react-feb8d4fc = React
+
 read-4f0befe5 = Read
 
 read-receipts-68b19886 = Read receipts
@@ -1445,8 +1451,6 @@ rename-or-recolour-721cbad1 = Rename or recolour
 repeat-the-code-8cd6e02e = Repeat the code
 
 repeat-the-password-73766b36 = Repeat the password
-
-reply-as-9166b16d = Reply as
 
 reply-as-name-9affb206 = Reply as { $name }
 

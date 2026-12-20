@@ -71,6 +71,9 @@ pub(crate) struct Picker {
     pub(crate) gif_search: Entity<InputState>,
     pub(crate) key_field: Entity<InputState>,
     pub(crate) gifs: crate::stickers::Gifs,
+    /// The message a pick reacts to, when the panel was opened from a
+    /// reaction bar's +; otherwise a pick goes into the composer.
+    pub(crate) reacting_to: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -201,6 +204,7 @@ impl Shell {
                 gif_search,
                 key_field,
                 gifs: Default::default(),
+                reacting_to: None,
                 _subscriptions: subscriptions,
             });
         }
@@ -226,8 +230,37 @@ impl Shell {
         closed
     }
 
-    /// Writes `emoji` where the composer's cursor is.
+    /// Opens the emoji panel to react to `id` with any emoji.
+    pub(crate) fn react_with_any(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(thread) = &mut self.thread {
+            thread.reacting = None;
+            thread.picker = None;
+        }
+        self.toggle_picker(window, cx);
+        if let Some(picker) = self
+            .thread
+            .as_mut()
+            .and_then(|thread| thread.picker.as_mut())
+        {
+            picker.reacting_to = Some(id.to_owned());
+        }
+        cx.notify();
+    }
+
+    /// Writes `emoji` where the composer's cursor is, or reacts with it when
+    /// the panel was opened to react.
     fn put_emoji(&mut self, emoji: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let reacting_to = self
+            .thread
+            .as_ref()
+            .and_then(|thread| thread.picker.as_ref())
+            .and_then(|picker| picker.reacting_to.clone());
+        if let Some(id) = reacting_to {
+            self.remember_emoji(emoji);
+            self.close_picker(cx);
+            self.react_to(&id, emoji, cx);
+            return;
+        }
         let Some(thread) = &self.thread else {
             return;
         };

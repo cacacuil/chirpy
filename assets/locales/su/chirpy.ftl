@@ -1628,8 +1628,6 @@ repeat-the-code-8cd6e02e = Ulangan kode
 
 repeat-the-password-73766b36 = Ulangan kecap akses
 
-reply-as-9166b16d = Waler salaku
-
 request-sent-an-admin-06811b6f = Pamundut geus dikirim. Admin kudu nyatujuan heula sateuacan anjeun gabung.
 
 return-to-call-7d4992d4 = Balik ka telepon

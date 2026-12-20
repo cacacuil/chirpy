@@ -44,6 +44,9 @@ fn selection_box(selectable: bool, ticked: bool, tokens: &Tokens) -> impl IntoEl
 }
 
 /// The reactions a hover offers, as WhatsApp's quick row does.
+/// The room beside a bubble for its React and Forward buttons.
+const HOVER_WIDTH: f32 = 66.;
+
 pub const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
 impl Shell {
@@ -274,32 +277,7 @@ impl Shell {
                     )
                     .when(
                         !selecting && !matches!(message.content, Content::Revoked),
-                        |row| {
-                            row.child(
-                                h_flex()
-                                    .invisible()
-                                    .group_hover(row_group, |style| style.visible())
-                                    .gap(px(2.))
-                                    .children(QUICK_REACTIONS.into_iter().map(|emoji| {
-                                        let id = id.clone();
-                                        div()
-                                            .id(SharedString::from(format!(
-                                                "react-{index}-{emoji}"
-                                            )))
-                                            .px(px(4.))
-                                            .rounded(px(6.))
-                                            .reachable(tokens)
-                                            .cursor_pointer()
-                                            .hover(|style| style.bg(tokens.muted))
-                                            .child(emoji)
-                                            .on_click(cx.listener(
-                                                move |this, _: &ClickEvent, _, cx| {
-                                                    this.react(&id, emoji, cx)
-                                                },
-                                            ))
-                                    })),
-                            )
-                        },
+                        |row| row.child(self.hover_actions(message, index, &row_group, tokens, cx)),
                     )
                     .when(selecting && mine, |row| {
                         row.child(selection_box(selectable, ticked, tokens))
@@ -313,6 +291,164 @@ impl Shell {
                         ))
                     })
                     .context_menu(self.message_menu(message, cx)),
+            )
+            .into_any_element()
+    }
+
+    /// Beside a bubble: React and Forward as round buttons, shown while the
+    /// pointer is over the row; React opens the bar of quick reactions, whose
+    /// + opens the emoji panel to react with any emoji.
+    fn hover_actions(
+        &self,
+        message: &Message,
+        index: usize,
+        row_group: &SharedString,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let open = self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| thread.reacting.as_deref() == Some(message.id.as_str()));
+        if open {
+            // The bar floats above where the buttons were, over the messages,
+            // so the bubble keeps its width.
+            let bar = div()
+                .absolute()
+                .bottom(px(0.))
+                // It opens toward the bubble, where there is room.
+                .when(message.from_me, |bar| bar.left(px(0.)))
+                .when(!message.from_me, |bar| bar.right(px(0.)))
+                .child(self.reaction_bar(message, index, tokens, cx));
+            return div()
+                .relative()
+                .flex_shrink_0()
+                .w(px(HOVER_WIDTH))
+                .h(px(30.))
+                .child(gpui::deferred(bar).with_priority(1))
+                .into_any_element();
+        }
+        let react_id = message.id.clone();
+        let forward_id = message.id.clone();
+        let button = |id: SharedString, icon: IconName| {
+            div()
+                .id(id)
+                .reachable(tokens)
+                .size(px(30.))
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .cursor_pointer()
+                .bg(tokens.panel)
+                .border_1()
+                .border_color(tokens.border)
+                .shadow_sm()
+                .hover(|style| style.bg(tokens.muted))
+                .child(icon_of(icon, tokens.foreground))
+        };
+        h_flex()
+            .invisible()
+            .group_hover(row_group.clone(), |style| style.visible())
+            .flex_shrink_0()
+            .w(px(HOVER_WIDTH))
+            .when(message.from_me, |row| row.justify_end())
+            .gap(px(6.))
+            .child(
+                button(
+                    SharedString::from(format!("react-open-{index}")),
+                    IconName::FaceSlightlySmiling,
+                )
+                .labelled(translated(self.locale, "React"))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Some(thread) = &mut this.thread {
+                        thread.reacting = Some(react_id.clone());
+                    }
+                    cx.notify();
+                })),
+            )
+            .when(message.content.can_forward(), |row| {
+                row.child(
+                    button(
+                        SharedString::from(format!("forward-open-{index}")),
+                        IconName::Forward,
+                    )
+                    .labelled(translated(self.locale, "Forward…"))
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            this.start_forward(&forward_id, window, cx)
+                        },
+                    )),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// The open bar: the quick reactions and +, closed by a pick or a click
+    /// anywhere else.
+    fn reaction_bar(
+        &self,
+        message: &Message,
+        index: usize,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let more_id = message.id.clone();
+        h_flex()
+            .id(SharedString::from(format!("reaction-bar-{index}")))
+            .flex_shrink_0()
+            .gap(px(2.))
+            .px(px(6.))
+            .py(px(4.))
+            .rounded_full()
+            .bg(tokens.panel)
+            .border_1()
+            .border_color(tokens.border)
+            .shadow_md()
+            .text_size(px(22.))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                if let Some(thread) = &mut this.thread {
+                    thread.reacting = None;
+                }
+                cx.notify();
+            }))
+            .children(QUICK_REACTIONS.into_iter().map(|emoji| {
+                let id = message.id.clone();
+                div()
+                    .id(SharedString::from(format!("react-{index}-{emoji}")))
+                    .size(px(36.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .reachable(tokens)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .child(emoji)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if let Some(thread) = &mut this.thread {
+                            thread.reacting = None;
+                        }
+                        this.react_to(&id, emoji, cx)
+                    }))
+            }))
+            .child(
+                div()
+                    .id(SharedString::from(format!("react-more-{index}")))
+                    .size(px(36.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(tokens.muted)
+                    .reachable(tokens)
+                    .labelled(translated(self.locale, "More reactions"))
+                    .cursor_pointer()
+                    .child(icon_of(IconName::Plus, tokens.foreground))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.react_with_any(&more_id, window, cx)
+                    })),
             )
             .into_any_element()
     }
@@ -352,7 +488,7 @@ impl Shell {
                             .when(count > 1, |chip| chip.child(count.to_string()))
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 let emoji = if ours { "" } else { chosen.as_str() };
-                                this.react(&id, emoji, cx)
+                                this.react_to(&id, emoji, cx)
                             }))
                     }),
             )
@@ -622,7 +758,9 @@ impl Shell {
     }
 
     /// Leaves `emoji` on `id`, or takes our reaction back with an empty one.
-    fn react(&mut self, id: &str, emoji: &str, cx: &mut Context<Self>) {
+    /// Leaves `emoji` on the open chat's message `id` (an empty one takes
+    /// ours back).
+    pub(crate) fn react_to(&mut self, id: &str, emoji: &str, cx: &mut Context<Self>) {
         let Some(thread) = &self.thread else {
             return;
         };
