@@ -406,7 +406,7 @@ impl Shell {
                     self.timer_saving.remove(&key);
                 }
             }
-            Event::Error(message) => self.toast(message.clone(), cx),
+            Event::Error(message) | Event::Info(message) => self.toast(message.clone(), cx),
             _ => {}
         }
         cx.notify();

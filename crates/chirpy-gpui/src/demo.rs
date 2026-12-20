@@ -525,6 +525,16 @@ impl WaClient for DemoClient {
                     }
                 }
             }
+            // No dialog in the demo: the copy is reported, and nothing is
+            // written outside its own folder.
+            Command::SaveAttachmentAs { name, .. } => {
+                pending.push(Event::Info(
+                    chirpy_core::i18n::gettext(chirpy_core::i18n::Locale::English, "Saved {}")
+                        .replacen("{}", &name, 1),
+                ));
+            }
+            // The demo has no file manager to open.
+            Command::ShowFileInFolder { .. } => {}
             Command::FetchBlocklist => {
                 pending.push(blocklist_event(self.blocked.borrow().iter().cloned()));
             }
@@ -2365,6 +2375,24 @@ mod tests {
         manager.send(&account, Command::DeleteLabel(friends.id.clone()));
         let kept = labels(manager.poll()).unwrap();
         assert_eq!(kept.len(), made.len() - 1);
+    }
+
+    #[test]
+    fn the_demo_reports_a_saved_attachment() {
+        let (mut manager, account) = started("save-as");
+        manager.send(
+            &account,
+            Command::SaveAttachmentAs {
+                source: "/cache/abc.pdf".into(),
+                name: "Notes.pdf".into(),
+            },
+        );
+        assert!(
+            manager
+                .poll()
+                .iter()
+                .any(|(_, event)| matches!(event, Event::Info(text) if text.contains("Notes.pdf")))
+        );
     }
 
     #[test]

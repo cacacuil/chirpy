@@ -372,6 +372,12 @@ impl Shell {
             Content::Text { text, .. } => Some(text.clone()),
             _ => None,
         };
+        // The downloaded file, with the name to offer when it is saved.
+        let file = message.content.media().and_then(|media| {
+            let path = media.path.clone()?;
+            let name = chirpy_core::messages::attachment_name(&message.content, &path);
+            Some((path, name))
+        });
         let id = message.id.clone();
         let shell = cx.entity().downgrade();
         let locale = self.locale;
@@ -397,6 +403,44 @@ impl Shell {
                         },
                     ),
                 );
+            }
+            if let Some((path, name)) = file.clone() {
+                let (save, show) = (shell.clone(), shell.clone());
+                let (message, source) = (id.clone(), path.clone());
+                menu = menu
+                    .item(PopupMenuItem::new(translated(locale, "Save as…")).on_click(
+                        move |_, _, cx| {
+                            let _ = save.update(cx, |shell, _| {
+                                if let Some(thread) = &shell.thread {
+                                    shell.manager.send_in_chat(
+                                        &thread.key,
+                                        Command::SaveAttachmentAs {
+                                            source: path.clone(),
+                                            name: name.clone(),
+                                        },
+                                    );
+                                }
+                            });
+                        },
+                    ))
+                    .item(
+                        PopupMenuItem::new(translated(locale, "Show in folder")).on_click(
+                            move |_, _, cx| {
+                                let _ = show.update(cx, |shell, _| {
+                                    if let Some(thread) = &shell.thread {
+                                        shell.manager.send_in_chat(
+                                            &thread.key,
+                                            Command::ShowFileInFolder {
+                                                chat: thread.key.chat.clone(),
+                                                message: message.clone(),
+                                                path: source.clone(),
+                                            },
+                                        );
+                                    }
+                                });
+                            },
+                        ),
+                    );
             }
             if !revoked {
                 let label = if starred {

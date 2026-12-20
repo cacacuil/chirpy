@@ -8,6 +8,7 @@
 //! [`Event::Messages`]: crate::backend::Event::Messages
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::time::Duration;
 
 use crate::model::{Content, Delivery, Message};
@@ -33,6 +34,21 @@ pub fn has_message_info(message: &Message) -> bool {
             message.status,
             Delivery::None | Delivery::Pending | Delivery::Failed
         )
+}
+
+/// The file name to suggest when saving an attachment: the sender's name for
+/// documents, the cached file's name otherwise. Path separators are dropped so
+/// a crafted name cannot point the dialog somewhere else, and invisible
+/// controls so it cannot disguise its extension.
+pub fn attachment_name(content: &Content, path: &Path) -> String {
+    let name = match content {
+        Content::Document { file_name, .. } if !file_name.trim().is_empty() => file_name.clone(),
+        _ => path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "attachment".to_owned()),
+    };
+    crate::safety::plain_file_name(&name).replace(['/', '\\'], "_")
 }
 
 /// A receipt time of zero or less is unknown, not the Unix epoch. Archives
@@ -148,6 +164,36 @@ pub fn sort(messages: &mut [Message]) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn saved_attachments_suggest_a_plain_file_name() {
+        use crate::model::{Media, MediaState};
+        let document = |file_name: &str| Content::Document {
+            media: Media {
+                mime: "application/pdf".into(),
+                size: 1,
+                width: None,
+                height: None,
+                album: None,
+                path: None,
+                state: MediaState::Idle,
+            },
+            file_name: file_name.into(),
+            caption: None,
+            pages: None,
+        };
+        let cached = Path::new("/cache/media/abc123.pdf");
+        assert_eq!(attachment_name(&document("Notes.pdf"), cached), "Notes.pdf");
+        assert_eq!(
+            attachment_name(&document("../../.bashrc"), cached),
+            ".._.._.bashrc"
+        );
+        assert_eq!(
+            attachment_name(&document("invoice\u{202E}fdp.scr"), cached),
+            "invoice_fdp.scr"
+        );
+        assert_eq!(attachment_name(&document("  "), cached), "abc123.pdf");
+    }
+
     use super::*;
     use crate::model::{Content, Delivery};
 

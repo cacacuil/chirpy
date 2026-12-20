@@ -8204,7 +8204,7 @@ fn context_menu(
                 ) {
                     actions.push(Action::SaveAttachmentAs {
                         path: path.clone(),
-                        name: attachment_name(&message.content, path),
+                        name: chirpy_core::messages::attachment_name(&message.content, path),
                     });
                 }
                 if widgets::menu_item(
@@ -9632,7 +9632,10 @@ fn album_content(
         .iter()
         .filter_map(|message| {
             let path = message.content.media()?.path.as_ref()?;
-            Some((path.clone(), attachment_name(&message.content, path)))
+            Some((
+                path.clone(),
+                chirpy_core::messages::attachment_name(&message.content, path),
+            ))
         })
         .collect();
     if !files.is_empty()
@@ -12713,21 +12716,6 @@ fn selection_bar(app: &mut App, ui: &mut egui::Ui, chat: &str, selected: &[Strin
     });
 }
 
-/// The file name to suggest when saving an attachment: the sender's name for
-/// documents, the cached file's name otherwise. Path separators are dropped so
-/// a crafted name cannot point the dialog somewhere else, and invisible
-/// controls so it cannot disguise its extension.
-fn attachment_name(content: &Content, path: &Path) -> String {
-    let name = match content {
-        Content::Document { file_name, .. } if !file_name.trim().is_empty() => file_name.clone(),
-        _ => path
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "attachment".to_owned()),
-    };
-    crate::safety::plain_file_name(&name).replace(['/', '\\'], "_")
-}
-
 /// Whether a conversation has visible content. Used by tests.
 #[allow(dead_code)]
 pub fn has_messages(conversation: &Conversation) -> bool {
@@ -13083,27 +13071,6 @@ END:VCARD"
             ),
             contact("Alice", "+15550101234", Some("15550101234"))
         );
-    }
-
-    #[test]
-    fn saved_attachments_suggest_a_plain_file_name() {
-        let document = |file_name: &str| Content::Document {
-            media: media(None, None),
-            file_name: file_name.into(),
-            caption: None,
-            pages: None,
-        };
-        let cached = Path::new("/cache/media/abc123.pdf");
-        assert_eq!(attachment_name(&document("Notes.pdf"), cached), "Notes.pdf");
-        assert_eq!(
-            attachment_name(&document("../../.bashrc"), cached),
-            ".._.._.bashrc"
-        );
-        assert_eq!(
-            attachment_name(&document("invoice\u{202E}fdp.scr"), cached),
-            "invoice_fdp.scr"
-        );
-        assert_eq!(attachment_name(&document("  "), cached), "abc123.pdf");
     }
 
     /// Builds synthetic attachment metadata for media-state and album regression tests.
