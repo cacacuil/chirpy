@@ -368,6 +368,8 @@ pub struct Shell {
     /// Wakes the window from other threads.
     pub(crate) waker: chirpy_core::Waker,
     pub(crate) thread: Option<Thread>,
+    /// Animated stickers and GIFs decoded for the chat on screen.
+    pub(crate) animations: std::cell::RefCell<crate::animation::Animations>,
     /// Unsent text of the chats not on screen.
     pub(crate) drafts: HashMap<ChatKey, String>,
     /// The numbers whose phone has link previews off.
@@ -525,6 +527,7 @@ impl Shell {
             last_input: Instant::now(),
             shown: Default::default(),
             thread: None,
+            animations: Default::default(),
             drafts: HashMap::new(),
             previews_off: Default::default(),
             typing: HashMap::new(),

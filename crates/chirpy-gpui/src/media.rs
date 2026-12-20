@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, Image, ImageFormat,
+    AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, Image, ImageFormat, ImageSource,
     InteractiveElement, IntoElement, ObjectFit, ParentElement, SharedString,
     StatefulInteractiveElement, Styled, StyledImage as _, Window, div, img, px,
 };
@@ -109,6 +109,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         self.want(message);
+        self.want_moving(message, cx);
         let locale = self.locale;
         match &message.content {
             Content::Image { caption, media, .. } => {
@@ -165,26 +166,28 @@ impl Shell {
                 };
                 let picture = div()
                     .relative()
-                    .child(self.picture(message, None, width, height, tokens))
+                    .child(self.picture(message, media.path.as_deref(), width, height, tokens))
                     .when(*note, |picture| picture.rounded_full().overflow_hidden())
-                    .child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
-                                div()
-                                    .size(px(44.))
-                                    .rounded_full()
-                                    .bg(gpui::black().opacity(0.55))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(icon_of(IconName::Play, gpui::white())),
-                            ),
-                    )
+                    .when(media.path.is_none(), |picture| {
+                        picture.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    div()
+                                        .size(px(44.))
+                                        .rounded_full()
+                                        .bg(gpui::black().opacity(0.55))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .child(icon_of(IconName::Play, gpui::white())),
+                                ),
+                        )
+                    })
                     .when(!label.is_empty(), |picture| {
                         picture.child(
                             div()
@@ -390,9 +393,16 @@ impl Shell {
             .when(round, |frame| frame.rounded_full())
             .when(!round, |frame| frame.rounded(px(8.)));
         if let Some(path) = path {
+            let moved = self.moving_picture(message);
+            let source: ImageSource = match moved {
+                Some(
+                    crate::animation::Drawn::Moving(image) | crate::animation::Drawn::Poster(image),
+                ) => image.into(),
+                _ => PathBuf::from(path).into(),
+            };
             return frame
                 .child(
-                    img(PathBuf::from(path))
+                    img(source)
                         .size_full()
                         .object_fit(ObjectFit::Cover)
                         .when(round, |picture| picture.rounded_full()),

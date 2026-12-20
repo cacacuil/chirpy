@@ -236,6 +236,7 @@ impl Shell {
     /// as the chat's draft.
     pub(crate) fn close_chat(&mut self, cx: &mut Context<Self>) {
         self.stop_video(cx);
+        self.animations.borrow_mut().clear(cx);
         let Some(thread) = self.thread.take() else {
             return;
         };

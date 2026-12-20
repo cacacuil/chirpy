@@ -158,6 +158,24 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
             },
         ),
         (
+            false,
+            Content::Sticker {
+                media: media("image/gif", 6_000, Some(128), Some(128)),
+                animated: true,
+                audio: None,
+            },
+        ),
+        (
+            true,
+            Content::Video {
+                caption: None,
+                media: media("video/mp4", 35_000, Some(320), Some(180)),
+                seconds: Some(3),
+                gif: true,
+                note: false,
+            },
+        ),
+        (
             true,
             Content::Video {
                 caption: None,
@@ -225,11 +243,45 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
 pub(crate) const SAMPLE_VIDEO: &[u8] =
     include_bytes!("../../chirpy-core/tests/fixtures/video/sample.mp4");
 
+/// A made-up animated sticker: a bright square going round a dark one, as a
+/// GIF of twelve frames.
+fn spinner() -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut encoder = image::codecs::gif::GifEncoder::new(&mut out);
+        encoder
+            .set_repeat(image::codecs::gif::Repeat::Infinite)
+            .expect("repeat");
+        for step in 0..12u32 {
+            let angle = step as f32 / 12. * std::f32::consts::TAU;
+            let (cx, cy) = (32. + 18. * angle.cos(), 32. + 18. * angle.sin());
+            let picture = image::RgbaImage::from_fn(64, 64, |x, y| {
+                let near = (x as f32 - cx).abs() < 9. && (y as f32 - cy).abs() < 9.;
+                if near {
+                    image::Rgba([250, 200, 60, 255])
+                } else {
+                    image::Rgba([70, 60, 130, 255])
+                }
+            });
+            encoder
+                .encode_frame(image::Frame::from_parts(
+                    picture,
+                    0,
+                    0,
+                    image::Delay::from_numer_denom_ms(100, 1),
+                ))
+                .expect("frame");
+        }
+    }
+    out
+}
+
 /// Makes the file a showcase message's download would bring, in `dir`.
 pub fn fetch(message: &Message, dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let (name, bytes) = match &message.content {
         Content::Image { .. } => ("view.bmp", bmp(360, 240, [40, 110, 170], [230, 170, 90])),
+        Content::Sticker { animated: true, .. } => ("sticker.gif", spinner()),
         Content::Sticker { .. } => ("sticker.bmp", bmp(128, 128, [250, 200, 60], [240, 90, 120])),
         Content::Video { .. } => ("clip.mp4", SAMPLE_VIDEO.to_vec()),
         Content::Audio { .. } => ("voice.ogg", chirpy_core::voice::encode(&tone())?),
@@ -352,10 +404,19 @@ mod tests {
     }
 
     #[test]
+    fn the_demo_sticker_is_an_animation_the_core_decodes() {
+        let path = std::env::temp_dir().join("chirpy-showcase-spinner.gif");
+        std::fs::write(&path, spinner()).expect("write");
+        let decoded = chirpy_core::animation::decode(&path, 50);
+        std::fs::remove_file(&path).ok();
+        assert_eq!(decoded.expect("decodes").frames.len(), 12);
+    }
+
+    #[test]
     fn the_showcase_holds_one_message_of_each_kind_in_order() {
         let chat = Chat::new("15550100013@s.whatsapp.net".into(), CHAT_NAME.into());
         let shown = messages(&chat, 10_000);
-        assert_eq!(shown.len(), 11);
+        assert_eq!(shown.len(), 13);
         assert!(
             shown
                 .windows(2)

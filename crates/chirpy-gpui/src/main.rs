@@ -7,6 +7,7 @@
 //! prints the gaps between frames on quit, both for BENCHMARKS.md.
 
 mod account_privacy;
+mod animation;
 mod avatars;
 mod blocked;
 mod bubble;
