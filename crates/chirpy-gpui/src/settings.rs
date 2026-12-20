@@ -198,6 +198,11 @@ impl Shell {
                 tokens,
             )))
             .child(self.behaviour(tokens, cx))
+            .child(div().pt(px(8.)).child(heading(
+                translated(self.locale, "Troubleshooting"),
+                tokens,
+            )))
+            .child(self.log_row(tokens, cx))
             .child(
                 div()
                     .pt(px(8.))
@@ -209,6 +214,38 @@ impl Shell {
                     )),
             )
             .into_any_element()
+    }
+
+    /// The log a bug report attaches, with a button that opens it. Private
+    /// data is kept out of it (`ff-log`'s redaction and the protocol summary).
+    fn log_row(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        h_flex()
+            .gap(px(8.))
+            .child(translated(self.locale, "Log"))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(self.log_file.display().to_string()),
+            )
+            .child(
+                button(
+                    "settings-open-log",
+                    translated(self.locale, "Open"),
+                    Look::Plain,
+                    tokens,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    if let Err(error) =
+                        chirpy_core::opener::open_or_reveal(this.locale, &this.log_file)
+                    {
+                        this.toast(error, cx);
+                    }
+                })),
+            )
     }
 
     fn appearance_choices(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {

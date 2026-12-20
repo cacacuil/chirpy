@@ -3084,6 +3084,8 @@ top-bottom-of-the-6f7a227b = Luhur / handap obrolan nu muka (basa kolom input ko
 
 travel-places-be503c7d = Perjalanan & Tempat
 
+troubleshooting-eacc4991 = Ngungkulan masalah
+
 try-another-community-or-9a9cec9d = Cobaan ngaran komunitas atawa grup sejen.
 
 try-another-name-number-5c7ddeec = Cobaan ngaran, nomer, atawa téks pesen sejen.

@@ -1265,11 +1265,11 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "chirpy-core",
- "env_logger",
  "fastframe-dock",
  "fastframe-instance",
  "fastframe-tray",
  "ff-desktop",
+ "ff-log",
  "gpui",
  "gpui-component",
  "gpui-kit-assets",
@@ -2507,6 +2507,15 @@ name = "ff-desktop"
 version = "0.19.0"
 dependencies = [
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "ff-log"
+version = "0.19.0"
+dependencies = [
+ "env_logger",
+ "jiff 0.2.38",
+ "log",
 ]
 
 [[package]]

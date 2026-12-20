@@ -170,7 +170,7 @@ features away from people.
 | Reduced motion | ✅ | The desktop's setting, read at startup |
 | First-run welcome; offline, phone away, unlinked and failed banners | ✅ | An unlinked number links again in place |
 | Screen readers | 🟡 | Controls carry roles and icon-only ones their names (AccessKit, through GPUI); not yet tried with a screen reader |
-| Open the log | ❌ | `OpenLog` |
+| Open the log | ✅ | Settings, Troubleshooting. GPUI now writes `chirpy.log` as egui does (`ff-log`, the same protocol redaction, now `chirpy_core::diagnostics`) and opens it with `opener::open_or_reveal` |
 
 ## Left out on purpose
 

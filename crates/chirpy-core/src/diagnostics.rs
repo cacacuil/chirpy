@@ -306,6 +306,8 @@ fn status_after(lower: &str, marker: &str) -> Option<u16> {
     (100..600).contains(&status).then_some(status)
 }
 
+/// Whether a log target belongs to the WhatsApp library, whose lines can
+/// quote protocol payloads and so go through [`protocol_summary`].
 pub fn is_protocol_target(target: &str) -> bool {
     let module = target.split("::").next().unwrap_or_default();
     module == "whatsapp_rust"

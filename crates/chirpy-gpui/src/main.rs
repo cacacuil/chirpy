@@ -49,7 +49,6 @@ use crate::shell::{ChannelWake, Clients};
 
 fn main() {
     let started = Instant::now();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let demo = std::env::args().any(|arg| arg == "--demo" || arg == "--demo-long");
     let measure = std::env::args().any(|arg| arg == "--startup-time");
     let long = std::env::args().any(|arg| arg == "--demo-long");
@@ -91,6 +90,22 @@ fn main() {
             }
         }
     };
+    // The log a bug report attaches: a file for a real run (replaced by the
+    // next one, so only after the instance check), stderr for a demo.
+    if let Err(error) = dirs.ensure() {
+        eprintln!("could not prepare Chirpy's folders: {error}");
+        std::process::exit(1);
+    }
+    let logging = ff_log::Logging::new("chirpy", env!("CARGO_PKG_VERSION"))
+        .filter(LOG_FILTER)
+        .panic_log(dirs.panic_log())
+        .redact(redact_protocol);
+    let _ = if instance.is_some() {
+        logging.file(dirs.log_file())
+    } else {
+        logging
+    }
+    .init();
     let requests = instance.as_ref().map(|guard| guard.requests.clone());
     let (clients, roster, saved) = if demo {
         let now = chirpy_core::util::now();
@@ -128,6 +143,7 @@ fn main() {
         }
     };
     let prefs_file = prefs::Prefs::file(&dirs.config);
+    let log_file = dirs.log_file();
 
     gpui_platform::application()
         .with_assets(gpui_kit_assets::AllAssets)
@@ -162,6 +178,7 @@ fn main() {
                 }
                 view.update(cx, |shell, _| {
                     shell.requests = requests;
+                    shell.log_file = log_file;
                     shell.demo = demo;
                     if demo {
                         shell.calls = crate::calls::Calls::new(false);
@@ -186,6 +203,23 @@ fn main() {
             })
             .detach_and_log_err(cx);
         });
+}
+
+/// What the log keeps when `RUST_LOG` is unset. The WhatsApp library's
+/// `Client` lines are kept only as the fixed categories `redact_protocol`
+/// reduces them to.
+const LOG_FILTER: &str = "warn,chirpy_gpui=info,Client=info";
+
+/// Summarises the WhatsApp library's lines, which can quote protocol
+/// payloads, into fixed categories.
+fn redact_protocol(
+    record: &log::Record<'_>,
+    message: &str,
+) -> Option<std::borrow::Cow<'static, str>> {
+    use chirpy_core::diagnostics::{is_protocol_target, protocol_summary};
+    (is_protocol_target(record.target())
+        || is_protocol_target(record.module_path().unwrap_or_default()))
+    .then(|| protocol_summary(message))
 }
 
 /// The chat a number or link on the command line names, if one is given.

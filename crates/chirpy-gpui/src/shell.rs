@@ -257,6 +257,8 @@ pub struct Shell {
     pub(crate) outside: crate::tray::Presence,
     /// What later launches asked: to show the window, or open a chat.
     pub(crate) requests: Option<crate::instance::Queue>,
+    /// This run's log file, which Settings opens.
+    pub(crate) log_file: PathBuf,
     /// A voice note being recorded.
     pub(crate) recording: Option<crate::compose::Recording>,
     /// The poll being written.
@@ -353,6 +355,7 @@ impl Shell {
                 move || waker.wake()
             }),
             requests: None,
+            log_file: PathBuf::new(),
             recording: None,
             poll_form: None,
             demo: false,

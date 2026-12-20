@@ -3084,6 +3084,8 @@ top-bottom-of-the-6f7a227b = Atas / bawah chat yang terbuka (saat kolom input ko
 
 travel-places-be503c7d = Perjalanan & Tempat
 
+troubleshooting-eacc4991 = Pemecahan masalah
+
 try-another-community-or-9a9cec9d = Coba nama komunitas atau grup lain.
 
 try-another-name-number-5c7ddeec = Coba nama, nomor, atau teks pesan lain.

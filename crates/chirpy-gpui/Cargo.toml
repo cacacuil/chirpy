@@ -28,7 +28,6 @@ gpui-component = "=1.0.0"
 # Linux needs its display servers named; macOS and Windows ignore these.
 gpui_platform = { version = "=0.3.0", features = ["x11", "wayland", "font-kit"] }
 gpui-kit-assets = "=1.0.0"
-env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -45,6 +44,8 @@ fastframe-tray = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
 # request over.
 fastframe-instance = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
 fastframe-dock = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
+# The log file bug reports attach, with panics recorded and private data kept out.
+ff-log = { path = "../../vendor/ff-log" }
 # The desktop entry a Flatpak exports, for the launcher's badge.
 ff-desktop = { path = "../../vendor/ff-desktop" }
 

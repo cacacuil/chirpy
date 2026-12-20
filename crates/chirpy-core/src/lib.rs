@@ -21,6 +21,7 @@ pub mod call_screen;
 pub mod call_tones;
 pub mod calls;
 pub mod camera;
+pub mod diagnostics;
 pub mod dialogs;
 pub mod geo;
 pub mod group_admin;
