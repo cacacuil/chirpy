@@ -33,6 +33,7 @@ mod picker;
 mod pins;
 mod prefs;
 mod probe;
+mod select;
 mod settings;
 mod shared_media;
 mod shell;

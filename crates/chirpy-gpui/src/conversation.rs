@@ -76,6 +76,8 @@ pub struct Thread {
     pub(crate) picker: Option<crate::picker::Picker>,
     /// The list above the composer completing what is typed.
     pub(crate) suggest: Option<crate::suggest::Suggest>,
+    /// The messages ticked while selecting several.
+    pub(crate) selection: Option<crate::select::Selection>,
     /// The chat's starred messages.
     pub(crate) stars: HashSet<String>,
     /// How many messages were unread when the chat opened.
@@ -206,6 +208,7 @@ impl Shell {
             preview_pause: 0,
             picker: None,
             suggest: None,
+            selection: None,
             stars: HashSet::new(),
             unread_at_open,
             first_unread: None,
@@ -904,7 +907,11 @@ impl Shell {
                 |column, bar| column.child(bar),
             )
             .child(body)
-            .child(self.composer(thread, tokens, cx))
+            .child(if thread.selecting() {
+                self.selection_bar(thread, tokens, cx)
+            } else {
+                self.composer(thread, tokens, cx).into_any_element()
+            })
             .into_any_element()
     }
 

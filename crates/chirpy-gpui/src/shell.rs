@@ -197,6 +197,11 @@ pub enum Overlay {
     Poll,
     /// Writing a location.
     Location,
+    /// Asking before the selected messages are deleted.
+    ConfirmSelection {
+        /// For everyone, or only here.
+        for_everyone: bool,
+    },
     /// Picking the chats a message is forwarded to.
     Forward,
     /// Starting a chat with a number.
@@ -553,6 +558,10 @@ impl Shell {
     }
 
     pub(crate) fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay.is_none() && self.cancel_selection() {
+            cx.notify();
+            return;
+        }
         match self.overlay {
             Some(Overlay::Link) => self.cancel_linking(cx),
             Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
@@ -1631,6 +1640,9 @@ impl Shell {
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Location => self.location_panel(tokens, cx),
+            Overlay::ConfirmSelection { for_everyone } => {
+                self.confirm_selection_panel(*for_everyone, tokens, cx)
+            }
             Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
@@ -1657,6 +1669,7 @@ impl Shell {
             | Overlay::Unlink(_)
             | Overlay::Poll
             | Overlay::Location
+            | Overlay::ConfirmSelection { .. }
             | Overlay::Forward
             | Overlay::NewChat
             | Overlay::ConfirmChat(..)

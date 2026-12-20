@@ -48,6 +48,54 @@ pub fn can_revoke(message: &Message, now: i64) -> bool {
         && now - message.timestamp <= REVOKE_WINDOW.as_secs() as i64
 }
 
+/// Whether a message can join a selection, matching `Worker::forward_job`.
+pub fn can_select(content: &Content) -> bool {
+    content.can_forward()
+}
+
+/// Adds the messages from `anchor` to `to` to a selection, in either
+/// direction, keeping the chat's order and skipping content that cannot
+/// be forwarded.
+pub fn add_range(messages: &[Message], ids: &mut Vec<String>, anchor: &str, to: &str) {
+    let position = |id: &str| messages.iter().position(|message| message.id == id);
+    let (Some(from), Some(to)) = (position(anchor), position(to)) else {
+        return;
+    };
+    let (from, to) = (from.min(to), from.max(to));
+    for message in &messages[from..=to] {
+        if can_select(&message.content) && !ids.contains(&message.id) {
+            ids.push(message.id.clone());
+        }
+    }
+    ids.sort_by_key(|id| position(id).unwrap_or(usize::MAX));
+}
+
+/// Checks every selected message's revoke eligibility with one scan of loaded history.
+pub fn selection_can_revoke(messages: &[Message], selected: &[String], now: i64) -> bool {
+    if selected.is_empty() {
+        return false;
+    }
+    let mut remaining: std::collections::HashSet<&str> =
+        selected.iter().map(String::as_str).collect();
+    for message in messages {
+        if remaining.remove(message.id.as_str()) {
+            if !message.from_me
+                || matches!(
+                    message.content,
+                    Content::Revoked | Content::DisappearingTimer { .. }
+                )
+                || now - message.timestamp > REVOKE_WINDOW.as_secs() as i64
+            {
+                return false;
+            }
+            if remaining.is_empty() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Folds `incoming` into `messages`, oldest first.
 ///
 /// A message already loaded is replaced by its new copy, which can carry an
@@ -183,5 +231,59 @@ mod tests {
         let mut loaded = vec![message("late", 10, "loaded first")];
         merge(&mut loaded, vec![message("early", 10, "older page")], true);
         assert_eq!(ids(&loaded), ["early", "late"]);
+    }
+
+    #[test]
+    fn batch_revoke_requires_every_selected_message_to_be_eligible() {
+        let now = crate::util::now();
+        let first = Message {
+            id: "first".into(),
+            chat: "synthetic-chat".into(),
+            sender: "me".into(),
+            sender_name: None,
+            from_me: true,
+            timestamp: now,
+            history_order: None,
+            content: Content::text("Synthetic message"),
+            status: Delivery::Sent,
+            delivered_at: None,
+            read_at: None,
+            quoted: None,
+            reactions: Vec::new(),
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail: None,
+        };
+        let mut second = first.clone();
+        second.id = "second".into();
+        let selected = vec!["first".into(), "second".into()];
+        assert!(selection_can_revoke(
+            &[first.clone(), second.clone()],
+            &selected,
+            now
+        ));
+        second.from_me = false;
+        assert!(!selection_can_revoke(
+            &[first.clone(), second.clone()],
+            &selected,
+            now
+        ));
+        second.from_me = true;
+        second.timestamp = now - REVOKE_WINDOW.as_secs() as i64 - 1;
+        assert!(!selection_can_revoke(
+            &[first.clone(), second.clone()],
+            &selected,
+            now
+        ));
+        second.timestamp = now;
+        second.content = Content::Revoked;
+        assert!(!selection_can_revoke(
+            &[first.clone(), second],
+            &selected,
+            now
+        ));
+        assert!(!selection_can_revoke(&[first], &selected, now));
+        assert!(!selection_can_revoke(&[], &[], now));
     }
 }

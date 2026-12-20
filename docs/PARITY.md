@@ -67,7 +67,7 @@ features away from people.
 | React | ✅ | |
 | Star | ✅ | |
 | Forward | ✅ | Within the message's own number, up to the worker's limit |
-| Select several messages | ❌ | Forward and delete one at a time for now |
+| Select several messages | ✅ | "Select" in a message's menu starts it: each row gets a check box, a click ticks it and Shift-click ticks the run since the last one, and Escape or the X ends it. A bar replaces the composer with the count, Forward… (one picker for all, in the chat's order), Delete for everyone (only when every message is ours and within the window) and Delete for me, each behind a confirmation. Not selectable, as in egui: deleted messages, notices, calls, polls and anything only the phone shows. Dragging across rows to sweep is not supported |
 | Pin a message | ✅ | "Pin message" in a message's menu (three at a time, refused here when full) and a bar under the header: one pin at a time, newest first, a click goes to it and on to the next (`archive::{live_pins, shown_pin, next_pin}`, now shared with the egui window); a pin mark on the bubble; the pin is written only once WhatsApp accepted it |
 | Message info (who read it) | ✅ | "Message info" in the menu of our own sent messages: a direct chat shows when it was delivered and read (or played), a group follows each person's receipts while the panel is open and stops when it closes |
 | Drafts kept per chat | ✅ | |

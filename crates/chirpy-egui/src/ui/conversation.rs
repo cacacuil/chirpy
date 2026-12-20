@@ -7904,32 +7904,6 @@ fn viewer_file(message: &Message) -> Option<&Path> {
         .filter(|path| crate::image_preview::can_view(path) && path.is_file())
 }
 
-/// Checks every selected message's revoke eligibility with one scan of loaded history.
-fn selection_can_revoke(messages: &[Message], selected: &[String], now: i64) -> bool {
-    if selected.is_empty() {
-        return false;
-    }
-    let mut remaining: std::collections::HashSet<&str> =
-        selected.iter().map(String::as_str).collect();
-    for message in messages {
-        if remaining.remove(message.id.as_str()) {
-            if !message.from_me
-                || matches!(
-                    message.content,
-                    Content::Revoked | Content::DisappearingTimer { .. }
-                )
-                || now - message.timestamp > crate::app::REVOKE_WINDOW.as_secs() as i64
-            {
-                return false;
-            }
-            if remaining.is_empty() {
-                return true;
-            }
-        }
-    }
-    false
-}
-
 /// Draws batch actions for the selected messages, including separate deletion choices.
 fn selection_menu(
     ui: &mut egui::Ui,
@@ -7943,7 +7917,7 @@ fn selection_menu(
         &view.palette,
         view.locale,
         &view.chat.id,
-        selection_can_revoke(messages, selected, view.now),
+        chirpy_core::messages::selection_can_revoke(messages, selected, view.now),
         selected,
         actions,
     );
@@ -12823,7 +12797,11 @@ fn selection_bar(app: &mut App, ui: &mut egui::Ui, chat: &str, selected: &[Strin
                 egui::Popup::open_id(ui.ctx(), delete.id.with("popup"));
             }
             let can_revoke = app.conversations.get(chat).is_some_and(|conversation| {
-                selection_can_revoke(&conversation.messages, selected, crate::util::now())
+                chirpy_core::messages::selection_can_revoke(
+                    &conversation.messages,
+                    selected,
+                    crate::util::now(),
+                )
             });
             let labels = [
                 crate::i18n::gettext(app.locale, "Delete for everyone"),
@@ -13050,60 +13028,6 @@ mod tests {
             display_delivery(Delivery::Read, true, ChatKind::Broadcast, true),
             Delivery::Read
         );
-    }
-
-    #[test]
-    fn batch_revoke_requires_every_selected_message_to_be_eligible() {
-        let now = crate::util::now();
-        let first = Message {
-            id: "first".into(),
-            chat: "synthetic-chat".into(),
-            sender: "me".into(),
-            sender_name: None,
-            from_me: true,
-            timestamp: now,
-            history_order: None,
-            content: Content::text("Synthetic message"),
-            status: Delivery::Sent,
-            delivered_at: None,
-            read_at: None,
-            quoted: None,
-            reactions: Vec::new(),
-            edited: false,
-            mentions: Vec::new(),
-            forwarded: false,
-            thumbnail: None,
-        };
-        let mut second = first.clone();
-        second.id = "second".into();
-        let selected = vec!["first".into(), "second".into()];
-        assert!(selection_can_revoke(
-            &[first.clone(), second.clone()],
-            &selected,
-            now
-        ));
-        second.from_me = false;
-        assert!(!selection_can_revoke(
-            &[first.clone(), second.clone()],
-            &selected,
-            now
-        ));
-        second.from_me = true;
-        second.timestamp = now - crate::app::REVOKE_WINDOW.as_secs() as i64 - 1;
-        assert!(!selection_can_revoke(
-            &[first.clone(), second.clone()],
-            &selected,
-            now
-        ));
-        second.timestamp = now;
-        second.content = Content::Revoked;
-        assert!(!selection_can_revoke(
-            &[first.clone(), second],
-            &selected,
-            now
-        ));
-        assert!(!selection_can_revoke(&[first], &selected, now));
-        assert!(!selection_can_revoke(&[], &[], now));
     }
 
     #[test]

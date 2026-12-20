@@ -315,27 +315,7 @@ pub(crate) struct Sweep {
     base: Vec<String>,
 }
 
-/// Whether a message can join a selection, matching `Worker::forward_job`.
-pub(crate) fn can_select(content: &Content) -> bool {
-    content.can_forward()
-}
-
-/// Adds the messages from `anchor` to `to` to a selection, in either
-/// direction, keeping the chat's order and skipping content that cannot
-/// be forwarded.
-fn add_range(messages: &[Message], ids: &mut Vec<String>, anchor: &str, to: &str) {
-    let position = |id: &str| messages.iter().position(|message| message.id == id);
-    let (Some(from), Some(to)) = (position(anchor), position(to)) else {
-        return;
-    };
-    let (from, to) = (from.min(to), from.max(to));
-    for message in &messages[from..=to] {
-        if can_select(&message.content) && !ids.contains(&message.id) {
-            ids.push(message.id.clone());
-        }
-    }
-    ids.sort_by_key(|id| position(id).unwrap_or(usize::MAX));
-}
+pub(crate) use chirpy_core::messages::{add_range, can_select};
 
 /// The info panel control the keyboard moves to after a view change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

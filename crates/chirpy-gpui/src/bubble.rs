@@ -30,6 +30,18 @@ use crate::widgets::Reachable as _;
 use crate::widgets::{icon_of, translated};
 use gpui_kit_assets::IconName;
 
+/// The check box a selecting row starts with; the room is kept for rows that
+/// cannot be selected, so the bubbles stay aligned.
+fn selection_box(selectable: bool, ticked: bool, tokens: &Tokens) -> impl IntoElement {
+    div()
+        .w(px(18.))
+        .flex_shrink_0()
+        .self_center()
+        .when(selectable, |slot| {
+            slot.child(crate::select::check_box(ticked, tokens))
+        })
+}
+
 /// The reactions a hover offers, as WhatsApp's quick row does.
 pub const QUICK_REACTIONS: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 
@@ -87,6 +99,9 @@ impl Shell {
         };
         let hue = chirpy_core::util::hue(&message.sender) / 360.;
         let name_color = gpui::hsla(hue, 0.55, if tokens.dark { 0.7 } else { 0.38 }, 1.);
+        let selecting = thread.selecting();
+        let selectable = chirpy_core::messages::can_select(&message.content);
+        let ticked = thread.is_selected(&message.id);
         let starred = thread.stars.contains(&message.id);
         let pinned = thread.is_pinned(&message.id);
         let meta = {
@@ -147,6 +162,9 @@ impl Shell {
                     .w_full()
                     .gap(px(6.))
                     .when(mine, |row| row.flex_row_reverse())
+                    .when(selecting && !mine, |row| {
+                        row.child(selection_box(selectable, ticked, tokens))
+                    })
                     .child(
                         v_flex()
                             .max_w(size::BUBBLE)
@@ -226,29 +244,45 @@ impl Shell {
                                     .when(mine, |meta| meta.child(ticks(message.status, tokens))),
                             ),
                     )
-                    .when(!matches!(message.content, Content::Revoked), |row| {
-                        row.child(
-                            h_flex()
-                                .invisible()
-                                .group_hover(row_group, |style| style.visible())
-                                .gap(px(2.))
-                                .children(QUICK_REACTIONS.into_iter().map(|emoji| {
-                                    let id = id.clone();
-                                    div()
-                                        .id(SharedString::from(format!("react-{index}-{emoji}")))
-                                        .px(px(4.))
-                                        .rounded(px(6.))
-                                        .reachable(tokens)
-                                        .cursor_pointer()
-                                        .hover(|style| style.bg(tokens.muted))
-                                        .child(emoji)
-                                        .on_click(cx.listener(
-                                            move |this, _: &ClickEvent, _, cx| {
-                                                this.react(&id, emoji, cx)
-                                            },
-                                        ))
-                                })),
-                        )
+                    .when(
+                        !selecting && !matches!(message.content, Content::Revoked),
+                        |row| {
+                            row.child(
+                                h_flex()
+                                    .invisible()
+                                    .group_hover(row_group, |style| style.visible())
+                                    .gap(px(2.))
+                                    .children(QUICK_REACTIONS.into_iter().map(|emoji| {
+                                        let id = id.clone();
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "react-{index}-{emoji}"
+                                            )))
+                                            .px(px(4.))
+                                            .rounded(px(6.))
+                                            .reachable(tokens)
+                                            .cursor_pointer()
+                                            .hover(|style| style.bg(tokens.muted))
+                                            .child(emoji)
+                                            .on_click(cx.listener(
+                                                move |this, _: &ClickEvent, _, cx| {
+                                                    this.react(&id, emoji, cx)
+                                                },
+                                            ))
+                                    })),
+                            )
+                        },
+                    )
+                    .when(selecting && mine, |row| {
+                        row.child(selection_box(selectable, ticked, tokens))
+                    })
+                    .when(selecting && selectable, |row| {
+                        let id = id.clone();
+                        row.cursor_pointer().on_click(cx.listener(
+                            move |this, event: &ClickEvent, _, cx| {
+                                this.toggle_select(&id, event.modifiers().shift, cx)
+                            },
+                        ))
                     })
                     .context_menu(self.message_menu(message, cx)),
             )
@@ -311,6 +345,7 @@ impl Shell {
         let revoked = matches!(message.content, Content::Revoked);
         let has_info = chirpy_core::messages::has_message_info(message);
         let forwardable = message.content.can_forward();
+        let selectable = chirpy_core::messages::can_select(&message.content);
         let editable = can_edit(message, now);
         let revocable = can_revoke(message, now);
         let starred = self
@@ -369,6 +404,12 @@ impl Shell {
                 menu = menu.item(
                     PopupMenuItem::new(translated(locale, "Forward…"))
                         .on_click(act(Shell::start_forward)),
+                );
+            }
+            if selectable {
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Select"))
+                        .on_click(act(Shell::start_select)),
                 );
             }
             if editable {

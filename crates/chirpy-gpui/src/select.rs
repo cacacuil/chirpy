@@ -1,0 +1,335 @@
+//! Selecting several messages at once, to forward or delete together. A
+//! message's menu starts it; each row then gains a check box and a click
+//! anywhere on it ticks it (Shift extends from the last one), and the
+//! composer gives way to a bar with the count and what can be done.
+
+use gpui::prelude::FluentBuilder as _;
+use gpui::{
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement, StatefulInteractiveElement as _, Styled, Window, div, px,
+};
+use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
+
+use chirpy_core::backend::Command;
+use chirpy_core::i18n;
+use chirpy_core::messages::{add_range, can_select, selection_can_revoke};
+
+use crate::conversation::Thread;
+use crate::shell::{Overlay, Shell};
+use crate::theme::{Tokens, size};
+use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
+
+/// The messages ticked, in the chat's order, and where Shift extends from.
+#[derive(Debug, Default)]
+pub(crate) struct Selection {
+    pub(crate) ids: Vec<String>,
+    anchor: Option<String>,
+}
+
+impl Thread {
+    /// Whether messages are being selected.
+    pub(crate) fn selecting(&self) -> bool {
+        self.selection.is_some()
+    }
+
+    /// Whether `id` is ticked.
+    pub(crate) fn is_selected(&self, id: &str) -> bool {
+        self.selection
+            .as_ref()
+            .is_some_and(|selection| selection.ids.iter().any(|one| one == id))
+    }
+}
+
+/// A row's check box: an outline, or ticked in the accent.
+pub(crate) fn check_box(on: bool, tokens: &Tokens) -> impl IntoElement {
+    div()
+        .size(px(18.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(if on { tokens.accent } else { tokens.border })
+        .when(on, |boxed| {
+            boxed
+                .bg(tokens.accent)
+                .child(icon_of(IconName::Check, tokens.primary_foreground))
+        })
+}
+
+impl Shell {
+    /// Starts selecting with message `id` ticked.
+    pub(crate) fn start_select(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        if !thread
+            .messages
+            .iter()
+            .any(|message| message.id == id && can_select(&message.content))
+        {
+            return;
+        }
+        thread.selection = Some(Selection {
+            ids: vec![id.to_owned()],
+            anchor: Some(id.to_owned()),
+        });
+        cx.notify();
+    }
+
+    /// Ticks or unticks `id`; with `range`, ticks everything from the last
+    /// one touched. Emptying the selection keeps it open, as WhatsApp Web.
+    pub(crate) fn toggle_select(&mut self, id: &str, range: bool, cx: &mut Context<Self>) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        let Some(selection) = &mut thread.selection else {
+            return;
+        };
+        if !thread
+            .messages
+            .iter()
+            .any(|message| message.id == id && can_select(&message.content))
+        {
+            return;
+        }
+        match selection.anchor.clone().filter(|_| range) {
+            Some(anchor) => add_range(&thread.messages, &mut selection.ids, &anchor, id),
+            None => {
+                if let Some(at) = selection.ids.iter().position(|one| one == id) {
+                    selection.ids.remove(at);
+                } else {
+                    selection.ids.push(id.to_owned());
+                    let position = |id: &String| {
+                        thread
+                            .messages
+                            .iter()
+                            .position(|message| &message.id == id)
+                            .unwrap_or(usize::MAX)
+                    };
+                    selection.ids.sort_by_key(position);
+                }
+            }
+        }
+        selection.anchor = Some(id.to_owned());
+        cx.notify();
+    }
+
+    /// Ends the selection; whether there was one.
+    pub(crate) fn cancel_selection(&mut self) -> bool {
+        self.thread
+            .as_mut()
+            .is_some_and(|thread| thread.selection.take().is_some())
+    }
+
+    fn selected_ids(&self) -> Vec<String> {
+        self.thread
+            .as_ref()
+            .and_then(|thread| thread.selection.as_ref())
+            .map(|selection| selection.ids.clone())
+            .unwrap_or_default()
+    }
+
+    fn forward_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids = self.selected_ids();
+        self.start_forward_many(ids, window, cx);
+    }
+
+    fn ask_delete_selection(&mut self, for_everyone: bool, cx: &mut Context<Self>) {
+        if self.selected_ids().is_empty() {
+            return;
+        }
+        self.overlay = Some(Overlay::ConfirmSelection { for_everyone });
+        cx.notify();
+    }
+
+    fn run_delete_selection(&mut self, for_everyone: bool, cx: &mut Context<Self>) {
+        let ids = self.selected_ids();
+        let Some(key) = self.open_key().cloned() else {
+            return;
+        };
+        for id in ids {
+            let (chat, id) = (key.chat.clone(), id);
+            let command = if for_everyone {
+                Command::Revoke { chat, id }
+            } else {
+                Command::DeleteLocal { chat, id }
+            };
+            self.manager.send_in_chat(&key, command);
+        }
+        self.cancel_selection();
+        self.overlay = None;
+        cx.notify();
+    }
+
+    /// The bar that stands where the composer is while selecting.
+    pub(crate) fn selection_bar(
+        &self,
+        thread: &Thread,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let ids = thread
+            .selection
+            .as_ref()
+            .map(|selection| selection.ids.clone())
+            .unwrap_or_default();
+        let any = !ids.is_empty();
+        let revocable = selection_can_revoke(&thread.messages, &ids, chirpy_core::util::now());
+        let count = i18n::fill(
+            &i18n::ngettext(
+                self.locale,
+                "{count} selected",
+                "{count} selected",
+                ids.len() as u32,
+            ),
+            &[("count", &ids.len().to_string())],
+        );
+        let action = |id: &'static str, label: &'static str, look, enabled: bool| {
+            button(id, translated(self.locale, label), look, tokens)
+                .when(!enabled, |one| one.opacity(0.5))
+        };
+        h_flex()
+            .id("selection-bar")
+            .flex_shrink_0()
+            .px(px(16.))
+            .py(px(10.))
+            .gap(px(8.))
+            .border_t_1()
+            .border_color(tokens.border)
+            .child(
+                div()
+                    .id("selection-cancel")
+                    .size(px(32.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(6.))
+                    .reachable(tokens)
+                    .labelled(translated(self.locale, "Cancel selection"))
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .child(icon_of(IconName::X, tokens.muted_foreground))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.cancel_selection();
+                        cx.notify();
+                    })),
+            )
+            .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(count))
+            .child(
+                action("selection-forward", "Forward…", Look::Primary, any).when(any, |one| {
+                    one.on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.forward_selection(window, cx)
+                    }))
+                }),
+            )
+            .child(
+                action(
+                    "selection-delete-everyone",
+                    "Delete for everyone",
+                    Look::Danger,
+                    revocable,
+                )
+                .when(revocable, |one| {
+                    one.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.ask_delete_selection(true, cx)
+                    }))
+                }),
+            )
+            .child(
+                action("selection-delete-me", "Delete for me", Look::Danger, any).when(
+                    any,
+                    |one| {
+                        one.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.ask_delete_selection(false, cx)
+                        }))
+                    },
+                ),
+            )
+            .into_any_element()
+    }
+
+    /// Asks before the selection is deleted, in the words the egui window
+    /// uses.
+    pub(crate) fn confirm_selection_panel(
+        &self,
+        for_everyone: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let count = self.selected_ids().len();
+        let title = if for_everyone {
+            translated(self.locale, "Delete for everyone?")
+        } else {
+            translated(self.locale, "Delete for me?")
+        };
+        let selected = i18n::fill(
+            &i18n::ngettext(
+                self.locale,
+                "{count} selected message",
+                "{count} selected messages",
+                count as u32,
+            ),
+            &[("count", &count.to_string())],
+        );
+        let body = if for_everyone {
+            i18n::ngettext(
+                self.locale,
+                "Everyone in this chat will see \"This message was deleted\" in place of the selected message. This cannot be undone.",
+                "Everyone in this chat will see \"This message was deleted\" in place of the selected messages. This cannot be undone.",
+                count as u32,
+            )
+            .into_owned()
+        } else {
+            translated(
+                self.locale,
+                "This removes these messages from your phone and linked devices. Other people keep their copy. Connect to WhatsApp to delete them. This cannot be undone.",
+            )
+            .to_string()
+        };
+        v_flex()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(size::TITLE)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .child(div().child(selected))
+            .child(div().text_color(tokens.muted_foreground).child(body))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .justify_end()
+                    .child(
+                        button(
+                            "selection-confirm-cancel",
+                            translated(self.locale, "Cancel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| {
+                                this.dismiss(&crate::shell::Dismiss, window, cx)
+                            },
+                        )),
+                    )
+                    .child(
+                        button(
+                            "selection-confirm-go",
+                            translated(self.locale, "Delete"),
+                            Look::Danger,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, cx| {
+                                this.run_delete_selection(for_everyone, cx)
+                            },
+                        )),
+                    ),
+            )
+            .into_any_element()
+    }
+}

@@ -28,8 +28,8 @@ const SHOWN: usize = 50;
 pub(crate) struct Forwarding {
     /// The chat the message is in.
     from: ChatKey,
-    /// The message.
-    message: String,
+    /// The messages, in the chat's order.
+    messages: Vec<String>,
     /// The chats picked, in the order they were picked.
     picked: Vec<ChatId>,
     /// How many chats it may go to at once.
@@ -58,6 +58,19 @@ impl Forwarding {
 impl Shell {
     /// Opens the picker for the open chat's message `id`.
     pub(crate) fn start_forward(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.start_forward_many(vec![id.to_owned()], window, cx);
+    }
+
+    /// Opens the picker for several of the open chat's messages.
+    pub(crate) fn start_forward_many(
+        &mut self,
+        messages: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if messages.is_empty() {
+            return;
+        }
         let Some(from) = self.open_key().cloned() else {
             return;
         };
@@ -73,13 +86,13 @@ impl Shell {
             &from,
             Command::ForwardLimit {
                 from_chat: from.chat.clone(),
-                messages: vec![id.to_owned()],
+                messages: messages.clone(),
             },
         );
         filter.update(cx, |state, cx| state.focus(window, cx));
         self.forwarding = Some(Forwarding {
             from,
-            message: id.to_owned(),
+            messages,
             picked: Vec::new(),
             limit: FORWARD_LIMIT,
             filter,
@@ -106,7 +119,7 @@ impl Shell {
         if let Some(forwarding) = &mut self.forwarding
             && &forwarding.from.account == account
             && &forwarding.from.chat == from_chat
-            && messages.contains(&forwarding.message)
+            && *messages == forwarding.messages
         {
             forwarding.limit_to(*limit);
         }
@@ -124,11 +137,12 @@ impl Shell {
             &forwarding.from,
             Command::Forward {
                 from_chat: forwarding.from.chat.clone(),
-                messages: vec![forwarding.message],
+                messages: forwarding.messages,
                 to_chats: forwarding.picked,
             },
         );
         self.overlay = None;
+        self.cancel_selection();
         self.toast(translated(self.locale, "Forwarded"), cx);
     }
 
