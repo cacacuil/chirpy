@@ -1,4 +1,0 @@
-# From fastframe's own: the tests compare checked-out files byte for byte
-# (include_str! fixtures, the Omarchy hook), so text keeps LF on every
-# platform, as committed. Without it a Windows checkout gets CRLF.
-* text=auto eol=lf
