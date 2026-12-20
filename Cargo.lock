@@ -1108,6 +1108,7 @@ dependencies = [
  "ureq",
  "webp-animation",
  "whatsapp-rust",
+ "windows",
  "windows-native-keyring-store",
  "windows-sys 0.60.2",
  "zbus",

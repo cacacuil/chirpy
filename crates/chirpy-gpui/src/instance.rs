@@ -34,6 +34,11 @@ pub(crate) enum Request {
     /// Reads the palette files again (Omarchy's hook asks for it). Shows
     /// nothing and does not bring the window forward.
     ReloadThemes,
+    /// Quits the running copy, which closing its window leaves in the tray.
+    Quit,
+    /// A start at login: asks nothing of a copy that is already running, so
+    /// a hidden start never brings a window forward.
+    Ping,
 }
 
 impl Request {
@@ -44,14 +49,24 @@ impl Request {
             Self::Open(chat) => chat.verb(),
             Self::Invite(code) => format!("invite {code}"),
             Self::ReloadThemes => "reload-themes".to_owned(),
+            Self::Quit => "quit".to_owned(),
+            Self::Ping => "ping".to_owned(),
         }
+    }
+
+    /// Whether the request only talks to a running copy: it never starts
+    /// Chirpy, and never shows a window.
+    pub(crate) fn is_control(&self) -> bool {
+        matches!(self, Self::ReloadThemes | Self::Quit)
     }
 
     /// What a command-line argument asks for: a group invite link, or a
     /// phone number or chat link.
     pub(crate) fn from_argument(argument: &str) -> Option<Self> {
-        if argument == "reload-themes" {
-            return Some(Self::ReloadThemes);
+        match argument {
+            "reload-themes" => return Some(Self::ReloadThemes),
+            "quit" => return Some(Self::Quit),
+            _ => {}
         }
         match chirpy_core::target::parse(argument) {
             Some(chat) => Some(Self::Open(chat)),
@@ -76,6 +91,7 @@ impl Request {
         match verb {
             "show" => Some(Some(Self::Show)),
             "reload-themes" => Some(Some(Self::ReloadThemes)),
+            "quit" => Some(Some(Self::Quit)),
             "ping" => Some(None),
             _ => None,
         }
@@ -91,13 +107,21 @@ pub(crate) struct Guard {
     _claim: fastframe_instance::Guard,
 }
 
+/// What became of a launch that found Chirpy already running: the line for
+/// the person and the exit code.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Handed {
+    pub(crate) message: String,
+    pub(crate) code: i32,
+}
+
 /// Becomes the running copy, or hands `request` to the one already running
 /// and answers what to tell the person (the process then exits).
 pub(crate) fn acquire(
     runtime: &Path,
     request: &Request,
     waker: &chirpy_core::Waker,
-) -> Result<Guard, String> {
+) -> Result<Guard, Handed> {
     let slot = fastframe_instance::Slot::at(runtime, NAME);
     let requests = Queue::default();
     let (queue, wake) = (Arc::clone(&requests), waker.clone());
@@ -116,26 +140,49 @@ pub(crate) fn acquire(
             requests,
             _claim: claim,
         }),
-        fastframe_instance::Claim::Running(_) => Err(format!(
-            "Chirpy is already running; asked it to {}",
-            match request {
-                Request::Show => "show its window",
-                Request::Open(_) => "open the chat",
-                Request::Invite(_) => "show the group invite",
-                Request::ReloadThemes => "read its themes again",
+        fastframe_instance::Claim::Running(_) => Err(Handed {
+            message: match request {
+                Request::Show => "Chirpy is already running; asked it to show its window",
+                Request::Open(_) => "Chirpy is already running; asked it to open the chat",
+                Request::Invite(_) => {
+                    "Chirpy is already running; asked it to show the group invite"
+                }
+                Request::ReloadThemes => {
+                    "Chirpy is already running; asked it to read its themes again"
+                }
+                Request::Quit => "Asked the running Chirpy to quit",
+                Request::Ping => "Chirpy is already running",
             }
-        )),
+            .to_owned(),
+            code: 0,
+        }),
+        // A copy too old for a control request is left as it is.
+        fastframe_instance::Claim::Declined if request.is_control() => Err(Handed {
+            message: match request {
+                Request::Quit => {
+                    "The running Chirpy is too old to quit from the command line; \
+                     use Quit in its tray menu."
+                }
+                _ => "The running Chirpy is too old to reload themes from the command line.",
+            }
+            .to_owned(),
+            code: 1,
+        }),
         // A copy that does not know the request still holds the archive, so
         // it is at most brought forward.
         fastframe_instance::Claim::Declined => {
             let _ = slot.send("show");
-            Err(
-                "Chirpy is already running, but that copy cannot open the link; \
-                 asked it to show its window instead"
+            Err(Handed {
+                message: "Chirpy is already running, but that copy cannot open the link; \
+                          asked it to show its window instead"
                     .to_owned(),
-            )
+                code: 0,
+            })
         }
-        _ => Err("Chirpy is already running but did not answer".to_owned()),
+        _ => Err(Handed {
+            message: "Chirpy is already running but did not answer".to_owned(),
+            code: i32::from(request.is_control()),
+        }),
     }
 }
 
@@ -147,7 +194,7 @@ impl Shell {
         };
         let requests = std::mem::take(&mut *queue.lock().unwrap_or_else(|p| p.into_inner()));
         for request in requests {
-            if request != Request::ReloadThemes {
+            if !request.is_control() {
                 window.activate_window();
             }
             self.follow_request(request, window, cx);
@@ -162,7 +209,8 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         match request {
-            Request::Show => {}
+            Request::Show | Request::Ping => {}
+            Request::Quit => cx.quit(),
             Request::Open(chat) => self.open_link(chat, window, cx),
             Request::Invite(code) => self.start_invite(code, window, cx),
             Request::ReloadThemes => self.reload_themes(),
@@ -248,6 +296,13 @@ mod tests {
             Some(Request::ReloadThemes)
         );
         assert_eq!(Request::ReloadThemes.verb(), "reload-themes");
+        // Quitting is asked of the running copy; a start at login asks nothing.
+        assert_eq!(Request::parse("quit"), Some(Some(Request::Quit)));
+        assert_eq!(Request::from_argument("quit"), Some(Request::Quit));
+        assert_eq!(Request::Quit.verb(), "quit");
+        assert_eq!(Request::Ping.verb(), "ping");
+        assert!(Request::Quit.is_control() && Request::ReloadThemes.is_control());
+        assert!(!Request::Show.is_control() && !Request::Ping.is_control());
         let chat = Chat {
             chat: "20123456789@s.whatsapp.net".into(),
             text: Some("Hello there".into()),
@@ -285,8 +340,15 @@ mod tests {
             text: None,
         };
         let second = acquire(home.path(), &Request::Open(chat.clone()), &waker);
-        assert!(second.err().unwrap().contains("open the chat"));
+        let handed = second.err().unwrap();
+        assert!(handed.message.contains("open the chat"));
+        assert_eq!(handed.code, 0);
+        // A start at login leaves the running copy alone.
+        let hidden = acquire(home.path(), &Request::Ping, &waker).err().unwrap();
+        assert_eq!(hidden.message, "Chirpy is already running");
+        let quit = acquire(home.path(), &Request::Quit, &waker).err().unwrap();
+        assert_eq!(quit.code, 0);
         let queued = first.requests.lock().unwrap().clone();
-        assert_eq!(queued, vec![Request::Open(chat)]);
+        assert_eq!(queued, vec![Request::Open(chat), Request::Quit]);
     }
 }

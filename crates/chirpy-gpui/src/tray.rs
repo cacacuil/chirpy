@@ -87,6 +87,7 @@ impl Shell {
     /// GPUI cannot destroy a window and make another around the same
     /// accounts, so the window is kept rather than recreated.
     pub(crate) fn close_window(&mut self, window: &mut Window, cx: &mut gpui::App) -> bool {
+        self.save_window();
         if !closing_keeps_running(cfg!(target_os = "macos"), self.outside.tray_shown()) {
             return true;
         }

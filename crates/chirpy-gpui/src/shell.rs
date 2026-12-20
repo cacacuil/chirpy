@@ -397,6 +397,12 @@ pub struct Shell {
     /// Settings' proxy field, made when Settings first opens.
     pub(crate) proxy_field: Option<crate::settings::ProxyField>,
     pub(crate) focus: FocusHandle,
+    /// Sleep and wake, the login item, other apps' media and the window's
+    /// place (`system.rs`).
+    pub(crate) system: crate::system::System,
+    /// `--verbose` was asked for, and is asked again of a restart into an
+    /// update.
+    pub(crate) verbose: bool,
     _quit: Subscription,
 }
 
@@ -457,6 +463,8 @@ impl Shell {
                     summary.max.as_secs_f64() * 1e3,
                 );
             }
+            shell.save_window();
+            shell.release_media();
             let busy = shell.manager.quit(Instant::now() + QUIT_WAIT);
             log::info!("accounts stopped, {busy} still busy");
             if busy > 0 {
@@ -544,6 +552,8 @@ impl Shell {
             label_edit: None,
             proxy_field: None,
             focus,
+            system: Default::default(),
+            verbose: false,
             _quit: quit,
         }
     }
@@ -1989,12 +1999,14 @@ impl chirpy_core::Notify for ChannelWake {
     }
 }
 
-/// Builds the shell and starts pumping its accounts' events.
+/// Builds the shell and starts pumping its accounts' events. `start` lets
+/// the accounts open their archives and link at once.
 pub fn open(
     manager: AccountManager<Clients>,
     wakes: async_channel::Receiver<()>,
     waker: chirpy_core::Waker,
     prefs_file: PathBuf,
+    start: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<Shell> {
@@ -2007,7 +2019,12 @@ pub fn open(
         shell.update(cx, |shell, cx| shell.close_window(window, cx))
     });
     shell.update(cx, |shell, cx| {
-        shell.manager.start();
+        // After an update the accounts wait until the new copy has said it
+        // is up (`Shell::start_after`), so a copy that cannot start never
+        // touches an archive.
+        if start {
+            shell.manager.start();
+        }
         shell.pump(cx);
         shell.lock_now(window, cx);
         Shell::watch_idle(window, cx);
@@ -2023,6 +2040,7 @@ pub fn open(
                     shell.follow_themes(window, cx);
                     shell.follow_group_open(window, cx);
                     shell.follow_updates(cx);
+                    shell.follow_system(cx);
                 });
                 if alive.is_err() {
                     break;

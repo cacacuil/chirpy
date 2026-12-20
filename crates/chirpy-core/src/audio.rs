@@ -32,6 +32,16 @@ mod output;
 /// What a call's speaker and microphone are called in the system's volume mixer.
 const CALL_STREAM: &str = "Call";
 
+/// Names Chirpy, with its icon, for the system's volume mixer. Call it once
+/// at startup, before any device is opened or listed; later calls change
+/// nothing.
+pub fn name_app() {
+    let _ = ff_audio::set_app_info(ff_audio::AppInfo {
+        name: "Chirpy".into(),
+        icon: Some("chirpy".into()),
+    });
+}
+
 pub use microphone::{Microphone, microphones};
 pub use output::{MixOutput, Monitor};
 pub use output::{Output, open_output};

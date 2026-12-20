@@ -44,7 +44,7 @@ pub mod links;
 #[cfg(target_os = "macos")]
 pub mod macos;
 pub mod markup;
-pub mod media_pause;
+pub use chirpy_core::media_pause;
 pub mod motion;
 pub mod nav;
 pub mod notify;

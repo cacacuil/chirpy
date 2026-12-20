@@ -424,6 +424,14 @@ impl<F: ClientFactory> AccountManager<F> {
         self.shared.proxy = proxy.to_owned();
     }
 
+    /// Tells every account the machine woke from sleep, so each checks its
+    /// link and reconnects one the sleep left dead.
+    pub fn resumed(&self) {
+        for client in self.clients.values() {
+            client.send(Command::Resumed);
+        }
+    }
+
     /// Lets every account open its archive and link.
     pub fn start(&mut self) {
         for client in self.clients.values_mut() {

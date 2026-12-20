@@ -96,7 +96,7 @@ impl Shared {
             match spawned {
                 Ok(_) => self.worker = Some(sender),
                 Err(error) => {
-                    log::warn!("could not start the media pause worker: {error}");
+                    tracing::warn!("could not start the media pause worker: {error}");
                     return false;
                 }
             }
@@ -161,7 +161,9 @@ mod platform {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-                .inspect_err(|error| log::warn!("could not start the media pause runtime: {error}"))
+                .inspect_err(|error| {
+                    tracing::warn!("could not start the media pause runtime: {error}")
+                })
                 .ok();
             Self { runtime }
         }
@@ -175,14 +177,14 @@ mod platform {
                 let connection = match Connection::session().await {
                     Ok(connection) => connection,
                     Err(error) => {
-                        log::warn!("could not reach the session bus to pause media: {error}");
+                        tracing::warn!("could not reach the session bus to pause media: {error}");
                         return Vec::new();
                     }
                 };
                 let names = match list_players(&connection).await {
                     Ok(names) => names,
                     Err(error) => {
-                        log::warn!("could not list media players: {error}");
+                        tracing::warn!("could not list media players: {error}");
                         return Vec::new();
                     }
                 };
@@ -192,15 +194,15 @@ mod platform {
                         Ok(status) if status == "Playing" => {
                             match call(&connection, &name, "Pause").await {
                                 Ok(()) => paused.push(name),
-                                Err(error) => log::warn!("could not pause {name}: {error}"),
+                                Err(error) => tracing::warn!("could not pause {name}: {error}"),
                             }
                         }
                         Ok(_) => {}
-                        Err(error) => log::debug!("could not read {name}'s status: {error}"),
+                        Err(error) => tracing::debug!("could not read {name}'s status: {error}"),
                     }
                 }
                 if !paused.is_empty() {
-                    log::info!("paused {}", paused.join(", "));
+                    tracing::info!("paused {}", paused.join(", "));
                 }
                 paused
             })
@@ -218,7 +220,7 @@ mod platform {
                 let connection = match Connection::session().await {
                     Ok(connection) => connection,
                     Err(error) => {
-                        log::warn!("could not reach the session bus to resume media: {error}");
+                        tracing::warn!("could not reach the session bus to resume media: {error}");
                         return;
                     }
                 };
@@ -226,8 +228,8 @@ mod platform {
                     // A player that quit meanwhile, or whose name changed, as
                     // Chromium's per-process names do, cannot be resumed.
                     match call(&connection, &name, "Play").await {
-                        Ok(()) => log::info!("resumed {name}"),
-                        Err(error) => log::warn!("could not resume {name}: {error}"),
+                        Ok(()) => tracing::info!("resumed {name}"),
+                        Err(error) => tracing::warn!("could not resume {name}: {error}"),
                     }
                 }
             });
@@ -277,7 +279,7 @@ mod platform {
             let sessions = match sessions() {
                 Ok(sessions) => sessions,
                 Err(error) => {
-                    log::warn!("could not list media sessions: {error}");
+                    tracing::warn!("could not list media sessions: {error}");
                     return Vec::new();
                 }
             };
@@ -295,12 +297,12 @@ mod platform {
                 };
                 match session.TryPauseAsync().and_then(|pause| pause.join()) {
                     Ok(true) => paused.push(app),
-                    Ok(false) => log::warn!("{app} refused to pause"),
-                    Err(error) => log::warn!("could not pause {app}: {error}"),
+                    Ok(false) => tracing::warn!("{app} refused to pause"),
+                    Err(error) => tracing::warn!("could not pause {app}: {error}"),
                 }
             }
             if !paused.is_empty() {
-                log::info!("paused {}", paused.join(", "));
+                tracing::info!("paused {}", paused.join(", "));
             }
             paused
         }
@@ -313,7 +315,7 @@ mod platform {
             let sessions = match sessions() {
                 Ok(sessions) => sessions,
                 Err(error) => {
-                    log::warn!("could not list media sessions to resume: {error}");
+                    tracing::warn!("could not list media sessions to resume: {error}");
                     return;
                 }
             };
@@ -325,9 +327,9 @@ mod platform {
                     continue;
                 }
                 match session.TryPlayAsync().and_then(|play| play.join()) {
-                    Ok(true) => log::info!("resumed {app}"),
-                    Ok(false) => log::warn!("{app} refused to resume"),
-                    Err(error) => log::warn!("could not resume {app}: {error}"),
+                    Ok(true) => tracing::info!("resumed {app}"),
+                    Ok(false) => tracing::warn!("{app} refused to resume"),
+                    Err(error) => tracing::warn!("could not resume {app}: {error}"),
                 }
             }
         }

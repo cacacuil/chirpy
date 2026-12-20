@@ -222,7 +222,7 @@ impl Shell {
         {
             updates.tasks.run(Task::Install {
                 prepared,
-                arguments: Vec::new(),
+                arguments: relaunch_arguments(self.verbose),
             });
         }
         cx.notify();
@@ -349,4 +349,13 @@ impl Shell {
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.download_update(cx)))
             .into_any_element()
     }
+}
+
+/// What the updated copy is started with: what this one was asked for that
+/// still applies after a restart.
+fn relaunch_arguments(verbose: bool) -> Vec<String> {
+    verbose
+        .then(|| "--verbose".to_owned())
+        .into_iter()
+        .collect()
 }

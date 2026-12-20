@@ -173,9 +173,36 @@ features away from people.
 | Screen readers | 🟡 | Controls carry roles and icon-only ones their names (AccessKit, through GPUI); not yet tried with a screen reader |
 | Open the log | ✅ | Settings, Troubleshooting. GPUI now writes `chirpy.log` as egui does (`ff-log`, the same protocol redaction, now `chirpy_core::diagnostics`) and opens it with `opener::open_or_reveal` |
 
+## The process
+
+What the binary does that is not a view: checked against the egui window's
+`main.rs` and `app.rs` before that crate was deleted.
+
+| Duty | GPUI | Notes |
+|---|---|---|
+| Update helper flags before anything else | ✅ | `chirpy_core::updates::intercept` is the first line of `main`: `--apply-update` runs the helper and exits, `--update-receipt` and `--update-error` come off the command line; `tests/update_flags.rs` (moved from the egui crate) runs the built binary and checks no folder, lock or log was made on the way. After an update the accounts start only once the receipt is acknowledged (`Shell::start_after`) |
+| `--version`, `--help`, unknown options refused | ✅ | `chirpy --version` answers `chirpy <version>`, the exact line every release's update helper checks; an option Chirpy does not know exits with 2 and the usage text (`Cli::parse`, tested) |
+| `--verbose` | ✅ | The WhatsApp library's debug lines, redacted as always; asked again of a restart into an update |
+| Log file, panics, protocol redaction | ✅ | `ff-log`; the default filter now keeps the engine's INFO lines too (`chirpy=info` covers `chirpy_core`; it named only the window before), tested |
+| One instance; `quit` and `reload-themes` verbs | ✅ | `chirpy quit` asks the running copy to quit and succeeds quietly when none runs; neither verb ever starts Chirpy or shows a window (`instance.rs`, tested) |
+| Moving a single-number layout into its folder | ✅ | `AppDirs::adopt_single_account` runs after logging starts in a real run; a failure stops the start and says why |
+| Name and icon in the system's volume mixer | ✅ | `chirpy_core::audio::name_app` before any device opens; a call's streams are the core's "Call" stream as before |
+| Phone number formats prepared off the UI thread | ✅ | `util::prepare_phone_formats` |
+| Start at login | ✅ | Settings, Behaviour: "Start at login", shown only where the installation can (`autostart.rs`, moved from egui; fastframe-autostart: XDG autostart or the Flatpak portal, the macOS login item with its bundled agent, the Windows Run key). The platform's record is the only state. Seen on Linux: the switch wrote the autostart entry with `--start-hidden`. macOS and Windows were not run |
+| `--start-hidden` | ✅ | A start at login opens the window minimized (hidden with the app on macOS) and asks nothing of a copy already running; a link, a demo or a just-installed update shows the window. Unlike egui there is no wait for a tray: a minimized window is always reachable from the taskbar |
+| Sleep and wake | ✅ | fastframe-power: after a wake every number gets `Command::Resumed` (`AccountManager::resumed`, tested) and reconnects; before a sleep or the end of the session the window's place is saved and the suspend acknowledged. Every other preference and the roster are written when they change, so there is no queue to flush. No sleep was triggered in the container |
+| Window size and place remembered | ✅ | `window.json` keeps where the window was left and whether it was maximized; the next start opens there only if a good part of it is on a connected display (`SavedWindow::placed`, tested). Seen under Xvfb: size and place came back across restarts. Wayland gives no position, so only the size returns there |
+| Pause other apps' media while recording or playing | ✅ | `chirpy_core::media_pause` (moved from egui; MPRIS on Linux, the system media transport controls on Windows, nothing on macOS) holds while a voice message records or plays, a call is live, or a video plays with sound; Settings, Behaviour has the switch where supported. No player ran in the container; the hold counting is tested |
+| Startup failure shown | ✅ | Folders, the account move, the accounts or the window failing to open say why on stderr and, on Windows, in a message box (a release has no console), with the log's path. The egui window's OpenGL driver advice is gone with OpenGL. The Windows box was written, not compiled |
+| macOS application menu | 🟡 | A Chirpy menu with Settings, Lock Chirpy, Services and Quit (`system::set_menus`). egui's Edit, View and Window menus are not carried; the shortcuts work without them. Written, never compiled or run on macOS |
+| macOS Dock icon for an unbundled build | ✅ | `fastframe_dock::set_icon`; written, not compiled here |
+
 ## Left out on purpose
 
 | Feature | Why |
 |---|---|
 | The egui window's custom title bar setting | GPUI draws its own title bar on Linux and Windows and uses the native one on macOS; no setting needed |
 | Anything automated: bots, scripting, scheduled or bulk sends | Never, in either window (AGENTS.md) |
+| The demo tour, `--demo-page`, `--demo-shot` and `--demo-hover` | They drove egui's frame loop. The GPUI demo is `--demo` (and `--demo-long`, `--demo-numbers N`); screenshots are taken from the display (DEMO.md) |
+| StallWatch (a log line for any frame over 250 ms) | It wrapped egui's update; `--frame-times` prints GPUI's frame gaps instead |
+| The Windows Ctrl+Alt+Q fix | It restored text egui-winit dropped; GPUI reads text from the platform's own input |

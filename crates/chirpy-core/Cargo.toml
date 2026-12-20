@@ -189,6 +189,9 @@ windows-native-keyring-store = { version = "1.1", default-features = false }
 windows-sys = { version = "0.60", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse"] }
 # The camera for video calls, through Media Foundation.
 nokhwa = { version = "0.10.11", default-features = false, features = ["input-msmf"] }
+# The system media transport controls, to pause other apps' media while a
+# voice message plays or records (media_pause.rs).
+windows = { version = "0.62", features = ["Media_Control", "Foundation_Collections"] }
 
 [dev-dependencies]
 # Checks that core's tracing events reach a `log` logger (tests/log_bridge.rs).

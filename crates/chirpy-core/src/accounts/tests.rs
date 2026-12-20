@@ -602,6 +602,22 @@ fn a_new_chat_is_filed_and_listed_once() {
 }
 
 #[test]
+fn a_wake_from_sleep_reaches_every_account() {
+    let manager = two_accounts();
+    manager.resumed();
+    for account in ["1", "2"] {
+        let line = line(&manager, account);
+        let resumed = line
+            .borrow()
+            .sent
+            .iter()
+            .filter(|command| matches!(command, Command::Resumed))
+            .count();
+        assert_eq!(resumed, 1, "account {account}");
+    }
+}
+
+#[test]
 fn the_download_folder_and_proxy_reach_every_account_including_later_ones() {
     const PROXY: &str = "socks5h://127.0.0.1:9050";
     let mut manager = two_accounts();

@@ -30,6 +30,7 @@ pub mod group_admin;
 pub use chirpy_l10n as i18n;
 pub mod image;
 pub mod label_edit;
+pub mod media_pause;
 pub mod mentions;
 pub mod messages;
 pub mod model;

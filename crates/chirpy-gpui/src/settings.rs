@@ -823,6 +823,43 @@ impl Shell {
                         cx.notify();
                     })),
             )
+            // Only where this installation can start at login; the switch
+            // shows what the platform has, and moves once it answered.
+            .children(self.system.start_at_login.map(|on| {
+                Switch::new("start-at-login")
+                    .checked(on)
+                    .label(translated(self.locale, "Start at login"))
+                    .on_click(
+                        cx.listener(|this, checked: &bool, _, _| this.set_start_at_login(*checked)),
+                    )
+            }))
+            // macOS has no public way to pause other apps' media.
+            .when(chirpy_core::media_pause::SUPPORTED, |panel| {
+                panel
+                    .child(
+                        Switch::new("pause-other-media")
+                            .checked(self.prefs.pause_other_media)
+                            .label(translated(
+                                self.locale,
+                                "Pause other media while recording or playing",
+                            ))
+                            .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                this.prefs.pause_other_media = *checked;
+                                this.save_prefs();
+                                this.hold_media();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .text_size(size::META)
+                            .text_color(tokens.muted_foreground)
+                            .child(translated(
+                                self.locale,
+                                "Music and videos in other apps resume afterwards.",
+                            )),
+                    )
+            })
     }
 
     /// Asks before unlinking a number and deleting what it keeps here.

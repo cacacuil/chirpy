@@ -1,7 +1,7 @@
 //! What the window remembers between runs: the sidebar's width, the
-//! palette and how it behaves across numbers. Kept apart from the egui
-//! window's settings, which go with it. Per-number choices (label, colour,
-//! notifications, read receipts) live in the account roster instead.
+//! palette, where the window was left and how it behaves across numbers.
+//! Per-number choices (label, colour, notifications, read receipts) live in
+//! the account roster instead.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -98,6 +98,118 @@ pub struct Prefs {
     /// Each number's wallpaper image (our copy of it), by account id. An
     /// image replaces the colour and the doodles in that number's chats.
     pub wallpaper_images: BTreeMap<String, PathBuf>,
+    /// Other apps' music pauses while a voice message plays or records, or a
+    /// call is up, and resumes afterwards (Linux and Windows).
+    pub pause_other_media: bool,
+    /// Where the window was when it last closed. Not a setting.
+    pub window: Option<SavedWindow>,
+}
+
+/// The window's smallest size, in points.
+pub const MIN_WIDTH: f32 = 720.;
+pub const MIN_HEIGHT: f32 = 480.;
+
+/// A rectangle in points, in the desktop's coordinates.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Rect {
+    /// GPUI's bounds as a plain rectangle.
+    pub fn of(bounds: gpui::Bounds<gpui::Pixels>) -> Self {
+        Self {
+            x: bounds.origin.x.into(),
+            y: bounds.origin.y.into(),
+            width: bounds.size.width.into(),
+            height: bounds.size.height.into(),
+        }
+    }
+
+    fn to_bounds(self) -> gpui::Bounds<gpui::Pixels> {
+        gpui::Bounds {
+            origin: gpui::point(gpui::px(self.x), gpui::px(self.y)),
+            size: gpui::size(gpui::px(self.width), gpui::px(self.height)),
+        }
+    }
+
+    /// How much of `self` lies inside `other`, in square points.
+    fn overlap(self, other: Rect) -> f32 {
+        let width = (self.x + self.width).min(other.x + other.width) - self.x.max(other.x);
+        let height = (self.y + self.height).min(other.y + other.height) - self.y.max(other.y);
+        width.max(0.) * height.max(0.)
+    }
+}
+
+/// Where the window was left: its place and size while not maximized, and
+/// whether it was maximized.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedWindow {
+    #[serde(flatten)]
+    pub rect: Rect,
+    #[serde(default)]
+    pub maximized: bool,
+}
+
+impl SavedWindow {
+    /// What to remember of a window's bounds. A fullscreen window comes
+    /// back at its restored size.
+    pub fn of(bounds: gpui::WindowBounds) -> Self {
+        let (rect, maximized) = match bounds {
+            gpui::WindowBounds::Windowed(rect) | gpui::WindowBounds::Fullscreen(rect) => {
+                (rect, false)
+            }
+            gpui::WindowBounds::Maximized(rect) => (rect, true),
+        };
+        Self {
+            rect: Rect::of(rect),
+            maximized,
+        }
+    }
+
+    /// The remembered window as it may open on `displays`: never smaller
+    /// than the window's minimum, and only where a good part of it shows on
+    /// some display (a monitor that is gone would leave it out of reach).
+    /// `None` opens the default window instead. A file edited into nonsense
+    /// is `None` too.
+    pub fn placed(self, displays: &[Rect]) -> Option<Self> {
+        let Rect {
+            x,
+            y,
+            width,
+            height,
+        } = self.rect;
+        if ![x, y, width, height].iter().all(|value| value.is_finite()) {
+            return None;
+        }
+        let rect = Rect {
+            x,
+            y,
+            width: width.max(MIN_WIDTH),
+            height: height.max(MIN_HEIGHT),
+        };
+        // A quarter of the window, or of the display when that is smaller.
+        let seen = displays.iter().any(|display| {
+            let needed = (rect.width * rect.height).min(display.width * display.height) / 4.;
+            needed > 0. && rect.overlap(*display) >= needed
+        });
+        seen.then_some(Self {
+            rect,
+            maximized: self.maximized,
+        })
+    }
+
+    /// The bounds a window is opened with.
+    pub fn bounds(self) -> gpui::WindowBounds {
+        if self.maximized {
+            gpui::WindowBounds::Maximized(self.rect.to_bounds())
+        } else {
+            gpui::WindowBounds::Windowed(self.rect.to_bounds())
+        }
+    }
 }
 
 impl Default for Prefs {
@@ -126,6 +238,8 @@ impl Default for Prefs {
             wallpaper_images: BTreeMap::new(),
             message_sound: NotificationSound::System,
             mention_sound: NotificationSound::System,
+            pause_other_media: true,
+            window: None,
         }
     }
 }
@@ -209,6 +323,16 @@ mod tests {
             wallpaper_color: WallpaperColor::Cruise,
             dark_wallpaper_color: WallpaperColor::Nordic,
             wallpaper_images: BTreeMap::from([("1".to_owned(), "/state/wallpaper.png".into())]),
+            pause_other_media: false,
+            window: Some(SavedWindow {
+                rect: Rect {
+                    x: 40.,
+                    y: 60.,
+                    width: 1100.,
+                    height: 700.,
+                },
+                maximized: true,
+            }),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);
@@ -275,5 +399,56 @@ mod tests {
         assert_eq!(older.on_new_message, OnNewMessage::NotifyOnly);
         // Nothing is asked of GitHub until the person turns the check on.
         assert!(!older.check_for_updates);
+    }
+
+    fn window(x: f32, y: f32, width: f32, height: f32) -> SavedWindow {
+        SavedWindow {
+            rect: Rect {
+                x,
+                y,
+                width,
+                height,
+            },
+            maximized: false,
+        }
+    }
+
+    #[test]
+    fn a_remembered_window_opens_only_where_it_can_be_seen() {
+        let display = Rect {
+            x: 0.,
+            y: 0.,
+            width: 1920.,
+            height: 1080.,
+        };
+        let saved = window(100., 80., 1280., 800.);
+        assert_eq!(saved.placed(&[display]), Some(saved));
+        // On a monitor that is gone, or mostly off the edge: the default.
+        assert_eq!(window(2500., 80., 1280., 800.).placed(&[display]), None);
+        assert_eq!(window(1800., 1000., 1280., 800.).placed(&[display]), None);
+        // On a second monitor it stays there.
+        let second = Rect {
+            x: 1920.,
+            ..display
+        };
+        let there = window(2500., 80., 1280., 800.);
+        assert_eq!(there.placed(&[display, second]), Some(there));
+        // Never smaller than the window may be, and never nonsense.
+        let small = window(0., 0., 10., 10.).placed(&[display]).unwrap();
+        assert_eq!(
+            (small.rect.width, small.rect.height),
+            (MIN_WIDTH, MIN_HEIGHT)
+        );
+        assert_eq!(window(f32::NAN, 0., 800., 600.).placed(&[display]), None);
+        assert_eq!(saved.placed(&[]), None);
+        // A maximized window keeps the size it restores to.
+        let maximized = SavedWindow {
+            maximized: true,
+            ..saved
+        };
+        assert!(matches!(
+            maximized.placed(&[display]).unwrap().bounds(),
+            gpui::WindowBounds::Maximized(_)
+        ));
     }
 }
