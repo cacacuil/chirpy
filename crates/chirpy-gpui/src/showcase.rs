@@ -161,10 +161,20 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
             true,
             Content::Video {
                 caption: None,
-                media: media("video/mp4", 4_800_000, Some(1280), Some(720)),
-                seconds: Some(12),
+                media: media("video/mp4", 35_000, Some(320), Some(180)),
+                seconds: Some(3),
                 gif: false,
                 note: false,
+            },
+        ),
+        (
+            false,
+            Content::Video {
+                caption: None,
+                media: media("video/mp4", 600_000, Some(320), Some(180)),
+                seconds: Some(3),
+                gif: false,
+                note: true,
             },
         ),
         (
@@ -210,12 +220,18 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
         .collect()
 }
 
+/// The three-second clip every demo video message plays: the core's own
+/// test fixture, a made-up picture with a tone.
+pub(crate) const SAMPLE_VIDEO: &[u8] =
+    include_bytes!("../../chirpy-core/tests/fixtures/video/sample.mp4");
+
 /// Makes the file a showcase message's download would bring, in `dir`.
 pub fn fetch(message: &Message, dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let (name, bytes) = match &message.content {
         Content::Image { .. } => ("view.bmp", bmp(360, 240, [40, 110, 170], [230, 170, 90])),
         Content::Sticker { .. } => ("sticker.bmp", bmp(128, 128, [250, 200, 60], [240, 90, 120])),
+        Content::Video { .. } => ("clip.mp4", SAMPLE_VIDEO.to_vec()),
         Content::Audio { .. } => ("voice.ogg", chirpy_core::voice::encode(&tone())?),
         Content::Document { .. } => (
             "trail-map.pdf",
@@ -339,7 +355,7 @@ mod tests {
     fn the_showcase_holds_one_message_of_each_kind_in_order() {
         let chat = Chat::new("15550100013@s.whatsapp.net".into(), CHAT_NAME.into());
         let shown = messages(&chat, 10_000);
-        assert_eq!(shown.len(), 10);
+        assert_eq!(shown.len(), 11);
         assert!(
             shown
                 .windows(2)

@@ -281,6 +281,8 @@ pub struct Shell {
     pub(crate) palette: Option<Palette>,
     /// Plays voice notes, one at a time.
     pub(crate) player: chirpy_core::audio::Player,
+    /// The video playing in its bubble.
+    pub(crate) video: crate::video::Video,
     /// Whether a playing voice note's progress is being redrawn.
     pub(crate) ticking: bool,
     /// Short notices waiting for the next frame to show them.
@@ -489,6 +491,7 @@ impl Shell {
             next_attachment: 0,
             demo: false,
             player: chirpy_core::audio::Player::new(waker.clone()),
+            video: crate::video::Video::new(waker.clone()),
             waker,
             ticking: false,
             toasts: Vec::new(),
@@ -751,6 +754,7 @@ impl Shell {
                 self.overlay = None;
             }
             Some(Overlay::Updates) => {
+                self.stop_video(cx);
                 self.statuses.leave();
                 self.overlay = None;
             }

@@ -60,6 +60,7 @@ mod theme;
 mod themes;
 mod tray;
 mod updates;
+mod video;
 mod wallpaper;
 mod widgets;
 
@@ -216,6 +217,9 @@ fn main() {
                     shell.requests = requests;
                     shell.log_file = log_file;
                     shell.demo = demo;
+                    if demo {
+                        shell.video.player.silence();
+                    }
                     shell.start_themes();
                     if demo {
                         shell.calls = crate::calls::Calls::new(false);

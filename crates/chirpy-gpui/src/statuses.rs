@@ -34,6 +34,10 @@ use crate::calls::round;
 use crate::inbox::pill;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
+
+/// The most a status video is drawn at in the viewer.
+const STATUS_VIDEO_WIDTH: f32 = 360.;
+const STATUS_VIDEO_HEIGHT: f32 = 480.;
 use crate::widgets::{Look, Reachable as _, avatar_with, button, icon_of, translated};
 
 /// A number's statuses, as last sent.
@@ -165,6 +169,7 @@ impl Shell {
             .filter(|account| self.store().account(account).is_some())
             .or_else(|| self.number_on_screen())
             .or_else(|| self.manager.roster().order().into_iter().next());
+        self.stop_video(cx);
         self.statuses.leave();
         self.overlay = Some(Overlay::Updates);
         self.palette = None;
@@ -176,6 +181,7 @@ impl Shell {
 
     /// Switches the page to `account` and asks it for its statuses.
     fn show_statuses_of(&mut self, account: AccountId, cx: &mut Context<Self>) {
+        self.stop_video(cx);
         self.statuses.leave();
         self.statuses.account = Some(account.clone());
         self.manager.send(&account, Command::LoadStatuses);
@@ -191,6 +197,7 @@ impl Shell {
 
     /// Steps through the run.
     fn step_status(&mut self, forward: bool, cx: &mut Context<Self>) {
+        self.stop_video(cx);
         let Some((group, index)) = self.statuses.shown() else {
             return;
         };
@@ -395,6 +402,7 @@ impl Shell {
                         .as_ref()
                         .is_some_and(|draft| draft.posting == Some(*attempt)) =>
             {
+                self.stop_video(cx);
                 self.statuses.leave();
                 cx.notify();
             }
@@ -453,6 +461,7 @@ impl Shell {
                     )
                     .labelled(translated(self.locale, "Back"))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.stop_video(cx);
                         this.statuses.leave();
                         cx.notify();
                     })),
@@ -699,28 +708,37 @@ impl Shell {
                 card.bg(tokens.muted)
                     .gap(px(8.))
                     .child(match path {
-                        Some(path) => v_flex()
-                            .gap(px(10.))
-                            .items_center()
-                            .child(icon_of(IconName::Film, tokens.muted_foreground))
-                            .child(
-                                button(
-                                    "status-play",
-                                    translated(locale, "Open in system player"),
-                                    Look::Primary,
-                                    tokens,
-                                )
-                                .on_click(cx.listener(
-                                    move |this, _: &ClickEvent, _, cx| {
-                                        if let Err(error) =
-                                            chirpy_core::opener::open_or_reveal(this.locale, &path)
-                                        {
-                                            this.toast(error, cx);
-                                        }
-                                    },
-                                )),
+                        Some(path) => {
+                            let (width, height) = crate::media::fitted(
+                                media.width,
+                                media.height,
+                                (STATUS_VIDEO_WIDTH, STATUS_VIDEO_HEIGHT),
+                            );
+                            let id = status.id.clone();
+                            let toggle = cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.play_video(&id, &path, cx)
+                            });
+                            let poster = div()
+                                .size_full()
+                                .bg(tokens.background)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon_of(IconName::Film, tokens.muted_foreground))
+                                .into_any_element();
+                            self.video_stage(
+                                &status.id,
+                                poster,
+                                crate::video::Stage {
+                                    seconds: None,
+                                    note: false,
+                                    size: (width, height),
+                                },
+                                toggle,
+                                tokens,
+                                cx,
                             )
-                            .into_any_element(),
+                        }
                         None => missing(
                             media.path.is_some() || status.download_failed,
                             translated(locale, "Downloading the video…"),

@@ -200,7 +200,9 @@ impl DemoStatuses {
                         Content::Video { media, .. } => {
                             let path = dir.join(format!("{id}.mp4"));
                             let _ = std::fs::create_dir_all(&dir);
-                            media.path = std::fs::write(&path, b"demo").ok().map(|()| path);
+                            media.path = std::fs::write(&path, crate::showcase::SAMPLE_VIDEO)
+                                .ok()
+                                .map(|()| path);
                         }
                         _ => {}
                     }

@@ -727,8 +727,7 @@ impl Player {
         }
     }
 
-    /// Plays videos without opening the sound device.
-    #[cfg(any(test, feature = "demo"))]
+    /// Plays videos without opening the sound device: tests and the demo.
     pub fn silence(&mut self) {
         self.audible = false;
     }

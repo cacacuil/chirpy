@@ -51,6 +51,8 @@ pub(crate) enum Then {
     Open,
     /// Play it as a voice note.
     Play,
+    /// Play or pause it in its bubble.
+    PlayVideo,
 }
 
 /// The open chat's attachments: what was asked for, how far downloads have
@@ -81,7 +83,7 @@ fn automatic(content: &Content) -> bool {
 }
 
 /// Picture size for a bubble, fitting `width` × `height` inside the box.
-fn fitted(width: Option<u32>, height: Option<u32>, most: (f32, f32)) -> (f32, f32) {
+pub(crate) fn fitted(width: Option<u32>, height: Option<u32>, most: (f32, f32)) -> (f32, f32) {
     match (width, height) {
         (Some(width), Some(height)) if width > 0 && height > 0 => {
             let (width, height) = (width as f32, height as f32);
@@ -130,7 +132,32 @@ impl Shell {
                 } else {
                     (PICTURE_WIDTH, PICTURE_HEIGHT)
                 };
-                let (width, height) = fitted(media.width, media.height, side);
+                let (width, height) = if *note {
+                    side
+                } else {
+                    fitted(media.width, media.height, side)
+                };
+                if !*gif {
+                    let card = self.video_card(
+                        message,
+                        crate::video::Stage {
+                            seconds: *seconds,
+                            note: *note,
+                            size: (width, height),
+                        },
+                        tokens,
+                        cx,
+                    );
+                    let state = self.download_line(message, tokens);
+                    return captioned(
+                        v_flex()
+                            .gap(px(4.))
+                            .child(card)
+                            .when_some(state, |column, state| column.child(state))
+                            .into_any_element(),
+                        caption.as_deref(),
+                    );
+                }
                 let label = match (gif, seconds) {
                     (true, _) => "GIF".to_string(),
                     (false, Some(seconds)) => chirpy_core::util::duration(*seconds),
@@ -333,7 +360,7 @@ impl Shell {
 
     /// A picture: the file when it is here, else the preview the message
     /// carried, else a quiet box of the same size.
-    fn picture(
+    pub(crate) fn picture(
         &self,
         message: &Message,
         path: Option<&Path>,
@@ -341,18 +368,34 @@ impl Shell {
         height: f32,
         tokens: &Tokens,
     ) -> AnyElement {
+        self.picture_shaped(message, path, width, height, false, tokens)
+    }
+
+    /// [`Self::picture`], a circle when `round`: GPUI clips only pictures to
+    /// a corner radius, so the picture and the box carry it themselves.
+    pub(crate) fn picture_shaped(
+        &self,
+        message: &Message,
+        path: Option<&Path>,
+        width: f32,
+        height: f32,
+        round: bool,
+        tokens: &Tokens,
+    ) -> AnyElement {
         let frame = div()
             .w(px(width))
             .h(px(height))
-            .rounded(px(8.))
             .overflow_hidden()
-            .bg(tokens.muted);
+            .bg(tokens.muted)
+            .when(round, |frame| frame.rounded_full())
+            .when(!round, |frame| frame.rounded(px(8.)));
         if let Some(path) = path {
             return frame
                 .child(
                     img(PathBuf::from(path))
                         .size_full()
-                        .object_fit(ObjectFit::Cover),
+                        .object_fit(ObjectFit::Cover)
+                        .when(round, |picture| picture.rounded_full()),
                 )
                 .into_any_element();
         }
@@ -370,7 +413,12 @@ impl Shell {
         });
         frame
             .when_some(preview, |frame, preview| {
-                frame.child(img(preview).size_full().object_fit(ObjectFit::Cover))
+                frame.child(
+                    img(preview)
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .when(round, |picture| picture.rounded_full()),
+                )
             })
             .into_any_element()
     }
@@ -445,6 +493,7 @@ impl Shell {
                 }
             }
             Then::Play => self.play(id, path, cx),
+            Then::PlayVideo => self.play_video(id, path, cx),
         }
     }
 
@@ -720,6 +769,7 @@ impl Shell {
     /// Plays or pauses voice note `id` from `path`, sending its played
     /// receipt the first time an incoming one plays.
     fn play(&mut self, id: &str, path: &Path, cx: &mut Context<Self>) {
+        self.video.player.pause();
         if let Err(error) = self.player.toggle(id, path) {
             self.toast(error, cx);
             return;

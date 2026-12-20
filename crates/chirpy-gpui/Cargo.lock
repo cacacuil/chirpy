@@ -1244,6 +1244,7 @@ dependencies = [
  "sha2",
  "sonora",
  "sonora-aec3",
+ "symphonia",
  "tempfile",
  "tokio",
  "tokio-websockets",
