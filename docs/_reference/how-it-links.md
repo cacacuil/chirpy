@@ -29,9 +29,8 @@ changes take precedence, including removing a star or pin.
 
 - **History.** WhatsApp replays only recent history to a fresh device.
   Chirpy archives new messages and asks the phone for older messages when
-  you scroll past the archive, or in the background when **Fetch older
-  history** is on in Settings > Chats. The phone must be online for these
-  requests and to re-upload expired attachments.
+  you scroll past the archive. The phone must be online for these requests
+  and to re-upload expired attachments.
 - **Other features.** Sending, receiving, receipts, and presence go through
   WhatsApp's servers directly; the phone can be offline for all of it.
 
@@ -43,9 +42,10 @@ to WhatsApp's servers, GIPHY for the GIF picker and search, and Signal's sticker
 CDN when you import a Signal sticker pack. While you write a link in a new text
 message, it also contacts that link's site, and whichever site the page names
 for its picture, to build a [preview](../_guide/using-chirpy.md#writing). It has no
-telemetry. It also asks
-`api.github.com` once a day whether a newer release exists; you can turn this
-off in Settings. Downloading an update fetches release files from GitHub.
+telemetry. If you turn on **Check for updates** in Settings, it also asks
+`api.github.com` once a day whether a newer release exists, and sends only
+the Chirpy version; it is off by default. Downloading an update fetches
+release files from GitHub.
 
 Unlinking from Settings tells the phone to forget the device and deletes
-the local archive and caches.
+the local archive and caches, after you confirm.

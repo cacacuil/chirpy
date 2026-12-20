@@ -12,13 +12,13 @@ On Linux:
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Settings | `~/.config/chirpy/settings.json` | JSON, safe to edit, or declared with the [Home Manager module](../_guide/download.md); the app lock password and the locked-chats code are kept only as salted verifiers |
-| Account list | `~/.config/chirpy/accounts.json` | Which numbers are linked here and which one is showing |
+| Preferences | `~/.config/chirpy/window.json` | JSON: the palette, wallpaper, sidebar, info panel width, window size and place, download folder, proxy, sounds, and the other switches under [Settings](#settings). The app lock password and the locked-chats code are kept only as salted verifiers |
+| Linked numbers | `~/.config/chirpy/roster.json` | Which numbers are linked here, in what order, and each one's label, colour, notification switch and read-receipt switch. A `accounts.json` from an older install gives the first order |
+| Themes | `~/.config/chirpy/themes/` | Your own palettes. See [Making a theme](themes.md) |
 | Session keys | `~/.local/state/chirpy/accounts/<id>/session.db` | Deleting it unlinks that number |
 | Message archive | `~/.local/state/chirpy/accounts/<id>/archive.db` | Encrypted; the only copy of history WhatsApp will not send again |
-| Per-number settings | `~/.local/state/chirpy/accounts/<id>/settings.json` | Notifications, receipts, typing, automatic downloads, background history, the last open chat, the chat-list chip or label, and the wallpaper |
 | Stickers and packs | `~/.local/state/chirpy/accounts/<id>/stickers/` | Plain WebP files; each pack is a folder |
-| Wallpaper image | `~/.local/state/chirpy/accounts/<id>/wallpaper.jpg` | Copy of the chosen picture (or `.png`, `.webp`, `.gif`) |
+| Wallpaper image | `~/.local/state/chirpy/accounts/<id>/wallpaper.jpg` | Copy of the picture chosen for that number (or `.png`, `.webp`, `.gif`) |
 | Attachments, avatars | `~/.cache/chirpy/accounts/<id>/` | Safe to delete; available files download again when viewed |
 | Last run's log | `~/.local/state/chirpy/chirpy.log` | `--verbose` for more |
 | The run before's log | `~/.local/state/chirpy/chirpy.previous.log` | Kept for one more start |
@@ -37,13 +37,13 @@ message offers the download again, without a restart.
 A download is reported as complete only after its local path is recorded in
 the archive. If that write fails, the attachment shows a failure instead;
 the downloaded file is kept in its destination.
-**Settings > Files > Storage used** shows how much space the account on screen
-has in its media cache, split into images, videos and GIFs, stickers, and other
-files. **Clear…** there deletes that account's cached attachments after asking:
-its messages, its other caches, and the other accounts' files stay, and so do
-files in a download folder you chose.
-**Settings > Files > Change…** sends new downloads to another folder, leaving
-earlier ones in place. New downloads use one fixed layout inside that folder:
+**Settings > Storage** shows how much space each number has in its media cache.
+**Clear…** beside a number deletes that number's cached attachments after
+asking: its messages, its other caches, and the other numbers' files stay, and
+so do files in a download folder you chose.
+**Settings > Storage > Change…** sends new downloads to another folder for
+every number, leaving earlier ones in place; **Open folder** shows it and
+**Use default** goes back to each number's cache. New downloads use one fixed layout inside that folder:
 `<account>/<chat name>/file`, where the account folder is the account's phone
 number, such as `+15550001111` (`Account 1` until the number is known). Chat
 names stay readable, with filesystem-unsafe characters replaced and long names
@@ -62,7 +62,7 @@ file already in the folder is never replaced, and the download becomes
 `name (1).pdf`, `name (2).pdf`, and so on. Characters a file system refuses
 become `_`.
 
-On macOS, settings, state, and the logs are in
+On macOS, preferences, state, and the logs are in
 `~/Library/Application Support/io.github.cacacuil.chirpy` and the caches in
 `~/Library/Caches/io.github.cacacuil.chirpy`. On Windows, settings are in
 `%APPDATA%\cacacuil\chirpy\config`, state and the logs in
@@ -73,7 +73,7 @@ Chirpy never reads or moves ZapFast's or FastsApp's directories, so both can
 be installed side by side. A single-number setup from before 0.19 moves into
 `accounts/1/` on first start, keyring key included; if that cannot finish (a
 locked keyring, or a folder already in the way), Chirpy stops without moving
-anything and says why in its log. If `accounts/1/` already holds a linked
+anything and says why on stderr, in a message box on Windows, and in its log. If `accounts/1/` already holds a linked
 session, Chirpy uses it and leaves any older files beside it alone; an older
 Chirpy still installed can leave such files.
 
@@ -89,18 +89,17 @@ KeePassXC with Secret Service enabled), Keychain on macOS, or Windows
 Credential Manager. Back up both the archive and its keyring entry: copying
 only `archive.db` to another computer is not enough.
 
-If the keyring is locked or unavailable, unlock it and click **Retry**;
-Chirpy keeps the archive intact and waits before connecting. It never saves
-a replacement plaintext archive.
+If the keyring is locked or unavailable, unlock it and start Chirpy again;
+Chirpy keeps the archive intact and does not connect that number meanwhile.
+It never saves a replacement plaintext archive.
 
 A missing key is different from a locked keyring. Restore the original
 credential store or profile location if you can. Deleting the archive or
 creating new credentials will not help: neither can decrypt the existing
-archive. If the key cannot come back, **Start over…** renames the unreadable
-archive to `archive-unreadable-<date>.db`, forgets the linked session, and
-shows the linking screen; linking again brings recent history back from your
-phone. Remove the old Chirpy entry under **Linked devices** on the phone
-afterwards.
+archive. If the key cannot come back, unlink the number in **Settings** and
+link it again: that starts a new archive, and linking brings recent history
+back from your phone. Remove the old Chirpy entry under **Linked devices** on
+the phone afterwards.
 
 Only the archive and its SQLite journal are encrypted. Session keys,
 downloaded media, profile pictures, stickers, and settings are ordinary files;
@@ -114,224 +113,164 @@ attach the archive, keys, or full logs from older releases.
 
 ## Settings
 
-Changes on the Settings page are saved to `settings.json` immediately. The
-search field at the top (`Ctrl+F`, Command+F on macOS) finds a setting by its
-name or description, in the interface language or in English.
+**Settings** opens from the sidebar's foot (`Ctrl+,`, Command+, on macOS). It
+is one page with a heading per group. A change is saved to `window.json` or
+`roster.json` as soon as you make it. Chirpy keeps few settings on purpose:
+where a good default exists, there is no switch.
 
 **Appearance**
 
-- **Theme**: dark, light, follow the system, Messages, or a local JSON
-  palette from the themes folder. See [Making a theme](themes.md).
-  **Messages** follows the system's light or dark appearance in macOS's
-  greys, with bubbles shaped, spaced and coloured as Messages on the Mac
-  draws them (yours in iMessage blue, shading deeper down the window), the
-  Mac's system blue for buttons and highlights, a frosted header that
-  messages scroll under, and photos without a bubble. Its sidebar and
-  conversation show the desktop through the window where the platform
-  offers a material: AppKit's on macOS, Mica on Windows 11 22H2 and later,
-  and Hyprland's blur on Linux. Elsewhere, including other Linux desktops,
-  where an unblurred desktop behind the sidebar would cost its text
-  contrast, and in a window opened before choosing it on Windows or Linux,
-  the window is opaque in the theme's colours; it turns translucent from
-  the next window. On macOS, changing between an opaque and translucent
-  theme replaces the window while keeping the current chat and connection.
-- **Wallpaper**: WhatsApp's light and dark chat wallpaper colours, with or
-  without doodles.
-- **Zoom**: interface scale, also `Ctrl+Plus`, `Ctrl+Minus` and `Ctrl+0`.
-- **Language**: the interface language, or **Auto** to follow the system.
-  Brazilian Portuguese, European Portuguese, German, Spanish, Italian, French,
-  Russian, Simplified Chinese, Traditional Chinese, Turkish, Indonesian,
-  Javanese, Sundanese, Dutch, and Polish are available; otherwise English. Auto picks Brazilian Portuguese
-  for a Brazilian system and European Portuguese for any other Portuguese one.
-  Message contents, names, and logs are never translated.
-- **Custom title bar** (Windows and Linux, off by default): Chirpy draws
-  its own title bar instead of the desktop's. The window buttons sit in the
-  top corner of whichever pane is there (the open chat's header, the info
-  panel, Settings, the Calls page, the call screen), on the left or the
-  right as GNOME's button layout says, or Windows' three square buttons;
-  the headers drag the window and a double-click maximizes or restores it,
-  and the window's edges resize it. Turning it on or off replaces the
-  window at once, keeping the open chat and any call. It is off by default
-  because some Intel graphics drivers draw a frameless window with a black
-  band at the top, with clicks landing below where they are drawn. macOS
-  always keeps its own traffic lights.
+- **System**, **Dark** and **Light**, followed by every palette Chirpy knows:
+  the live Omarchy palette first (Linux), the built-in palettes, and the JSON
+  files in your themes folder. **Open themes folder** opens that folder. See
+  [Making a theme](themes.md).
+- **Wallpaper**: **Add doodles** turns the pattern over the chat background on
+  or off, and the colour swatches pick the background colour, separately for
+  the light and the dark palette (**Theme** follows the window).
 
-**Chats**
+**Linked numbers**
 
-- **Enter sends**: when off, Enter adds a line and `Ctrl+Enter` (Command+Enter
-  on macOS) sends.
-- **Download files automatically**: attachments up to 64 MiB download as they
-  come into view. When off, click one to download it. Visible stickers still
-  download automatically. Larger attachments download only when clicked.
-- **Fetch older history**: off by default, and set for
-  each number. When on, Chirpy asks the phone for older messages without you
-  scrolling: the open chat first, then pinned chats and the ten most recently
-  active ones (never channels). It sends at most one request every five
-  minutes, since each one wakes the phone, and only while no other history request is waiting. Each chat is
-  asked for at most five pages each time Chirpy runs, and a chat the phone
-  does not answer goes to the back of the queue. Unanswered requests back off
-  for that chat only; other chats keep the normal twenty-second gap. After
-  three unanswered requests in a row, that chat's background recovery pauses
-  until one of those requests gets a late reply, or Chirpy reconnects or
-  restarts. This does not mark history complete or prevent manual requests.
-  A matched background reply resets that chat's timeout count, even if late.
-  Requests that cannot be sent still back off the whole account. Pages fetched
-  this way go into the archive without moving the view. A chat the phone says
-  has nothing older is not asked again.
-- **Keep chats archived**: on by default. When off, a new message, received or
-  sent, brings an archived chat back to the list. Applies to all accounts here
-  whose phone has not sent its own **Keep chats archived**; once a phone has,
-  Chirpy follows the phone for that account. It does not change the phone's
-  setting.
-- **Pause other media while recording or playing**: pause music and videos in
-  other apps while you record, or while a voice message, audio, or video plays
-  with sound, and resume them afterwards. Linux and Windows only.
-- **Locked chats code**: the local code that opens the **Locked** tab. It hides
-  chats and adds no encryption beyond the encrypted message archive.
+Each linked number has a row with its label, a colour, a **Notifications**
+switch (desktop notifications for that number), a **Read receipts** switch
+(whether Chirpy sends read receipts for that number), its link state, and
+**Unlink…**, which asks first and deletes that number's local data. **Link a
+number** adds another. Drag a row to change the number's place in the sidebar.
+
+Beneath the list, **Number settings** shows one number at a time (pick it with
+the button for that number):
+
+- Your own **name**, **About** and picture, with a pencil to edit the text and
+  **Change profile picture**. Chirpy sends only what changed.
+- **Account privacy**: last seen, online, profile photo, About, groups, read
+  receipts, and calls, as your phone reports them. They change while that
+  number is connected.
+- **Blocked contacts**: the number's blocked people, each with **Unblock**.
+- **Labels**: create, rename, recolour and delete the number's labels.
+- **Wallpaper**: **Choose image…** and **Remove image** for that number.
 
 **Notifications**
 
-- **Desktop notifications**: for chats you are not looking at. Muted chats stay
-  quiet. The bell beside each number in the account switcher turns the same
-  setting off and on for that number without switching to it.
-- **Show message content in notifications**: on by default. When off, every
-  notification says only "New message" from Chirpy, without the chat, the
-  sender, the text, or a picture, as behind the app lock, and plays only the
-  message sound. Clicking one still opens the message. Applies to every
-  account.
-- **Message sound** and **Mention sound**: Pidgin's sounds, the system sound,
-  none, or an audio file. On macOS, Pidgin's sounds and the system sound play
-  with the notification, so Do Not Disturb, Focus, and the notification
-  settings for Chirpy silence them; an audio file of your own plays
-  regardless.
-- **Play sounds for group messages**: when off, only mentions and replies to
-  you make a sound in groups.
-- **Limit repeat notifications**: off by default. Choose **Direct messages**,
-  **Groups**, or **Direct messages and groups**. A limited chat sends one
-  notification (and its sound), then stays quiet for 10 minutes. Reading the
-  chat, here or on another device, starts over. In groups, a mention of you or a reply to you always
-  notifies. Settings for this account.
+- **Message sound** and **Mention sound**: Pidgin's sounds, **System
+  default**, **None**, or an audio file, each with **Play**. A chat's own
+  **Notification sound** is in its menu. None silences only Chirpy's own
+  sound, not the desktop's.
 
 **Privacy**
 
-- **Send read receipts**: the blue ticks others see, subject to the account
-  setting below. When account read receipts are off, read ticks are also hidden
-  on outgoing direct messages in the conversation, chat list, and Message info,
-  as on the phone. Group receipts and voice-message played receipts are
-  unaffected.
-- **Show when you are typing**: send typing and recording state.
-- **Last seen**, **Online**, **Profile photo**, **About**, **Groups**, **Read
-  receipts**, **Calls**: your WhatsApp account privacy, stored on WhatsApp's
-  servers and shared with your phone. They can be changed while connected.
-- **Blocked contacts**: view your WhatsApp account’s blocked contacts and unblock
-  them, including people without a local chat. Changes require a connection.
+- **Show who wrote and what in notifications**: on by default. When off, every
+  notification says only "New message", without the chat, the sender or the
+  text, as behind the app lock. Clicking one still opens the message. Applies
+  to every number.
+- **Group calls (experimental)**: off by default. Off, a group has no call
+  button and its calls ring on your phone only.
 - **App lock**: hide Chirpy behind a password. See [App lock](#app-lock).
 
-**System**
+**Storage**
 
-- **Keep running when the window closes** (Linux and Windows): keep Chirpy
-  linked in the tray. With this off Chirpy has no tray icon; an icon already
-  there leaves at the next start.
-- **Show in the menu bar** (macOS): the menu bar icon. Closing the window
-  always keeps Chirpy running in the Dock, which reopens it; **Quit**
-  (Command+Q) quits. With this off Chirpy has no menu bar icon; an icon
-  already there leaves at the next start, and **Start at login** opens the
-  window, since the Dock cannot bring back a window that was never made.
-- **Start at login**: start in the tray without a window, where the platform
-  supports it. If the desktop's tray is not up yet, Chirpy waits up to 30
-  seconds for it, then opens the window, since a desktop without a tray could
-  not bring it back. On macOS this is a login item under System Settings >
-  General > Login Items, which macOS may ask you to allow there; inside a
-  Flatpak the desktop's background portal asks first.
-- **Check for updates**: ask GitHub once a day whether a newer release exists.
-- **Download updates automatically**: download and verify a new release in the
-  background; restarting stays your choice. Package managers and Flatpak update
-  Chirpy themselves.
+- The **download folder** (**Change…**, **Open folder**, **Use default**) and
+  the **media cache** of each number. See [File locations](#file-locations).
+
+**Network**
+
 - **Proxy**: for the WhatsApp connection, media, profile pictures, GIF search,
   Signal sticker imports, link previews for the messages you write, and update
   checks. It accepts `socks5h://host:port` (the proxy resolves names, as Tor
   expects), `socks5://host:port`, and `http://host:port`, each with an optional
   `user:password@`; a bare `host:port` is an HTTP proxy. Changing it reconnects
-  at once. Empty uses `ALL_PROXY` or `HTTPS_PROXY` from the environment and
-  honors `NO_PROXY`. A call's signaling goes through the proxy, but its audio
-  and video do not: they travel over UDP straight to WhatsApp's call relays,
-  which see this computer's address.
-- **GIPHY API key**: for GIF search, unless the build includes one. Set
-  `CHIRPY_GIPHY_KEY` at compile time to include a default key.
+  every number at once. Empty uses `ALL_PROXY` or `HTTPS_PROXY` from the
+  environment and honors `NO_PROXY`. A call's signaling goes through the proxy,
+  but its audio and video do not: they travel over UDP straight to WhatsApp's
+  call relays, which see this computer's address.
 
-**Account** edits your WhatsApp name, About, and picture, and unlinks this
-computer. **Files** shows the archive, the downloads folder (which you can
-change; earlier downloads stay where they are), and this run's log.
+**Behaviour**
 
-Some choices are made where they are used and remembered in `settings.json`:
-the shortcut hints bar under the composer (its × hides it, and **Show shortcut
-hints under the message box** in the Keyboard shortcuts dialog brings it back),
-**Also save to your phone's contacts** in the new-contact dialog, voice
-playback speed, and the chat list and search pane widths.
+- **When a message arrives in a number that is not on screen**: **Notify
+  only** leaves the window where it is; **Switch to that number** shows that
+  number's chats.
+- **Always reply from the number that owns the chat**: on by default. Off,
+  a chat with one person lets you pick another number in the composer.
+- **Start at login** (where the installation can do it): start with your
+  session, with the window minimized (hidden with the app on macOS). On macOS
+  this is a login item under System Settings > General > Login Items, which
+  macOS may ask you to allow there; inside a Flatpak the desktop's background
+  portal asks first.
+- **Pause other media while recording or playing** (Linux and Windows): pause
+  music and videos in other apps while you record, while a voice message,
+  audio or video with sound plays, or during a call, and resume them
+  afterwards.
 
-Development builds also remember the window's size, position, and maximized
-state in `settings.json`, including when reopening from the tray or a
-notification. The window opens at the same size whatever the interface's
-zoom. On Wayland the compositor controls placement, so Chirpy keeps the size
-without choosing the position. These window changes and **Keep chats
-archived** are not yet included in 0.19.0.
+**Updates**
 
-Labels always get a chip each, in a row under the filter chips, once a label
-exists. They are kept in the message archive, next to your chats, and never
-leave this computer. Sender pictures appear in groups only, and names from your
-address book come before public profile names. Hiding the chat list (`Ctrl+B`)
-collapses it to a column of avatars with unread badges.
+- **Check for updates**: off by default. On, Chirpy asks GitHub once a day
+  whether a newer release exists, sending only its version. See
+  [Updates](#updates).
 
-Settings from earlier versions that no longer exist are ignored and dropped
-the next time settings are saved. The two earlier media pause switches become
-the one above: it stays on only if both were on.
+**Troubleshooting**
+
+- **Log**: **Open** shows the current run's log. See [The log](#the-log).
+
+Some choices are made where they are used and remembered in `window.json`:
+the width of the info panel, the emoji you used last, the GIPHY key pasted
+into the GIF tab, and where the window was left (its size, position and
+whether it was maximized; Wayland gives no position, so only the size returns
+there).
+
+Chirpy has no setting for the interface language or zoom, and none for sending
+with Enter, typing indicators, or automatic downloads: Chirpy follows the
+system language, Enter sends and Shift+Enter adds a line, and attachments up
+to 64 MiB download as they come into view (larger ones, and videos, on a
+click).
+
+Labels are kept in the message archive, next to your chats, and never leave
+this computer. Names from your address book come before public profile names.
 
 ## App lock
 
 Like WhatsApp Web's screen lock, **Settings > Privacy > App lock** hides
-Chirpy behind a password of at least six characters. Chirpy then starts
-locked and locks again after 1 minute, 15 minutes (the default), or 1 hour
-without input, a choice under **Lock after**; time hidden in the tray counts.
-**Lock Chirpy** in the tray menu and `Ctrl+Shift+L` lock it at once.
+Chirpy behind a password of at least six characters. Choose **Set a
+password** and **Turn on**. Chirpy then starts locked, and locks again after
+15 minutes without input. **Lock now** in Settings, **Lock Chirpy** in the
+tray menu and `Ctrl+L` (Command+L on macOS) lock it at once.
 
 While locked, the window shows only the lock screen. Messages keep arriving
 but stay unread, and notifications say only "New message", without the chat,
 sender, text, or picture. Clicking one opens the message after you unlock.
-Voice messages and videos stop, and a recording in progress is discarded.
 
-Wrong passwords make the next try wait, up to half a minute. **Forgot
-password? Unlink this computer** is the only way back in without it: it
-unlinks this computer and deletes the chats stored here. Any unlink, including
-one from your phone, turns the app lock off.
+After three wrong passwords each try has to wait, up to half a minute. There is
+no way back in without the password except unlinking every number from your
+phone and linking again, which deletes the chats stored here.
 
 The app lock keeps people using this computer out of your chats; it encrypts
 nothing beyond the archive, and someone who can edit your files can remove it
-from `settings.json`, which keeps only a salted PBKDF2 verifier of the
+from `window.json`, which keeps only a salted PBKDF2 verifier of the
 password. It is independent of the locked-chats code: unlocking one never
 opens the other.
 
 ## Updates
 
 With **Check for updates** on, Chirpy asks GitHub once a day for a newer
-release. **Update** in the banner downloads and verifies it, and **Restart to
-update** installs it when convenient. Downloads are checked against the
-release's SHA-256 checksums, whose manifest must carry a valid Ed25519
-publisher signature; a missing or invalid signature stops the update. The
-updater keeps a backup and restores it if the new version cannot start.
+release and shows a banner at the top of the chat list. **Download update**
+downloads and verifies it, and **Restart to update** installs it when
+convenient. **Release notes** opens the release page. Downloads are checked
+against the release's SHA-256 checksums, whose manifest must carry a valid
+Ed25519 publisher signature; a missing or invalid signature stops the update.
+The updater keeps a backup and restores it if the new version cannot start.
 Release builds also carry GitHub provenance attestations
-(`gh attestation verify FILE -R cacacuil/chirpy`).
+(`gh attestation verify FILE -R cacacuil/chirpy`). Until Chirpy's releases are
+signed with its own key, download new versions from the
+[Releases page](https://github.com/cacacuil/chirpy/releases) by hand.
 
 The in-app updater handles portable downloads (keep `chirpy-portable.txt`
 beside the executable), the Windows installer, and the macOS app in
 Applications. AUR, DEB, RPM, Flatpak, Nix, Cargo, and Homebrew installations
-update through their package manager; an AppImage is replaced by downloading
-the new one.
+update through their package manager, and the banner says so; an AppImage is
+replaced by downloading the new one.
 
 ## The log
 
 Each run starts `chirpy.log` afresh and records warnings and errors, never
 message contents, phone numbers, or keys. Include the end of this file when
-reporting an issue. **Settings > Files > Log > Open** shows it. The run before
+reporting an issue. **Settings > Troubleshooting > Log > Open** shows it. The run before
 is kept beside it as `chirpy.previous.log`: if Chirpy froze and you had to
 restart it, that file holds what happened.
 

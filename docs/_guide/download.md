@@ -29,10 +29,10 @@ To run Chirpy without installing it, extract
 `chirpy-vX.Y.Z-x86_64-pc-windows-msvc.zip` (or the `aarch64` one for Arm) and
 open `chirpy.exe`.
 
-Chirpy draws with OpenGL and needs a graphics driver with OpenGL 2.1 or
-newer. On a PC whose driver lacks it (some virtual machines and very old
-graphics chips), Chirpy says so instead of starting. Install the driver from
-the maker of your graphics chip.
+Chirpy draws on the graphics chip. If its window cannot be opened (some
+virtual machines and very old graphics chips), Chirpy says why in a message
+box and names its log file instead of starting. Install the driver from the
+maker of your graphics chip.
 
 ## Linux
 
@@ -44,7 +44,7 @@ Each release has, for `x86_64` and `aarch64` (Arm):
 - `chirpy-vX.Y.Z-<arch>-unknown-linux-gnu.rpm`: Fedora, openSUSE and their
   relatives (`sudo dnf install ./chirpy-….rpm`).
 - `chirpy-X.Y.Z-<arch>.AppImage`: any distribution with glibc 2.35 or newer.
-  Make it executable and run it. It uses the system's sound, OpenGL and
+  Make it executable and run it. It uses the system's sound, Vulkan and
   window libraries rather than carrying its own.
 - `chirpy-vX.Y.Z-x86_64-unknown-linux-gnu.flatpak` (x86_64 only):
   `flatpak install --user ./chirpy-….flatpak`. It needs the Freedesktop

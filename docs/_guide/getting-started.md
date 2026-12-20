@@ -6,15 +6,15 @@ nav_order: 2
 
 ## Install
 
-The [Download page](download.md) has installers for macOS and Windows.
-On Linux, build from source.
+The [Download page](download.md) has installers for macOS and Windows, and
+packages for Linux.
 
 Or build from source with a recent stable [Rust](https://rustup.rs):
 
 ```sh
 git clone https://github.com/cacacuil/chirpy chirpy
 cd chirpy
-cargo install --path .
+cargo install --path crates/chirpy-gpui
 chirpy
 ```
 
@@ -47,7 +47,7 @@ sudo pacman -S --needed alsa-lib pipewire clang libxkbcommon wayland cmake perl
 On Debian 13, Ubuntu 24.04 or newer:
 
 ```sh
-sudo apt install build-essential cmake perl clang libclang-dev libasound2-dev libpipewire-0.3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev
+sudo apt install build-essential cmake perl clang libclang-dev libasound2-dev libpipewire-0.3-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev
 ```
 
 With Nix, `nix develop` provides the toolchain and every native dependency,
@@ -61,36 +61,41 @@ The packaged desktop entry is `packaging/applications/chirpy.desktop`;
 On first launch, Chirpy follows your system appearance. Choose another theme
 in **Settings > Appearance**; Chirpy remembers your choice.
 
-Chirpy links as a companion device, like WhatsApp Web. Start it and either:
+Chirpy links as a companion device, like WhatsApp Web. With no number linked,
+the window offers to link one. Later, **Link a number** in the sidebar, in
+**Settings** or in the palette (`Ctrl+K`) starts the same flow. You can give
+the number a label such as "Personal" or "Work", and choose whether it
+notifies you. Then use either tab:
 
-- scan the QR code with your phone (WhatsApp, **Settings**, **Linked
-  devices**, **Link a device**). The phone's camera app also reads the code
-  and opens **Linked devices** in WhatsApp, or
-- click **Link with phone number** and enter the eight-character code on your
-  phone.
+- **QR code**: open WhatsApp on your phone, go to **Settings**, **Linked
+  devices**, **Link a device**, and point the phone at the code. The phone's
+  camera app also reads the code and opens **Linked devices** in WhatsApp.
+- **Phone number**: type your number with its country code and choose **Get a
+  code**. On the phone choose **Link with phone number instead**, and type the
+  code Chirpy shows.
+
+If you leave the flow before the phone links, Chirpy removes the half-linked
+number again.
 
 The link survives restarts. Your phone does not need to stay on the same
-network or be online to read messages already stored in Chirpy.
+network or be online to read messages already stored in Chirpy. WhatsApp
+unlinks a companion device whose phone has not been heard from for 14 days, so
+the sidebar warns you under the number from the seventh day.
 
-Several numbers can stay linked in one window. Click your own picture at the
-bottom of the rail beside the chat list to switch between them or to add
-another (**Settings >
-Account > Add account** works too); a dot on it means another number has
-unread chats. `Ctrl+Shift+A` (Command+Shift+A on macOS) switches to the next
-number. Each number keeps its own keys, archive, media, and
-notification, receipt, download, and wallpaper settings. To silence a number
-without unlinking it, click the bell beside it in the switcher: it stays
-connected and its chats stay readable, but it sends no desktop notifications
-until you click the bell again. A muted number shows a crossed-out bell there,
-and its unread chats count toward neither the dot nor the app icon's badge.
+Several numbers can stay linked in one window. The sidebar lists them under
+**ACCOUNTS**, each with its own folders (**Chats**, **Groups**, **Archived**,
+**Starred**, and **Locked** while you have locked chats). **Inbox** at the top
+of the sidebar reads the chats of every number together, newest first, with a
+filter per number, and **Mentions** lists the chats where you were mentioned.
+Each number keeps its own keys, archive, media, label, colour, and
+notification and read-receipt switches (see **Settings > Linked numbers**).
+Drag a number in Settings to change its place in the sidebar. `Ctrl+1` to
+`Ctrl+9` (Command on macOS) show the chats of the first nine numbers.
 
-With two or more numbers linked, the inbox button in the rail lists the
-unread chats of every number in one place, newest first, with the number's own
-picture on each chat's avatar. Clicking a chat switches to its number and
-opens it there; a chat you opened from the list stays in it, read, until you
-leave the list. `Ctrl+1` to `Ctrl+9` and
-`Alt+Up`/`Alt+Down` move through its rows the same way. **Back**, Escape, or
-any other rail button but Settings leaves the list.
+A chat always answers from the number that owns it. If you let the composer
+offer another number, it says so in a **Reply as** line and names the number
+on the send button; **Settings > Behaviour > Always reply from the number
+that owns the chat** removes the choice.
 
 ## Message history
 
