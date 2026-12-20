@@ -1,6 +1,6 @@
 //! In-app playback for video messages and round video notes, without a
 //! toolkit: a view draws [`Status::frame`] and calls [`Player::poll`] when
-//! it is woken or [`Poll::repaint`] says so.
+//! it is woken or its [`Poll`]'s `repaint` says so.
 //!
 //! One video plays at a time. A thread demuxes the MP4 with `mp4`, decodes
 //! its H.264 track with `openh264` (as `animation` does for GIFs), and hands

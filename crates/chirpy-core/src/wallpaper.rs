@@ -248,7 +248,7 @@ impl WallpaperColor {
 }
 
 /// The doodle tile as a white mask: its size and straight RGBA pixels. The
-/// interface tints it to the background it sits on (see [`doodle_ink`]).
+/// interface tints it to the background it sits on (the egui window's `doodle_ink`).
 pub struct Tile {
     /// Width in pixels.
     pub width: u32,
