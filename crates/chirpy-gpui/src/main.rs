@@ -18,6 +18,7 @@ mod bubble;
 mod calls;
 mod chat_admin;
 mod chat_search;
+mod choosers;
 mod communities;
 mod compose;
 mod conversation;
@@ -119,6 +120,8 @@ fn main() {
     let (wake_tx, wakes) = async_channel::unbounded();
     let waker = Waker::new(ChannelWake(wake_tx));
     let window_waker = waker.clone();
+    // The core's file choosers (folders, pictures, saving) show in the window.
+    let (chooser, chooser_answers) = choosers::channel();
     // One Chirpy per person: a second launch hands over what it was asked
     // (to show the window, or to open a chat) and exits. Demos and the
     // start-up measurement run beside a real one.
@@ -201,7 +204,7 @@ fn main() {
                 dirs: dirs.clone(),
                 locale: chirpy_core::i18n::detect(),
                 waker,
-                dialogs: Default::default(),
+                dialogs: chirpy_core::dialogs::Dialogs::new(chooser),
             }),
             roster,
             Some(dirs.clone()),
@@ -246,6 +249,7 @@ fn main() {
                 log::warn!("could not set the Dock icon: {error}");
             }
             gpui_component::init(cx);
+            chooser_answers.serve(cx);
             cx.set_reduce_motion(motion::system_reduces_motion());
             shell::bind_keys(cx);
             palette::bind_keys(cx);
