@@ -4,7 +4,9 @@
 
 use gpui::{Context, Window};
 
+use chirpy_core::backend::Command;
 use chirpy_core::i18n::{self, Locale};
+use chirpy_core::model::AccountId;
 
 use crate::prefs::SavedWindow;
 use crate::shell::Shell;
@@ -26,6 +28,8 @@ pub(crate) struct System {
     window: Option<SavedWindow>,
     /// A real run: a demo holds no media and remembers no window.
     live: bool,
+    /// The number WhatsApp was last told the person is looking at, if any.
+    online: Option<AccountId>,
     /// After an update: whether the new copy's receipt was acknowledged,
     /// which the accounts wait for before they start.
     receipt: Option<std::sync::mpsc::Receiver<bool>>,
@@ -40,6 +44,7 @@ impl Default for System {
             media: None,
             window: None,
             live: false,
+            online: None,
             receipt: None,
         }
     }
@@ -71,7 +76,43 @@ fn wants_quiet(setting: bool, recording: bool, call: bool, voice: bool, video: b
     setting && (recording || call || voice || video)
 }
 
+/// The number the person is looking at, as WhatsApp is told: the one on
+/// screen, only while the window is in front, unlocked, and a display is on.
+fn looked_at(
+    focused: bool,
+    locked: bool,
+    display_off: bool,
+    on_screen: Option<AccountId>,
+) -> Option<AccountId> {
+    on_screen.filter(|_| focused && !locked && !display_off)
+}
+
 impl Shell {
+    /// Tells WhatsApp which number the person is looking at, when that
+    /// changed. The link's presence is ours to announce (the worker sends
+    /// nothing by itself): while a number is looked at its phone holds back
+    /// push notifications and other people's typing arrives, as with
+    /// WhatsApp Web while its tab has focus. A number that is not on screen
+    /// is away, so its phone keeps notifying.
+    pub(crate) fn report_presence(&mut self) {
+        let now = looked_at(
+            self.focused,
+            self.lock.is_some(),
+            self.system.power.conditions().display_off,
+            self.number_on_screen(),
+        );
+        if now == self.system.online {
+            return;
+        }
+        if let Some(before) = self.system.online.take() {
+            self.manager.send(&before, Command::SetOnline(false));
+        }
+        if let Some(number) = &now {
+            self.manager.send(number, Command::SetOnline(true));
+        }
+        self.system.online = now;
+    }
+
     /// Starts following the system in a real run: sleep and wake, the login
     /// item as the platform has it, and the window's place.
     pub(crate) fn start_outside(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -226,6 +267,16 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_number_being_looked_at_is_online() {
+        let number = Some(AccountId("1".to_owned()));
+        assert_eq!(looked_at(true, false, false, number.clone()), number);
+        assert_eq!(looked_at(false, false, false, number.clone()), None);
+        assert_eq!(looked_at(true, true, false, number.clone()), None);
+        assert_eq!(looked_at(true, false, true, number), None);
+        assert_eq!(looked_at(true, false, false, None), None);
+    }
 
     #[test]
     fn quiet_is_wanted_only_while_something_plays_or_records_and_the_setting_allows() {

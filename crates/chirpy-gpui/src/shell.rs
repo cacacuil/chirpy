@@ -802,6 +802,9 @@ impl Render for Shell {
         if let Some(frames) = &mut self.frames {
             frames.frame();
         }
+        // Whatever changed what is on screen (a chat opened, the lock, the
+        // window's focus) leads to a frame, so this is where it is noticed.
+        self.report_presence();
         for toast in std::mem::take(&mut self.toasts) {
             window.defer(cx, move |window, cx| {
                 use gpui_component::WindowExt as _;
