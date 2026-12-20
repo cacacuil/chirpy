@@ -177,13 +177,6 @@ fn main() {
     // records; set before anything opens or lists a device.
     chirpy_core::audio::name_app();
     chirpy_core::util::prepare_phone_formats();
-    // A Cargo build has no application bundle to supply its Dock icon.
-    #[cfg(target_os = "macos")]
-    if let Err(error) =
-        fastframe_dock::set_icon(include_bytes!("../../../packaging/macos/icon-1024.png"))
-    {
-        log::warn!("could not set the Dock icon: {error}");
-    }
     let requests = instance.as_ref().map(|guard| guard.requests.clone());
     let (clients, roster, saved) = if demo {
         let now = chirpy_core::util::now();
@@ -241,6 +234,16 @@ fn main() {
     gpui_platform::application()
         .with_assets(gpui_kit_assets::AllAssets)
         .run(move |cx: &mut App| {
+            // A Cargo build has no application bundle to supply its Dock icon.
+            // Only once GPUI is running: asking for the shared NSApplication
+            // any earlier makes a plain one, so GPUI's own subclass is never
+            // made and its first callback panics ("platform ivar is missing").
+            #[cfg(target_os = "macos")]
+            if let Err(error) =
+                fastframe_dock::set_icon(include_bytes!("../../../packaging/macos/icon-1024.png"))
+            {
+                log::warn!("could not set the Dock icon: {error}");
+            }
             gpui_component::init(cx);
             cx.set_reduce_motion(motion::system_reduces_motion());
             shell::bind_keys(cx);
