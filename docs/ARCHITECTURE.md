@@ -124,6 +124,15 @@ warning survives a restart.
 - `compose.rs` adds to the composer: recording a voice note, the poll
   form, and files staged by the picker or dropped on the chat.
   `forward.rs` is the forward picker.
+- `calls.rs` is calls: the header's voice and video buttons, the prompt of
+  a call that rings (naming the number it rings on, with Answer and
+  Decline also on its notification), the call screen (picture, own
+  preview, mute, camera, device pickers for this call only, length, hang
+  up), the bar that returns to it, the Calls view and the call rows in a
+  chat. Which update is the call on screen, the busy decline across
+  numbers, the farewell and the tones are `chirpy_core::call_screen` and
+  `chirpy_core::call_tones`, shared with egui; `demo_calls.rs` makes up
+  calls for `--demo`.
 - `notify.rs` turns `Event::Incoming` into system notifications and opens
   the message a click names; `tray.rs` is the tray or menu-bar icon and the
   dock badge (fastframe-tray, fastframe-dock).

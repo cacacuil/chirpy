@@ -15,8 +15,8 @@ behind both windows is the same `chirpy-core`, so a ❌ is window work, not
 protocol work: the command or event it needs already exists.
 
 **Verdict: the egui crate stays.** About 30 of the roughly 130 commands the
-egui window sends have a GPUI view so far. Calls (Phase 8), groups and
-communities, statuses, profile and privacy settings, and several everyday
+egui window sends have a GPUI view so far; Phase 8 added one-to-one calls.
+Groups and communities, statuses, profile and privacy settings, and several everyday
 message tools are still egui only. Deleting it now would take working
 features away from people.
 
@@ -145,7 +145,13 @@ features away from people.
 
 | Feature | GPUI | Notes |
 |---|---|---|
-| Voice and video calls, call history | ❌ | Phase 8 |
+| Voice and video calls, one to one | ✅ | `calls.rs`: header buttons, ring prompt naming the number, call screen with mute, camera, device pickers and length, a bar back to the call |
+| One call across every number | ✅ | `chirpy_core::call_screen`; a second number's offer is declined there and filed |
+| Call history in the chat and the Calls view | ✅ | `Content::Call` rows with call back; Calls merges every number |
+| Ring and ringback tones | ✅ | `chirpy_core::call_tones`, silent in the demo |
+| Group calls | 🟡 | Behind Settings > Calls, off by default. One member's picture is shown; egui's tile per member, the roster and our own tile are not drawn yet |
+| Call links in messages | ❌ | `JoinCallLink` |
+| Turning a voice call into video, its request | ❌ | `video_requested` is not drawn |
 | Status updates: view and post | ❌ | `LoadStatuses`, `SendStatusText`, `SendStatusImage` |
 
 ## The app

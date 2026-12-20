@@ -5,6 +5,30 @@ each section.
 
 ## Taken
 
+### Phase 8: calls (2026-12-20)
+
+- **The window's call logic moved to the core.** `call_screen.rs` holds
+  what egui's `handle_call_update` did without drawing: one call across
+  numbers, stale and foreign updates, dismissal, the farewell, the placing
+  timeout, which tone plays, and how a call reads (status, outcome, device
+  notes, the incoming line). `call_tones.rs` moved from egui unchanged.
+  Both windows word calls the same way from one place.
+- **A second number's call is declined, not ignored.** While a call is up,
+  an offer to another number is declined on that number (as egui does),
+  the worker files it in that chat, and the window says who called which
+  number. Leaving it ringing would let the phone answer a call the person
+  cannot take here, and hide that it came.
+- **Group calls are a setting, off by default.** The prompt asks for an
+  experimental toggle. `chirpy_core::calls::set_group_calls` makes the
+  core's switch settable at run time, so the toggle gates the worker as
+  well as the buttons: off, a group's offer rings on the phone only and
+  the window says so. The egui window keeps `GROUP_CALLS_ENABLED` (on).
+- **Device choices last for the call.** As in egui, the pickers apply to
+  the running call and are not saved: the system default is the default.
+- **Video frames become GPUI images on the interface thread.** Each frame
+  is swapped from RGBA to BGRA into a `RenderImage`, and the previous one
+  is dropped from the atlas, so a long call does not grow the atlas.
+
 ### Phase 7: media, notifications, the tray and the locks (2026-12-19)
 
 - **The egui crate stays.** The prompt deletes it once PARITY.md is all ✅
