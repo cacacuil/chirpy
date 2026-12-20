@@ -27,6 +27,7 @@ mod markup;
 mod media;
 mod message_info;
 mod motion;
+mod new_group;
 mod newchat;
 mod notify;
 mod palette;

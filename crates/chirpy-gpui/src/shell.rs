@@ -208,6 +208,8 @@ pub enum Overlay {
     Forward,
     /// Starting a chat with a number.
     NewChat,
+    /// Choosing and naming a new group, or adding people to one.
+    NewGroup,
     /// Asking before a chat is cleared or deleted.
     ConfirmChat(ChatKey, crate::chat_admin::Danger),
     /// Exporting a chat to a file.
@@ -269,6 +271,12 @@ pub struct Shell {
     pub(crate) message_receipts: Option<chirpy_core::model::MessageReceipts>,
     /// The New chat form, while it is open.
     pub(crate) new_chat: Option<crate::newchat::NewChat>,
+    /// The New group (or Add members) form, while it is open.
+    pub(crate) group_form: Option<crate::new_group::GroupForm>,
+    /// Numbers the groups asked for, so a late answer is told apart.
+    pub(crate) group_sequence: u64,
+    /// A group just made, to open once the window is at hand.
+    pub(crate) group_open: Option<ChatKey>,
     /// The Locked folders, and whether their code was given.
     pub(crate) locked: crate::locked::LockedChats,
     /// The one call across every number, and the call history.
@@ -420,6 +428,9 @@ impl Shell {
             storage: Default::default(),
             forwarding: None,
             new_chat: None,
+            group_form: None,
+            group_sequence: 0,
+            group_open: None,
             export: None,
             timer_saving: Default::default(),
             export_sequence: 0,
@@ -468,6 +479,7 @@ impl Shell {
                 self.follow_storage(&account, &event);
                 self.follow_forwarding(&account, &event);
                 self.follow_chat_admin(&account, &event, cx);
+                self.follow_new_group(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
                 self.follow_pins(&account, &event, cx);
                 self.follow_message_info(&account, &event);
@@ -589,6 +601,10 @@ impl Shell {
             Some(Overlay::MessageInfo(ref key, _)) => {
                 let key = key.clone();
                 self.stop_watching_receipts(&key);
+                self.overlay = None;
+            }
+            Some(Overlay::NewGroup) => {
+                self.group_form = None;
                 self.overlay = None;
             }
             _ => {
@@ -1658,6 +1674,7 @@ impl Shell {
             }
             Overlay::Forward => self.forward_panel(tokens, cx),
             Overlay::NewChat => self.new_chat_panel(tokens, cx),
+            Overlay::NewGroup => self.new_group_panel(tokens, cx),
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
             Overlay::Export(_) => self.export_panel(tokens, cx),
             Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
@@ -1686,6 +1703,7 @@ impl Shell {
             | Overlay::ConfirmSelection { .. }
             | Overlay::Forward
             | Overlay::NewChat
+            | Overlay::NewGroup
             | Overlay::ConfirmChat(..)
             | Overlay::Export(_)
             | Overlay::MessageInfo(..)
@@ -1764,6 +1782,7 @@ pub fn open(
                     shell.pump(cx);
                     shell.follow_tray(window, cx);
                     shell.follow_instance(window, cx);
+                    shell.follow_group_open(window, cx);
                     shell.follow_updates(cx);
                 });
                 if alive.is_err() {

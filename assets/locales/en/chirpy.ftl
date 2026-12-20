@@ -408,6 +408,8 @@ choose-at-least-one-a703c549 = Choose at least one person
 
 choose-image-5aa9b263 = Choose image…
 
+choose-photo-522fa5e4 = Choose photo
+
 clear-04a57fc2 = Clear
 
 clear-725be072 = Clear…
@@ -801,6 +803,8 @@ count-video-66873797 =
     }
 
 create-990de47d = Create
+
+create-group-12e0eaee = Create group
 
 create-pack-f2090712 = Create pack
 

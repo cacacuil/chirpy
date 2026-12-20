@@ -373,6 +373,55 @@ impl WaClient for DemoClient {
                 pending.push(Event::DownloadFolderPicked(self.media.join("Downloads")));
             }
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
+            // As the worker does: a made-up picture, staged as a file.
+            Command::PickNewGroupPicture => {
+                pending.push(Event::NewGroupPicture(
+                    demo_art(&self.media, "new-group.png", 5, 256)
+                        .ok_or_else(|| "no demo picture".to_owned()),
+                ));
+            }
+            // As the worker does: the group is filed, with us as its admin
+            // and everyone who may be added in it. Rosa's privacy settings
+            // refuse her, so the window names who could not be added.
+            Command::CreateGroup {
+                request,
+                subject,
+                members,
+                ..
+            } => {
+                let number = self.sent.get() + 1;
+                self.sent.set(number);
+                let id: ChatId = format!("1203630000000010{number:02}@g.us");
+                let me = format!(
+                    "1555010{:04}@s.whatsapp.net",
+                    self.account.as_str().parse::<u32>().unwrap_or(0)
+                );
+                let unadded: Vec<ChatId> = members
+                    .iter()
+                    .filter(|member| member.contains("5550100903"))
+                    .cloned()
+                    .collect();
+                let mut group = Chat::new(id.clone(), subject);
+                group.last_activity = chirpy_core::util::now();
+                group.admin = true;
+                group.info_locked = Some(false);
+                group.participants = members
+                    .into_iter()
+                    .filter(|member| !unadded.contains(member))
+                    .chain([me.clone()])
+                    .collect();
+                group.group_settings = Some(chirpy_core::model::GroupSettings {
+                    admins: vec![me.clone()],
+                    super_admins: vec![me],
+                    ..Default::default()
+                });
+                self.chats.borrow_mut().insert(id.clone(), group.clone());
+                pending.push(Event::ChatUpdated(Box::new(group)));
+                pending.push(Event::GroupCreated {
+                    request,
+                    result: Ok(chirpy_core::new_group::Created { chat: id, unadded }),
+                });
+            }
             Command::LoadChat { chat, before } => {
                 // Pages as the archive does: the newest PAGE before `before`.
                 let history = self.history.borrow();
@@ -1911,6 +1960,58 @@ mod tests {
             "reaches older items"
         );
         assert!(older.iter().any(|item| item.id == newest[0].id));
+    }
+
+    #[test]
+    fn the_demo_creates_a_group_and_names_who_it_could_not_add() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-group"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        manager.send(
+            &account,
+            Command::CreateGroup {
+                request: 7,
+                subject: "Hike".into(),
+                members: vec![
+                    "15550100901@s.whatsapp.net".into(),
+                    "15550100903@s.whatsapp.net".into(),
+                ],
+                picture: None,
+            },
+        );
+        let events = manager.poll();
+        let created = events
+            .iter()
+            .find_map(|(_, event)| match event {
+                Event::GroupCreated {
+                    request: 7,
+                    result: Ok(created),
+                } => Some(created.clone()),
+                _ => None,
+            })
+            .expect("the group is created");
+        assert_eq!(created.unadded, ["15550100903@s.whatsapp.net"]);
+        let group = manager
+            .store()
+            .chat(&chirpy_core::store::ChatKey::new(
+                account,
+                created.chat.clone(),
+            ))
+            .expect("the group is filed");
+        assert_eq!(group.name, "Hike");
+        assert!(group.can_manage_group());
+        assert!(!group.participants.contains(&created.unadded[0]));
     }
 
     #[test]

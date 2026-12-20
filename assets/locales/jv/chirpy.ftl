@@ -3270,3 +3270,7 @@ suggestions-d2aee5fa = Saran
 that-picture-could-not-890bb739 = Gambar kuwi ora bisa diwaca.
 
 gifs-a5648696 = GIF
+
+choose-photo-522fa5e4 = Pilih foto
+
+create-group-12e0eaee = Gawe grup

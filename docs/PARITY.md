@@ -136,7 +136,7 @@ features away from people.
 |---|---|---|
 | Group messages with sender names | ✅ | One colour for every sender; egui gives each a colour of their own |
 | Group info: members | 🟡 | Info panel shows the chat; member list and admin tools are not there |
-| Create a group | ❌ | `CreateGroup` |
+| Create a group | ✅ | "New group" in the New chat form (`new_group.rs`): check boxes and removable chips over the chosen number's contacts and chats, then a name and an optional photo (`PickNewGroupPicture`); the steps and limits are the core's `new_group::Draft`, shared with egui. The group opens when WhatsApp accepts it, and people it refused are named in a toast |
 | Rename, photo, description, permissions | ❌ | `SetGroupName`, `SetGroupPicture`, `SetGroupPermission` |
 | Add, remove, promote members; invite link | ❌ | `AddGroupMembers`, `ChangeGroupMember`, `GroupInviteLink` |
 | Join by invite; leave | ❌ | `JoinInvite`, `LeaveGroup` |

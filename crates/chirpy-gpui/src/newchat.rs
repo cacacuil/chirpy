@@ -55,6 +55,16 @@ impl Shell {
         else {
             return;
         };
+        self.start_new_chat_from(from, window, cx);
+    }
+
+    /// Opens the form, starting from `from`.
+    pub(crate) fn start_new_chat_from(
+        &mut self,
+        from: AccountId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let number = cx.new(|cx| {
             InputState::new(window, cx).placeholder(translated(self.locale, "Phone number"))
         });
@@ -177,7 +187,21 @@ impl Shell {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .justify_end()
+                    .child(
+                        button(
+                            "new-chat-group",
+                            translated(self.locale, "New group"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            let Some(from) = this.new_chat.take().map(|form| form.from) else {
+                                return;
+                            };
+                            this.start_new_group(from, window, cx)
+                        })),
+                    )
+                    .child(div().flex_1())
                     .child(
                         button(
                             "new-chat-cancel",
