@@ -1271,6 +1271,7 @@ dependencies = [
  "fastframe-tray",
  "ff-desktop",
  "ff-log",
+ "ff-theme",
  "gpui",
  "gpui-component",
  "gpui-kit-assets",
@@ -2524,6 +2525,17 @@ dependencies = [
  "env_logger",
  "jiff 0.2.38",
  "log",
+]
+
+[[package]]
+name = "ff-theme"
+version = "0.19.0"
+dependencies = [
+ "directories",
+ "log",
+ "notify",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

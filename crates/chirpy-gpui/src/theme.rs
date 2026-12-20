@@ -185,15 +185,26 @@ pub fn tokens(cx: &App) -> &Tokens {
     cx.global::<Tokens>()
 }
 
-/// Puts the palette `appearance` names for `window` in use, here and in
-/// gpui-component's theme.
-pub fn apply(appearance: Appearance, window: &mut Window, cx: &mut App) {
-    let dark = appearance.is_dark(window.appearance());
-    let tokens = if dark {
-        Tokens::dark()
-    } else {
-        Tokens::light()
-    };
+/// Puts the palette in use, here and in gpui-component's theme: `custom`
+/// (a palette file's colours) when there is one, else the built-in palette
+/// `appearance` names for `window`.
+pub fn apply(
+    appearance: Appearance,
+    custom: Option<&crate::themes::Colors>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let tokens = custom.map_or_else(
+        || {
+            if appearance.is_dark(window.appearance()) {
+                Tokens::dark()
+            } else {
+                Tokens::light()
+            }
+        },
+        crate::themes::Colors::tokens,
+    );
+    let dark = tokens.dark;
     cx.set_global(tokens);
     Theme::change(
         if dark {

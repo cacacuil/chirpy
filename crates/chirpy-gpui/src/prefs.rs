@@ -12,6 +12,7 @@ use chirpy_core::model::NotificationSound;
 use chirpy_core::wallpaper::WallpaperColor;
 
 use crate::theme::Appearance;
+use crate::themes::{Colors, CustomTheme};
 
 /// What a new message in a number not on screen does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +33,25 @@ pub struct Prefs {
     pub sidebar_collapsed: bool,
     /// The palette.
     pub appearance: Appearance,
+    /// The filename of the selected custom palette (the themes folder's, a
+    /// shared preset, or Omarchy's); `None` uses `appearance`. Named as in
+    /// the egui window's settings.
+    pub custom_theme: Option<String>,
+    /// The selected palette's colours as last read, so the first frame after
+    /// a restart is right before the folder is scanned, and a file that
+    /// goes missing keeps its look.
+    #[serde(
+        deserialize_with = "ff_theme::read_cached_theme",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub custom_theme_cache: Option<CustomTheme>,
+    /// The desktop's (Omarchy's) palette as last read, drawn while
+    /// `appearance` is System and the desktop is followed.
+    #[serde(
+        deserialize_with = "ff_theme::read_cached_theme",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub system_theme_cache: Option<CustomTheme>,
     /// What a new message in another number does.
     pub on_new_message: OnNewMessage,
     /// A reply always goes out from the number that owns the chat; off, the
@@ -85,6 +105,9 @@ impl Default for Prefs {
         Self {
             sidebar_collapsed: false,
             appearance: Appearance::default(),
+            custom_theme: None,
+            custom_theme_cache: None,
+            system_theme_cache: None,
             on_new_message: OnNewMessage::default(),
             lock_replies: true,
             info_width: f32::from(crate::theme::size::INFO),
@@ -111,6 +134,19 @@ impl Default for Prefs {
 const RECENT_EMOJI: usize = 36;
 
 impl Prefs {
+    /// The custom palette in use, from its cache: the selected file's, else
+    /// the desktop's while the appearance follows the system.
+    pub fn cached_palette(&self) -> Option<Colors> {
+        let theme = if self.custom_theme.is_some() {
+            self.custom_theme_cache.as_ref()
+        } else if self.appearance == Appearance::System {
+            self.system_theme_cache.as_ref()
+        } else {
+            None
+        };
+        theme.map(|theme| theme.palette)
+    }
+
     /// Puts `emoji` first among the recent ones.
     pub fn remember_emoji(&mut self, emoji: &str) {
         self.recent_emoji.retain(|known| known != emoji);
@@ -151,6 +187,10 @@ mod tests {
         let prefs = Prefs {
             sidebar_collapsed: true,
             appearance: Appearance::Light,
+            custom_theme: Some("Nord.json".into()),
+            custom_theme_cache: ff_theme::presets::themes::<Colors>()
+                .find(|theme| theme.filename == "Nord.json"),
+            system_theme_cache: None,
             on_new_message: OnNewMessage::SwitchToNumber,
             lock_replies: false,
             info_width: 400.,
@@ -172,6 +212,41 @@ mod tests {
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);
+    }
+
+    #[test]
+    fn the_selected_palette_wins_then_the_desktops_while_following_the_system() {
+        let nord = ff_theme::presets::themes::<Colors>()
+            .find(|theme| theme.filename == "Nord.json")
+            .unwrap();
+        let mut prefs = Prefs {
+            custom_theme_cache: Some(nord.clone()),
+            system_theme_cache: Some(nord.clone()),
+            ..Prefs::default()
+        };
+        // Following the system with the desktop's palette cached.
+        assert_eq!(prefs.cached_palette(), Some(nord.palette));
+        // An explicit light or dark choice leaves the desktop's alone.
+        prefs.appearance = Appearance::Dark;
+        assert_eq!(prefs.cached_palette(), None);
+        // A chosen file uses its own cache.
+        prefs.custom_theme = Some("Nord.json".into());
+        assert_eq!(prefs.cached_palette(), Some(nord.palette));
+    }
+
+    #[test]
+    fn a_damaged_cached_palette_is_dropped_and_the_rest_loads() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = Prefs::file(folder.path());
+        std::fs::write(
+            &path,
+            r#"{"sidebar_collapsed": true, "custom_theme": "X.json", "custom_theme_cache": {"nope": 1}}"#,
+        )
+        .unwrap();
+        let prefs = Prefs::load(&path);
+        assert!(prefs.sidebar_collapsed);
+        assert_eq!(prefs.custom_theme.as_deref(), Some("X.json"));
+        assert!(prefs.custom_theme_cache.is_none());
     }
 
     #[test]

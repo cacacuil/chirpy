@@ -31,6 +31,9 @@ pub(crate) enum Request {
     Open(Chat),
     /// Shows the group a group invite link leads to, with a Join button.
     Invite(String),
+    /// Reads the palette files again (Omarchy's hook asks for it). Shows
+    /// nothing and does not bring the window forward.
+    ReloadThemes,
 }
 
 impl Request {
@@ -40,12 +43,16 @@ impl Request {
             Self::Show => "show".to_owned(),
             Self::Open(chat) => chat.verb(),
             Self::Invite(code) => format!("invite {code}"),
+            Self::ReloadThemes => "reload-themes".to_owned(),
         }
     }
 
     /// What a command-line argument asks for: a group invite link, or a
     /// phone number or chat link.
     pub(crate) fn from_argument(argument: &str) -> Option<Self> {
+        if argument == "reload-themes" {
+            return Some(Self::ReloadThemes);
+        }
         match chirpy_core::target::parse(argument) {
             Some(chat) => Some(Self::Open(chat)),
             None => chirpy_core::safety::group_invite_code(argument).map(Self::Invite),
@@ -68,6 +75,7 @@ impl Request {
         }
         match verb {
             "show" => Some(Some(Self::Show)),
+            "reload-themes" => Some(Some(Self::ReloadThemes)),
             "ping" => Some(None),
             _ => None,
         }
@@ -114,6 +122,7 @@ pub(crate) fn acquire(
                 Request::Show => "show its window",
                 Request::Open(_) => "open the chat",
                 Request::Invite(_) => "show the group invite",
+                Request::ReloadThemes => "read its themes again",
             }
         )),
         // A copy that does not know the request still holds the archive, so
@@ -138,7 +147,9 @@ impl Shell {
         };
         let requests = std::mem::take(&mut *queue.lock().unwrap_or_else(|p| p.into_inner()));
         for request in requests {
-            window.activate_window();
+            if request != Request::ReloadThemes {
+                window.activate_window();
+            }
             self.follow_request(request, window, cx);
         }
     }
@@ -154,6 +165,7 @@ impl Shell {
             Request::Show => {}
             Request::Open(chat) => self.open_link(chat, window, cx),
             Request::Invite(code) => self.start_invite(code, window, cx),
+            Request::ReloadThemes => self.reload_themes(),
         }
     }
 
@@ -227,6 +239,15 @@ mod tests {
     fn only_our_own_verbs_are_understood() {
         assert_eq!(Request::parse("show"), Some(Some(Request::Show)));
         assert_eq!(Request::parse("ping"), Some(None));
+        assert_eq!(
+            Request::parse("reload-themes"),
+            Some(Some(Request::ReloadThemes))
+        );
+        assert_eq!(
+            Request::from_argument("reload-themes"),
+            Some(Request::ReloadThemes)
+        );
+        assert_eq!(Request::ReloadThemes.verb(), "reload-themes");
         let chat = Chat {
             chat: "20123456789@s.whatsapp.net".into(),
             text: Some("Hello there".into()),

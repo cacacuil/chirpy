@@ -33,7 +33,7 @@ use crate::link::Linking;
 use crate::palette::Palette;
 use crate::prefs::Prefs;
 use crate::settings::LabelField;
-use crate::theme::{self, Appearance, Tokens, size};
+use crate::theme::{self, Tokens, size};
 use crate::widgets::{
     Reachable as _, account_avatar, account_chip, avatar_with, badge, count_text, dot, hex,
     icon_of, one_line, row_frame, section, shortcut, translated,
@@ -263,6 +263,8 @@ pub struct Shell {
     pub(crate) manager: AccountManager<Clients>,
     pub(crate) prefs: Prefs,
     prefs_file: PathBuf,
+    /// The custom palettes, scanned off the interface thread.
+    pub(crate) themes: crate::themes::Catalog,
     pub(crate) locale: Locale,
     pub(crate) selection: Selection,
     /// Whether the inbox shows only unread chats.
@@ -412,9 +414,14 @@ impl Shell {
         chirpy_core::proxy::configure(&prefs.proxy);
         manager.set_proxy(&prefs.proxy);
         manager.set_download_folder(prefs.download_folder.clone());
-        theme::apply(prefs.appearance, window, cx);
+        theme::apply(
+            prefs.appearance,
+            prefs.cached_palette().as_ref(),
+            window,
+            cx,
+        );
         cx.observe_window_appearance(window, |this, window, cx| {
-            theme::apply(this.prefs.appearance, window, cx);
+            this.apply_theme(window, cx);
             cx.notify();
         })
         .detach();
@@ -457,6 +464,7 @@ impl Shell {
             manager,
             prefs,
             prefs_file,
+            themes: crate::themes::Catalog::default(),
             locale,
             selection: Selection::Inbox,
             inbox_unread: false,
@@ -644,6 +652,14 @@ impl Shell {
         cx.notify();
     }
 
+    /// The folder the preferences live in: the configuration folder.
+    pub(crate) fn prefs_dir(&self) -> PathBuf {
+        self.prefs_file
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default()
+    }
+
     pub(crate) fn save_prefs(&self) {
         if let Err(error) = self.prefs.save(&self.prefs_file) {
             log::warn!("could not save the window's preferences: {error}");
@@ -750,17 +766,6 @@ impl Shell {
         self.info_open = !self.info_open && self.thread.is_some();
         self.forget_group_panel();
         cx.notify();
-    }
-
-    pub(crate) fn set_appearance(
-        &mut self,
-        appearance: Appearance,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        self.prefs.appearance = appearance;
-        self.save_prefs();
-        theme::apply(appearance, window, cx);
     }
 }
 
@@ -2008,6 +2013,7 @@ pub fn open(
                     shell.pump(cx);
                     shell.follow_tray(window, cx);
                     shell.follow_instance(window, cx);
+                    shell.follow_themes(window, cx);
                     shell.follow_group_open(window, cx);
                     shell.follow_updates(cx);
                 });

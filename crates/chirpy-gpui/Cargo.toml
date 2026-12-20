@@ -46,6 +46,9 @@ fastframe-instance = { git = "https://github.com/crmne/fastframe", tag = "v0.19.
 fastframe-dock = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
 # The log file bug reports attach, with panics recorded and private data kept out.
 ff-log = { path = "../../vendor/ff-log" }
+# Palette files, the shared presets and Omarchy following, without egui (the
+# reason it is vendored: docs/DECISIONS.md, Phase 7).
+ff-theme = { path = "../../vendor/ff-theme" }
 # The desktop entry a Flatpak exports, for the launcher's badge.
 ff-desktop = { path = "../../vendor/ff-desktop" }
 

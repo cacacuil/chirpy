@@ -70,6 +70,8 @@ from that base, so a theme can be as short as one accent colour. Colours are
 | `link` | Links in messages |
 | `read` | The ticks of read messages |
 
+The newer interface reads only the sixteen interface colours above; a file may still set the chat ones, and they are used by the window that draws them.
+
 When a theme sets some colours but not the chat ones, Chirpy works them out:
 `chat` follows `window`, `bubble_in` follows `surface`, `bubble_out` is
 `surface` tinted with `accent`, `link` and `read` follow `accent`, and

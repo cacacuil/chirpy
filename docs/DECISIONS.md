@@ -5,6 +5,27 @@ each section.
 
 ## Taken
 
+### Parity: custom themes through a vendored ff-theme (2026-12-20)
+
+- **`fastframe-theme` is vendored as `vendor/ff-theme`, without egui.** The
+  GPUI crate could not depend on it: it pulled egui, whose `unicode-properties`
+  conflicts with `gpui_platform`'s pin. The crate's egui use was one type
+  (`Color32`) and one module (`transition.rs`, egui painting), so the copy has
+  its own `Rgba` and no transition; everything else (JSON palettes, the
+  background catalogue, shared presets, Omarchy following, the notify
+  watcher) is upstream's, with its tests (vendor/README.md lists the changes).
+  The alternative, waiting for a change in `crmne/fastframe`, would have kept
+  the parity row blocked on a repository the maintainer carries; the vendoring
+  rule (Phase 1) already covers this. The egui window keeps the git
+  `fastframe-theme` until it is deleted.
+- **One palette format for both windows.** GPUI's `themes::Colors` accepts
+  every name egui's palette does (the sixteen base colours and the five chat
+  ones), so the same files, presets, Omarchy template and hook work, and
+  `window.json` keeps egui's field names (`custom_theme`, `custom_theme_cache`,
+  `system_theme_cache`). Only the colours the tokens use are drawn. Secondary
+  text is moved toward the text colour as far as it takes to reach 4.5:1,
+  because a few shared presets ship one a little under it.
+
 ### Phase 10: tracking upstream and the protocol library (2026-12-20)
 
 - **ZapFast is read, not merged.** The first monthly review found three

@@ -132,6 +132,7 @@ impl Shell {
             )
             .child(heading(translated(self.locale, "Appearance"), tokens))
             .child(self.appearance_choices(tokens, cx))
+            .child(self.theme_choices(tokens, cx))
             .child(self.wallpaper_choices(tokens, cx))
             .child(
                 h_flex()
@@ -448,6 +449,108 @@ impl Shell {
             )
     }
 
+    /// The custom palettes: the Omarchy desktop's first, then the shared
+    /// presets and the person's own files, with what went wrong listing them.
+    fn theme_choices(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        use ff_theme::{Problem, Status};
+        let selected = self.prefs.custom_theme.as_deref();
+        let detail = match self.themes.status(selected) {
+            Some(Status::Loading) => Some(translated(self.locale, "Loading local themes…")),
+            Some(Status::SelectedUnavailable) => Some(translated(
+                self.locale,
+                "The selected theme is unavailable. Keeping the last usable appearance. See the log for details.",
+            )),
+            Some(Status::Problem(Problem::Unreadable)) => Some(translated(
+                self.locale,
+                "The themes folder could not be read. See the log for details.",
+            )),
+            Some(Status::Problem(Problem::TooManyEntries)) => Some(translated(
+                self.locale,
+                "The themes folder has more than 512 entries. Keep fewer files there to list the custom palettes.",
+            )),
+            Some(Status::Problem(Problem::TooManyThemes)) => Some(translated(
+                self.locale,
+                "Only 128 custom palettes can be listed. Keep fewer JSON files in the themes folder to see the rest.",
+            )),
+            Some(Status::Problem(Problem::OmarchyUnreadable)) => Some(translated(
+                self.locale,
+                "The Omarchy palette could not be loaded. Keeping the last usable appearance. See the log for details.",
+            )),
+            Some(Status::Problem(_)) => Some(translated(
+                self.locale,
+                "Custom themes could not be loaded. Run chirpy reload-themes to try again.",
+            )),
+            None if self.themes.follows_omarchy() => Some(translated(
+                self.locale,
+                "Follow system uses your Omarchy colours.",
+            )),
+            None => None,
+        };
+        let names: Vec<(String, String)> = self
+            .themes
+            .picker_themes()
+            .map(|theme| {
+                (
+                    theme.filename.clone(),
+                    ff_theme::display_name(&theme.filename).to_owned(),
+                )
+            })
+            .collect();
+        v_flex()
+            .gap(px(8.))
+            .when(!names.is_empty(), |column| {
+                column.child(
+                    h_flex()
+                        .gap(px(8.))
+                        .flex_wrap()
+                        .children(names.into_iter().map(|(filename, name)| {
+                            let active = selected == Some(filename.as_str());
+                            row_frame(
+                                SharedString::from(format!("theme-{filename}")),
+                                active,
+                                tokens,
+                            )
+                            .border_1()
+                            .border_color(tokens.border)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                this.set_custom_theme(&filename, window, cx);
+                                cx.notify();
+                            }))
+                            .child(name)
+                        })),
+                )
+            })
+            .when_some(detail, |column, detail| {
+                column.child(
+                    div()
+                        .text_size(size::META)
+                        .text_color(tokens.muted_foreground)
+                        .child(detail),
+                )
+            })
+            .child(
+                h_flex().child(
+                    button(
+                        "themes-folder",
+                        translated(self.locale, "Open themes folder"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        let folder = crate::themes::folder(&this.prefs_dir());
+                        let opened = std::fs::create_dir_all(&folder)
+                            .map_err(|error| error.to_string())
+                            .and_then(|()| {
+                                chirpy_core::opener::open_or_reveal(this.locale, &folder)
+                            });
+                        if let Err(error) = opened {
+                            this.toast(error, cx);
+                        }
+                    })),
+                ),
+            )
+    }
+
     fn appearance_choices(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         h_flex().gap(px(8.)).children(
             [
@@ -468,7 +571,8 @@ impl Shell {
                 ),
             ]
             .map(|(appearance, icon, name)| {
-                let active = self.prefs.appearance == appearance;
+                let active =
+                    self.prefs.custom_theme.is_none() && self.prefs.appearance == appearance;
                 row_frame(
                     SharedString::from(format!("appearance-{appearance:?}")),
                     active,

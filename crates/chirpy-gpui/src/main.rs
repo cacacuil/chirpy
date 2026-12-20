@@ -57,6 +57,7 @@ mod stickers;
 mod storage;
 mod suggest;
 mod theme;
+mod themes;
 mod tray;
 mod updates;
 mod wallpaper;
@@ -112,6 +113,12 @@ fn main() {
     } else {
         let request = target.clone().unwrap_or(instance::Request::Show);
         match instance::acquire(&dirs.runtime, &request, &window_waker) {
+            // Nothing is running to reload: palettes are read at start-up.
+            Ok(guard) if request == instance::Request::ReloadThemes => {
+                drop(guard);
+                eprintln!("Chirpy is not running; it reads its themes when it starts");
+                std::process::exit(1);
+            }
             Ok(guard) => Some(guard),
             Err(message) => {
                 eprintln!("{message}");
@@ -209,6 +216,7 @@ fn main() {
                     shell.requests = requests;
                     shell.log_file = log_file;
                     shell.demo = demo;
+                    shell.start_themes();
                     if demo {
                         shell.calls = crate::calls::Calls::new(false);
                     }
