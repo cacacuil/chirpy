@@ -52,6 +52,17 @@ pub struct DemoClient {
     pins: RefCell<HashMap<ChatId, Vec<chirpy_core::archive::Pinned>>>,
     /// Whether the window allows exports (it takes that back while locked).
     export_allowed: Cell<bool>,
+    /// Our own id, name and About, which the profile editor changes.
+    me: RefCell<Option<DemoMe>>,
+    /// How many profile pictures were picked.
+    pictures: Cell<u8>,
+}
+
+/// Who the demo number is.
+struct DemoMe {
+    id: String,
+    name: Option<String>,
+    about: Option<String>,
 }
 
 /// The group a made-up invite leads to.
@@ -397,6 +408,39 @@ impl WaClient for DemoClient {
                 pending.push(Event::DownloadFolderPicked(self.media.join("Downloads")));
             }
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
+            // As the worker does: the new profile comes back as our identity.
+            Command::SetProfile { name, about } => {
+                if let Some(me) = self.me.borrow_mut().as_mut() {
+                    if let Some(name) = name {
+                        me.name = Some(name);
+                    }
+                    if let Some(about) = about {
+                        me.about = Some(about).filter(|about| !about.is_empty());
+                    }
+                    pending.push(Event::Me {
+                        id: me.id.clone(),
+                        lid: None,
+                        name: me.name.clone(),
+                        about: me.about.clone(),
+                    });
+                }
+            }
+            // No dialog in the demo: a made-up picture is "picked".
+            Command::PickProfilePicture => {
+                if let Some(me) = self.me.borrow().as_ref() {
+                    let picked = self.pictures.get().wrapping_add(1);
+                    self.pictures.set(picked);
+                    for (full, side) in [(false, 96), (true, 256)] {
+                        let name = format!("avatar-me-{picked}-{side}.png");
+                        let path = demo_art(&self.media.join("avatars"), &name, 100 + picked, side);
+                        pending.push(Event::Avatar {
+                            id: me.id.clone(),
+                            full,
+                            path,
+                        });
+                    }
+                }
+            }
             // A made-up picture for two people in three; the rest have none,
             // so the initials show.
             Command::FetchAvatar { id, full, .. } => {
@@ -1465,6 +1509,11 @@ impl WaClient for DemoClient {
             );
             let pending = self.pending.get_mut();
             pending.push(Event::Link(LinkStatus::Connected));
+            *self.me.get_mut() = Some(DemoMe {
+                id: format!("{number}@s.whatsapp.net"),
+                name: None,
+                about: None,
+            });
             pending.push(Event::Me {
                 id: format!("{number}@s.whatsapp.net"),
                 lid: None,
@@ -1500,6 +1549,16 @@ impl ClientFactory for DemoFactory {
 
     fn spawn(&mut self, account: &AccountId) -> std::io::Result<DemoClient> {
         let script = script(account.as_str(), self.now);
+        let me = script.iter().find_map(|event| match event {
+            Event::Me {
+                id, name, about, ..
+            } => Some(DemoMe {
+                id: id.clone(),
+                name: name.clone(),
+                about: about.clone(),
+            }),
+            _ => None,
+        });
         let chats: HashMap<ChatId, Chat> = script
             .iter()
             .filter_map(|event| match event {
@@ -1543,6 +1602,8 @@ impl ClientFactory for DemoFactory {
             calls: RefCell::default(),
             pins: RefCell::default(),
             export_allowed: Cell::new(false),
+            me: RefCell::new(me),
+            pictures: Cell::new(0),
         })
     }
 
@@ -2063,6 +2124,58 @@ mod tests {
             event,
             Event::DownloadFolderPicked(path) if *path == media.join(account.as_str()).join("Downloads")
         )));
+    }
+
+    /// One started demo number, its first events taken.
+    fn started(tag: &str) -> (AccountManager<DemoFactory>, AccountId) {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join(format!("chirpy-demo-test-{tag}")),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        (manager, account)
+    }
+
+    #[test]
+    fn the_demo_changes_our_profile_and_picks_a_picture() {
+        let (mut manager, account) = started("profile");
+        manager.send(
+            &account,
+            Command::SetProfile {
+                name: Some("Alex R.".into()),
+                about: Some("At the wall".into()),
+            },
+        );
+        let events = manager.poll();
+        let me = events
+            .iter()
+            .find_map(|(_, event)| match event {
+                Event::Me {
+                    id, name, about, ..
+                } => Some((id.clone(), name.clone(), about.clone())),
+                _ => None,
+            })
+            .expect("our identity comes back");
+        assert_eq!(me.1.as_deref(), Some("Alex R."));
+        assert_eq!(me.2.as_deref(), Some("At the wall"));
+        manager.send(&account, Command::PickProfilePicture);
+        let pictures = manager
+            .poll()
+            .into_iter()
+            .filter(|(_, event)| {
+                matches!(event, Event::Avatar { id, path: Some(path), .. } if *id == me.0 && path.exists())
+            })
+            .count();
+        assert_eq!(pictures, 2, "a small and a full-size picture");
     }
 
     #[test]

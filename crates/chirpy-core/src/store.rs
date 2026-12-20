@@ -134,6 +134,10 @@ pub struct AccountState {
     pub link: LinkStatus,
     /// Our own id, once linked.
     pub me: Option<String>,
+    /// Our profile name, when WhatsApp has told us.
+    pub name: Option<String>,
+    /// Our About text.
+    pub about: Option<String>,
     /// When the phone was last heard from, in Unix seconds.
     pub phone_seen: Option<i64>,
     /// The account's chats by id.
@@ -149,6 +153,8 @@ impl Default for AccountState {
         Self {
             link: LinkStatus::Starting,
             me: None,
+            name: None,
+            about: None,
             phone_seen: None,
             chats: HashMap::new(),
             labels: Vec::new(),
@@ -220,7 +226,13 @@ impl Store {
         };
         match event {
             Event::Link(link) => state.link = link.clone(),
-            Event::Me { id, .. } => state.me = Some(id.clone()),
+            Event::Me {
+                id, name, about, ..
+            } => {
+                state.me = Some(id.clone());
+                state.name = name.clone();
+                state.about = about.clone();
+            }
             Event::Chats(chats) => {
                 state.chats = chats
                     .iter()
@@ -457,6 +469,25 @@ fn in_folder(chat: &Chat, folder: Folder) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn our_identity_keeps_the_profile_name_and_about() {
+        let account = AccountId::from("1");
+        let mut store = Store::new();
+        store.add_account(account.clone());
+        let me = |name: Option<&str>, about: Option<&str>| Event::Me {
+            id: "15550100001@s.whatsapp.net".into(),
+            lid: None,
+            name: name.map(str::to_owned),
+            about: about.map(str::to_owned),
+        };
+        store.apply(&account, &me(Some("Alex"), Some("Busy")));
+        let state = store.account(&account).unwrap();
+        assert_eq!(state.name.as_deref(), Some("Alex"));
+        assert_eq!(state.about.as_deref(), Some("Busy"));
+        store.apply(&account, &me(Some("Alex"), None));
+        assert_eq!(store.account(&account).unwrap().about, None);
+    }
 
     #[test]
     fn a_person_is_named_as_the_account_knows_them() {

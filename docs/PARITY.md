@@ -33,7 +33,7 @@ features away from people.
 | Phone-away warning before WhatsApp unlinks | ✅ | |
 | Reply from the number that owns the chat; explicit, visible switch | ✅ | "Reply as", warning line, setting to lock it |
 | Profile pictures | ✅ | `avatars.rs`: a person's, group's or number's picture is asked for once (`FetchAvatar`), drawn in the chat list, conversation header, info panel (full size), group members, message info, call screens, the New group chooser and the number avatars, with initials (a group's icon) until it arrives or when there is none; a chat opened again after 15 minutes asks WhatsApp for a newer one. Not yet: the palette, mention list and forward picker still draw initials |
-| Our own profile: name, about, picture | ❌ | `SetProfile`, `PickProfilePicture` |
+| Our own profile: name, about, picture | ✅ | Settings, Number settings (`number_settings.rs`): a button per linked number picks it, then its picture (a click asks the worker to pick and crop one, `PickProfilePicture`), name and About with a pencil to edit them (`SetProfile`, only what changed, the name never emptied, 25 and 139 characters). Our name and About come from `Event::Me`, kept by the core's `Store` |
 | Account privacy (last seen, read receipts, groups) | ❌ | `FetchAccountPrivacy`, `SetAccountPrivacy` |
 | Blocked contacts | ❌ | `FetchBlocklist`, `SetBlocked` |
 | Proxy | ✅ | Settings, Network; checked by `Proxy::parse`, applied to every number (which reconnects) and to the updater, and kept in `window.json` |

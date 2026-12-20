@@ -168,6 +168,7 @@ impl Shell {
                         )),
                 )
             })
+            .children(self.number_settings(tokens, cx))
             .child(div().pt(px(8.)).child(heading(
                 translated(self.locale, "Privacy"),
                 tokens,
@@ -792,7 +793,7 @@ fn warning(locale: i18n::Locale, away: PhoneAway) -> Option<String> {
     ))
 }
 
-fn heading(text: SharedString, tokens: &Tokens) -> impl IntoElement {
+pub(crate) fn heading(text: SharedString, tokens: &Tokens) -> impl IntoElement {
     div()
         .text_size(size::META)
         .font_weight(FontWeight::MEDIUM)

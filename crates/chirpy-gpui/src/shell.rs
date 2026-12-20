@@ -355,6 +355,10 @@ pub struct Shell {
     pub(crate) overlay: Option<Overlay>,
     pub(crate) linking: Option<Linking>,
     pub(crate) label_fields: Vec<LabelField>,
+    /// The number the per-number settings show, once one was picked.
+    pub(crate) settings_number: Option<AccountId>,
+    /// The name and About text being edited in settings.
+    pub(crate) profile_edit: Option<crate::number_settings::ProfileEdit>,
     /// Settings' proxy field, made when Settings first opens.
     pub(crate) proxy_field: Option<crate::settings::ProxyField>,
     pub(crate) focus: FocusHandle,
@@ -484,6 +488,8 @@ impl Shell {
             overlay: None,
             linking: None,
             label_fields: Vec::new(),
+            settings_number: None,
+            profile_edit: None,
             proxy_field: None,
             focus,
             _quit: quit,

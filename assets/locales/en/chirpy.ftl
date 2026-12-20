@@ -1896,6 +1896,8 @@ november-3ea53a3f = November
 
 november-ed7199e5 = November
 
+number-settings-f1e2dd4d = Number settings
+
 numbers-d63c77c9 = Numbers
 
 objects-0828760b = Objects

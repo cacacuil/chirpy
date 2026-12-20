@@ -34,6 +34,7 @@ mod motion;
 mod new_group;
 mod newchat;
 mod notify;
+mod number_settings;
 mod palette;
 mod picker;
 mod pins;
