@@ -1777,10 +1777,12 @@ impl Shell {
         let leave = self.leave_kind(&key, chat);
         let block = self.block_item(&key);
         let sound = chat.notification_sound.clone();
+        let favorite = (!chat.is_channel()).then_some(chat.favorite);
         move |menu, window, cx| {
             let menu = choices.iter().fold(menu, |menu, (label, change)| {
                 menu.item(PopupMenuItem::new(label.clone()).on_click(send(&shell, &key, change)))
             });
+            let menu = crate::chat_admin::favorite_item(menu, &shell, &key, favorite, locale);
             let menu = if labels.is_empty() {
                 menu
             } else {

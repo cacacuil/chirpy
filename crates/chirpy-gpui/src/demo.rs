@@ -1291,6 +1291,9 @@ impl WaClient for DemoClient {
             Command::SetPinned(chat, pinned) => {
                 self.change_chat(&chat, &mut pending, |chat| chat.pinned = pinned)
             }
+            Command::SetFavorite(chat, favorite) => {
+                self.change_chat(&chat, &mut pending, |chat| chat.favorite = favorite)
+            }
             Command::SetMuted(chat, until) => {
                 self.change_chat(&chat, &mut pending, |chat| chat.muted_until = until)
             }
@@ -3203,6 +3206,31 @@ mod tests {
         ));
         let notes = sent_file(std::path::Path::new("notes.txt"), false, None);
         assert!(matches!(notes, Content::Document { .. }));
+    }
+
+    #[test]
+    fn the_demo_adds_a_chat_to_the_favorites_and_takes_it_out() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test-favorite"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let key = manager.store().chats(&Selection::Inbox)[0].clone();
+        assert!(!manager.store().chat(&key).unwrap().favorite);
+        manager.send_in_chat(&key, Command::SetFavorite(key.chat.clone(), true));
+        manager.poll();
+        assert!(manager.store().chat(&key).unwrap().favorite);
+        manager.send_in_chat(&key, Command::SetFavorite(key.chat.clone(), false));
+        manager.poll();
+        assert!(!manager.store().chat(&key).unwrap().favorite);
     }
 
     #[test]

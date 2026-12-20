@@ -306,6 +306,7 @@ impl Shell {
         let leave = self.leave_kind(&key, chat);
         let block = self.block_item(&key);
         let sound = chat.notification_sound.clone();
+        let favorite = (!chat.is_channel()).then_some(chat.favorite);
         // A channel or a chat we left has no timer to set, and a group's
         // belongs to those who may edit its info.
         let eligible = chat.kind != ChatKind::Broadcast && !chat.left;
@@ -328,6 +329,7 @@ impl Shell {
                     }
                     None => menu,
                 };
+                let menu = favorite_item(menu, &shell, &key, favorite, locale);
                 let menu = crate::sounds::sound_items(
                     menu,
                     window,
@@ -482,6 +484,39 @@ fn timer_items(
             )
         })
     })
+}
+
+/// The menu entry that adds a chat to the favorites or takes it out, which
+/// the phone keeps in sync. `favorite` is `None` for a channel: channels are
+/// never favorites.
+pub(crate) fn favorite_item(
+    menu: PopupMenu,
+    shell: &WeakEntity<Shell>,
+    key: &ChatKey,
+    favorite: Option<bool>,
+    locale: chirpy_core::i18n::Locale,
+) -> PopupMenu {
+    let Some(favorite) = favorite else {
+        return menu;
+    };
+    let (shell, key) = (shell.clone(), key.clone());
+    menu.item(
+        PopupMenuItem::new(if favorite {
+            translated(locale, "Remove from favorites")
+        } else {
+            translated(locale, "Add to favorites")
+        })
+        .on_click(
+            move |_: &ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+                let _ = shell.update(cx, |shell, cx| {
+                    shell
+                        .manager
+                        .send_in_chat(&key, Command::SetFavorite(key.chat.clone(), !favorite));
+                    cx.notify();
+                });
+            },
+        ),
+    )
 }
 
 /// A chat's menu entries for clearing, deleting and exporting it, as the

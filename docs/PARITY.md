@@ -47,7 +47,7 @@ features away from people.
 | Pin, archive, mute, mark unread | ✅ | Chat menu |
 | Labels: filter and assign | ✅ | |
 | Labels: create, rename, delete | ✅ | Settings, Number settings (`label_settings.rs`), per number: a New label row with the ten preset colours, then each label with its chat count, a pencil (rename, recolour, Enter or Save) and a bin (no confirmation, as in egui; its chats keep their messages). Names are used once, at most 20 labels; colours, name checks and the limit are `chirpy_core::label_edit`, now shared with egui |
-| Favourites | 🟡 | Listed in the Starred folder; adding or removing one is not there yet (`SetFavorite`) |
+| Favourites | ✅ | "Add to favorites" / "Remove from favorites" in both chat menus (row and header ⋯), sent as `SetFavorite` and synced with the phone by the worker; listed in the Starred folder. Channels never get the entry (`chat_admin::favorite_item`). Not carried over: the egui Favorites chip in the list header, which orders by the phone's list |
 | Search chats, people and messages | ✅ | Palette (⌘K) and archive search |
 | Start a new chat from a contact | ✅ | Palette |
 | Start a chat with a number not in contacts | ✅ | The + in the chat list header or the palette's "Chat with a number": a number in any formatting (`target::parse`), the number to start from (the one on screen by default); the chat exists in that number's archive until the first message (`AccountManager::ensure_chat`) |
