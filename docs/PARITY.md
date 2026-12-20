@@ -46,7 +46,7 @@ features away from people.
 | Per-number folders: Chats, Archived, Starred | ✅ | |
 | Pin, archive, mute, mark unread | ✅ | Chat menu |
 | Labels: filter and assign | ✅ | |
-| Labels: create, rename, delete | ❌ | `CreateLabel`, `UpdateLabel`, `DeleteLabel` |
+| Labels: create, rename, delete | ✅ | Settings, Number settings (`label_settings.rs`), per number: a New label row with the ten preset colours, then each label with its chat count, a pencil (rename, recolour, Enter or Save) and a bin (no confirmation, as in egui; its chats keep their messages). Names are used once, at most 20 labels; colours, name checks and the limit are `chirpy_core::label_edit`, now shared with egui |
 | Favourites | 🟡 | Listed in the Starred folder; adding or removing one is not there yet (`SetFavorite`) |
 | Search chats, people and messages | ✅ | Palette (⌘K) and archive search |
 | Start a new chat from a contact | ✅ | Palette |

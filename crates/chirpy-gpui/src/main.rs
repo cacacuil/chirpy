@@ -24,6 +24,7 @@ mod group_info;
 mod inbox;
 mod instance;
 mod invite;
+mod label_settings;
 mod link;
 mod link_preview;
 mod location;

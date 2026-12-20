@@ -59,6 +59,8 @@ pub struct DemoClient {
     pictures: Cell<u8>,
     /// The account privacy the phone holds.
     privacy: RefCell<Vec<(PrivacyKind, PrivacyChoice)>>,
+    /// The number's labels, which the settings add, change and delete.
+    labels: RefCell<Vec<Label>>,
     /// The people the number blocked.
     blocked: RefCell<std::collections::BTreeSet<ChatId>>,
 }
@@ -482,6 +484,46 @@ impl WaClient for DemoClient {
                     }
                 }
                 pending.push(Event::AccountPrivacySaved { kind });
+            }
+            // As the worker does: the label list comes back whole, and a
+            // deleted label leaves every chat that wore it.
+            Command::CreateLabel { name, color_hex } => {
+                let mut labels = self.labels.borrow_mut();
+                let id = labels
+                    .iter()
+                    .filter_map(|label| label.id.parse::<u32>().ok())
+                    .max()
+                    .map_or(1, |last| last + 1);
+                labels.push(Label {
+                    id: id.to_string(),
+                    name,
+                    color_hex,
+                    created_at: self.now,
+                });
+                pending.push(Event::Labels(labels.clone()));
+            }
+            Command::UpdateLabel {
+                id,
+                name,
+                color_hex,
+            } => {
+                let mut labels = self.labels.borrow_mut();
+                if let Some(label) = labels.iter_mut().find(|label| label.id == id) {
+                    label.name = name;
+                    label.color_hex = color_hex;
+                }
+                pending.push(Event::Labels(labels.clone()));
+            }
+            Command::DeleteLabel(id) => {
+                let mut labels = self.labels.borrow_mut();
+                labels.retain(|label| label.id != id);
+                pending.push(Event::Labels(labels.clone()));
+                for chat in self.chats.borrow_mut().values_mut() {
+                    if chat.labels.contains(&id) {
+                        chat.labels.retain(|each| *each != id);
+                        pending.push(Event::ChatUpdated(Box::new(chat.clone())));
+                    }
+                }
             }
             Command::FetchBlocklist => {
                 pending.push(blocklist_event(self.blocked.borrow().iter().cloned()));
@@ -1619,6 +1661,13 @@ impl ClientFactory for DemoFactory {
 
     fn spawn(&mut self, account: &AccountId) -> std::io::Result<DemoClient> {
         let script = script(account.as_str(), self.now);
+        let labels = script
+            .iter()
+            .find_map(|event| match event {
+                Event::Labels(labels) => Some(labels.clone()),
+                _ => None,
+            })
+            .unwrap_or_default();
         let me = script.iter().find_map(|event| match event {
             Event::Me {
                 id, name, about, ..
@@ -1675,6 +1724,7 @@ impl ClientFactory for DemoFactory {
             me: RefCell::new(me),
             pictures: Cell::new(0),
             privacy: RefCell::new(demo_privacy(account.as_str())),
+            labels: RefCell::new(labels),
             blocked: RefCell::new(demo_blocked(account.as_str()).into_iter().collect()),
         })
     }
@@ -2282,6 +2332,39 @@ mod tests {
         let (values, failed) = fetched.expect("the phone's values");
         assert!(!failed);
         assert!(values.contains(&(PrivacyKind::Profile, PrivacyChoice::Nobody)));
+    }
+
+    #[test]
+    fn the_demo_makes_renames_and_deletes_a_label() {
+        let (mut manager, account) = started("labels");
+        let labels = |events: Vec<(AccountId, Event)>| {
+            events.into_iter().find_map(|(_, event)| match event {
+                Event::Labels(labels) => Some(labels),
+                _ => None,
+            })
+        };
+        manager.send(
+            &account,
+            Command::CreateLabel {
+                name: "Friends".into(),
+                color_hex: "#22c55e".into(),
+            },
+        );
+        let made = labels(manager.poll()).expect("the list comes back");
+        let friends = made.iter().find(|label| label.name == "Friends").unwrap();
+        manager.send(
+            &account,
+            Command::UpdateLabel {
+                id: friends.id.clone(),
+                name: "Pals".into(),
+                color_hex: "#ef4444".into(),
+            },
+        );
+        let renamed = labels(manager.poll()).unwrap();
+        assert!(renamed.iter().any(|label| label.name == "Pals"));
+        manager.send(&account, Command::DeleteLabel(friends.id.clone()));
+        let kept = labels(manager.poll()).unwrap();
+        assert_eq!(kept.len(), made.len() - 1);
     }
 
     #[test]

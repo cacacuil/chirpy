@@ -3,7 +3,7 @@
 // The core, under the names this crate has always used for it.
 pub use chirpy_core::{
     archive, audio, backend, blocking, call_audio, calls, camera, diagnostics, geo, group_admin,
-    i18n, image, mentions, mp4_video, new_group, opener, paths, privacy, proxy, safety,
+    i18n, image, label_edit, mentions, mp4_video, new_group, opener, paths, privacy, proxy, safety,
     sticker_meta, sticker_search, target, text_markup, timestretch, transport, updates, util,
     voice, wake, wallpaper_file,
 };

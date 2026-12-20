@@ -34,6 +34,41 @@ pub struct ProfileEdit {
     _subscriptions: Vec<Subscription>,
 }
 
+/// A one-line field that takes no more than `limit` characters (WhatsApp's
+/// limit: it ignores the rest) and calls `on_enter` on Enter.
+pub(crate) fn limited_input(
+    text: String,
+    limit: usize,
+    placeholder: Option<SharedString>,
+    on_enter: impl Fn(&mut Shell, &mut Context<Shell>) + 'static,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) -> (Entity<InputState>, Subscription) {
+    let input = cx.new(|cx| {
+        let state = InputState::new(window, cx).default_value(text);
+        match placeholder {
+            Some(placeholder) => state.placeholder(placeholder),
+            None => state,
+        }
+    });
+    let subscription = cx.subscribe_in(
+        &input,
+        window,
+        move |this, state, event: &InputEvent, window, cx| match event {
+            InputEvent::Change => {
+                let value = state.read(cx).value();
+                if value.chars().count() > limit {
+                    let cut: String = value.chars().take(limit).collect();
+                    state.update(cx, |field, cx| field.set_value(cut, window, cx));
+                }
+            }
+            InputEvent::PressEnter { .. } => on_enter(this, cx),
+            _ => {}
+        },
+    );
+    (input, subscription)
+}
+
 /// What `name` and `about` become, when they differ from what is now: the
 /// name only when it is not empty. `None` when nothing changed.
 pub(crate) fn profile_change(
@@ -114,6 +149,7 @@ impl Shell {
                 .child(self.profile_section(&account, tokens, cx))
                 .child(self.privacy_section(&account, tokens, cx))
                 .child(self.blocked_section(&account, tokens, cx))
+                .child(self.labels_section(&account, tokens, cx))
                 .into_any_element(),
         )
     }
@@ -292,33 +328,13 @@ impl Shell {
             state.name.clone().unwrap_or_default(),
             state.about.clone().unwrap_or_default(),
         );
-        let field = |text: String, limit: usize, cx: &mut Context<Self>, window: &mut Window| {
-            let input = cx.new(|cx| InputState::new(window, cx).default_value(text));
-            let subscription = cx.subscribe_in(
-                &input,
-                window,
-                move |this, state, event: &InputEvent, window, cx| match event {
-                    InputEvent::Change => {
-                        // WhatsApp's limit: the field takes no more.
-                        let value = state.read(cx).value();
-                        if value.chars().count() > limit {
-                            let cut: String = value.chars().take(limit).collect();
-                            state.update(cx, |field, cx| field.set_value(cut, window, cx));
-                        }
-                    }
-                    InputEvent::PressEnter { .. } => {
-                        if let Some(account) = this.profile_edit.as_ref().map(|e| e.account.clone())
-                        {
-                            this.save_profile_edit(&account, cx);
-                        }
-                    }
-                    _ => {}
-                },
-            );
-            (input, subscription)
+        let save = |this: &mut Self, cx: &mut Context<Self>| {
+            if let Some(account) = this.profile_edit.as_ref().map(|edit| edit.account.clone()) {
+                this.save_profile_edit(&account, cx);
+            }
         };
-        let (name_input, first) = field(name, NAME_LIMIT, cx, window);
-        let (about_input, second) = field(about, ABOUT_LIMIT, cx, window);
+        let (name_input, first) = limited_input(name, NAME_LIMIT, None, save, window, cx);
+        let (about_input, second) = limited_input(about, ABOUT_LIMIT, None, save, window, cx);
         name_input.update(cx, |field, cx| field.focus(window, cx));
         self.profile_edit = Some(ProfileEdit {
             account: account.clone(),

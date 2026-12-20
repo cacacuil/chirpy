@@ -370,6 +370,9 @@ pub struct Shell {
     pub(crate) settings_number: Option<AccountId>,
     /// The name and About text being edited in settings.
     pub(crate) profile_edit: Option<crate::number_settings::ProfileEdit>,
+    /// The "New label" row in settings, and the label being renamed.
+    pub(crate) new_label: Option<crate::label_settings::NewLabel>,
+    pub(crate) label_edit: Option<crate::label_settings::LabelEdit>,
     /// Settings' proxy field, made when Settings first opens.
     pub(crate) proxy_field: Option<crate::settings::ProxyField>,
     pub(crate) focus: FocusHandle,
@@ -503,6 +506,8 @@ impl Shell {
             label_fields: Vec::new(),
             settings_number: None,
             profile_edit: None,
+            new_label: None,
+            label_edit: None,
             proxy_field: None,
             focus,
             _quit: quit,

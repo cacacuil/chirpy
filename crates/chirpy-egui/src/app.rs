@@ -3229,13 +3229,7 @@ impl App {
     /// Why a label name cannot be used, if it cannot. `except` is the label
     /// being renamed, which may keep its own name.
     fn label_name_refusal(&self, name: &str, except: Option<&str>) -> Option<String> {
-        let taken = self.labels.iter().any(|label| {
-            Some(label.id.as_str()) != except && label.name.to_lowercase() == name.to_lowercase()
-        });
-        taken.then(|| {
-            crate::i18n::gettext(self.locale, "A label named “{name}” already exists.")
-                .replace("{name}", name)
-        })
+        crate::label_edit::name_refusal(self.locale, &self.labels, name, except)
     }
 
     /// Resolves an address-book, push, phone-number, or fallback name.
@@ -10256,17 +10250,9 @@ impl App {
                 if name.is_empty() {
                     return;
                 }
-                if self.labels.len() >= crate::archive::LABEL_LIMIT {
-                    self.toast_error(
-                        crate::i18n::gettext(
-                            self.locale,
-                            "You have {limit} labels, the most Chirpy keeps.",
-                        )
-                        .replace("{limit}", &crate::archive::LABEL_LIMIT.to_string()),
-                    );
-                    return;
-                }
-                if let Some(refusal) = self.label_name_refusal(&name, None) {
+                if let Some(refusal) =
+                    crate::label_edit::create_refusal(self.locale, &self.labels, &name)
+                {
                     self.toast_error(refusal);
                     return;
                 }

@@ -86,6 +86,7 @@ impl Shell {
                 _subscription: subscription,
             });
         }
+        self.prepare_labels(window, cx);
         let order = self.manager.roster().order();
         self.label_fields
             .retain(|field| order.contains(&field.account));

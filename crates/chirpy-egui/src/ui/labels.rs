@@ -4,23 +4,18 @@
 //! wear them. They are not WhatsApp Business labels or WhatsApp lists, and
 //! nothing here reaches the phone or the protocol.
 
-use std::borrow::Cow;
-
 use egui::{Color32, CornerRadius, Rect, Sense, Stroke, pos2, vec2};
 
 use crate::app::App;
-use crate::i18n::{Locale, gettext, ngettext, pgettext};
+use crate::i18n::{gettext, ngettext};
 use crate::model::{Action, Chat, Dialog, Label};
 use crate::theme::{self, Icon, Palette};
 
 use super::focus::{Stop, TabStop};
 use super::widgets;
 
-/// Colours offered when a label is made or edited.
-pub const PRESET_COLORS: [&str; 10] = [
-    "#3b82f6", "#22c55e", "#eab308", "#f97316", "#ef4444", "#ec4899", "#a855f7", "#14b8a6",
-    "#64748b", "#0ea5e9",
-];
+pub use chirpy_core::label_edit::PRESET_COLORS;
+use chirpy_core::label_edit::{color_name, next_color};
 
 const ROW_HEIGHT: f32 = 34.0;
 
@@ -59,23 +54,6 @@ pub fn color_of(palette: &Palette, hex: &str) -> Color32 {
     match (channel(0), channel(2), channel(4)) {
         (Some(red), Some(green), Some(blue)) => Color32::from_rgb(red, green, blue),
         _ => palette.accent,
-    }
-}
-
-/// The spoken name of a preset colour, for screen readers.
-fn color_name(locale: Locale, hex: &str) -> Cow<'static, str> {
-    match hex {
-        "#3b82f6" => pgettext(locale, "label colour", "Blue"),
-        "#22c55e" => pgettext(locale, "label colour", "Green"),
-        "#eab308" => pgettext(locale, "label colour", "Yellow"),
-        "#f97316" => pgettext(locale, "label colour", "Orange"),
-        "#ef4444" => pgettext(locale, "label colour", "Red"),
-        "#ec4899" => pgettext(locale, "label colour", "Pink"),
-        "#a855f7" => pgettext(locale, "label colour", "Purple"),
-        "#14b8a6" => pgettext(locale, "label colour", "Teal"),
-        "#64748b" => pgettext(locale, "label colour", "Grey"),
-        "#0ea5e9" => pgettext(locale, "label colour", "Sky blue"),
-        _ => pgettext(locale, "label colour", "Colour"),
     }
 }
 
@@ -464,18 +442,6 @@ fn create(app: &mut App) {
     app.actions.push(Action::CreateLabel { name, color_hex });
 }
 
-/// The next preset colour after this one, so a click always changes something.
-fn next_color(hex: &str) -> String {
-    match PRESET_COLORS
-        .iter()
-        .position(|preset| preset.eq_ignore_ascii_case(hex))
-    {
-        Some(at) => PRESET_COLORS[(at + 1) % PRESET_COLORS.len()].to_owned(),
-        // A colour that is not one of the presets steps onto the first one.
-        None => PRESET_COLORS[0].to_owned(),
-    }
-}
-
 fn swatches(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
     let locale = app.locale;
     ui.horizontal(|ui| {
@@ -620,22 +586,5 @@ mod tests {
         assert_eq!(color_of(&palette, "22c55e"), Color32::from_rgb(34, 197, 94));
         assert_eq!(color_of(&palette, "green"), palette.accent);
         assert_eq!(color_of(&palette, "#12345"), palette.accent);
-    }
-
-    #[test]
-    fn a_click_walks_the_preset_colours() {
-        assert_eq!(next_color(PRESET_COLORS[0]), PRESET_COLORS[1]);
-        assert_eq!(
-            next_color(PRESET_COLORS[PRESET_COLORS.len() - 1]),
-            PRESET_COLORS[0]
-        );
-        assert_eq!(next_color("#ffffff"), PRESET_COLORS[0]);
-    }
-
-    #[test]
-    fn every_preset_colour_has_a_name() {
-        for hex in PRESET_COLORS {
-            assert_ne!(color_name(Locale::English, hex), "Colour", "{hex}");
-        }
     }
 }
