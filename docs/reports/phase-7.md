@@ -102,3 +102,53 @@ Beyond the spec list, the window also gained sending files (picker, drag and dro
 3. Ringing: the incoming notification and ringtone (`call_tones`) with Answer and Decline, declining another number's offer while one is up.
 4. Video: draw `Event::CallVideo` frames through the same texture path in-window video needs (section 2), which serves both.
 5. Measure: a call's CPU and memory in the demo, and say plainly that a real call needs two linked burner numbers.
+
+## Addendum (2026-12-20): the egui window is deleted
+
+This closes the two criteria section 1 left open. Sections 1 to 6 above are
+the report as written on 2026-12-19 and are kept unchanged; where they say
+the egui crate stays, this addendum replaces them.
+
+### Acceptance criteria now
+
+| Criterion | Result | Evidence |
+|---|---|---|
+| PARITY.md complete | **Pass, with open rows named** | Every row of `docs/PARITY.md` is ✅, 🟡 or ➖. Eleven rows are still 🟡. "Remaining gaps at egui's removal" classifies each as a platform or environment limit, or an accepted difference with its reason. No row is ✅ without a test or a demo run behind it |
+| egui crate removed | **Pass** | `crates/chirpy-egui` is deleted. The workspace is `chirpy-core`, `chirpy-gpui`, `chirpy-l10n` and `vendor/ff-*`, and `cargo tree` names no egui, eframe or winit-fork crate |
+| Idle PSS ≤ 250 MB (1 number), ≤ 400 MB (3) | **Under target in every run made; a linked number still not measured** | Release build of the merged `chirpy`, demo data, 60 s idle with a chat open, three runs each, process and children summed from `smaps_rollup`: median 220.3 MB with one number (219.7, 220.3, 220.6) and 224.4 MB with three (224.4, 225.3, 221.4). Method and caveats in `docs/BENCHMARKS.md` |
+
+### What was done
+
+- **The process's own duties moved to the GPUI binary.** An audit of what the egui binary did outside its views found these missing and added them: `--version` and `--help` (the update helper reads the version line), the `quit` verb, start at login, the wake from sleep reaching every number, the window's size and place kept across runs, the app's name in volume mixers, the move from a single-account layout, the engine's own lines in the log filter, pausing other media, a startup failure the person can read, the macOS application menu, and telling WhatsApp which number is being looked at (the GPUI window never sent `SetOnline` before). PARITY.md has a section, "The process", with a row for each.
+- **Parity was classified, not declared.** The remaining 🟡 rows and every backend command the egui window sent and the GPUI window does not (sticker packs and making stickers, starred messages' own page, interface language and zoom settings, reloading history, and others) are listed in PARITY.md with the reason each is left. DECISIONS.md has the entry.
+- **One workspace.** The GPUI crate joined the root workspace on Rust 1.100.1 and its binary is `chirpy`. The lock file is the GPUI workspace's lock plus `rodio` and `winresource` at the versions the old root lock held, so no dependency moved. The update and macOS packaging tests moved to the GPUI crate.
+- **Deleted:** `crates/chirpy-egui` (about 145,000 lines), the egui and winit patches, the demo pictures, bundled fonts and icon SVGs only egui used. The English catalog shrank to the 963 messages the GPUI window uses, and the same ids were removed from the fifteen other catalogs (their translations stay in the history).
+- **Shipping files:** CI is one workspace with one `cargo deny` job. `release.yml`, the Dockerfile, `flake.nix`, `mise.toml` and the deb and rpm dependencies name what GPUI needs (Vulkan, xcb, xkbcommon, Wayland). THIRD-PARTY-NOTICES carries GPUI's Apache-2.0 text.
+- **Docs:** AGENTS.md, ARCHITECTURE.md, README, CONTRIBUTING, PACKAGING and DEMO describe the one app. AGENTS.md lost its egui pitfalls list and kept every product rule.
+
+### Verified, and how
+
+- All ten checks pass from the root: fmt, clippy and tests with default and all features, rustdoc with warnings denied, `cargo deny check`, `l10n.py check`, and the two policy scripts.
+- Under Xvfb with llvmpipe, on Linux: `chirpy --version`, `chirpy quit` with and without a running copy, an unknown option (exit 2), `--start-hidden` against a running copy, the window's size and place across restarts, both new Settings switches, the XDG autostart entry written with `--start-hidden`, and the demo drawing in the debug and release builds.
+
+### Not verified
+
+- **macOS and Windows.** Nothing was compiled or run for either here. The code written for them in this step (the macOS menu and Dock icon, hiding at a hidden start, the Windows startup message box, icon resource and media-session pause) is behind `cfg` and has only been read, not built. The first CI run on those platforms is its first compile.
+- **A real account.** No number was linked: this container has no phone and cannot reach WhatsApp. Presence, the wake from sleep and memory with a real archive and a live connection are untested against the service.
+- **Sleep and wake, and a tray.** The power listener and the tray need a session bus with logind and a panel, which the container lacks. Their logic is unit tested; the events were never delivered.
+- **Packages.** The deb and rpm dependency lists come from `ldd` and the names the binary opens at run time; no package was built or installed. `flake.nix`, the Flatpak and AppImage recipes and the AUR templates were edited or left as they were without a build.
+- **The docs site.** `docs/_guide/using-chirpy.md` and other guide pages still describe the egui interface in places (the rail, settings the GPUI window does not have). Two pages got small fixes; the rest need a pass by someone looking at the new window.
+- **Memory with a GPU.** About 80 MB of each figure is the software renderer.
+
+### Risks
+
+- People coming from an egui build lose what PARITY.md lists as accepted differences, the interface language and zoom settings among them. The window follows the system's language; no setting overrides it.
+- The release profile's `panic = "abort"` now applies to the GPUI window, which was only ever run with unwinding before the merge. The demo and the measurements above ran with it.
+
+### First next steps
+
+1. Run CI on macOS and Windows and fix what the first compile there finds.
+2. Link burner numbers on a machine that reaches WhatsApp: check presence, wake from sleep, and measure idle PSS with one and three linked numbers by the BENCHMARKS.md method.
+3. Bring back the interface language and zoom settings, the two accepted differences most people will notice.
+4. Rewrite the docs site's guide pages for the GPUI window, with new figures from the demo.
+5. Build and install each package (deb, rpm, AppImage, Flatpak, AUR, Nix) once before a release.
