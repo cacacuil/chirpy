@@ -71,7 +71,7 @@ features away from people.
 | Pin a message | ✅ | "Pin message" in a message's menu (three at a time, refused here when full) and a bar under the header: one pin at a time, newest first, a click goes to it and on to the next (`archive::{live_pins, shown_pin, next_pin}`, now shared with the egui window); a pin mark on the bubble; the pin is written only once WhatsApp accepted it |
 | Message info (who read it) | ✅ | "Message info" in the menu of our own sent messages: a direct chat shows when it was delivered and read (or played), a group follows each person's receipts while the panel is open and stops when it closes |
 | Drafts kept per chat | ✅ | |
-| @-mention completion while typing | ❌ | Mentions arrive and show; the composer sends none |
+| @-mention completion while typing | ✅ | `@` in a group lists members (and `@all` where allowed); Up/Down, Enter or a click picks; the send goes through `chirpy_core::mentions::encode`. A draft restored later keeps the `@Name` text but not the pick, so it sends as plain text |
 | Link previews while typing | ❌ | `FetchLinkPreview` |
 | Emoji picker | ❌ | Emoji typed or pasted send and show |
 | Disappearing messages timer | ✅ | The conversation's ⋯ menu: Off, 24 hours, 7 days, 90 days, the current one checked; offered only where the chat has a timer to set (not a channel, not a chat we left, a group only to those who may edit its info) and waits on WhatsApp's answer (`TimerSaving`). The info panel shows the current setting |

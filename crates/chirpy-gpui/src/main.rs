@@ -36,6 +36,7 @@ mod shell;
 mod showcase;
 mod states;
 mod storage;
+mod suggest;
 mod theme;
 mod tray;
 mod updates;

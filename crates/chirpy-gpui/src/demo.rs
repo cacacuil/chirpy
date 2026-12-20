@@ -17,8 +17,8 @@ use chirpy_core::accounts::{ClientFactory, Profile, Roster, Tint, WaClient};
 use chirpy_core::archive::GALLERY_PAGE;
 use chirpy_core::backend::{Command, Event, LinkStatus};
 use chirpy_core::model::{
-    AccountId, Chat, ChatActivity, ChatId, ChatKind, Content, Delivery, Label, LastMessage,
-    LinkPreview, Message, Quoted, Reaction,
+    AccountId, Chat, ChatActivity, ChatId, ChatKind, Contact, Content, Delivery, Label,
+    LastMessage, LinkPreview, Message, Quoted, Reaction,
 };
 
 /// How long after its pairing code a demo account links (at once in tests).
@@ -1418,6 +1418,24 @@ fn script(account: &str, now: i64) -> Vec<Event> {
             ),
         };
     let mut chats: Vec<Chat> = rows.iter().map(|row| chat(now, row)).collect();
+    // The made-up people in every group, and us.
+    for group in chats.iter_mut().filter(|chat| chat.kind == ChatKind::Group) {
+        group.participants = MEMBERS
+            .iter()
+            .map(|(id, _)| (*id).to_owned())
+            .chain([format!("{number}@s.whatsapp.net")])
+            .collect();
+    }
+    let members: Vec<Contact> = MEMBERS
+        .iter()
+        .map(|(id, name)| Contact {
+            id: (*id).to_owned(),
+            full_name: Some((*name).to_owned()),
+            first_name: None,
+            push_name: None,
+            saved: true,
+        })
+        .collect();
     match account {
         "1" => chats[2].pinned = true,
         "2" => {
@@ -1454,6 +1472,7 @@ fn script(account: &str, now: i64) -> Vec<Event> {
             about: None,
         },
         Event::Labels(labels),
+        Event::Contacts(members),
         Event::Chats(chats),
         Event::PhoneSeen {
             at: now - phone_ago,

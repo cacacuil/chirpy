@@ -21,7 +21,7 @@ use gpui::{
     FontWeight, InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels,
     Render, StatefulInteractiveElement, Styled, Subscription, Window, div, list, px,
 };
-use gpui_component::input::{Escape, InputEvent, MoveUp, Textarea, TextareaState};
+use gpui_component::input::{Escape, InputEvent, MoveDown, MoveUp, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
@@ -65,6 +65,11 @@ pub struct Thread {
     /// Files waiting to go with the next send, and whether they go as
     /// documents with their original bytes.
     pub(crate) attached: crate::compose::Attached,
+    /// The people picked from the `@` list, whose names the send turns into
+    /// mentions.
+    pub(crate) mentions: Vec<chirpy_core::model::ComposerMention>,
+    /// The list above the composer completing what is typed.
+    pub(crate) suggest: Option<crate::suggest::Suggest>,
     /// The chat's starred messages.
     pub(crate) stars: HashSet<String>,
     /// How many messages were unread when the chat opened.
@@ -143,8 +148,16 @@ impl Shell {
                 &composer,
                 window,
                 |this, _, event, window, cx| match event {
-                    InputEvent::PressEnter { shift: false, .. } => this.send_composed(window, cx),
-                    InputEvent::Change => this.composing(cx),
+                    InputEvent::PressEnter { shift: false, .. } => {
+                        // Enter picks from an open list before it sends.
+                        if !this.pick_suggestion(None, window, cx) {
+                            this.send_composed(window, cx)
+                        }
+                    }
+                    InputEvent::Change => {
+                        this.composing(cx);
+                        this.refresh_suggestions(cx);
+                    }
                     _ => {}
                 },
             );
@@ -181,6 +194,8 @@ impl Shell {
             reply: None,
             editing: None,
             attached: Default::default(),
+            mentions: Vec::new(),
+            suggest: None,
             stars: HashSet::new(),
             unread_at_open,
             first_unread: None,
@@ -549,6 +564,23 @@ impl Shell {
         cx.notify();
     }
 
+    /// `text` with the people picked from the `@` list written as WhatsApp's
+    /// tokens, and the ids they stand for.
+    fn encoded(&self, thread: &Thread, text: String) -> (String, Vec<String>) {
+        let chat = self.manager.store().chat(&thread.key);
+        let participants = chat
+            .map(|chat| chat.participants.clone())
+            .unwrap_or_default();
+        let everyone = chat.is_some_and(|chat| chat.can_mention_everyone());
+        chirpy_core::mentions::encode(
+            text,
+            &participants,
+            thread.mentions.clone(),
+            everyone,
+            &chirpy_core::mentions::everyone_alias(self.locale),
+        )
+    }
+
     /// Sends what the composer holds, from the chosen number, and empties
     /// it. A refused send keeps the text.
     fn send_composed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -562,6 +594,7 @@ impl Shell {
         }
         let chat = thread.key.chat.clone();
         let quoting = thread.reply.as_ref().map(|reply| reply.id.clone().into());
+        let (text, mentions) = self.encoded(thread, text);
         let command = match &thread.editing {
             // The caption goes with the first file, as WhatsApp sends it.
             None if !files.is_empty() => Command::SendFiles {
@@ -570,20 +603,20 @@ impl Shell {
                 documents: thread.attached.as_files,
                 view_once: false,
                 caption: (!text.is_empty()).then_some(text),
-                mentions: Vec::new(),
+                mentions,
                 quoting,
             },
             Some(id) => Command::EditText {
                 chat,
                 id: id.clone(),
                 text,
-                mentions: Vec::new(),
+                mentions,
             },
             None => Command::SendText {
                 chat,
                 text,
                 quoting,
-                mentions: Vec::new(),
+                mentions,
                 preview: None,
             },
         };
@@ -598,6 +631,8 @@ impl Shell {
             thread.reply = None;
             thread.editing = None;
             thread.attached = Default::default();
+            thread.mentions.clear();
+            thread.suggest = None;
             thread.composing_at = None;
             thread
                 .composer
@@ -669,6 +704,10 @@ impl Shell {
     /// cursor moves as usual. The text box binds Up to an action, so the
     /// composer takes it in the capture phase, before the box.
     fn composer_up(&mut self, _: &MoveUp, window: &mut Window, cx: &mut Context<Self>) {
+        if self.move_suggestion(false, cx) {
+            cx.stop_propagation();
+            return;
+        }
         let ready = self.thread.as_ref().is_some_and(|thread| {
             thread.editing.is_none() && thread.composer.read(cx).value().is_empty()
         });
@@ -677,9 +716,16 @@ impl Shell {
         }
     }
 
-    /// Escape drops a quote or an edit before anything else.
+    /// Down moves through an open list.
+    fn composer_down(&mut self, _: &MoveDown, _: &mut Window, cx: &mut Context<Self>) {
+        if self.move_suggestion(true, cx) {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Escape closes an open list, else drops a quote or an edit.
     fn composer_escape(&mut self, _: &Escape, window: &mut Window, cx: &mut Context<Self>) {
-        if self.cancel_compose_mode(window, cx) {
+        if self.close_suggestions(cx) || self.cancel_compose_mode(window, cx) {
             cx.stop_propagation();
         }
     }
@@ -859,6 +905,7 @@ impl Shell {
             .border_t_1()
             .border_color(tokens.border)
             .capture_action(cx.listener(Self::composer_up))
+            .capture_action(cx.listener(Self::composer_down))
             .capture_action(cx.listener(Self::composer_escape))
             .when_some(mode, |column, (title, summary)| {
                 column.child(
@@ -903,6 +950,9 @@ impl Shell {
                                 })),
                         ),
                 )
+            })
+            .when_some(self.suggestions(thread, tokens, cx), |column, list| {
+                column.child(list)
             })
             .when(!thread.attached.paths.is_empty(), |column| {
                 column.child(self.attached_strip(thread, tokens, cx))

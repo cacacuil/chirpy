@@ -177,6 +177,126 @@ pub fn spell_out(text: &str, names: &[(String, String)]) -> String {
     out
 }
 
+/// The `@` query the cursor is in, as `(byte offset of the @, query)`: the
+/// nearest `@` before `cursor` that starts a mention (see the wire rule in
+/// `boundary_before`), with no line break between. The query may hold
+/// spaces, since names do.
+pub fn active_query(text: &str, cursor: usize) -> Option<(usize, &str)> {
+    let before = text.get(..cursor)?;
+    let at = before.rfind('@')?;
+    let query = &before[at + 1..];
+    (!query.contains('\n') && boundary_before(text, at)).then_some((at, query))
+}
+
+/// Group members (`id`, shown name) matching the `@` `query`, in the order
+/// given, with everyone first when `everyone` allows it and the query is a
+/// prefix of `@all` or of `alias`. Our own id (`me`) is never offered.
+pub fn candidates(
+    members: &[(String, String)],
+    me: Option<&str>,
+    query: &str,
+    everyone: bool,
+    alias: &str,
+) -> Vec<(String, String)> {
+    let typed = query.trim();
+    let needle = crate::util::search_key(typed);
+    let digits: String = query.chars().filter(char::is_ascii_digit).collect();
+    let mut found: Vec<(String, String)> = members
+        .iter()
+        .filter(|(id, name)| {
+            if me == Some(id.as_str()) {
+                return false;
+            }
+            if typed.is_empty() {
+                return true;
+            }
+            // A query of accents alone folds to nothing and must not match everyone.
+            (!needle.is_empty()
+                && crate::util::search_key(name.trim_start_matches('~')).contains(&needle))
+                || (!digits.is_empty()
+                    && id
+                        .split('@')
+                        .next()
+                        .is_some_and(|user| user.contains(&digits)))
+        })
+        .cloned()
+        .collect();
+    if everyone && everyone_query_matches(query, alias) {
+        found.insert(0, (ALL_ID.to_owned(), ALL_USER.to_owned()));
+    }
+    found
+}
+
+/// Replaces the display-name mentions the person picked (`selected`) with
+/// WhatsApp's `@user` tokens and returns the ids to mention. Only members of
+/// `participants` count; a draft that already holds a member's wire token
+/// keeps it. With `everyone`, a localized word becomes `@all`.
+pub fn encode(
+    mut text: String,
+    participants: &[String],
+    selected: Vec<crate::model::ComposerMention>,
+    everyone: bool,
+    alias: &str,
+) -> (String, Vec<String>) {
+    let mut mentions = Vec::new();
+    for mention in selected {
+        if !participants.iter().any(|id| id == &mention.id) {
+            continue;
+        }
+        let Some(user) = mention.id.split('@').next().filter(|user| !user.is_empty()) else {
+            continue;
+        };
+        let shown = format!("@{}", mention.name);
+        if let Some(at) = find_named_mention(&text, &shown) {
+            text.replace_range(at..at + shown.len(), &format!("@{user}"));
+            if !mentions.contains(&mention.id) {
+                mentions.push(mention.id);
+            }
+        }
+    }
+    // Preserve mentions in an edited draft that already contains wire
+    // tokens, even when it did not originate in this composer session.
+    for id in participants {
+        let Some(user) = id.split('@').next().filter(|user| !user.is_empty()) else {
+            continue;
+        };
+        if contains_mention_token(&text, user) && !mentions.contains(id) {
+            mentions.push(id.clone());
+        }
+    }
+    // A localized word is only a way to type the mention. The body that
+    // goes out, and the bubble, keep the visible `@all` token. When this
+    // chat cannot mention everyone, the typed word stays ordinary text.
+    if everyone {
+        rewrite_alias(&mut text, alias);
+    }
+    (text, mentions)
+}
+
+fn contains_mention_token(text: &str, user: &str) -> bool {
+    let token = format!("@{user}");
+    let mut rest = text;
+    while let Some(at) = rest.find(&token) {
+        let after = &rest[at + token.len()..];
+        if after.chars().next().is_none_or(|c| !c.is_ascii_digit()) {
+            return true;
+        }
+        rest = &rest[at + 1..];
+    }
+    false
+}
+
+fn find_named_mention(text: &str, token: &str) -> Option<usize> {
+    text.match_indices(token).find_map(|(at, _)| {
+        let after = &text[at + token.len()..];
+        after
+            .chars()
+            .next()
+            .is_none_or(|character| !character.is_alphanumeric())
+            .then_some(at)
+    })
+}
+
 fn token_end(text: &str, at: usize, token: &str, ignore_case: bool) -> Option<usize> {
     if !text.get(at..)?.starts_with('@') || !boundary_before(text, at) {
         return None;
@@ -231,6 +351,57 @@ fn same_letter(left: char, right: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_query_is_the_text_after_the_last_mention_start() {
+        assert_eq!(active_query("hi @Mi", 6), Some((3, "Mi")));
+        assert_eq!(active_query("hi @", 4), Some((3, "")));
+        assert_eq!(active_query("mail@x", 6), None);
+        assert_eq!(active_query("hi @a\nb", 8), None);
+        assert_eq!(active_query("hi @Mira Ex", 11), Some((3, "Mira Ex")));
+        assert_eq!(active_query("nothing", 7), None);
+    }
+
+    #[test]
+    fn candidates_skip_us_and_offer_everyone_first() {
+        let members = vec![
+            ("1@s.whatsapp.net".to_owned(), "Ada".to_owned()),
+            ("2@s.whatsapp.net".to_owned(), "~Alan".to_owned()),
+            ("3@s.whatsapp.net".to_owned(), "You".to_owned()),
+        ];
+        let found = candidates(&members, Some("3@s.whatsapp.net"), "a", true, "all");
+        let ids: Vec<&str> = found.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, [ALL_ID, "1@s.whatsapp.net", "2@s.whatsapp.net"]);
+        let found = candidates(&members, None, "al", false, "all");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1, "~Alan");
+        assert!(candidates(&members, None, "zz", true, "all").is_empty());
+    }
+
+    #[test]
+    fn picked_names_become_wire_tokens() {
+        let people = vec!["491701111111@s.whatsapp.net".to_owned()];
+        let picked = vec![crate::model::ComposerMention {
+            id: people[0].clone(),
+            name: "Mira Example".into(),
+        }];
+        let (text, ids) = encode("hi @Mira Example!".into(), &people, picked, false, "all");
+        assert_eq!(text, "hi @491701111111!");
+        assert_eq!(ids, people);
+        // A person who is not in the group is left as typed.
+        let stranger = vec![crate::model::ComposerMention {
+            id: "9@s.whatsapp.net".into(),
+            name: "Zed".into(),
+        }];
+        let (text, ids) = encode("hi @Zed".into(), &people, stranger, false, "all");
+        assert_eq!(text, "hi @Zed");
+        assert!(ids.is_empty());
+        // The localized word turns into the wire token only when allowed.
+        let (text, _) = encode("oi @todos".into(), &people, vec![], true, "todos");
+        assert_eq!(text, "oi @all");
+        let (text, _) = encode("oi @todos".into(), &people, vec![], false, "todos");
+        assert_eq!(text, "oi @todos");
+    }
 
     #[test]
     fn a_forward_spells_out_the_people_it_names() {

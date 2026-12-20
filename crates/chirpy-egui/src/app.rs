@@ -7454,46 +7454,15 @@ impl App {
 
     /// Replaces selected display-name mentions with WhatsApp's `@user`
     /// tokens and returns the JIDs for message context.
-    fn encode_composer_mentions(&mut self, chat: &str, mut text: String) -> (String, Vec<String>) {
-        let participants = self
-            .chat(chat)
+    fn encode_composer_mentions(&mut self, chat: &str, text: String) -> (String, Vec<String>) {
+        let known = self.chat(chat);
+        let participants = known
             .map(|chat| chat.participants.clone())
             .unwrap_or_default();
+        let everyone = known.is_some_and(Chat::can_mention_everyone);
         let selected = std::mem::take(&mut self.composer_mentions);
-        let mut mentions = Vec::new();
-        for mention in selected {
-            if !participants.iter().any(|id| id == &mention.id) {
-                continue;
-            }
-            let Some(user) = mention.id.split('@').next().filter(|user| !user.is_empty()) else {
-                continue;
-            };
-            let shown = format!("@{}", mention.name);
-            if let Some(at) = find_named_mention(&text, &shown) {
-                text.replace_range(at..at + shown.len(), &format!("@{user}"));
-                if !mentions.iter().any(|id| id == &mention.id) {
-                    mentions.push(mention.id);
-                }
-            }
-        }
-        // Preserve mentions in an edited draft that already contains wire
-        // tokens, even when it did not originate in this composer session.
-        for id in participants {
-            let Some(user) = id.split('@').next().filter(|user| !user.is_empty()) else {
-                continue;
-            };
-            if contains_mention_token(&text, user) && !mentions.iter().any(|known| known == &id) {
-                mentions.push(id);
-            }
-        }
-        // A localized word is only a way to type the mention. The body that
-        // goes out, and the bubble, keep the visible `@all` token. When this
-        // chat cannot mention everyone, the typed word stays ordinary text.
-        if self.chat(chat).is_some_and(Chat::can_mention_everyone) {
-            let alias = crate::mentions::everyone_alias(self.locale);
-            crate::mentions::rewrite_alias(&mut text, &alias);
-        }
-        (text, mentions)
+        let alias = crate::mentions::everyone_alias(self.locale);
+        crate::mentions::encode(text, &participants, selected, everyone, &alias)
     }
 
     /// Parks staged attachments, and the reply they carry, before leaving a
@@ -13239,34 +13208,6 @@ fn compose_name(first: &str, last: &str) -> (Option<String>, Option<String>) {
     }
     let short = (!first.is_empty()).then(|| first.to_owned());
     (Some(full), short)
-}
-
-fn contains_mention_token(text: &str, user: &str) -> bool {
-    let token = format!("@{user}");
-    let mut rest = text;
-    while let Some(at) = rest.find(&token) {
-        let after = &rest[at + token.len()..];
-        if after
-            .chars()
-            .next()
-            .is_none_or(|character| !character.is_ascii_digit())
-        {
-            return true;
-        }
-        rest = &rest[at + 1..];
-    }
-    false
-}
-
-fn find_named_mention(text: &str, token: &str) -> Option<usize> {
-    text.match_indices(token).find_map(|(at, _)| {
-        let after = &text[at + token.len()..];
-        after
-            .chars()
-            .next()
-            .is_none_or(|character| !character.is_alphanumeric())
-            .then_some(at)
-    })
 }
 
 fn mention_refs(ids: &[String]) -> Vec<crate::model::MentionRef> {
