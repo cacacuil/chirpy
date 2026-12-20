@@ -175,7 +175,7 @@ pub mod size {
     pub fn info_min() -> Pixels {
         px(260.)
     }
-    /// See [`INFO_MIN`].
+    /// See [`info_min`].
     pub fn info_max() -> Pixels {
         px(520.)
     }
