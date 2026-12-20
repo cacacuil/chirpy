@@ -981,6 +981,7 @@ impl Shell {
         let sender = name_of(&thread.sender);
         let switched = thread.sender != thread.key.account;
         let can_switch = self.senders().len() > 1;
+        let compact = self.info_open;
         let send_label = match (&sender, switched) {
             _ if thread.editing.is_some() => translated(self.locale, "Save"),
             (Some((name, _)), true) => i18n::fill(
@@ -1113,9 +1114,23 @@ impl Shell {
                                     cx.listener(|this, _: &ClickEvent, _, cx| this.next_sender(cx)),
                                 )
                             })
-                            .child(translated(self.locale, "Reply as"))
+                            // With the info panel open the chip folds to the
+                            // number's colour, leaving the field its room; the
+                            // tooltip still names the number.
+                            .when(!compact, |row| {
+                                row.child(translated(self.locale, "Reply as"))
+                            })
                             .when_some(sender, |row, (name, tint)| {
-                                row.child(account_chip(name, tint, tokens))
+                                if compact {
+                                    let label = i18n::fill(
+                                        &translated(self.locale, "Reply as {name}"),
+                                        &[("name", &name)],
+                                    );
+                                    row.labelled(label.into())
+                                        .child(div().size(px(10.)).rounded_full().bg(tint))
+                                } else {
+                                    row.child(account_chip(name, tint, tokens))
+                                }
                             })
                             .when(can_switch, |row| {
                                 row.child(icon_of(

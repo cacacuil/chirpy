@@ -1430,6 +1430,8 @@ repeat-the-password-73766b36 = Repeat the password
 
 reply-as-9166b16d = Reply as
 
+reply-as-name-9affb206 = Reply as { $name }
+
 reply-d1ca83c7 = Reply
 
 reply-privately-746b6b7b = Reply privately
