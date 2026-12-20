@@ -1,4 +1,4 @@
-//! A host without a tracing subscriber (the egui app, with its `log` file
+//! A host without a tracing subscriber (the window, with its `log` file
 //! logger) still receives the core's log lines, under the core's target.
 
 use std::sync::Mutex;

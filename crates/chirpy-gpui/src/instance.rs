@@ -1,8 +1,8 @@
 //! One running Chirpy per user, through fastframe-instance.
 //!
 //! The first launch holds the slot in the per-user runtime directory (the
-//! same slot and wire names as the egui window, so the two never run side by
-//! side on one archive) and queues what later launches ask: to show the
+//! same slot and wire names every Chirpy has used, so an older copy and this
+//! one never run side by side on one archive) and queues what later launches ask: to show the
 //! window, or to open the chat a number or link names. A request only ever
 //! shows a chat to the person; nothing it carries is sent.
 

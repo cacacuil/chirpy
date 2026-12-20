@@ -1120,7 +1120,7 @@ impl Shell {
     /// The microphone, speaker and camera the call uses, for this call only.
     /// A group call's tiles: those on the call first, then ourselves (our
     /// camera while it runs, else our photo, with a muted sign), then those
-    /// only asked to it; past [`MAX_TILES`] the last tile counts the rest.
+    /// only asked to it; past [`call_screen::MAX_TILES`] the last tile counts the rest.
     /// A member whose camera is on fills their tile; anyone else keeps their
     /// photo. A locked chat's call names nobody. The room is the window less
     /// the top bar and the controls, as laid out below.

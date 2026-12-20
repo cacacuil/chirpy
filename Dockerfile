@@ -4,17 +4,19 @@
 # Debian 12 is what Linux releases build on (release.yml), and the packages
 # are the ones CI installs (ci.yml). Keep the Rust version in step with
 # rust-toolchain.toml.
-FROM rust:1.98.0-slim-bookworm
+FROM rust:1.100.1-slim-bookworm
 
 # cmake builds libopus; clang and libclang run bindgen for ALSA and PipeWire;
 # openh264 compiles its C++ with the host compiler; perl is for OpenSSL's
-# vendored build; git for cargo's git dependencies (the egui and winit forks);
-# DejaVu Sans covers Hebrew and Arabic for the right-to-left layout tests.
+# vendored build; git for cargo's git dependencies; the xkbcommon, xcb,
+# Wayland, fontconfig and Vulkan headers are what GPUI builds against;
+# DejaVu Sans gives the window's tests a font.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates git build-essential pkg-config cmake perl \
         clang libclang-dev \
-        libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
+        libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev \
+        libfontconfig-dev libvulkan-dev \
         libasound2-dev libpipewire-0.3-dev \
         fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
@@ -22,5 +24,5 @@ RUN apt-get update \
 RUN rustup component add rustfmt clippy
 
 # Fetch git dependencies with git itself: cargo's built-in fetcher failed
-# intermittently to clone the pinned egui and winit fork revisions.
+# intermittently to clone pinned fork revisions.
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=true

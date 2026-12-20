@@ -2,8 +2,8 @@
 //! picked ones sit above as chips), then name the group and, if wanted,
 //! give it a photo. The group is made on the number the form started from.
 //!
-//! The steps and their rules are the core's [`Draft`], shared with the egui
-//! window; this view only draws them and sends `Command::CreateGroup`. The
+//! The steps and their rules are the core's [`Draft`];
+//! this view only draws them and sends `Command::CreateGroup`. The
 //! group info panel's Add members dialog is the same form with only the
 //! choosing step (`Draft::adding`), sent as `Command::AddGroupMembers`.
 

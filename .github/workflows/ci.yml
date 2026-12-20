@@ -29,22 +29,16 @@ env:
 
 jobs:
   deny:
-    # Licenses, advisories, bans and sources for both workspaces, from the
-    # one deny.toml at the root (the GPUI workspace finds it by walking up).
-    name: cargo-deny (${{ matrix.workspace }})
+    # Licenses, advisories, bans and sources, from the deny.toml at the root.
+    name: cargo-deny
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        workspace: [., crates/chirpy-gpui]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Install cargo-deny
         run: cargo install cargo-deny --version 0.22.3 --locked
       - name: Check licenses, advisories, bans and sources
-        working-directory: ${{ matrix.workspace }}
         run: cargo deny check licenses advisories bans sources
 
   quality:
@@ -53,13 +47,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      # The compiler rust-toolchain.toml pins.
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
       - name: GUI build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
       # After the toolchain, so the cache key follows the pinned rustc.
       - uses: Swatinem/rust-cache@v2
         with:
@@ -76,42 +72,6 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --locked --workspace --all-features --no-deps
 
-  # chirpy-gpui is a workspace of its own on a newer toolchain until the
-  # egui window goes (docs/DECISIONS.md, Phase 3).
-  gpui:
-    name: gpui (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 90 || 60 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
-    defaults:
-      run:
-        working-directory: crates/chirpy-gpui
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.100.1
-          components: rustfmt, clippy
-      - name: GUI build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: crates/chirpy-gpui
-          shared-key: gpui
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Format
-        run: cargo fmt --check
-      - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
-      - name: Tests
-        run: cargo test --locked --all-targets
-
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -122,37 +82,27 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
       - name: GUI build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-dev libwayland-dev libgl1-mesa-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: test
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The demo feature carries the headless layout test of every screen.
       - name: Tests (default features)
         run: cargo test --locked --workspace --all-targets
       - name: Tests (all features)
         run: cargo test --locked --workspace --all-targets --all-features
-      - name: Build macOS demo
-        if: runner.os == 'macOS'
-        run: cargo build --locked --features demo
+      # The window opens, draws its first frame and quits; the time it
+      # prints is not checked here.
       - name: macOS window smoke test
         if: runner.os == 'macOS'
         timeout-minutes: 3
         run: |
-          target/debug/chirpy --demo --demo-shot "$RUNNER_TEMP/chirpy-content.png" --demo-shot-delay 8000 &
-          demo_pid=$!
-          sleep 6
-          screencapture -x "$RUNNER_TEMP/chirpy-window.png" || true
-          wait "$demo_pid"
-          test -s "$RUNNER_TEMP/chirpy-content.png"
-      - name: macOS preview
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v7
-        with:
-          name: macos-preview
-          path: ${{ runner.temp }}/chirpy-*.png
+          cargo build --locked
+          target/debug/chirpy --demo --startup-time

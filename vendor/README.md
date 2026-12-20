@@ -3,7 +3,9 @@
 These are crates from [fastframe](https://github.com/crmne/fastframe) v0.19.0
 (commit `f90acaa`), by Carmine Paolino, MIT. They are copied here so that
 `chirpy-core` depends on no external fastframe crate and can follow its own
-line (docs/ARCHITECTURE.md, docs/DECISIONS.md).
+line (docs/ARCHITECTURE.md, docs/DECISIONS.md). The fastframe crates that
+need no change and no egui (`fastframe-tray`, `-dock`, `-instance`,
+`-autostart`, `-power`) are ordinary git dependencies of the window instead.
 
 | Here | Upstream |
 |---|---|
@@ -20,12 +22,11 @@ files were not copied are gone. Each crate keeps upstream's `LICENSE` and a
 header naming where it came from. `clippy.toml` is upstream's, so the copied
 tests keep their `unwrap`s.
 
-Since Phase 1b only `ff-audio` is used by the core (docs/DECISIONS.md says
-why); `ff-log`, `ff-update`, `ff-desktop` and `ff-dirs` serve the egui window,
-and leave with it. `ff-i18n` was replaced by `crates/chirpy-l10n`, and
-`ff-file` by `chirpy_core::platform::fs`.
-`ff-theme` differs more, since it exists to drop the egui dependency (the GPUI
-window cannot resolve with egui in its graph, docs/DECISIONS.md Phase 7):
+`chirpy-core` uses `ff-audio` and `ff-update` (which reads `ff-dirs`); the
+window uses `ff-log`, `ff-desktop` and `ff-theme`. `ff-i18n` was replaced by
+`crates/chirpy-l10n`, and `ff-file` by `chirpy_core::platform::fs`.
+`ff-theme` differs more, since it exists to drop the egui dependency (GPUI
+cannot resolve with egui in its graph, docs/DECISIONS.md Phase 7):
 `egui::Color32` is replaced by the crate's own `Rgba` (8-bit channels, straight
 alpha, with `from_rgb`, `from_rgba_unmultiplied`, `to_array` and `BLACK`,
 `WHITE`, `RED`), serialised as `{r,g,b,a}` instead of egui's `[r,g,b,a]`;
@@ -34,7 +35,6 @@ alpha, with `from_rgb`, `from_rgba_unmultiplied`, `to_array` and `BLACK`,
 them; the doc examples and tests use `Rgba`; `serde` is written with its
 `derive` feature, which the workspace enabled for it. The palette files, the
 catalogue, the shared presets, Omarchy following and the notify watcher are
-unchanged. `chirpy-egui` still takes `fastframe-theme` from git until it is
-deleted; the two crates' cached palettes are not interchangeable.
+unchanged.
 
 Fixes worth having upstream go to crmne/fastframe as well.

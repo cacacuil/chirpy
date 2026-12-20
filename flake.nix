@@ -65,6 +65,9 @@
                   libxkbcommon
                   wayland
                   libGL
+                  vulkan-loader
+                  fontconfig
+                  libxcb
                   libx11
                   libxcursor
                   libxi
@@ -73,13 +76,16 @@
               CHIRPY_TEST_RTL_FONT = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf";
             }
             // pkgs.lib.optionalAttrs isLinux {
-              # The GUI dlopens its Wayland, X11 and GL libraries at run time.
+              # The GUI dlopens its Wayland, X11, Vulkan and GL libraries at run time.
               LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
                 with pkgs;
                 [
                   libxkbcommon
                   wayland
                   libGL
+                  vulkan-loader
+                  fontconfig
+                  libxcb
                   libx11
                   libxcursor
                   libxi
@@ -104,6 +110,9 @@
             libxkbcommon
             wayland
             libGL
+            vulkan-loader
+            fontconfig
+            libxcb
             libx11
             libxcursor
             libxi
@@ -147,6 +156,11 @@
                 alsa-lib
                 pipewire
                 libGL
+                vulkan-loader
+                fontconfig
+                libxcb
+                libxkbcommon
+                wayland
                 libx11
               ]
             );
@@ -170,7 +184,7 @@
             disallowedReferences = pkgs.lib.optionals isLinux [ pkgs.stdenv.cc ];
 
             postFixup =
-              # The GUI dlopens its Wayland, X11 and GL libraries at run time.
+              # The GUI dlopens its Wayland, X11, Vulkan and GL libraries at run time.
               pkgs.lib.optionalString isLinux ''
                 find $out/bin -type f -exec remove-references-to -t ${pkgs.stdenv.cc} {} +
                 wrapProgram $out/bin/chirpy \

@@ -6,9 +6,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-/// The newest emoji version the bundled font draws in full (Noto Color
-/// Emoji 2.057 has Emoji 18.0). Raise it with the font: a test in the egui
-/// window checks that the font draws every emoji up to it.
+/// The newest emoji version offered. It was the version the egui window's
+/// bundled Noto Color Emoji drew in full (Emoji 18.0); the GPUI window draws
+/// emoji with the system's font, and the cap keeps what is offered to what
+/// current systems draw.
 pub const BUNDLED_VERSION: emojis::EmojiVersion = emojis::EmojiVersion::new(18, 0);
 
 /// How many completions `:` offers.

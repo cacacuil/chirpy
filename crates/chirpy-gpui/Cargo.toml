@@ -1,18 +1,18 @@
-# A workspace of its own until the egui window is deleted in Phase 7: the
-# egui fork and gpui_platform lock different unicode-properties versions.
-[workspace]
-
 [package]
 name = "chirpy-gpui"
-description = "Chirpy's GPUI interface: the window, sidebar, chat list and conversation over chirpy-core."
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.100"
-license = "MIT"
-repository = "https://github.com/cacacuil/chirpy"
+description = "Chirpy: an unofficial, native desktop client for WhatsApp, built with Rust and GPUI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["chat", "messaging", "desktop", "gpui"]
+categories = ["gui"]
 
+# The shipped executable is `chirpy`; the package keeps the name of its
+# interface.
 [[bin]]
-name = "chirpy-gpui"
+name = "chirpy"
 path = "src/main.rs"
 
 [features]
@@ -38,7 +38,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 async-channel = "2.5"
 # The tray item with its menu (StatusNotifierItem, notification area, menu
 # bar) and the unread count on the Dock, the launcher or the taskbar. Both
-# are toolkit-free, so the GPUI window uses the egui window's.
+# are toolkit-free.
 fastframe-tray = { git = "https://github.com/crmne/fastframe", tag = "v0.19.0" }
 # One running Chirpy per user, and the channel a second launch hands its
 # request over.
@@ -61,6 +61,10 @@ ff-desktop = { path = "../../vendor/ff-desktop" }
 [target.'cfg(windows)'.dependencies]
 # The system's animation setting, for reduced motion.
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
+# The icon and version information Windows shows for the executable.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
 
 [dev-dependencies]
 tempfile = "3"

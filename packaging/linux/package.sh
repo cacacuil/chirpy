@@ -9,7 +9,7 @@
 #
 # ARCH is x86_64 or aarch64. Run from the repository root with nfpm and
 # appimagetool on PATH. The AppImage carries no libraries of its own: like
-# the packages, it uses the system's sound, OpenGL and window system.
+# the packages, it uses the system's sound, Vulkan (or EGL) and window system.
 set -euo pipefail
 
 binary=$1 version=$2 arch=$3 out=$4

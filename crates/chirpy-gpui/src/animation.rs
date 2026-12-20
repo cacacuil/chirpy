@@ -1,8 +1,8 @@
 //! Animated stickers and GIFs playing inside their message.
 //!
 //! The decoding (animated WebP and GIF, Lottie `.was` stickers, and the
-//! MP4 WhatsApp calls a GIF) is `chirpy_core::animation`, shared with the egui
-//! window. It runs on a background thread, never in a frame. GPUI's `img`
+//! MP4 WhatsApp calls a GIF) is `chirpy_core::animation`.
+//! It runs on a background thread, never in a frame. GPUI's `img`
 //! element plays a picture of several frames by itself, each for its own delay,
 //! and holds still under the system's reduce-motion setting, so this module
 //! only makes the pictures.

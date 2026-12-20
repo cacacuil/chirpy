@@ -244,9 +244,6 @@ def sources():
     """Every (context, source, plural) the shipped code translates."""
     found = {}
     for path in sorted((ROOT / "crates").glob("*/src/**/*.rs")):
-        relative = path.relative_to(ROOT).as_posix()
-        if relative.startswith("crates/chirpy-egui/src/demo"):
-            continue
         text = path.read_text(encoding="utf-8")
         for m in CALL.finditer(text):
             name, first, second = m.group(1), m.group(2), m.group(3)

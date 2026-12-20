@@ -172,29 +172,13 @@ hours-h-minutes-min-31c95005 = { $hours } godz. { $minutes } min
 
 starred-ca9a8930 = Dodano gwiazdkę
 
-back-to-the-calls-5c4579c9 = Wróć do połączeń
-
-new-call-b42abe93 = Nowe połączenie
-
-search-name-or-number-0a3cd1b6 = Szukaj po nazwie lub numerze
-
 search-c646a2c9 = Szukaj
 
-no-starred-messages-2b459e47 = Brak wiadomości oznaczonych gwiazdką
-
-right-click-a-message-92cdf4f9 = Kliknij wiadomość prawym przyciskiem myszy i wybierz Oznacz gwiazdką, aby zachować ją tutaj.
-
-no-favorites-yet-fcb8d481 = Nie masz jeszcze ulubionych
-
 locked-chats-5d2c360c = Czaty chronione
-
-message-yourself-b6828869 = Napisz do siebie
 
 name-is-recording-audio-66661ccf = { $name } nagrywa audio…
 
 recording-audio-1dee5eee = nagrywa audio…
-
-draft-33a305a2 = Szkic:
 
 remove-from-favorites-c23fbb86 = Usuń z ulubionych
 
@@ -206,8 +190,6 @@ leave-channel-86b1d2eb = Opuść kanał
 
 clear-chat-5df1ac98 = Wyczyść czat
 
-delete-chat-05ed9c80 = Usuń czat
-
 mute-3f609f74 = Wycisz
 
 labels-eaa26caa = Etykiety
@@ -218,8 +200,6 @@ mark-as-unread-4b53dfe7 = Oznacz jako nieprzeczytane
 
 unpin-b0b13f81 = Odepnij
 
-pin-to-top-aa55a56e = Przypnij do góry
-
 unarchive-48015320 = Przywróć z archiwum
 
 archive-73690b65 = Archiwizuj
@@ -229,10 +209,6 @@ unmute-bb6972bb = Wyłącz wyciszenie
 unlock-chat-c49f3091 = Usuń ochronę czatu
 
 lock-chat-58f5c2b8 = Chroń czat
-
-copy-number-b9f0bb1d = Kopiuj numer
-
-info-8fe1e625 = Informacje
 
 default-19dc307e = Domyślny
 
@@ -246,116 +222,35 @@ choose-a-file-28a576c9 = Wybierz plik…
 
 notification-sound-d6922c19 = Dźwięk powiadomień
 
-m-8-hours-63affd14 = 8 godzin
-
-m-1-week-d0d53158 = 1 tydzień
-
-always-ad4bbd04 = Zawsze
-
 pinned-message-index-of-b9a20447 = Przypięta wiadomość { $index } z { $count }: { $text }
-
-your-chats-appear-on-3f236015 = Czaty pojawią się po lewej w miarę wczytywania.
-
-select-a-chat-on-95986c43 = Wybierz czat po lewej stronie.
-
-ctrl-k-to-search-0173cc24 = Szukanie: Ctrl+K · Skróty klawiaturowe: ?
 
 select-messages-d00a553f = Wybierz wiadomości
 
-more-4f34d900 = Więcej
-
 export-chat-f3792d81 = Eksportuj czat…
-
-close-chat-91e91987 = Zamknij czat
-
-search-messages-7bf8a493 = Szukaj wiadomości
 
 hang-up-29b02b2e = Rozłącz
 
-names-and-last-are-0b8a9409 = { $names } i { $last } nagrywają audio…
-
-you-blocked-this-contact-d1058d74 = Zablokowano ten kontakt
-
-you-left-this-channel-1e115aec = Nie należysz już do tego kanału
-
-channels-are-read-only-a263d0f0 = Kanały są w Chirpy tylko do odczytu
-
-you-left-this-group-ab8427c4 = Nie należysz już do tej grupy
-
 original-group-message-unavailable-26a0f4a8 = Oryginalna wiadomość z grupy jest niedostępna
-
-attach-88a92e64 = Załącz
 
 type-a-message-7ca0a4c5 = Wpisz wiadomość
 
-add-a-caption-3ab71105 = Dodaj podpis
-
-bold-45768d96 = Pogrubienie
-
-italic-8db0c08d = Kursywa
-
-strikethrough-2504f1e4 = Przekreślenie
-
-monospace-ea8c5a04 = O stałej szerokości
-
-enter-sends-shift-enter-19d8b11a = Enter wysyła · Shift+Enter: nowy wiersz · *pogrubienie* _kursywa_ ~przekreślenie~ · Ctrl+V wkleja obraz
-
-ctrl-enter-sends-bold-bf18096c = Ctrl+Enter wysyła · *pogrubienie* _kursywa_ ~przekreślenie~ · Ctrl+V wkleja obraz
-
-hide-shortcut-hints-bring-4b69acc5 = Ukryj podpowiedzi skrótów (przywrócisz je w sekcji Skróty klawiaturowe)
-
-all-shortcuts-aee7fdb6 = Wszystkie skróty ({ $arg })
-
-send-files-34f48578 = Wyślij pliki
-
-send-as-document-42600baa = Wyślij jako dokument
-
 send-location-a5c52f2e = Wyślij lokalizację
 
-create-poll-7c4af1be = Utwórz ankietę
-
-voice-message-duration-not-6435b2be = Wiadomość głosowa ({ $duration }) nie została wysłana
-
 discard-voice-message-bd5b29f4 = Odrzuć wiadomość głosową
-
-cancel-sending-name-3f176a2e = Anuluj wysyłanie: { $name }
-
-sending-name-df7cec4a = Wysyłanie: { $name }
-
-time-left-7133c633 = Pozostało: { $time }
 
 loading-preview-d7a1c2d1 = Wczytywanie podglądu…
 
 remove-link-preview-ff385dfb = Usuń podgląd linku
 
-you-pinned-a-message-25e86de2 = Wiadomość została przypięta przez Ciebie
-
-a-message-was-pinned-8492354c = Przypięto wiadomość
-
-pinned-a-message-313ada21 = { $arg } przypiął(a) wiadomość
-
-unread-message-a9a330cb =
-    { $form ->
-        [0] { $arg } nieprzeczytana wiadomość
-        [1] { $arg } nieprzeczytane wiadomości
-       *[2] { $arg } nieprzeczytanych wiadomości
-    }
-
 you-b5bdd13c = Ty
 
 select-message-from-sender-e356d716 = Zaznacz wiadomość od { $sender }, { $time }: { $summary }
-
-react-feb8d4fc = Zareaguj
 
 reply-d1ca83c7 = Odpowiedz
 
 forward-e50883ba = Przekaż
 
-group-calls-happen-on-27032973 = Połączenia grupowe są dostępne na telefonie
-
 message-info-5bf69e10 = Informacje o wiadomości
-
-remove-reaction-ccd98bd4 = Usuń reakcję
 
 reply-privately-746b6b7b = Odpowiedz prywatnie
 
@@ -367,8 +262,6 @@ pin-message-6e68281b = Przypnij wiadomość
 
 unpin-message-122b93fa = Odepnij wiadomość
 
-open-in-the-viewer-05208053 = Otwórz w podglądzie
-
 select-3e892b4d = Wybierz
 
 copy-text-6426ce4b = Kopiuj tekst
@@ -379,98 +272,15 @@ delete-for-everyone-fc2c683a = Usuń dla wszystkich
 
 delete-for-me-8c621999 = Usuń dla mnie
 
-open-in-system-player-ff36dc9a = Otwórz w systemowym odtwarzaczu
-
 open-file-9c85df05 = Otwórz plik
-
-copy-image-2582a2e9 = Kopiuj obraz
 
 save-as-03e14184 = Zapisz jako…
 
 show-in-folder-63890d31 = Pokaż w folderze
 
-downloading-aed5ecd1 = Pobieranie…
-
-download-6964bb19 = Pobierz
-
-reload-earlier-messages-2fcb0c54 = Wczytaj ponownie wcześniejsze wiadomości
-
-copy-message-id-2d579ac4 = Kopiuj identyfikator wiadomości
-
-remove-your-reaction-f6305a67 = Usuń swoją reakcję
-
-react-with-any-emoji-4fae7544 = Zareaguj dowolnym emoji
-
-option-unavailable-reason-b9836b12 = { $option }, niedostępne: { $reason }
-
-card-number-button-d58b6a54 = Karta { $number }: { $button }
-
-go-to-replied-message-4a55bf2e = Przejdź do wiadomości, na którą odpowiedziano
-
-info-about-name-b101de49 = Informacje: { $name }
-
-only-messages-you-sent-8faeeb80 = Tylko wiadomości wysłane przez Ciebie
-
-the-time-limit-has-40a4c6fa = Upłynął limit czasu
-
-updated-time-2740176f = Zaktualizowano: { $time }
-
-open-whatsapp-on-your-4266817a = Otwórz WhatsApp na telefonie, aby śledzić lokalizację na żywo.
-
-chat-2279d8cb = Czat
-
-add-9dc3aa14 = Dodaj
-
-sticker-aeb042b2 =
-    { $form ->
-        [0] { $arg } naklejka
-        [1] { $arg } naklejki
-       *[2] { $arg } naklejek
-    }
-
-view-stickers-2bc2c374 = Zobacz naklejki
-
-view-once-photo-for-1f92b1cd = Zdjęcie do wyświetlenia raz. Ze względu na prywatność otworzy się tylko na telefonie.
-
-view-once-video-for-1c9d2cf2 = Wideo do wyświetlenia raz. Ze względu na prywatność otworzy się tylko na telefonie.
-
-view-once-voice-message-5f7fe254 = Wiadomość głosowa do odsłuchania raz. Ze względu na prywatność otworzy się tylko na telefonie.
-
-view-once-audio-for-e9824233 = Audio do odsłuchania raz. Ze względu na prywatność otworzy się tylko na telefonie.
-
-view-once-message-for-cc1fa33e = Wiadomość do wyświetlenia raz. Ze względu na prywatność otworzy się tylko na telefonie.
-
-this-message-can-only-f3436028 = Tę wiadomość można zobaczyć tylko na telefonie.
-
-save-all-6dd82845 = Zapisz wszystkie…
-
-download-failed-click-to-9794d087 = Pobieranie nie powiodło się. Kliknij, aby spróbować ponownie.
-
-sending-reply-a7b54d63 = Wysyłanie odpowiedzi…
-
-connect-to-whatsapp-to-1cf5015d = Połącz się z WhatsApp, aby odpowiedzieć
-
-this-conversation-is-read-09349391 = Ta rozmowa jest tylko do odczytu
-
-reply-options-are-for-01cec43c = Opcje odpowiedzi są przeznaczone dla odbiorcy
-
-open-this-option-in-ceaa5b56 = Otwórz tę opcję w WhatsApp Web lub na telefonie
-
-send-reply-label-4eb06d8f = Wyślij odpowiedź: { $label }
-
-copy-code-826bac69 = Kopiuj kod
-
-message-ae0ed984 = Napisz
-
 open-in-a-map-5ad20d6d = Otwórz na mapie
 
-pause-44f9bf2d = Wstrzymaj
-
 play-29ab6f83 = Odtwórz
-
-back-to-the-message-6dbb6bb7 = Wróć do wiadomości (Esc)
-
-fill-the-window-d7e1fb19 = Wypełnij okno
 
 cancel-selection-45b04b79 = Anuluj zaznaczenie
 
@@ -483,41 +293,9 @@ count-selected-90873ee5 =
 
 forward-0327409a = Przekaż…
 
-delete-2fed07aa = Usuń…
-
-view-once-bf9ff809 = Do wyświetlenia raz
-
-the-recipient-can-open-ae7fc957 = Odbiorca może otworzyć to zdjęcie tylko raz i tylko na telefonie.
-
-choose-an-option-a720e354 = Wybierz opcję
-
 close-cd86acc3 = Zamknij
 
-this-list-is-no-3069b3dc = Ta lista nie jest już dostępna.
-
-this-list-can-no-0022dd0a = Ta lista nie przyjmuje już odpowiedzi.
-
-set-up-locked-chats-741b4b19 = Skonfiguruj czaty chronione
-
-choose-a-local-code-9d812ed9 = Ustaw lokalny kod do otwierania karty Chronione. Jest niezależny od kodu na telefonie. Ukrywa czaty w Chirpy, ale nie dodaje kolejnej warstwy szyfrowania.
-
-enter-your-local-chirpy-e6325153 = Wpisz swój lokalny kod Chirpy. Opuszczenie karty Chronione lub zamknięcie okna ponownie ją zamyka.
-
-local-code-51a7bd9d = Lokalny kod
-
-confirm-code-0650399c = Potwierdź kod
-
-that-code-did-not-555a416f = Kody nie są zgodne. Spróbuj ponownie.
-
-set-code-and-open-3eb69597 = Ustaw kod i otwórz
-
-open-locked-chats-58f61646 = Otwórz czaty chronione
-
 cancel-35afca3b = Anuluj
-
-lock-this-chat-e37ba991 = Chronić ten czat?
-
-this-moves-the-chat-ecab08ad = Czat zostanie przeniesiony do karty Chronione i zniknie ze zwykłej listy czatów, wyszukiwania, liczników nieprzeczytanych i powiadomień. Stan ochrony synchronizuje się też z telefonem. Aby go czytać, otwórz kartę Chronione osobnym lokalnym kodem Chirpy.
 
 new-chat-ca5e631d = Nowy czat
 
@@ -525,54 +303,11 @@ search-contacts-f5c1cbfa = Szukaj kontaktów
 
 new-group-b7b3f75a = Nowa grupa
 
-add-contact-e5057420 = Dodaj kontakt
-
 no-matching-contacts-bd794432 = Brak pasujących kontaktów
-
-forward-message-b328e70d = Przekaż wiadomość
-
-forward-count-message-b774398a =
-    { $form ->
-        [0] Przekaż { $count } wiadomość
-        [1] Przekaż { $count } wiadomości
-       *[2] Przekaż { $count } wiadomości
-    }
-
-forward-to-these-chats-f6fbf3b4 = Przekazać do tych czatów?
 
 back-c2954bc2 = Wstecz
 
-review-recipients-8f0f2837 = Sprawdź odbiorców
-
-count-recipient-selected-a8217be8 =
-    { $form ->
-        [0] Wybrano { $count } odbiorcę
-        [1] Wybrano { $count } odbiorców
-       *[2] Wybrano { $count } odbiorców
-    }
-
-messages-forwarded-many-times-c84a5c0b = Wiadomości przekazane wiele razy można wysyłać tylko do jednego czatu naraz
-
-you-can-forward-to-d61917f1 =
-    { $form ->
-        [0] Możesz przekazać do maksymalnie { $count } czatu
-        [1] Możesz przekazać do maksymalnie { $count } czatów
-       *[2] Możesz przekazać do maksymalnie { $count } czatów
-    }
-
-keyboard-shortcuts-31eaddb7 = Skróty klawiaturowe
-
-show-shortcut-hints-under-2d599057 = Pokaż podpowiedzi skrótów pod polem wiadomości
-
 about-58e096de = O programie
-
-version-version-d7f94491 = Wersja { $version }
-
-a-native-whatsapp-client-98da222e = Natywny klient WhatsApp napisany w Ruście z użyciem egui. Łączy się przez whatsapp-rust. Wiadomości są szyfrowane end-to-end na tym urządzeniu.
-
-this-is-an-unofficial-d9d9361f = To nieoficjalny klient. Korzystanie z niego może naruszać warunki korzystania z usług WhatsApp i doprowadzić do zawieszenia konta.
-
-source-code-f6a49f4d = Kod źródłowy
 
 count-selected-message-0d74911e =
     { $form ->
@@ -614,31 +349,9 @@ join-group-d7309d72 = Dołącz do grupy
 
 joining-aa884c51 = Dołączanie…
 
-downloading-the-pack-471fab6b = Pobieranie pakietu…
-
-add-to-my-stickers-e0660a8b = Dodaj do moich naklejek
-
 make-a-sticker-f7513e2b = Utwórz naklejkę
 
-size-a6478e7c = Rozmiar
-
-keep-the-transparent-background-11a049e3 = Zachowaj przezroczyste tło
-
-emojis-that-describe-it-8045ee2b = Emoji, które ją opisują, np. 😂 lub ❤️
-
 send-f28e14cf = Wyślij
-
-start-over-457ad288 = Zacząć od nowa?
-
-chirpy-keeps-your-unreadable-a8f775c1 = Chirpy zachowa nieczytelne archiwum jako osobny plik, utworzy nowe i poprosi o ponowne połączenie komputera z telefonem. Po ponownym połączeniu wróci niedawna historia z telefonu. Potem usuń na telefonie stary wpis Chirpy na liście Połączone urządzenia.
-
-if-you-can-restore-189bd04c = Jeśli możesz zamiast tego przywrócić oryginalny schowek kluczy, wybierz Anuluj i Spróbuj ponownie: w ten sposób nic nie przepada.
-
-start-over-24299867 = Zacznij od nowa
-
-this-removes-the-message-71fc2f02 = Spowoduje to usunięcie wiadomości z telefonu i połączonych urządzeń. Inne osoby zachowają swoją kopię. Połącz się z WhatsApp, aby ją usunąć. Tej operacji nie można cofnąć.
-
-everyone-in-this-chat-8bab5857 = Wszyscy w tym czacie zobaczą zamiast tego „Ta wiadomość została usunięta”. Tej operacji nie można cofnąć.
 
 this-removes-these-messages-0ef3fcbe = Spowoduje to usunięcie tych wiadomości z telefonu i połączonych urządzeń. Inne osoby zachowają swoją kopię. Połącz się z WhatsApp, aby je usunąć. Tej operacji nie można cofnąć.
 
@@ -653,29 +366,11 @@ delete-for-everyone-fee7bfdf = Usunąć dla wszystkich?
 
 delete-for-me-a46e6052 = Usunąć dla mnie?
 
-this-deletes-name-and-64c9a163 = Spowoduje to usunięcie pakietu „{ $name }” i jego naklejek z tego komputera. Aby znów z niego korzystać, zaimportuj go ponownie.
-
-remove-sticker-pack-82e702e8 = Usunąć pakiet naklejek?
-
 remove-21a5901d = Usuń
-
-unlink-this-computer-0bafef38 = Odłączyć ten komputer?
-
-this-removes-the-device-1d4f15d6 = Spowoduje to usunięcie urządzenia z WhatsApp i usunięcie czatów zapisanych tutaj. Możesz ponownie połączyć urządzenie, używając nowego kodu.
 
 unlink-a3742172 = Odłącz
 
-clear-the-media-cache-81338bc0 = Wyczyścić pamięć podręczną multimediów?
-
-this-deletes-the-photos-c90e567d = Spowoduje to usunięcie zdjęć, wideo, naklejek i plików pobranych na ten komputer przez konto { $account }. Wiadomości pozostaną, a załączniki zostaną pobrane ponownie po otwarciu, o ile WhatsApp nadal je przechowuje.
-
-files-in-a-download-325d8f3f = Pliki w wybranym przez Ciebie folderze pobierania zostaną zachowane.
-
 clear-04a57fc2 = Wyczyść
-
-remove-this-account-58ff74d9 = Usunąć to konto?
-
-this-unlinks-the-number-a9e893d7 = Spowoduje to odłączenie numeru na tym komputerze i usunięcie lokalnych czatów. Pozostałe konta nie zostaną usunięte.
 
 reset-the-invite-link-0a069311 = Zresetować link z zaproszeniem?
 
@@ -697,41 +392,15 @@ leave-channel-and-archive-64bf404c = Opuść kanał i zarchiwizuj
 
 leave-group-and-archive-c86ec254 = Opuść grupę i zarchiwizuj
 
-link-with-a-phone-c043b25d = Połącz z numerem telefonu
-
-enter-the-whatsapp-phone-6a1959cf = Wpisz numer telefonu WhatsApp wraz z kodem kraju. Nie wpisuj znaku plus ani zer wiodących. Otrzymasz kod do wpisania na telefonie.
-
-enter-the-whole-number-7bfeaa20 = Wpisz cały numer, zaczynając od kodu kraju
-
 get-a-code-baac5161 = Uzyskaj kod
-
-new-contact-90d49f75 = Nowy kontakt
-
-enter-a-phone-number-02ca2a6c = Wpisz numer telefonu wraz z kodem kraju. Dodaj nazwę, aby zapisać kontakt, lub zostaw puste pole, aby napisać na ten numer bez zapisywania. WhatsApp używa imienia jako nazwy wyświetlanej.
 
 first-name-98e75218 = Imię
 
 surname-f21001a6 = Nazwisko
 
-also-save-to-your-8dcdc5f6 = Zapisz też w kontaktach telefonu
-
-checking-the-number-a415d039 = Sprawdzanie numeru…
-
-enter-a-phone-number-d2d03654 = Wpisz numer telefonu wraz z kodem kraju, używając tylko cyfr, spacji, łączników i nawiasów
-
-save-contact-58753aa4 = Zapisz kontakt
-
 paste-a-map-link-efbfe367 = Wklej link do mapy lub współrzędne
 
-short-links-only-open-178cd0d5 = Krótkie linki otwierają się tylko online. Wklej pełny link do mapy lub współrzędne.
-
-that-is-not-a-96774d01 = To nie jest lokalizacja.
-
 settings-4b058728 = Ustawienia
-
-no-settings-match-query-f03498d7 = Żadne ustawienie nie pasuje do „{ $query }”.
-
-search-settings-c0ae2136 = Szukaj w ustawieniach
 
 appearance-31018b9f = Wygląd
 
@@ -739,87 +408,19 @@ follow-system-uses-your-8f7334de = Motyw podążający za systemem używa Twoich
 
 theme-4eaf7c92 = Motyw
 
-font-a77a5eb0 = Czcionka
-
-system-is-your-desktop-cc997a0f = System to czcionka interfejsu Twojego pulpitu. Inter wygląda tak samo na każdym komputerze.
-
 wallpaper-18e50da9 = Tapeta
 
-image-590ca79a = Obraz
-
-zoom-62399752 = Powiększenie
-
-ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus i Ctrl+Minus działają wszędzie, a Ctrl+0 przywraca domyślne powiększenie.
-
-larger-64cb88d2 = Większe
-
-smaller-3dfa3cdb = Mniejsze
-
-language-9a73db9b = Język
-
-custom-title-bar-01ec7811 = Własny pasek tytułu
-
-draw-chirpy-s-own-164cfe67 = Rysuj własny pasek tytułu i przyciski okna Chirpy zamiast tych pulpitu.
-
 chats-fdd029a8 = Czaty
-
-enter-sends-ac68ec76 = Enter wysyła
-
-when-off-ctrl-enter-f7eb4e27 = Gdy wyłączone, wysyła Ctrl+Enter.
-
-download-files-automatically-3352e6cb = Pobieraj pliki automatycznie
-
-files-up-to-64-ee043029 = Pliki do 64 MiB są pobierane, gdy pojawią się na ekranie.
-
-fetch-older-history-88e267b9 = Pobieraj starszą historię
-
-asks-your-phone-in-5f6659be = W tle prosi telefon o starsze wiadomości z otwartego, przypiętych i dziesięciu ostatnich czatów.
 
 pause-other-media-while-87580048 = Wstrzymuj inne multimedia podczas nagrywania lub odtwarzania
 
 music-and-videos-in-0618af0e = Muzyka i wideo w innych aplikacjach wznowią się później.
 
-keep-chats-archived-bbca55a3 = Zostawiaj czaty w archiwum
-
-when-off-a-new-d19ac16b = Gdy wyłączone, nowa wiadomość przywraca zarchiwizowany czat na listę.
-
-locked-chats-code-6ea82811 = Kod chronionych czatów
-
-opens-the-locked-tab-870ac773 = Otwiera kartę Chronione na tym komputerze. Ukrywa czaty, nie szyfruje ich.
-
-secret-code-8e82be3a = Tajny kod
-
 notifications-381d190f = Powiadomienia
-
-desktop-notifications-4aa812c3 = Powiadomienia na pulpicie
-
-for-chats-you-are-62ebcbf2 = Dla czatów, których aktualnie nie przeglądasz. Wyciszone czaty pozostają ciche.
-
-show-message-content-in-cfe5e5f9 = Pokazuj treść wiadomości w powiadomieniach
-
-when-off-they-say-0dc0f6a9 = Gdy wyłączone, zawierają tylko „Nowa wiadomość”.
-
-limit-repeat-notifications-11433503 = Ograniczaj powtarzające się powiadomienia
-
-after-one-notification-a-f0333dc5 = Po jednym powiadomieniu czat pozostaje cichy przez 10 minut. Otwarcie czatu przerywa ten okres. W grupach wzmianki i odpowiedzi do Ciebie nadal powiadamiają.
-
-play-sounds-for-group-65fda3ef = Odtwarzaj dźwięki dla wiadomości w grupach
-
-when-off-only-mentions-973a6746 = Gdy wyłączone, dźwięk wydają tylko wzmianki i odpowiedzi do Ciebie.
 
 privacy-ebfa87e7 = Prywatność
 
-off-for-your-account-a9a63af7 = Wyłączone dla Twojego konta, więc dotyczą tylko grup.
-
-let-people-see-when-1a698065 = Pozwól innym widzieć, kiedy czytasz ich wiadomości.
-
-send-read-receipts-4ae65f9e = Wysyłaj potwierdzenia odczytu
-
-show-when-you-are-a79b6f10 = Pokazuj, kiedy piszesz
-
 blocked-contacts-695b8504 = Zablokowane kontakty
-
-manage-d7aff116 = Zarządzaj
 
 could-not-load-your-27e5320d = Nie udało się wczytać prywatności konta. Nowa próba, gdy Chirpy znów się połączy.
 
@@ -831,21 +432,11 @@ change-who-is-excluded-ebad314b = Wykluczenia zmienisz na telefonie.
 
 system-8f3184bc = System
 
-keep-running-when-the-9bd15e57 = Działaj dalej po zamknięciu okna
-
-quit-from-the-tray-aed55575 = Zakończysz z zasobnika lub przez Ctrl+Q.
-
 start-at-login-ba7a5d5d = Uruchamiaj przy logowaniu
-
-starts-in-the-tray-be09574d = Uruchamia się w zasobniku, bez okna.
 
 check-for-updates-70ad7706 = Sprawdzaj aktualizacje
 
 asks-github-once-a-500c993a = Raz dziennie odpytuje GitHub, wysyłając tylko wersję Chirpy.
-
-download-updates-automatically-202326fe = Pobieraj aktualizacje automatycznie
-
-you-still-choose-when-8b16f0e5 = Nadal Ty decydujesz, kiedy uruchomić ponownie. Menedżery pakietów i Flatpak aktualizują Chirpy samodzielnie.
 
 using-proxy-from-the-536fa619 = Używane jest { $proxy } ze zmiennych środowiskowych.
 
@@ -855,11 +446,7 @@ proxy-4f9e1bfb = Proxy
 
 giphy-api-key-0825cde3 = Klucz API GIPHY
 
-for-gif-search-replaces-67679b92 = Do wyszukiwania GIF. Zastępuje klucz dołączony do tej kompilacji.
-
 for-gif-search-get-a1316618 = Do wyszukiwania GIF. Darmowy klucz uzyskasz na developers.giphy.com.
-
-account-59f8a2fc = Konto
 
 your-name-3a0663bd = Twoja nazwa
 
@@ -867,17 +454,7 @@ about-9dce4797 = Info
 
 change-profile-picture-12eb62ea = Zmień zdjęcie profilowe
 
-unlink-this-computer-2d30b6d7 = Odłącz ten komputer
-
-add-account-5b8e0593 = Dodaj konto
-
-remove-this-account-def1635c = Usuń to konto
-
-files-e71d1b30 = Pliki
-
 open-folder-713a842f = Otwórz folder
-
-message-archive-748163f2 = Archiwum wiadomości
 
 downloads-539307de = Pobrane
 
@@ -885,17 +462,11 @@ change-16f90b63 = Zmień…
 
 use-default-1a9ec191 = Użyj domyślnego
 
-storage-used-b99a1073 = Zajęte miejsce
-
 media-cache-476d81e9 = Pamięć podręczna multimediów
 
 images-17ec53cb = Obrazy
 
-videos-and-gifs-afcf97cf = Wideo i GIF-y
-
 stickers-1609e2dd = Naklejki
-
-other-6e38ff95 = Inne
 
 clear-725be072 = Wyczyść…
 
@@ -905,51 +476,15 @@ open-538b10e9 = Otwórz
 
 app-lock-0b6c1eeb = Blokada aplikacji
 
-asks-for-a-password-1416be4c = Prosi o hasło przy uruchomieniu i po czasie bezczynności. Nie wpuszcza innych osób korzystających z tego komputera do Twoich czatów i niczego dodatkowo nie szyfruje. Zapomniane hasło oznacza konieczność odłączenia.
-
-turn-off-334ba355 = Wyłącz…
-
-change-password-bc3d377e = Zmień hasło…
-
-set-password-55ef59b0 = Ustaw hasło…
-
-lock-after-66fdce0c = Blokuj po
-
-time-without-using-chirpy-6fb2ef50 = Czas bez korzystania z Chirpy, liczony też wtedy, gdy jest w zasobniku. Ctrl+Shift+L blokuje natychmiast.
-
-set-an-app-lock-76771a79 = Ustaw hasło blokady aplikacji
-
-change-the-app-lock-c641a229 = Zmień hasło blokady aplikacji
-
-turn-off-the-app-1ece98ae = Wyłącz blokadę aplikacji
-
 current-password-8eedf1f3 = Obecne hasło
 
-new-password-at-least-12cecc8b = Nowe hasło, co najmniej { $count } znaków
-
-type-the-new-password-36a9aa91 = Wpisz nowe hasło ponownie
-
-the-password-needs-at-1601c77d = Hasło musi mieć co najmniej { $count } znaków.
-
-the-two-new-passwords-d98208c5 = Wpisane nowe hasła nie są zgodne.
-
-wrong-password-try-again-6045aa10 = Błędne hasło. Spróbuj ponownie.
-
 turn-on-65a0c5a7 = Włącz
-
-change-password-87f6bf6e = Zmień hasło
 
 turn-off-cd03e04b = Wyłącz
 
 open-themes-folder-64678e0b = Otwórz folder motywów
 
-how-to-make-a-915c578a = Jak utworzyć motyw
-
-auto-126befb6 = Automatycznie
-
 add-doodles-a51ce0de = Dodaj wzory
-
-show-the-default-doodles-6a124c34 = Pokazuj domyślne wzory na wybranym kolorze.
 
 choose-image-5aa9b263 = Wybierz obraz…
 
@@ -957,17 +492,11 @@ remove-image-cc567c9c = Usuń obraz
 
 theme-0c95530a = Motyw
 
-photos-videos-stickers-and-9e3bf3e0 = Zdjęcia, wideo, naklejki i pliki pobrane na ten komputer przez konto { $account }. Po ich wyczyszczeniu wiadomości pozostają, a załączniki zostaną pobrane ponownie po otwarciu.
-
 linked-device-a0d527ea = Połączone urządzenie
 
 edit-your-name-and-29bc3b7f = Edytuj swoją nazwę i pole Info
 
 save-4d2d5d68 = Zapisz
-
-a-native-whatsapp-client-9157036e = Natywny klient WhatsApp zbudowany z użyciem Rust, egui i whatsapp-rust.
-
-update-to-version-c3fddc97 = Zaktualizuj do { $version }
 
 mention-sound-36a69b36 = Dźwięk wzmianki
 
@@ -981,17 +510,9 @@ system-default-b331d989 = Domyślny systemowy
 
 none-cdd72cc2 = Brak
 
-return-to-the-call-ad2a35e9 = Wróć do połączenia
-
 wants-to-switch-to-aa4292d8 = Chce przejść na wideo: włącz kamerę, aby odpowiedzieć
 
 their-camera-is-off-34188fb7 = Kamera rozmówcy jest wyłączona
-
-hide-the-call-screen-71903922 = Ukryj ekran połączenia
-
-exit-full-screen-89a3a062 = Wyłącz tryb pełnoekranowy
-
-full-screen-4edbbee0 = Tryb pełnoekranowy
 
 connecting-4d2cf951 = Łączenie…
 
@@ -1031,10 +552,6 @@ the-other-side-s-88f77497 = Dźwięk rozmówcy nie dociera
 
 start-video-04b420c4 = Włącz wideo
 
-turn-the-camera-off-d6576125 = Wyłącz kamerę
-
-turn-the-camera-on-d0419869 = Włącz kamerę
-
 devices-27acf320 = Urządzenia
 
 microphone-c7f41969 = Mikrofon
@@ -1042,8 +559,6 @@ microphone-c7f41969 = Mikrofon
 speaker-6c7955e2 = Głośnik
 
 camera-e74c7b6e = Kamera
-
-first-camera-50cf2974 = Pierwsza kamera
 
 incoming-voice-call-f80cb451 = Przychodzące połączenie głosowe
 
@@ -1059,52 +574,11 @@ incoming-group-video-call-431e9b1f = Przychodzące grupowe połączenie wideo
 
 decline-58eaef39 = Odrzuć
 
-accept-50b26149 = Odebierz
-
-invited-609d253c = Zaproszono
-
-missed-group-voice-call-61bdcc27 = Nieodebrane grupowe połączenie głosowe
-
-missed-group-video-call-95dd6d28 = Nieodebrane grupowe połączenie wideo
-
-group-voice-call-06a66dde = Grupowe połączenie głosowe
-
-group-video-call-52896e31 = Grupowe połączenie wideo
-
 call-link-8b59a84f = Link do połączenia
 
 no-calls-yet-61a0dc01 = Brak połączeń
 
-calls-from-your-phone-fec9fbca = Pojawią się tutaj połączenia z historii telefonu i te, które nawiążesz tutaj.
-
 loading-c4e2f181 = Wczytywanie…
-
-reading-this-account-s-ee048351 = Wczytywanie połączeń tego konta.
-
-no-missed-calls-338a24c6 = Brak nieodebranych połączeń
-
-choose-all-to-see-aecf93ba = Wybierz „Wszystkie”, aby zobaczyć wszystkie połączenia.
-
-no-matching-calls-7f212260 = Brak pasujących połączeń
-
-participant-f2d33c10 =
-    { $form ->
-        [0] { $arg } uczestnik
-        [1] { $arg } uczestników
-       *[2] { $arg } uczestników
-    }
-
-frequently-contacted-0a94b309 = Częste kontakty
-
-all-contacts-f2c256b9 = Wszystkie kontakty
-
-video-call-name-d82ea5d1 = Nawiąż połączenie wideo z { $name }
-
-voice-call-name-59901a80 = Nawiąż połączenie głosowe z { $name }
-
-start-call-29ddf6b1 = Rozpocznij połączenie
-
-call-one-person-by-033a8999 = Zadzwoń do jednej osoby głosowo lub przez wideo albo wybierz połączenie z listy, aby je zobaczyć.
 
 locked-chat-936fe937 = Chroniony czat
 
@@ -1113,12 +587,6 @@ unblock-this-contact-to-d7aa72c2 = Odblokuj ten kontakt, aby do niego zadzwonić
 hang-up-the-current-537f0e2a = Najpierw zakończ bieżące połączenie
 
 incoming-call-6927a8fb = Przychodzące połączenie
-
-caller-is-calling-group-b63e5c35 = { $caller } dzwoni do grupy { $group }. Chirpy nie obsługuje jeszcze połączeń grupowych: odbierz na telefonie.
-
-caller-is-calling-you-54539323 = { $caller } dzwoni do Ciebie i innych. Chirpy nie obsługuje jeszcze połączeń grupowych: odbierz na telefonie.
-
-built-with-love-by-b090724d = Stworzone z miłością przez { $name }
 
 this-message-is-no-ec97baf9 = Ta wiadomość nie jest już dostępna.
 
@@ -1130,16 +598,6 @@ delivered-e84a8faf = Dostarczono
 
 time-not-recorded-c1b4a8df = Nie zarejestrowano czasu
 
-no-receipts-were-recorded-6877bddb = Dla tej wiadomości nie zarejestrowano potwierdzeń. Szczegóły są dostępne dla wiadomości wysłanych od teraz.
-
-some-receipts-for-this-8f87b461 = Niektóre potwierdzenia tej wiadomości nie zostały zarejestrowane. Szczegóły są kompletne dla wiadomości wysłanych od teraz.
-
-played-by-777410cf = Odtworzone przez
-
-read-by-8e0ce21a = Przeczytane przez
-
-delivered-to-ee6f25ac = Dostarczono do
-
 remaining-92747499 =
     { $form ->
         [0] Pozostało: { $arg }
@@ -1149,23 +607,11 @@ remaining-92747499 =
 
 no-one-yet-ff0765b8 = Jeszcze nikt
 
-could-not-check-the-00235dae = Nie udało się sprawdzić numeru. Spróbuj ponownie.
-
-this-number-is-not-08f31e6a = Ten numer nie korzysta z WhatsApp
-
 not-connected-to-whatsapp-54003ab4 = Brak połączenia z WhatsApp
-
-enter-a-valid-international-e95dec89 = Wpisz poprawny międzynarodowy numer telefonu
-
-could-not-delete-the-56ed3913 = Nie udało się usunąć plików usuniętego konta
 
 a-label-named-name-8a9a7873 = Etykieta o nazwie „{ $name }” już istnieje.
 
-name-you-cab35ee2 = { $name } (Ty)
-
 media-cache-cleared-13542005 = Wyczyszczono pamięć podręczną multimediów
-
-star-removed-ca97e4f1 = Usunięto gwiazdkę
 
 pinned-for-7-days-fdc52fb0 = Przypięto na 7 dni
 
@@ -1173,47 +619,13 @@ pin-removed-27843cf8 = Odepnięto
 
 saved-path-messages-messages-a61a062a = Zapisano { $path }. Wiadomości: { $messages }; załączniki: { $files }; niedostępne: { $missing }.
 
-loading-chat-history-6287e803 = Wczytywanie historii czatu
-
 could-not-use-this-a84f9a95 = Nie udało się użyć tego obrazu
 
 could-not-use-this-269e824c = Nie udało się użyć tego obrazu.
 
 this-chat-already-has-33c74f37 = Ten czat ma już trzy przypięte wiadomości
 
-whatsapp-hasn-t-turned-0f02dcd3 = WhatsApp nie włączył jeszcze dla Twojego konta połączeń grupowych z komputera. Poproś kogoś z grupy, aby do niej zadzwonił, i odbierz tutaj.
-
-chirpy-can-t-join-db22a472 = Chirpy nie obsługuje jeszcze połączeń grupowych: otwórz link na telefonie.
-
-connect-to-whatsapp-to-093efe78 = Połącz się z WhatsApp, aby zmienić znikające wiadomości.
-
-could-not-change-disappearing-0adfa0de = Nie udało się zmienić znikających wiadomości.
-
-only-admins-can-change-ce759b9a = Tylko administratorzy mogą zmieniać znikające wiadomości.
-
-connect-to-whatsapp-to-f7a56579 = Połącz się z WhatsApp, aby zarchiwizować ten czat
-
-connect-to-whatsapp-to-041cf574 = Połącz się z WhatsApp, aby przywrócić ten czat z archiwum
-
-could-not-read-this-ebe4dfca = Nie udało się odczytać tego czatu. Spróbuj ponownie
-
-could-not-confirm-archiving-5d99164a = Nie udało się potwierdzić archiwizacji w WhatsApp. Spróbuj ponownie
-
-could-not-confirm-unarchiving-4e0001cd = Nie udało się potwierdzić przywrócenia z archiwum w WhatsApp. Spróbuj ponownie
-
-whatsapp-updated-this-chat-93ed7cfe = WhatsApp zaktualizował ten czat, ale Chirpy nie mógł zapisać zmiany
-
-connecting-30e84ec7 = Łączenie
-
 unblock-this-contact-to-51e291aa = Odblokuj ten kontakt, aby wysyłać wiadomości.
-
-not-sent-chirpy-is-f1b1008a = Nie wysłano: Chirpy nie jest połączony z WhatsApp.
-
-not-sent-the-message-8340e77d = Nie wysłano: wiadomość, na którą odpowiadasz, nie jest dostępna na tym komputerze. Anuluj odpowiedź, aby wysłać bez cytatu.
-
-not-sent-view-once-6abf0f11 = Nie wysłano: tryb „do wyświetlenia raz” jest dostępny tylko dla jednego zdjęcia naraz.
-
-a-selected-chat-is-b10aa361 = Do jednego z wybranych czatów nie można już pisać
 
 added-to-favorites-36880693 = Dodano do ulubionych
 
@@ -1221,13 +633,7 @@ sending-the-sticker-pack-515bd39a = Wysyłanie pakietu naklejek…
 
 you-have-limit-labels-4487294f = Masz { $limit } etykiet, czyli maksimum, jakie Chirpy przechowuje.
 
-no-chat-open-d3692278 = Nie otwarto żadnego czatu
-
-loading-the-replied-message-be7e24ea = Wczytywanie wiadomości, na którą odpowiedziano
-
 invite-link-copied-cb1ab8d4 = Skopiowano link z zaproszeniem
-
-m-e90ea17b = { $arg }: { $arg }
 
 the-old-link-no-9f609098 = Stary link już nie działa. Oto nowy.
 
@@ -1239,18 +645,6 @@ count-person-added-to-40830f1c =
     }
 
 this-file-is-no-d07bafc2 = Tego pliku nie ma już na tym komputerze. Pobierz go ponownie.
-
-app-lock-password-saved-db8eeb3f = Zapisano hasło blokady aplikacji
-
-app-lock-turned-off-90db12f2 = Wyłączono blokadę aplikacji
-
-this-video-opens-in-8c7bee2f = To wideo otworzy się w systemowym odtwarzaczu
-
-replied-message-not-found-37601c48 = Nie znaleziono wiadomości, na którą odpowiedziano
-
-copied-image-591ee4a4 = Skopiowano obraz
-
-failed-to-copy-image-4e3bb94f = Nie udało się skopiować obrazu
 
 blue-58b7e059 = Niebieski
 
@@ -1274,10 +668,6 @@ sky-blue-1b795ebe = Błękitny
 
 colour-c630ee81 = Kolor
 
-manage-labels-43132e91 = Zarządzaj etykietami
-
-manage-labels-08a74077 = Zarządzaj etykietami…
-
 labels-stay-on-this-a2fcf163 = Etykiety zostają na tym komputerze. Nie trafiają na Twój telefon ani do nikogo, z kim piszesz.
 
 new-label-eb83e12b = Nowa etykieta
@@ -1300,10 +690,6 @@ rename-or-recolour-721cbad1 = Zmień nazwę lub kolor
 delete-this-label-its-1d69dfe2 = Usuń tę etykietę. Czaty z tą etykietą i ich wiadomości zostaną zachowane.
 
 emoji-033ebcdd = Emoji
-
-react-to-message-cee1ad66 = Zareaguj na wiadomość
-
-close-reactions-12be55a7 = Zamknij reakcje
 
 search-emoji-e0cd28ef = Szukaj emoji
 
@@ -1347,10 +733,6 @@ paste-a-signal-art-4e620ce4 = Wklej link signal.art z signalstickers.org lub otw
 
 make-your-own-4e2147ee = Stwórz własne
 
-start-a-pack-then-ea538022 = Utwórz pakiet, a potem kliknij dowolną naklejkę prawym przyciskiem myszy, aby ją dodać. Albo zamień obraz w naklejkę.
-
-make-a-sticker-from-3f5e755c = Utwórz naklejkę z obrazu…
-
 create-pack-f2090712 = Utwórz pakiet
 
 new-pack-89ba6bce = Nowy pakiet…
@@ -1358,8 +740,6 @@ new-pack-89ba6bce = Nowy pakiet…
 find-packs-be052eac = Znajdź pakiety
 
 paste-a-signal-art-c3c1e552 = Wklej link signal.art
-
-browse-signalstickers-org-4bee9ae1 = Przeglądaj signalstickers.org
 
 importing-the-pack-1ad01384 = Importowanie pakietu…
 
@@ -1369,19 +749,9 @@ close-search-7a930a65 = Zamknij wyszukiwanie
 
 filter-by-date-52a4d1e8 = Filtruj według daty
 
-search-messages-with-fe4db94b = Szukaj wiadomości z { $arg }
-
 no-messages-found-cc11022a = Nie znaleziono wiadomości
 
-try-another-word-or-cbf7af31 = Spróbuj innego słowa lub wybierz inny dzień.
-
-only-the-newest-matches-549fbf93 = Wyświetlono tylko { $arg } najnowszych wyników. Zawęź wyszukiwanie lub wybierz dzień.
-
 clear-the-day-filter-8245a3fb = Wyczyść filtr dnia
-
-next-month-711101f6 = Następny miesiąc
-
-previous-month-0d6437b6 = Poprzedni miesiąc
 
 last-seen-6bf3933c = Ostatnio widziane
 
@@ -1413,95 +783,15 @@ same-as-last-seen-a6dee892 = Tak jak „Ostatnio widziane”
 
 silence-unknown-callers-a064d2ea = Wycisz nieznanych dzwoniących
 
-cancel-esc-c2a07673 = Anuluj (Esc)
-
 keep-this-crop-24e2621a = Zachowaj to kadrowanie
-
-reset-0ac8a560 = Resetuj
-
-turn-right-821b5de4 = Obróć w prawo
-
-turn-left-3dac1a9b = Obróć w lewo
-
-close-preview-esc-cd1bc42b = Zamknij podgląd (Esc)
-
-open-in-another-app-67433700 = Otwórz w innej aplikacji
-
-zoom-in-a3583899 = Powiększ
-
-fit-116f13cc = Dopasuj
-
-show-at-original-size-04929b49 = Pokaż w oryginalnym rozmiarze
-
-fit-to-the-window-67e3e76d = Dopasuj do okna (0)
-
-zoom-out-8570fe3a = Pomniejsz
-
-show-in-the-chat-24960f66 = Pokaż na czacie
-
-show-the-photo-1cfe72a3 = Pokaż zdjęcie
-
-play-motion-photo-1b799837 = Odtwórz zdjęcie ruchome
-
-this-image-could-not-bb8b59ca = Nie udało się wyświetlić tego obrazu w Chirpy.
-
-open-externally-6c6bbb3f = Otwórz w zewnętrznej aplikacji
-
-play-or-pause-the-c32b2c0a = Odtwórz lub wstrzymaj wideo
 
 chirpy-is-locked-b3f124e0 = Chirpy jest zablokowany
 
-unlinking-this-computer-995b492d = Odłączanie tego komputera…
-
-enter-your-password-to-0f9cd434 = Wpisz hasło, aby odblokować.
-
 password-2cc30838 = Hasło
-
-too-many-wrong-passwords-e7dd9b6d = Zbyt wiele błędnych haseł. Spróbuj ponownie za { $seconds } s.
 
 unlock-9c799975 = Odblokuj
 
-forgot-password-unlink-this-bb327c42 = Nie pamiętasz hasła? Odłącz ten komputer
-
-without-the-password-the-5ac78e7e = Bez hasła jedyną drogą powrotną jest odłączenie. Spowoduje to usunięcie urządzenia z WhatsApp, usunięcie czatów zapisanych tutaj i wyłączenie blokady aplikacji. Możesz ponownie połączyć urządzenie, używając nowego kodu.
-
-new-message-19f3ec27 = Nowa wiadomość
-
-after-1-minute-f853192e = Po 1 minucie
-
-after-15-minutes-755aec08 = Po 15 minutach
-
-after-1-hour-fea8fe78 = Po 1 godzinie
-
-direct-messages-0db1f240 = Prywatne czaty
-
-direct-messages-and-groups-fa596c53 = Prywatne czaty i grupy
-
-account-id-94167b6f = Konto { $id }
-
-switch-account-234242a6 = Przełącz konto
-
-not-linked-a8dc0817 = Nie połączono
-
-mute-notifications-d06da210 = Wycisz powiadomienia
-
-unmute-notifications-ba9c8e3b = Wyłącz wyciszenie powiadomień
-
 count-unread-chats-9611652c = Nieprzeczytane czaty: { $count }
-
-notifications-muted-22a34fa8 = powiadomienia wyciszone
-
-use-another-account-b57cc04c = Użyj innego konta
-
-media-links-and-docs-82738eac = Multimedia, linki i dokumenty
-
-group-info-50880938 = Informacje o grupie
-
-channel-info-94f15050 = Informacje o kanale
-
-contact-info-8e956a01 = Informacje o kontakcie
-
-view-photo-58da546c = Zobacz zdjęcie
 
 edit-group-name-dd5e516d = Edytuj nazwę grupy
 
@@ -1521,30 +811,9 @@ options-for-name-1d899373 = Opcje: { $name }
 
 group-admin-bf997a5b = Administrator grupy
 
-m-ea20be0a = { $arg }+
-
-could-not-list-the-ada19884 = Nie udało się wyświetlić multimediów.
-
 try-again-213e90fa = Spróbuj ponownie
 
 no-media-14a220ce = Brak multimediów
-
-photos-and-videos-shared-91f098ac = Tutaj pojawią się zdjęcia i wideo udostępnione w tym czacie.
-
-no-documents-4516e2a0 = Brak dokumentów
-
-files-shared-in-this-37ddd5bb = Tutaj pojawią się pliki udostępnione w tym czacie.
-
-page-88fdd504 =
-    { $form ->
-        [0] { $arg } strona
-        [1] { $arg } strony
-       *[2] { $arg } stron
-    }
-
-no-links-a6b1620f = Brak linków
-
-links-shared-in-this-88b37db5 = Tutaj pojawią się linki udostępnione w tym czacie.
 
 only-the-newest-items-140c2435 = Wyświetlono tylko najnowsze elementy.
 
@@ -1570,87 +839,21 @@ admins-can-4c218fcb = Administratorzy mogą:
 
 members-can-d8810828 = Członkowie mogą:
 
-change-group-photo-be691972 = Zmień zdjęcie grupy
-
 change-photo-f3f40451 = Zmień zdjęcie
 
 remove-photo-c21a5f11 = Usuń zdjęcie
 
 group-description-828e2e6e = Opis grupy
 
-save-description-360842d2 = Zapisz opis
-
 group-name-1f8de81f = Nazwa grupy
 
-save-name-enter-2c132a62 = Zapisz nazwę (Enter)
-
-cancel-escape-654753ff = Anuluj (Escape)
-
-a-native-whatsapp-client-d6897228 = Natywny klient WhatsApp.
-
-connecting-to-whatsapp-872e3902 = Łączenie z WhatsApp…
-
-linked-waiting-for-your-1d1dbc32 = Połączono. Oczekiwanie na Twoje czaty…
-
-this-computer-was-unlinked-6f29e915 = Ten komputer został odłączony od telefonu. Wysyłanie prośby o nowy kod.
-
-requesting-a-new-code-0aadf0fc = Wysyłanie prośby o nowy kod…
-
-start-over-8a90db31 = Zacznij od nowa…
-
-requesting-a-code-for-c7ea5b76 = Wysyłanie prośby o kod dla +{ $phone }…
-
-waiting-for-a-code-480de6d9 = Oczekiwanie na kod od WhatsApp…
-
-unofficial-client-using-it-606d829d = Nieoficjalny klient. Korzystanie z niego może naruszać warunki korzystania z usług WhatsApp.
-
-link-this-computer-7e89b974 = Połącz ten komputer
-
-open-whatsapp-on-your-257d94c1 = Otwórz WhatsApp na telefonie
-
-tap-menu-or-settings-6e47c8a2 = Dotknij Menu lub Ustawienia, a potem Połączone urządzenia
-
-tap-link-a-device-c69dfd07 = Dotknij Połącz urządzenie i skieruj telefon na ten kod
-
-link-with-phone-number-d81619ee = Zamiast tego połącz z numerem telefonu
-
-enter-this-code-on-6fb934f0 = Wpisz ten kod na telefonie
-
-for-phone-b0fb8799 = dla +{ $phone }
-
-tap-link-a-device-f0b33a79 = Dotknij Połącz urządzenie, a potem Połącz z numerem telefonu
-
 calls-c4ef94ce = Połączenia
-
-starred-messages-f6ee737c = Wiadomości oznaczone gwiazdką
 
 archived-af5c5293 = Zarchiwizowane
 
 locked-406a5eb3 = Chronione
 
-drop-to-send-to-488d6eff = Upuść, aby wysłać do { $name }
-
-loading-chat-history-percent-ced9e07f = Wczytywanie historii czatu… { $percent }%
-
-loading-chat-history-450933bd = Wczytywanie historii czatu…
-
 chirpy-version-is-available-47b57aa7 = Chirpy { $version } jest dostępny
-
-offline-reason-reconnecting-265189f2 = Offline ({ $reason }). Ponowne łączenie…
-
-not-linked-to-a-5459c40f = Nie połączono z telefonem
-
-update-6e230e94 = Zaktualizuj
-
-dismiss-265915f3 = Zamknij
-
-copy-this-message-abb1662f = Skopiuj tę wiadomość
-
-minimize-f0ffec5d = Minimalizuj
-
-maximize-604e45af = Maksymalizuj
-
-restore-0ff87f71 = Przywróć
 
 add-group-members-993723d8 = Dodaj członków grupy
 
@@ -1658,22 +861,7 @@ add-b76333ef = Dodaj
 
 next-dce2da08 = Dalej
 
-choose-at-least-one-a703c549 = Wybierz co najmniej jedną osobę
-
 remove-name-feab7316 = Usuń: { $name }
-
-add-group-photo-c2342e7b = Dodaj zdjęcie grupy
-
-group-name-required-740a4d79 = Nazwa grupy (wymagana)
-
-count-member-besides-you-59af0ade =
-    { $form ->
-        [0] { $count } członek oprócz Ciebie
-        [1] { $count } członków oprócz Ciebie
-       *[2] { $count } członków oprócz Ciebie
-    }
-
-creating-the-group-b489940a = Tworzenie grupy…
 
 edit-group-settings-b238fc5b = Edytuj ustawienia grupy
 
@@ -1723,44 +911,7 @@ name-was-removed-from-9d57de1b = Usunięto { $name } z grupy.
 
 question-00a70065 = Pytanie
 
-ask-a-question-05b5b86b = Zadaj pytanie
-
-answers-02c6bc64 = Odpowiedzi
-
-answer-index-39974131 = Odpowiedź { $index }
-
-remove-answer-7307a041 = Usuń odpowiedź
-
-add-answer-b61078fe = Dodaj odpowiedź
-
-allow-multiple-answers-908e13d9 = Zezwól na kilka odpowiedzi
-
-sending-e946e7bf = Wysyłanie…
-
 send-poll-87559c80 = Wyślij ankietę
-
-select-one-answer-50c16719 = Wybierz jedną odpowiedź
-
-select-answers-6b7394a6 = Wybierz odpowiedzi
-
-sending-vote-789ba38d = Wysyłanie głosu…
-
-waiting-for-your-phone-82b87da2 = Oczekiwanie na telefon · wcześniejsze głosy mogą być niekompletne
-
-loading-earlier-votes-from-1e7cce7b = Wczytywanie wcześniejszych głosów z telefonu…
-
-earlier-votes-have-not-262e3198 = Wcześniejsze głosy nie zostały jeszcze wczytane
-
-voter-61488d3f =
-    { $form ->
-        [0] { $arg } głosujący
-        [1] { $arg } głosujących
-       *[2] { $arg } głosujących
-    }
-
-voting-key-unavailable-use-0bdea1a0 = Klucz do głosowania niedostępny · użyj telefonu
-
-reconnect-to-vote-1af502b5 = Połącz się ponownie, aby zagłosować
 
 show-votes-03d7ea91 = Pokaż głosy
 
@@ -1779,19 +930,11 @@ vote-49d64157 =
 
 participant-details-are-not-91c65806 = Szczegóły uczestników nie są jeszcze dostępne
 
-update-chirpy-4408a5bb = Zaktualizuj Chirpy
-
-close-update-0ec2b078 = Zamknij aktualizację
-
 release-notes-c52ab62f = Informacje o wydaniu
-
-checking-download-fcf37c61 = Sprawdzanie pobierania…
 
 downloading-update-51286c00 = Pobieranie aktualizacji…
 
 received-of-total-mb-b08e0568 = { $received } z { $total } MB
-
-ready-to-install-d1d82296 = Gotowe do instalacji
 
 finish-any-unsent-messages-4b57506d = Dokończ pisanie wiadomości i nagrywanie przed ponownym uruchomieniem. Chirpy na chwilę się rozłączy, a potem automatycznie połączy ponownie.
 
@@ -1799,93 +942,13 @@ restart-to-update-bbbbda26 = Uruchom ponownie, aby zaktualizować
 
 preparing-to-restart-db68b959 = Przygotowywanie do ponownego uruchomienia…
 
-download-from-github-1d9b2de2 = Pobierz z GitHub
-
-retry-download-4f991d2f = Ponów pobieranie
-
 download-update-9046b11a = Pobierz aktualizację
 
-messages-in-name-e5455861 = Wiadomości w { $name }
-
-messages-with-name-09bc2424 = Wiadomości z { $name }
-
-replying-to-name-text-079f67ac = odpowiedź do { $name }: { $text }
-
-forwarded-588604ab = przekazano
-
 edited-6df599e8 = edytowano
-
-starred-b33e6290 = oznaczono gwiazdką
-
-pinned-536fc08f = przypięto
-
-reactions-reactions-dd3c2ce9 = reakcje: { $reactions }
-
-count-photo-8125f420 =
-    { $form ->
-        [0] { $count } zdjęcie
-        [1] { $count } zdjęcia
-       *[2] { $count } zdjęć
-    }
-
-count-video-66873797 =
-    { $form ->
-        [0] { $count } wideo
-        [1] { $count } wideo
-       *[2] { $count } wideo
-    }
-
-poll-question-count-option-c8e64bc2 =
-    { $form ->
-        [0] Ankieta: { $question }, { $count } opcja
-        [1] Ankieta: { $question }, { $count } opcje
-       *[2] Ankieta: { $question }, { $count } opcji
-    }
-
-unsupported-message-what-58eac6f8 = Nieobsługiwana wiadomość ({ $what })
-
-downloading-1debb7a7 = pobieranie
-
-download-failed-81e8fbb6 = pobieranie nie powiodło się
-
-not-downloaded-22db02e7 = nie pobrano
-
-sending-53542549 = wysyłanie
-
-sent-6261af7f = wysłano
-
-delivered-625c860f = dostarczono
-
-read-cedfa3c5 = przeczytano
-
-played-4299e5a2 = odtworzono
-
-not-sent-cc63a7f4 = nie wysłano
-
-show-in-the-menu-e962b92a = Pokazuj na pasku menu
-
-closing-the-window-keeps-a0bb1d8d = Zamknięcie okna pozostawia Chirpy w Docku. Zakończ przez Ctrl+Q.
-
-group-in-common-bd74aa5e =
-    { $form ->
-        [0] { $arg } wspólna grupa
-        [1] { $arg } wspólne grupy
-       *[2] { $arg } wspólnych grup
-    }
 
 connect-to-whatsapp-to-6752c108 = Połącz się z WhatsApp, aby blokować i odblokowywać kontakty.
 
 could-not-change-this-0337b455 = Nie udało się zmienić blokady tego kontaktu. Spróbuj ponownie lub użyj WhatsApp na telefonie.
-
-add-attachments-a339cd1e = Dodaj załączniki
-
-photo-276bd261 = Zdjęcie { $arg }
-
-attachment-3aa3fe8c = Załącznik { $arg }
-
-remove-attachment-2d603512 = Usuń załącznik
-
-discard-attachments-6ca6c657 = Odrzuć załączniki
 
 edit-picture-faa3055b = Edytuj obraz
 
@@ -1923,10 +986,6 @@ messages-messages-files-attachments-77f39b71 = wiadomości: { $messages }, zał�
 
 export-c8865b2d = Eksportuj…
 
-stop-4b7f7705 = Zatrzymaj
-
-voice-message-playing-in-70e88563 = Odtwarzanie wiadomości głosowej w czacie { $chat }
-
 january-8e8b742f = stycznia
 
 february-8c67eb25 = lutego
@@ -1951,57 +1010,7 @@ november-ed7199e5 = listopada
 
 december-276e6f64 = grudnia
 
-about-chirpy-2ffe3ab1 = O Chirpy
-
-settings-64d0d0b4 = Ustawienia…
-
-hide-chirpy-0dd158c4 = Ukryj Chirpy
-
-quit-chirpy-30add329 = Zakończ Chirpy
-
-file-2b183663 = Plik
-
-new-chat-b167ac83 = Nowy czat…
-
-close-window-c8b458e9 = Zamknij okno
-
-edit-aafab0e8 = Edycja
-
-undo-71fd4acf = Cofnij
-
-redo-7412e5e9 = Ponów
-
-cut-58e25863 = Wytnij
-
-copy-658f3664 = Kopiuj
-
-paste-b34a0288 = Wklej
-
-select-all-cd7e3b12 = Zaznacz wszystko
-
-find-1ecb565a = Znajdź…
-
-view-5e4baa18 = Widok
-
-toggle-sidebar-1824bc01 = Przełącz panel boczny
-
-zoom-in-a3a7ea79 = Powiększ
-
-zoom-out-22e6669a = Pomniejsz
-
-actual-size-970fd7cc = Rzeczywisty rozmiar
-
-window-e78631fd = Okno
-
-zoom-a36bfdef = Powiększ
-
 show-chirpy-48f1ebc3 = Pokaż Chirpy
-
-help-b89df01a = Pomoc
-
-keyboard-shortcuts-ba51bd57 = Skróty klawiaturowe
-
-chirpy-help-f8df5c79 = Pomoc Chirpy
 
 enter-a-question-of-00bbc807 = Wpisz pytanie do 255 znaków.
 
@@ -2027,44 +1036,6 @@ edited-message-af3e3aef = poprawiona wiadomość
 
 back-to-chats-83185b04 = Wróć do czatów
 
-hide-the-chat-list-4924c633 = Ukryj listę czatów (⌘B)
-
-hide-the-chat-list-c76d2c77 = Ukryj listę czatów (Ctrl+B)
-
-unmute-all-channels-280318b0 = Wyłącz wyciszenie wszystkich kanałów
-
-mute-all-channels-87b06415 = Wycisz wszystkie kanały
-
-nothing-archived-82278ca8 = Nic nie zarchiwizowano
-
-archived-chats-appear-here-449b4895 = Zarchiwizowane czaty pojawią się tutaj.
-
-no-unread-chats-36daa9be = Brak nieprzeczytanych czatów
-
-no-private-chats-3fddc76e = Brak prywatnych czatów
-
-no-channels-7d9a0a5e = Brak kanałów
-
-no-groups-4c564b36 = Brak grup
-
-choose-all-to-see-bed90cf8 = Wybierz Wszystkie, aby zobaczyć każdy czat.
-
-loading-your-chats-54c73679 = Wczytywanie czatów
-
-receiving-history-from-your-aa9b32c8 = Otrzymywanie historii z telefonu.
-
-no-chats-yet-16a2c6d7 = Jeszcze nie ma czatów
-
-use-new-chat-to-44dcd9a7 = Użyj Nowy czat, aby napisać do kontaktu lub do siebie.
-
-no-locked-chats-4a979a1f = Brak chronionych czatów
-
-lock-a-chat-from-3b764963 = Chroń czat z menu kontekstowego, aby ukryć go tutaj.
-
-no-results-dd4785bc = Brak wyników
-
-try-another-name-number-5c7ddeec = Spróbuj innej nazwy, numeru lub tekstu wiadomości.
-
 messages-f8611fd5 = Wiadomości
 
 contacts-c8ae1110 = Kontakty
@@ -2073,98 +1044,11 @@ name-is-typing-1a4853d1 = { $name } pisze…
 
 typing-54886946 = pisze…
 
-voice-message-speed-3f65c9f9 = Szybkość wiadomości głosowych
-
-unread-e1f20462 = nieprzeczytane
-
-unread-message-mentioned-you-3c24e82d =
-    { $form ->
-        [0] { $arg } nieprzeczytana wiadomość, wspomniano ciebie
-        [1] { $arg } nieprzeczytane wiadomości, wspomniano ciebie
-       *[2] { $arg } nieprzeczytanych wiadomości, wspomniano ciebie
-    }
-
-default-4abfd4d5 = Domyślnie ({ $arg })
-
-names-and-last-are-c7e9d4cb = { $names } i { $last } piszą…
-
-group-0574902c = Grupa
-
-only-admins-can-send-8ffd51e5 = Tylko { $admins } mogą wysyłać wiadomości
-
-admins-7e2da425 = administratorzy
-
-cancel-reply-esc-0efad323 = Anuluj odpowiedź (Esc)
-
-emoji-gifs-and-stickers-b333df45 = Emoji, GIF-y i naklejki
-
-select-all-6af21072 = Zaznacz wszystko
-
-record-a-voice-message-df0a2aca = Nagraj wiadomość głosową
-
 editing-message-3e8e797c = Edytowanie wiadomości
-
-stop-editing-esc-656fd6e5 = Zakończ edycję (Esc)
-
-replying-to-who-3f1a305c = Odpowiedź do: { $who }
-
-newest-message-0c9ca288 = Najnowsza wiadomość
-
-loading-older-messages-from-3bc5eb10 = Wczytywanie starszych wiadomości z telefonu…
-
-loading-messages-from-your-46c1f7aa = Wczytywanie wiadomości z telefonu…
-
-no-messages-here-yet-28e8bd8a = Jeszcze nie ma tu wiadomości
-
-playback-speed-label-2afa478f = Szybkość odtwarzania { $label }
 
 forwarded-7d14ed4b = Przekazano
 
-not-sent-1ea76214 = Nie wysłano
-
-this-message-could-not-df3ce1dd = Tej wiadomości nie udało się wysłać i Chirpy nie spróbuje ponownie. Wyślij ją jeszcze raz.
-
-react-with-emoji-4e683138 = Zareaguj emoji { $emoji }
-
-interactive-message-c1f85188 = Wiadomość interaktywna
-
-unsupported-what-c52cdf4c = Nieobsługiwane: { $what }
-
-previous-card-ad125636 = Poprzednia karta
-
-next-card-6b6b5d76 = Następna karta
-
-download-all-01b02b3e = Pobierz wszystkie
-
-downloading-8d063a47 = Pobieranie
-
-failed-error-79230ff6 = Nie powiodło się: { $error }
-
-error-click-to-retry-79d998b5 = { $error } · Kliknij, aby spróbować ponownie.
-
-open-card-image-769125dc = Otwórz obraz karty
-
-retry-card-image-download-6b90b74c = Ponów pobieranie obrazu karty
-
-downloading-card-image-fa20e912 = Pobieranie obrazu karty
-
-download-card-image-fc403c4c = Pobierz obraz karty
-
-could-not-display-this-034dbe37 = Nie można wyświetlić tego obrazu. Kliknij, aby go otworzyć.
-
-more-content-in-whatsapp-929997e1 = Więcej treści w WhatsApp Web lub na telefonie
-
-error-click-to-retry-fc9f4ca0 = { $error }. Kliknij, aby spróbować ponownie.
-
-preparing-playback-speed-388e9f37 = Przygotowywanie szybkości odtwarzania
-
-playback-speed-right-click-6b1f7fdf = Szybkość odtwarzania. Kliknij prawym przyciskiem, aby zobaczyć wszystkie.
-
-discard-1e706c21 = Odrzuć
-
 search-chats-60441f52 = Szukaj czatów
-
-no-writable-chats-found-05b8c78d = Nie znaleziono czatów, do których można pisać
 
 join-the-call-c9173173 = Dołączyć do połączenia?
 
@@ -2173,8 +1057,6 @@ this-link-joins-a-f82d6370 = Ten link prowadzi do połączenia wideo. Mikrofon i
 this-link-joins-a-bc46a9be = Ten link prowadzi do połączenia głosowego. Mikrofon włączy się, gdy dołączysz.
 
 join-30025399 = Dołącz
-
-back-esc-fd885786 = Wstecz (Esc)
 
 loading-local-themes-6213a3ca = Wczytywanie lokalnych motywów…
 
@@ -2190,77 +1072,23 @@ the-omarchy-palette-could-76c104cb = Nie udało się wczytać palety Omarchy. Za
 
 custom-themes-could-not-04233440 = Nie udało się wczytać niestandardowych motywów. Uruchom chirpy reload-themes, aby spróbować ponownie.
 
-back-to-settings-a03abd2c = Wróć do ustawień
-
-set-chat-wallpaper-dd269509 = Ustaw tapetę czatu
-
-wallpaper-preview-2788435d = Podgląd tapety
-
-unread-chat-8838f97a =
-    { $form ->
-        [0] { $arg } nieprzeczytany czat
-        [1] { $arg } nieprzeczytane czaty
-       *[2] { $arg } nieprzeczytanych czatów
-    }
-
 no-longer-available-on-c1553053 = Niedostępne na serwerach WhatsApp
-
-show-or-hide-chirpy-f14aef1e = Pokaż lub ukryj Chirpy
 
 lock-chirpy-58fa92ad = Zablokuj Chirpy
 
 quit-c7b3d356 = Zakończ
 
-could-not-add-an-c1492752 = Nie udało się dodać konta: { $error }
-
-ai-assistant-71b32edf = Asystent AI
-
 unknown-cc200e59 = Nieznany
-
-history-loaded-8650dd28 = Historia wczytana
 
 request-sent-an-admin-06811b6f = Prośba wysłana. Administrator musi ją zatwierdzić, zanim dołączysz.
 
-chirpy-is-available-d12d9ad9 = Chirpy { $arg } jest dostępny
-
-back-online-a589705d = Znowu w sieci
-
-this-device-was-unlinked-2d3f9361 = To urządzenie zostało odłączone od telefonu
-
-open-a-chat-first-3b218962 = Najpierw otwórz czat
-
-sending-file-4873120d =
-    { $form ->
-        [0] Wysyłanie { $arg } pliku…
-        [1] Wysyłanie { $arg } plików…
-       *[2] Wysyłanie { $arg } plików…
-    }
-
-history-is-already-being-0700d53f = Historia tego czatu jest już pobierana
-
-requesting-earlier-messages-from-9d314381 = Prośba o wcześniejsze wiadomości wysłana do telefonu
-
 this-attachment-is-larger-7757cb7f = Ten załącznik przekracza limit 64 MiB automatycznego pobierania
 
-chirpy-could-not-display-ba7fec16 = Chirpy nie może wyświetlić tego pliku
-
-the-folder-is-unavailable-f8be1552 = Folder jest niedostępny
-
-this-link-type-cannot-522ad68d = Tego typu linku nie można otworzyć z Chirpy
-
 copied-8dc21305 = Skopiowano
-
-sending-gif-7007d29d = Wysyłanie GIF-a…
-
-enter-the-phone-number-f11a9592 = Podaj numer telefonu z kodem kraju, używając tylko cyfr
-
-for-safety-open-this-f7c018a7 = Dla bezpieczeństwa otwórz ten plik samodzielnie z jego folderu
 
 allow-chirpy-in-system-f09d95c5 = Zezwól Chirpy w Ustawieniach systemowych, w sekcji Elementy logowania.
 
 could-not-change-the-52b9b0d0 = Nie udało się zmienić elementu logowania: { $error }
-
-frequently-used-4949bbc1 = Często używane
 
 nothing-matches-da76133f = Brak wyników
 
@@ -2282,74 +1110,6 @@ symbols-e9c4c6a6 = Symbole
 
 flags-4222ebcc = Flagi
 
-search-the-open-chat-176d9d5b = Szukaj w otwartym czacie lub w ustawieniach
-
-walk-the-open-chat-8070dcb3 = Przeglądaj wyniki wyszukiwania w otwartym czacie i przejdź do wybranego
-
-focus-the-message-input-e78c05e3 = Przejdź do pola wiadomości
-
-previous-next-chat-e30d0454 = Poprzedni / następny czat
-
-previous-next-chat-as-87974367 = Poprzedni / następny czat, jak w WhatsApp
-
-open-a-chat-by-8a5befa4 = Otwórz czat według jego pozycji na liście czatów
-
-edit-the-previous-message-62c93c0b = Edytuj poprzednią wiadomość (gdy pole jest puste)
-
-send-shift-enter-for-d88562d3 = Wyślij (Shift+Enter, aby przejść do nowej linii)
-
-dismiss-the-current-action-b7abaefa = Anuluj bieżącą czynność, zamknij czat albo wróć z wyszukiwania, Połączeń, Oznaczonych lub Zarchiwizowanych
-
-new-chat-or-message-7069ab8a = Nowy czat lub wiadomość do siebie
-
-archive-or-unarchive-the-0aa7f258 = Zarchiwizuj otwarty czat lub przywróć go z archiwum
-
-switch-to-the-next-d8d91708 = Przełącz na następny podłączony numer
-
-paste-text-or-stage-a5e322f6 = Wklej tekst lub przygotuj obraz ze schowka
-
-copy-the-selected-messages-bc2bc410 = Kopiuj wybrane wiadomości
-
-collapse-or-expand-the-2459249c = Zwiń lub rozwiń listę czatów
-
-jump-to-the-newest-41633f49 = Przejdź do najnowszej wiadomości (gdy pole jest puste)
-
-go-to-the-message-4d4a90e0 = Przejdź do listy wiadomości
-
-move-through-messages-in-6e1133af = Poruszaj się po wiadomościach (na liście wiadomości)
-
-message-menu-in-the-07266bcb = Menu wiadomości (na liście wiadomości)
-
-reply-to-the-message-83c62308 = Odpowiedz na wiadomość (na liście wiadomości)
-
-react-to-the-message-99c65c11 = Zareaguj na wiadomość (na liście wiadomości)
-
-copy-the-message-in-ba28c668 = Kopiuj wiadomość (na liście wiadomości)
-
-forward-the-message-in-b4f54066 = Przekaż wiadomość (na liście wiadomości)
-
-delete-the-message-for-9a847861 = Usuń wiadomość u mnie (na liście wiadomości)
-
-delete-the-message-for-7fa491fe = Usuń wiadomość u wszystkich (na liście wiadomości)
-
-go-to-the-replied-03de0f29 = Przejdź do wiadomości, na którą odpowiedziano (na liście wiadomości)
-
-scroll-the-open-chat-0b60d62c = Przewiń otwarty czat o stronę
-
-top-bottom-of-the-6f7a227b = Góra / dół otwartego czatu (gdy pole jest puste)
-
-zoom-in-out-20abcf98 = Powiększ / pomniejsz
-
-reset-zoom-b3fca67b = Resetuj powiększenie
-
-previous-next-item-in-0f8c5e77 = Poprzedni / następny element w przeglądarce multimediów
-
-keyboard-shortcuts-when-not-f2c3853f = Skróty klawiaturowe (? gdy nie piszesz)
-
-lock-chirpy-with-an-bc4568d2 = Zablokuj Chirpy (hasłem blokady aplikacji)
-
-close-the-window-chirpy-7f58afc9 = Zamknij okno (Chirpy pozostaje w zasobniku)
-
 sender-summary-f7c5ceda = { $sender }: { $summary }
 
 chat-name-account-9cbdcb57 = { $chat_name } · { $account }
@@ -2357,10 +1117,6 @@ chat-name-account-9cbdcb57 = { $chat_name } · { $account }
 dark-45570065 = Ciemny
 
 light-8ad2f8cf = Jasny
-
-follow-system-becc0e51 = Zgodnie z systemem
-
-chirpy-could-not-start-aa343065 = Chirpy nie mógł się uruchomić, ponieważ sterownik graficzny nie oferuje OpenGL 2.1 lub nowszego, którego Chirpy potrzebuje do narysowania okna.{"\u000A"}{"\u000A"}Zainstaluj aktualny sterownik od producenta układu graficznego (Intel, AMD lub NVIDIA). Podstawowy adapter ekranu (Microsoft Basic Display Adapter), niektóre maszyny wirtualne i niektóre sesje pulpitu zdalnego nie oferują nadającego się do użycia OpenGL.
 
 chirpy-could-not-start-cb05d040 = Chirpy nie mógł się uruchomić.
 
@@ -2780,10 +1536,6 @@ could-not-send-the-8db4db1e = Nie udało się wysłać pakietu naklejek: { $erro
 
 could-not-open-path-8ba5f3f3 = Nie udało się otworzyć { $path }: { $error }. Otwórz go z jego folderu.
 
-muted-d51a6630 = Wyciszony
-
-muted-until-6b72022c = Wyciszony do { $arg }
-
 rename-c80631f3 = Zmień nazwę
 
 add-to-contacts-7b67433e = Dodaj do kontaktów
@@ -2791,9 +1543,3 @@ add-to-contacts-7b67433e = Dodaj do kontaktów
 pin-d4479a34 = Przypnij
 
 members-68921daf = Członkowie ({ $arg })
-
-show-the-chat-list-ee5a8b24 = Pokaż listę czatów (Ctrl+B)
-
-close-settings-ctrl-ae3e1e71 = Zamknij ustawienia (Ctrl+,)
-
-settings-ctrl-94e56285 = Ustawienia (Ctrl+,)

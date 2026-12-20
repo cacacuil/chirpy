@@ -1,7 +1,7 @@
 //! Videos and round video notes playing inside their message.
 //!
 //! The decoding, the AAC sound, the speed stretch and the clock are
-//! `chirpy_core::video::Player`, shared with the egui window: one video plays
+//! `chirpy_core::video::Player`: one video plays
 //! at a time, it pauses once its message has been off screen for a moment,
 //! and it stops when the chat is left. This module draws its frame in the
 //! bubble (a [`RenderImage`] made when a new frame is due), the play and
