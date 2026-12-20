@@ -356,6 +356,15 @@ pub struct AccountManager<F: ClientFactory> {
     clients: IndexMap<AccountId, F::Client>,
     store: Store,
     removing: HashSet<AccountId>,
+    /// What every account's backend shares, replayed to accounts added later.
+    shared: Shared,
+}
+
+/// Process-wide choices every account's backend follows.
+#[derive(Default)]
+struct Shared {
+    download_folder: Option<PathBuf>,
+    proxy: String,
 }
 
 impl<F: ClientFactory> AccountManager<F> {
@@ -369,6 +378,7 @@ impl<F: ClientFactory> AccountManager<F> {
             clients: IndexMap::new(),
             store: Store::new(),
             removing: HashSet::new(),
+            shared: Shared::default(),
         };
         manager.roster.next_id = roster.next_id;
         for profile in roster.accounts {
@@ -380,9 +390,38 @@ impl<F: ClientFactory> AccountManager<F> {
     fn open(&mut self, profile: Profile) -> std::io::Result<()> {
         let client = self.factory.spawn(&profile.id)?;
         self.store.add_account(profile.id.clone());
+        if let Some(folder) = &self.shared.download_folder {
+            client.send(Command::SetDownloadFolder(Some(folder.clone())));
+        }
+        if !self.shared.proxy.is_empty() {
+            client.send(Command::SetProxy(self.shared.proxy.clone()));
+        }
         self.clients.insert(profile.id.clone(), client);
         self.roster.accounts.push(profile);
         Ok(())
+    }
+
+    /// Where every account's downloads go; `None` is each one's cache. Also
+    /// the choice of accounts added later.
+    pub fn set_download_folder(&mut self, folder: Option<PathBuf>) {
+        for client in self.clients.values() {
+            client.send(Command::SetDownloadFolder(folder.clone()));
+        }
+        self.shared.download_folder = folder;
+    }
+
+    /// The proxy every account's backend uses (a URL, or empty for the
+    /// environment's), which reconnects them. Also the choice of accounts
+    /// added later. The caller checks the value first
+    /// ([`crate::proxy::Proxy::parse`]).
+    pub fn set_proxy(&mut self, proxy: &str) {
+        if self.shared.proxy == proxy {
+            return;
+        }
+        for client in self.clients.values() {
+            client.send(Command::SetProxy(proxy.to_owned()));
+        }
+        self.shared.proxy = proxy.to_owned();
     }
 
     /// Lets every account open its archive and link.

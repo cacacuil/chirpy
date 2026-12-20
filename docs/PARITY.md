@@ -35,7 +35,7 @@ features away from people.
 | Our own profile: name, about, picture | ❌ | `SetProfile`, `PickProfilePicture` |
 | Account privacy (last seen, read receipts, groups) | ❌ | `FetchAccountPrivacy`, `SetAccountPrivacy` |
 | Blocked contacts | ❌ | `FetchBlocklist`, `SetBlocked` |
-| Proxy | ❌ | `SetProxy` |
+| Proxy | ✅ | Settings, Network; checked by `Proxy::parse`, applied to every number (which reconnects) and to the updater, and kept in `window.json` |
 
 ## Chat list
 
@@ -97,7 +97,7 @@ features away from people.
 | Edit a picture before sending | ❌ | `ApplyPictureEdit` |
 | Save an attachment elsewhere, show in folder | ❌ | `SaveAttachmentAs`, `ShowFileInFolder` |
 | Media cache: size per number and clearing it | ✅ | Settings, Storage |
-| Chosen download folder | ❌ | `SetDownloadFolder` |
+| Chosen download folder | ✅ | Settings, Storage: Change, Open folder, Use default; one choice for every number, also those added later (`AccountManager::set_download_folder`) |
 | Shared media of a chat | ❌ | `LoadChatMedia` |
 
 ## Business messages, polls, locations, contacts

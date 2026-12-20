@@ -600,3 +600,36 @@ fn a_new_chat_is_filed_and_listed_once() {
     assert_eq!(ensured, 1);
     assert!(!manager.ensure_chat(&id("9"), number, "x"));
 }
+
+#[test]
+fn the_download_folder_and_proxy_reach_every_account_including_later_ones() {
+    const PROXY: &str = "socks5h://127.0.0.1:9050";
+    let mut manager = two_accounts();
+    let folder = std::path::PathBuf::from("/downloads");
+    manager.set_download_folder(Some(folder.clone()));
+    manager.set_proxy(PROXY);
+    // The same proxy again changes nothing, so nothing reconnects.
+    manager.set_proxy(PROXY);
+    // How many times each was sent to `account`.
+    let counts = |manager: &AccountManager<Mocks>, account: &str| {
+        let line = line(manager, account);
+        let line = line.borrow();
+        let proxies = line
+            .sent
+            .iter()
+            .filter(|command| matches!(command, Command::SetProxy(proxy) if proxy == PROXY))
+            .count();
+        let folders = line
+            .sent
+            .iter()
+            .filter(|command| {
+                matches!(command, Command::SetDownloadFolder(Some(path)) if *path == folder)
+            })
+            .count();
+        (proxies, folders)
+    };
+    assert_eq!(counts(&manager, "1"), (1, 1));
+    assert_eq!(counts(&manager, "2"), (1, 1));
+    let added = manager.add("New").unwrap();
+    assert_eq!(counts(&manager, added.as_str()), (1, 1));
+}

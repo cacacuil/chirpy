@@ -1696,6 +1696,8 @@ names-could-not-be-37ff752b = { $names } ora bisa ditambahake menyang grup. Sete
 
 names-left-the-group-b66313d0 = { $names } lagi wae metu saka grup lan durung bisa ditambahake maneh.
 
+network-6974ad65 = Jaringan
+
 the-group-is-full-2cda8f71 = Grupe wis kebak. { $names } ora bisa ditambahake.
 
 names-could-not-be-d378b2ad = { $names } ora bisa ditambahake menyang grup.

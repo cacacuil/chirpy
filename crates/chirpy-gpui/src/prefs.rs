@@ -49,6 +49,12 @@ pub struct Prefs {
     /// Asks GitHub once a day for a newer release. Off until the person
     /// turns it on; nothing is sent while it is off.
     pub check_for_updates: bool,
+    /// Where downloads go, for every number; `None` is each number's media
+    /// cache.
+    pub download_folder: Option<PathBuf>,
+    /// The proxy for WhatsApp, media and updates, for every number; empty
+    /// follows `ALL_PROXY` or `HTTPS_PROXY`.
+    pub proxy: String,
 }
 
 impl Default for Prefs {
@@ -64,6 +70,8 @@ impl Default for Prefs {
             chat_lock: None,
             group_calls: false,
             check_for_updates: false,
+            download_folder: None,
+            proxy: String::new(),
         }
     }
 }
@@ -110,6 +118,8 @@ mod tests {
             chat_lock: Some("pbkdf2-sha256$1$01$01".into()),
             group_calls: true,
             check_for_updates: true,
+            download_folder: Some("/downloads".into()),
+            proxy: "socks5h://127.0.0.1:9050".into(),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);

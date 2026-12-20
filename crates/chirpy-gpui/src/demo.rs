@@ -265,6 +265,10 @@ impl WaClient for DemoClient {
                 self.links_at.set(Some(Instant::now() + DEMO_LINK_DELAY));
             }
             Command::Unlink => pending.push(Event::Link(LinkStatus::LoggedOut)),
+            // No dialog in the demo: a made-up folder is "picked".
+            Command::PickDownloadFolder => {
+                pending.push(Event::DownloadFolderPicked(self.media.join("Downloads")));
+            }
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
             Command::LoadChat { chat, before } => {
                 // Pages as the archive does: the newest PAGE before `before`.
@@ -1157,6 +1161,31 @@ mod tests {
         manager.remove(&added);
         manager.poll();
         assert!(manager.roster().profile(&added).is_none());
+    }
+
+    #[test]
+    fn the_demo_picks_a_made_up_download_folder() {
+        let media = std::env::temp_dir().join("chirpy-demo-test");
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: media.clone(),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        manager.send(&account, Command::PickDownloadFolder);
+        let picked = manager.poll();
+        assert!(picked.iter().any(|(_, event)| matches!(
+            event,
+            Event::DownloadFolderPicked(path) if *path == media.join(account.as_str()).join("Downloads")
+        )));
     }
 
     #[test]

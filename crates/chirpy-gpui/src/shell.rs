@@ -283,6 +283,8 @@ pub struct Shell {
     pub(crate) overlay: Option<Overlay>,
     pub(crate) linking: Option<Linking>,
     pub(crate) label_fields: Vec<LabelField>,
+    /// Settings' proxy field, made when Settings first opens.
+    pub(crate) proxy_field: Option<crate::settings::ProxyField>,
     pub(crate) focus: FocusHandle,
     _quit: Subscription,
 }
@@ -290,7 +292,7 @@ pub struct Shell {
 impl Shell {
     /// A shell over `manager`, remembering its preferences in `prefs_file`.
     pub fn new(
-        manager: AccountManager<Clients>,
+        mut manager: AccountManager<Clients>,
         prefs_file: PathBuf,
         waker: chirpy_core::Waker,
         window: &mut Window,
@@ -300,6 +302,11 @@ impl Shell {
         let locale = i18n::detect();
         let lockable = prefs.app_lock.is_some();
         chirpy_core::calls::set_group_calls(prefs.group_calls);
+        // Process-wide: the updater reads the proxy here, every backend gets
+        // both choices (and any number added later).
+        chirpy_core::proxy::configure(&prefs.proxy);
+        manager.set_proxy(&prefs.proxy);
+        manager.set_download_folder(prefs.download_folder.clone());
         theme::apply(prefs.appearance, window, cx);
         cx.observe_window_appearance(window, |this, window, cx| {
             theme::apply(this.prefs.appearance, window, cx);
@@ -384,6 +391,7 @@ impl Shell {
             overlay: None,
             linking: None,
             label_fields: Vec::new(),
+            proxy_field: None,
             focus,
             _quit: quit,
         }
@@ -396,6 +404,9 @@ impl Shell {
             for (account, event) in events {
                 if let chirpy_core::backend::Event::SearchHits { query, messages } = &event {
                     self.take_search_hits(&account, query, messages);
+                }
+                if let chirpy_core::backend::Event::DownloadFolderPicked(path) = &event {
+                    self.set_download_folder(Some(path.clone()), cx);
                 }
                 self.follow_activity(&account, &event);
                 self.follow_calls(&account, &event, cx);

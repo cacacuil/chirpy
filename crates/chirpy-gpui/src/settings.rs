@@ -36,6 +36,12 @@ pub struct LabelField {
     _subscription: Subscription,
 }
 
+/// The proxy field in settings, kept while the window lives.
+pub struct ProxyField {
+    input: Entity<InputState>,
+    _subscription: Subscription,
+}
+
 /// A number being dragged to a new place.
 #[derive(Clone)]
 pub struct DraggedNumber {
@@ -63,6 +69,23 @@ impl Shell {
     /// Makes a label field for every number that lacks one, and drops the
     /// fields of numbers that are gone.
     pub(crate) fn prepare_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.proxy_field.is_none() {
+            let input = cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder("socks5h://127.0.0.1:9050")
+                    .default_value(self.prefs.proxy.clone())
+            });
+            let subscription = cx.subscribe_in(&input, window, |this, state, event, _, cx| {
+                if matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
+                    let value = state.read(cx).value();
+                    this.set_proxy(value.trim(), cx);
+                }
+            });
+            self.proxy_field = Some(ProxyField {
+                input,
+                _subscription: subscription,
+            });
+        }
         let order = self.manager.roster().order();
         self.label_fields
             .retain(|field| order.contains(&field.account));
@@ -192,7 +215,13 @@ impl Shell {
                 translated(self.locale, "Storage"),
                 tokens,
             )))
+            .child(self.download_folder_row(tokens, cx))
             .child(self.storage_settings(tokens, cx))
+            .child(div().pt(px(8.)).child(heading(
+                translated(self.locale, "Network"),
+                tokens,
+            )))
+            .child(self.proxy_settings(tokens))
             .child(div().pt(px(8.)).child(heading(
                 translated(self.locale, "Behaviour"),
                 tokens,
@@ -219,6 +248,140 @@ impl Shell {
                     )),
             )
             .into_any_element()
+    }
+
+    /// Where downloads go, for every number.
+    fn download_folder_row(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let custom = self.prefs.download_folder.clone();
+        let open = custom.clone();
+        h_flex()
+            .gap(px(8.))
+            .child(translated(self.locale, "Downloads"))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(match &custom {
+                        Some(folder) => folder.display().to_string(),
+                        None => translated(self.locale, "Media cache").to_string(),
+                    }),
+            )
+            .when_some(open, |row, folder| {
+                row.child(
+                    button(
+                        "downloads-open",
+                        translated(self.locale, "Open folder"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            if let Err(error) =
+                                chirpy_core::opener::open_or_reveal(this.locale, &folder)
+                            {
+                                this.toast(error, cx);
+                            }
+                        },
+                    )),
+                )
+                .child(
+                    button(
+                        "downloads-default",
+                        translated(self.locale, "Use default"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.set_download_folder(None, cx)
+                        }),
+                    ),
+                )
+            })
+            .child(
+                button(
+                    "downloads-change",
+                    translated(self.locale, "Change…"),
+                    Look::Plain,
+                    tokens,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, _| {
+                    // Any number's backend shows the folder dialog.
+                    if let Some(account) = this.manager.roster().order().first() {
+                        this.manager
+                            .send(account, chirpy_core::backend::Command::PickDownloadFolder);
+                    }
+                })),
+            )
+    }
+
+    /// The proxy for WhatsApp, media and updates.
+    fn proxy_settings(&self, tokens: &Tokens) -> impl IntoElement {
+        let environment = self
+            .prefs
+            .proxy
+            .is_empty()
+            .then(chirpy_core::proxy::for_whatsapp)
+            .flatten();
+        let description = match environment {
+            Some(proxy) => i18n::fill(
+                &translated(self.locale, "Using {proxy} from the environment."),
+                &[("proxy", &proxy.redacted())],
+            ),
+            None => translated(
+                self.locale,
+                "For WhatsApp, media, and updates. Empty uses ALL_PROXY or HTTPS_PROXY.",
+            )
+            .to_string(),
+        };
+        v_flex()
+            .gap(px(6.))
+            .child(translated(self.locale, "Proxy"))
+            .children(
+                self.proxy_field
+                    .as_ref()
+                    .map(|field| Input::new(&field.input)),
+            )
+            .child(
+                div()
+                    .text_size(size::META)
+                    .text_color(tokens.muted_foreground)
+                    .child(description),
+            )
+    }
+
+    /// Sends downloads to `folder` (or back to each number's cache).
+    pub(crate) fn set_download_folder(
+        &mut self,
+        folder: Option<std::path::PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        self.prefs.download_folder = folder.clone();
+        self.save_prefs();
+        self.manager.set_download_folder(folder);
+        cx.notify();
+    }
+
+    /// Uses `value` as the proxy, once it reads as one; the numbers
+    /// reconnect through it. A value that does not is told and not kept.
+    fn set_proxy(&mut self, value: &str, cx: &mut Context<Self>) {
+        if value == self.prefs.proxy {
+            return;
+        }
+        if !value.is_empty()
+            && let Err(error) = chirpy_core::proxy::Proxy::parse(value)
+        {
+            self.toast(error, cx);
+            return;
+        }
+        self.prefs.proxy = value.to_owned();
+        self.save_prefs();
+        chirpy_core::proxy::configure(value);
+        self.manager.set_proxy(value);
+        cx.notify();
     }
 
     /// The opt-in update check, and what it found.

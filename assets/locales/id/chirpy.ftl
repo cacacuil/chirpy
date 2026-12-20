@@ -1696,6 +1696,8 @@ names-could-not-be-37ff752b = { $names } tidak dapat ditambahkan ke grup. Setela
 
 names-left-the-group-b66313d0 = { $names } baru saja keluar dari grup dan belum dapat ditambahkan kembali.
 
+network-6974ad65 = Jaringan
+
 the-group-is-full-2cda8f71 = Grup sudah penuh. { $names } tidak dapat ditambahkan.
 
 names-could-not-be-d378b2ad = { $names } tidak dapat ditambahkan ke grup.

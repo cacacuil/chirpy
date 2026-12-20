@@ -1698,6 +1698,8 @@ names-could-not-be-d378b2ad = { $names } could not be added to the group.
 
 names-left-the-group-b66313d0 = { $names } left the group recently and cannot be added back yet.
 
+network-6974ad65 = Network
+
 new-call-b42abe93 = New call
 
 new-chat-b167ac83 = New Chat…
