@@ -374,6 +374,8 @@ pub struct Shell {
     /// each number hears it.
     pub(crate) presence: HashMap<ChatKey, (bool, Option<i64>)>,
     pub(crate) info_open: bool,
+    /// A group member whose own panel covers the group's in the info panel.
+    pub(crate) info_person: Option<ChatKey>,
     /// Frame times, with `--frame-times`.
     pub(crate) frames: Option<crate::probe::Frames>,
     pub(crate) overlay: Option<Overlay>,
@@ -517,6 +519,7 @@ impl Shell {
             typing: HashMap::new(),
             presence: HashMap::new(),
             info_open: false,
+            info_person: None,
             frames: None,
             overlay: None,
             linking: None,

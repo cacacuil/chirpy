@@ -328,6 +328,7 @@ impl Shell {
         let store = self.manager.store();
         let state = store.account(&key.account);
         let editable = chirpy_core::model::phone_of(&chat.id).is_some()
+            && store.chat(key).is_some()
             && state.is_none_or(|state| state.me.as_deref() != Some(chat.id.as_str()));
         let known = state
             .and_then(|state| state.contacts.get(&chat.id))
@@ -707,12 +708,21 @@ impl Shell {
 }
 
 impl Shell {
+    /// Shows `person`'s own panel over the group's, as egui does for a member
+    /// row: their picture, name and number, and Back to the group.
+    pub(crate) fn open_person_panel(&mut self, person: ChatKey, cx: &mut Context<Self>) {
+        self.info_edit = None;
+        self.info_person = Some(person);
+        cx.notify();
+    }
+
     /// Lets go of what the group panel held while it was open: the invite
     /// link, a secret kept only while the panel shows its group, and the
     /// expanded member list.
     pub(crate) fn forget_group_panel(&mut self) {
         self.invite_link = None;
         self.members_all = false;
+        self.info_person = None;
     }
 
     /// Add members to the group `key`, offering only people outside it.
@@ -774,7 +784,7 @@ impl Shell {
                     admin,
                     changes,
                 };
-                self.member_row(key, row, &shell, tokens)
+                self.member_row(key, row, &shell, tokens, cx)
             })
             .collect::<Vec<_>>();
         let add_key = key.clone();
@@ -835,6 +845,7 @@ impl Shell {
         row: MemberRow,
         shell: &gpui::WeakEntity<Shell>,
         tokens: &Tokens,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         let MemberRow {
             index,
@@ -845,6 +856,12 @@ impl Shell {
         } = row;
         let name = name.as_str();
         let locale = self.locale;
+        let ours = self
+            .manager
+            .store()
+            .account(&key.account)
+            .is_some_and(|state| state.me.as_deref() == Some(member.as_str()));
+        let opens = ChatKey::new(key.account.clone(), member.clone());
         let label =
             chirpy_core::i18n::fill(&translated(locale, "Options for {name}"), &[("name", name)]);
         let menu = (!changes.is_empty()).then(|| {
@@ -878,6 +895,13 @@ impl Shell {
             .gap(px(10.))
             .px(px(4.))
             .py(px(4.))
+            .rounded(px(6.))
+            // Our own row opens nothing, as in egui.
+            .when(!ours, |row| {
+                row.reachable(tokens).cursor_pointer().on_click(cx.listener(
+                    move |this, _: &ClickEvent, _, cx| this.open_person_panel(opens.clone(), cx),
+                ))
+            })
             .child(avatar_with(
                 self.profile_picture(&key.account, &member, false),
                 name,

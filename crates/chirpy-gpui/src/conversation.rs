@@ -1124,9 +1124,24 @@ impl Shell {
 
     /// The info panel, with its edge dragged to resize it.
     pub(crate) fn info(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let chat = self
-            .open_key()
-            .and_then(|key| self.manager.store().chat(key).map(|chat| (key, chat)));
+        // A group member's own panel covers the group's; the member may have
+        // no chat of ours yet, and is then shown by what the group knows.
+        let fallback;
+        let chat = match self.info_person.as_ref() {
+            Some(person) => Some(match self.manager.store().chat(person) {
+                Some(chat) => (person, chat),
+                None => {
+                    fallback = chirpy_core::model::Chat::new(
+                        person.chat.clone(),
+                        self.person(&person.account, &person.chat),
+                    );
+                    (person, &fallback)
+                }
+            }),
+            None => self
+                .open_key()
+                .and_then(|key| self.manager.store().chat(key).map(|chat| (key, chat))),
+        };
         let owner = chat.and_then(|(key, _)| self.manager.roster().profile(&key.account));
         let border = tokens.border;
         let accent = tokens.accent;
@@ -1158,6 +1173,24 @@ impl Shell {
                     .gap(px(8.))
                     .bg(tokens.panel)
                     .items_center()
+                    .when(self.info_person.is_some(), |panel| {
+                        panel.child(
+                            h_flex().w_full().child(
+                                button(
+                                    "info-person-back",
+                                    translated(self.locale, "Back"),
+                                    Look::Plain,
+                                    tokens,
+                                )
+                                .on_click(cx.listener(
+                                    |this, _: &ClickEvent, _, cx| {
+                                        this.info_person = None;
+                                        cx.notify();
+                                    },
+                                )),
+                            ),
+                        )
+                    })
                     .when_some(chat, |panel, (key, chat)| {
                         let group = chat.is_group();
                         panel
