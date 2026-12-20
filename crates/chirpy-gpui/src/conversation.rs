@@ -819,9 +819,10 @@ impl Shell {
                 .into_any_element();
         };
         let group = chat.kind == ChatKind::Group;
+        let wallpaper = self.wallpaper_layer(&thread.key.account, tokens);
         let body: AnyElement = if thread.messages.is_empty() {
             v_flex()
-                .flex_1()
+                .size_full()
                 .items_center()
                 .justify_center()
                 .text_color(tokens.muted_foreground)
@@ -833,9 +834,17 @@ impl Shell {
                 thread.list.clone(),
                 cx.processor(move |this, index, _, cx| this.message_row(index, group, &tokens, cx)),
             )
-            .flex_1()
+            .size_full()
             .into_any_element()
         };
+        // The wallpaper sits behind the bubbles, which carry their own fills.
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(wallpaper)
+            .child(body)
+            .into_any_element();
         v_flex()
             .id("conversation")
             .flex_1()

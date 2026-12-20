@@ -56,6 +56,7 @@ pub mod util;
 pub(crate) mod video_rate;
 pub mod voice;
 pub mod wake;
+pub mod wallpaper;
 pub mod wallpaper_file;
 
 pub use accounts::{AccountManager, WaClient, WhatsappRustClient};

@@ -59,6 +59,7 @@ mod suggest;
 mod theme;
 mod tray;
 mod updates;
+mod wallpaper;
 mod widgets;
 
 /// The identity the desktop entry, the macOS bundle and Windows share.

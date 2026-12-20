@@ -475,6 +475,14 @@ impl WaClient for DemoClient {
             Command::PickDownloadFolder => {
                 pending.push(Event::DownloadFolderPicked(self.media.join("Downloads")));
             }
+            // A made-up picture is "chosen"; removing one needs no answer.
+            Command::PickWallpaperImage => {
+                if let Some(path) = demo_art(&self.media.join("wallpaper"), "wallpaper.png", 3, 900)
+                {
+                    pending.push(Event::WallpaperImagePicked(Ok(path)));
+                }
+            }
+            Command::RemoveWallpaperImage => {}
             Command::RemoveAccount => pending.push(Event::AccountRemoved),
             // As the worker does: the new profile comes back as our identity.
             Command::SetProfile { name, about } => {

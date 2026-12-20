@@ -1044,6 +1044,7 @@ fn window_chrome(app: &App, ui: &mut egui::Ui) {
 #[cfg(test)]
 mod idle_tests {
     use super::*;
+    use crate::settings::WallpaperColorExt as _;
 
     #[test]
     fn settings_uses_panel_background_not_wallpaper_color() {

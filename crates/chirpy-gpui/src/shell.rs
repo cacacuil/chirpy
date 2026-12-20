@@ -323,6 +323,8 @@ pub struct Shell {
     pub(crate) statuses: crate::statuses::Statuses,
     /// Every number's profile pictures.
     pub(crate) avatars: crate::avatars::Avatars,
+    /// The chat wallpaper's doodle tile, tinted for the background on screen.
+    pub(crate) wallpaper: crate::wallpaper::Wallpaper,
     /// Every number's account privacy.
     pub(crate) privacy: crate::account_privacy::Privacies,
     /// Every number's blocklist.
@@ -499,6 +501,7 @@ impl Shell {
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
             avatars: Default::default(),
+            wallpaper: Default::default(),
             privacy: Default::default(),
             blocked: Default::default(),
             communities: crate::communities::Communities::default(),
@@ -539,6 +542,7 @@ impl Shell {
                 if let chirpy_core::backend::Event::DownloadFolderPicked(path) = &event {
                     self.set_download_folder(Some(path.clone()), cx);
                 }
+                self.follow_wallpaper(&account, &event, cx);
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);
                 self.follow_blocklist(&account, &event, cx);

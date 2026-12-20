@@ -132,6 +132,7 @@ impl Shell {
             )
             .child(heading(translated(self.locale, "Appearance"), tokens))
             .child(self.appearance_choices(tokens, cx))
+            .child(self.wallpaper_choices(tokens, cx))
             .child(
                 h_flex()
                     .pt(px(8.))

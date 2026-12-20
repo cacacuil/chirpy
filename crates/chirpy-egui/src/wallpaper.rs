@@ -7,12 +7,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use egui::{Color32, ColorImage, Rect, TextureHandle, TextureOptions, Vec2, pos2};
 
 use crate::wallpaper_file::bounded;
-/// The default doodle tile, drawn from Lucide icons (ISC, see
-/// `assets/icons/LICENSE.txt`). It is embedded so the wallpaper works offline
-/// and does not depend on a third-party request at runtime.
 pub use crate::wallpaper_file::{MAX_SIDE, import, remove};
-
-const DEFAULT_SVG: &[u8] = include_bytes!("../../../assets/wallpaper.svg");
 
 #[derive(Clone, Default)]
 struct Cache(Arc<Mutex<Option<TextureHandle>>>);
@@ -90,43 +85,11 @@ pub fn paint_rect(ui: &egui::Ui, rect: Rect, look: &Look) {
     }
 }
 
-/// How far a doodle line's luma stands below a light background, as in
-/// WhatsApp Web's default light wallpaper: its beige doodle tile (ink
-/// rgb(156, 105, 72)) at opacity 0.1 over #F5F1EB.
-const DARK_INK_STEP: f32 = 12.8;
-/// How far a doodle line's luma stands above a dark background, as in
-/// WhatsApp Web's default dark wallpaper: its white doodle tile at opacity
-/// 0.06 over #161717.
-const LIGHT_INK_STEP: f32 = 14.0;
-
-/// The doodles' tint over `background`: whichever of near-black or white
-/// stands further from it, as opaque as it takes to differ from the
-/// background by WhatsApp's own step. Any theme colour then shows the doodles
-/// as faintly as WhatsApp's default wallpapers do, mid-tones included.
+/// The doodles' tint over `background` (see [`chirpy_core::wallpaper::doodle_tint`]).
 pub fn doodle_ink(background: Color32) -> Color32 {
-    const DARK_INK: u8 = 30;
-    const LIGHT_INK: u8 = 255;
-    let luma = 0.2126 * f32::from(background.r())
-        + 0.7152 * f32::from(background.g())
-        + 0.0722 * f32::from(background.b());
-    let (ink, step) = if luma - f32::from(DARK_INK) > f32::from(LIGHT_INK) - luma {
-        (DARK_INK, -DARK_INK_STEP)
-    } else {
-        (LIGHT_INK, LIGHT_INK_STEP)
-    };
-    // The ink chosen is always the further one, at least half of 225 away,
-    // so the alpha stays under a tenth.
-    let ideal = step / (f32::from(ink) - luma) * 255.0;
-    // egui stores and blends the tint premultiplied, rounded to a byte, so a
-    // step this small is kept by whichever neighbouring alpha draws closer.
-    let tint = |alpha: f32| Color32::from_rgba_unmultiplied(ink, ink, ink, alpha as u8);
-    let drawn = |tint: Color32| f32::from(tint.r()) - f32::from(tint.a()) / 255.0 * luma;
-    let (lower, upper) = (tint(ideal.floor()), tint(ideal.ceil()));
-    if (drawn(lower) - step).abs() <= (drawn(upper) - step).abs() {
-        lower
-    } else {
-        upper
-    }
+    let (ink, alpha) =
+        chirpy_core::wallpaper::doodle_tint([background.r(), background.g(), background.b()]);
+    Color32::from_rgba_unmultiplied(ink, ink, ink, alpha)
 }
 
 /// The part of an image of `image` size that covers `area` while keeping its
@@ -213,31 +176,10 @@ fn texture(ctx: &egui::Context) -> Option<TextureHandle> {
 }
 
 fn rasterize() -> Option<ColorImage> {
-    // The source uses currentColor. Render a white mask once, then use the
-    // painter tint to adapt the line colour and opacity to the active theme.
-    let source = String::from_utf8_lossy(DEFAULT_SVG).replace("currentColor", "#ffffff");
-    let tree =
-        resvg::usvg::Tree::from_data(source.as_bytes(), &resvg::usvg::Options::default()).ok()?;
-    let size = tree.size();
-    let width = size.width().round() as u32;
-    let height = size.height().round() as u32;
-    let mut pixmap = resvg::tiny_skia::Pixmap::new(width, height)?;
-    resvg::render(
-        &tree,
-        resvg::tiny_skia::Transform::identity(),
-        &mut pixmap.as_mut(),
-    );
-    let rgba = pixmap
-        .pixels()
-        .iter()
-        .flat_map(|pixel| {
-            let color = pixel.demultiply();
-            [color.red(), color.green(), color.blue(), color.alpha()]
-        })
-        .collect::<Vec<u8>>();
+    let tile = chirpy_core::wallpaper::rasterize_tile()?;
     Some(ColorImage::from_rgba_unmultiplied(
-        [width as usize, height as usize],
-        &rgba,
+        [tile.width as usize, tile.height as usize],
+        &tile.rgba,
     ))
 }
 
@@ -341,6 +283,7 @@ pub fn decode(path: &Path) -> Result<ColorImage, String> {
 mod tests {
     use super::*;
     use crate::paths::AppDirs;
+    use chirpy_core::wallpaper::{DARK_INK_STEP, LIGHT_INK_STEP};
     use egui::vec2;
 
     #[test]

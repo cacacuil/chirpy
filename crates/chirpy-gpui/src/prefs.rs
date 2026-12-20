@@ -3,11 +3,13 @@
 //! window's settings, which go with it. Per-number choices (label, colour,
 //! notifications, read receipts) live in the account roster instead.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use chirpy_core::model::NotificationSound;
+use chirpy_core::wallpaper::WallpaperColor;
 
 use crate::theme::Appearance;
 
@@ -67,6 +69,15 @@ pub struct Prefs {
     pub mention_sound: NotificationSound,
     /// The GIPHY key pasted into the GIF tab; empty uses the build's, if any.
     pub giphy_key: String,
+    /// The doodles over the wallpaper's colour.
+    pub show_wallpaper: bool,
+    /// The wallpaper colour in the light palette.
+    pub wallpaper_color: WallpaperColor,
+    /// The wallpaper colour in the dark palette.
+    pub dark_wallpaper_color: WallpaperColor,
+    /// Each number's wallpaper image (our copy of it), by account id. An
+    /// image replaces the colour and the doodles in that number's chats.
+    pub wallpaper_images: BTreeMap<String, PathBuf>,
 }
 
 impl Default for Prefs {
@@ -86,6 +97,10 @@ impl Default for Prefs {
             proxy: String::new(),
             recent_emoji: Vec::new(),
             giphy_key: String::new(),
+            show_wallpaper: true,
+            wallpaper_color: WallpaperColor::Theme,
+            dark_wallpaper_color: WallpaperColor::Theme,
+            wallpaper_images: BTreeMap::new(),
             message_sound: NotificationSound::System,
             mention_sound: NotificationSound::System,
         }
@@ -150,6 +165,10 @@ mod tests {
             giphy_key: "abc".into(),
             message_sound: NotificationSound::Custom("/sounds/ding.wav".into()),
             mention_sound: NotificationSound::None,
+            show_wallpaper: false,
+            wallpaper_color: WallpaperColor::Cruise,
+            dark_wallpaper_color: WallpaperColor::Nordic,
+            wallpaper_images: BTreeMap::from([("1".to_owned(), "/state/wallpaper.png".into())]),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(&path), prefs);

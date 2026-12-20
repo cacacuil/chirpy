@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::i18n::Locale;
 use crate::model::{Action, Dialog, Page};
 use crate::privacy::{PrivacyChoice, PrivacyKind};
-use crate::settings::{Settings, ThemeChoice, WallpaperColor};
+use crate::settings::{Settings, ThemeChoice, WallpaperColor, WallpaperColorExt as _};
 use crate::theme::{self, Icon, Palette};
 use crate::wallpaper;
 
