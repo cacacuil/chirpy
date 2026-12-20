@@ -2658,6 +2658,8 @@ that-is-not-a-96774d01 = That is not a location.
 
 that-is-not-a-f84422ff = That is not a phone number. Include the country code.
 
+that-picture-could-not-890bb739 = That picture could not be read.
+
 the-account-changed-while-0a8fd9b0 = The account changed while the poll was being sent.
 
 the-application-is-shutting-271c2ecc = The application is shutting down

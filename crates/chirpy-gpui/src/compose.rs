@@ -3,13 +3,14 @@
 //! the person explicitly picked another.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
-    IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
-    px,
+    AnyElement, AppContext as _, ClickEvent, ClipboardEntry, ClipboardItem, Context, Entity,
+    FontWeight, InteractiveElement, IntoElement, ObjectFit, ParentElement, RenderImage,
+    SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, Window, div, img, px,
 };
 use gpui_component::input::{Input, InputState};
 use gpui_component::switch::Switch;
@@ -426,13 +427,55 @@ impl Shell {
     }
 }
 
-/// Files staged in the composer, sent with its text as the caption.
+/// Files and pictures staged in the composer, sent with its text as the
+/// caption.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Attached {
     /// The files, in the order they were added.
     pub(crate) paths: Vec<PathBuf>,
+    /// Pictures pasted from the clipboard, sent as photos.
+    pub(crate) pictures: Vec<Pasted>,
     /// Send every file as a document with its original bytes.
     pub(crate) as_files: bool,
+}
+
+/// A picture pasted from the clipboard: straight-alpha RGBA rows.
+#[derive(Clone)]
+pub(crate) struct Pasted {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) rgba: Arc<Vec<u8>>,
+    /// What the strip shows of it.
+    preview: Arc<RenderImage>,
+}
+
+impl std::fmt::Debug for Pasted {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Pasted")
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Pasted {
+    /// A picture from `image`, or `None` when it has no pixels.
+    pub(crate) fn new(image: image::RgbaImage) -> Option<Self> {
+        let (width, height) = image.dimensions();
+        if width == 0 || height == 0 {
+            return None;
+        }
+        let rgba = image.into_raw();
+        let frame =
+            chirpy_core::image::Rgba::from_unmultiplied(width as usize, height as usize, &rgba);
+        Some(Self {
+            width,
+            height,
+            preview: crate::calls::render_image(&frame)?,
+            rgba: Arc::new(rgba),
+        })
+    }
 }
 
 impl Attached {
@@ -445,6 +488,28 @@ impl Attached {
             }
         }
     }
+
+    /// Whether nothing is staged.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.paths.is_empty() && self.pictures.is_empty()
+    }
+}
+
+/// The picture a clipboard entry holds, decoded; `None` for a format that
+/// is not a raster picture or does not decode.
+fn decode_clipboard(image: &gpui::Image) -> Option<image::RgbaImage> {
+    use gpui::ImageFormat as Format;
+    let format = match image.format {
+        Format::Png => image::ImageFormat::Png,
+        Format::Jpeg => image::ImageFormat::Jpeg,
+        Format::Webp => image::ImageFormat::WebP,
+        Format::Gif => image::ImageFormat::Gif,
+        Format::Bmp => image::ImageFormat::Bmp,
+        Format::Svg | Format::Tiff | Format::Ico | Format::Pnm => return None,
+    };
+    image::load_from_memory_with_format(&image.bytes, format)
+        .ok()
+        .map(|decoded| decoded.to_rgba8())
 }
 
 impl Shell {
@@ -485,6 +550,72 @@ impl Shell {
             thread.attached.paths.remove(index);
             cx.notify();
         }
+    }
+
+    fn unattach_picture(&mut self, index: usize, cx: &mut Context<Self>) {
+        if let Some(thread) = &mut self.thread
+            && index < thread.attached.pictures.len()
+        {
+            thread.attached.pictures.remove(index);
+            cx.notify();
+        }
+    }
+
+    /// What Ctrl/Cmd+V does with a clipboard that holds a picture or copied
+    /// files and no text: stages them in the open chat. `false` leaves the
+    /// paste to the text box.
+    pub(crate) fn paste_clipboard(&mut self, item: &ClipboardItem, cx: &mut Context<Self>) -> bool {
+        if self
+            .thread
+            .as_ref()
+            .is_none_or(|thread| thread.editing.is_some())
+        {
+            return false;
+        }
+        if item.text().is_some_and(|text| !text.trim().is_empty()) {
+            return false;
+        }
+        let key = self.open_key().cloned();
+        let mut files = Vec::new();
+        let mut pictures = Vec::new();
+        for entry in item.entries() {
+            match entry {
+                ClipboardEntry::ExternalPaths(paths) => files.extend(paths.paths().to_vec()),
+                ClipboardEntry::Image(picture) => pictures.push(picture.clone()),
+                ClipboardEntry::String(_) => {}
+            }
+        }
+        if files.is_empty() && pictures.is_empty() {
+            return false;
+        }
+        if !files.is_empty() {
+            self.attach(files, cx);
+        } else if let Some(picture) = pictures.into_iter().next() {
+            // A screenshot can be large: decode it off the window's thread.
+            let decoded = cx
+                .background_executor()
+                .spawn(async move { decode_clipboard(&picture).and_then(Pasted::new) });
+            cx.spawn(async move |this, cx| {
+                let pasted = decoded.await;
+                this.update(cx, |this, cx| match pasted {
+                    // The person may have gone to another chat meanwhile.
+                    Some(pasted) if this.open_key() == key.as_ref() => {
+                        if let Some(thread) = &mut this.thread {
+                            thread.attached.pictures.push(pasted);
+                        }
+                        cx.notify();
+                    }
+                    Some(_) => {}
+                    None => {
+                        let failure = translated(this.locale, "That picture could not be read.");
+                        this.toast(failure, cx);
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
+        true
     }
 
     /// The staged files, each with its size and a way to drop it, and the
@@ -537,23 +668,63 @@ impl Shell {
                             })),
                     )
             });
+        let pictures = thread
+            .attached
+            .pictures
+            .iter()
+            .enumerate()
+            .map(|(index, picture)| {
+                div()
+                    .relative()
+                    .child(
+                        img(picture.preview.clone())
+                            .size(px(64.))
+                            .rounded(px(6.))
+                            .object_fit(ObjectFit::Cover),
+                    )
+                    .child(
+                        div()
+                            .id(("unattach-picture", index))
+                            .absolute()
+                            .top(px(2.))
+                            .right(px(2.))
+                            .p(px(2.))
+                            .rounded_full()
+                            .bg(tokens.panel)
+                            .reachable(tokens)
+                            .labelled(translated(self.locale, "Remove"))
+                            .cursor_pointer()
+                            .child(icon_of(IconName::X, tokens.foreground))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.unattach_picture(index, cx)
+                            })),
+                    )
+            });
         v_flex()
             .gap(px(6.))
-            .child(h_flex().flex_wrap().gap(px(6.)).children(files))
             .child(
-                Switch::new("send-as-files")
-                    .checked(thread.attached.as_files)
-                    .label(translated(
-                        self.locale,
-                        "Send as files, in their original quality",
-                    ))
-                    .on_click(cx.listener(|this, checked: &bool, _, cx| {
-                        if let Some(thread) = &mut this.thread {
-                            thread.attached.as_files = *checked;
-                        }
-                        cx.notify();
-                    })),
+                h_flex()
+                    .flex_wrap()
+                    .gap(px(6.))
+                    .children(pictures)
+                    .children(files),
             )
+            .when(!thread.attached.paths.is_empty(), |column| {
+                column.child(
+                    Switch::new("send-as-files")
+                        .checked(thread.attached.as_files)
+                        .label(translated(
+                            self.locale,
+                            "Send as files, in their original quality",
+                        ))
+                        .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                            if let Some(thread) = &mut this.thread {
+                                thread.attached.as_files = *checked;
+                            }
+                            cx.notify();
+                        })),
+                )
+            })
             .into_any_element()
     }
 }
@@ -561,6 +732,35 @@ impl Shell {
 #[cfg(test)]
 mod attach_tests {
     use super::*;
+
+    #[test]
+    fn a_clipboard_picture_decodes_to_straight_rgba() {
+        let source = image::RgbaImage::from_pixel(3, 2, image::Rgba([10, 20, 30, 128]));
+        let mut bytes = Vec::new();
+        source
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+        let clipboard = gpui::Image {
+            format: gpui::ImageFormat::Png,
+            bytes,
+            id: 1,
+        };
+        let decoded = decode_clipboard(&clipboard).expect("a PNG decodes");
+        assert_eq!(decoded.dimensions(), (3, 2));
+        let pasted = Pasted::new(decoded).expect("pixels");
+        assert_eq!((pasted.width, pasted.height), (3, 2));
+        assert_eq!(&pasted.rgba[..4], &[10, 20, 30, 128]);
+        // A format that is not a raster picture is left to the text box.
+        let svg = gpui::Image {
+            format: gpui::ImageFormat::Svg,
+            bytes: b"<svg/>".to_vec(),
+            id: 2,
+        };
+        assert!(decode_clipboard(&svg).is_none());
+    }
 
     #[test]
     fn staging_skips_folders_and_files_already_there() {

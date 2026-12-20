@@ -3266,3 +3266,5 @@ show-older-3554b182 = Tampilkan yang lebih lama
 not-yet-458dd27c = Belum
 
 suggestions-d2aee5fa = Saran
+
+that-picture-could-not-890bb739 = Gambar itu tidak dapat dibaca.

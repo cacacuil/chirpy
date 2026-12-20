@@ -33,7 +33,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 qrcode = { version = "0.14", default-features = false }
 # Call video frames handed to GPUI, at the version GPUI itself uses.
-image = { version = "0.25", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 # Wakes the window when an account has events.
 async-channel = "2.5"
 # The tray item with its menu (StatusNotifierItem, notification area, menu

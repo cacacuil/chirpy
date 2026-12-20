@@ -895,6 +895,27 @@ impl WaClient for DemoClient {
                     );
                 }
             }
+            // A pasted picture is saved where the worker would put it.
+            Command::SendImage {
+                chat,
+                width,
+                height,
+                rgba,
+                caption,
+                quoting,
+                ..
+            } => {
+                let number = self.sent.get() + 1;
+                let path = self.media.join(format!("pasted-{number}.png"));
+                let saved = std::fs::create_dir_all(&self.media).is_ok()
+                    && image::RgbaImage::from_raw(width, height, rgba)
+                        .is_some_and(|picture| picture.save(&path).is_ok());
+                if saved {
+                    let content = sent_file(&path, false, caption);
+                    let summary = content.summary();
+                    self.send_own(chat, content, summary, quoting, false, &mut pending);
+                }
+            }
             Command::ForwardLimit {
                 from_chat,
                 messages,

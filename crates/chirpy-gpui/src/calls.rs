@@ -96,7 +96,7 @@ fn read_call_tag(tag: &str) -> Option<ChatKey> {
 }
 
 /// A frame from the core as a picture GPUI draws: its RGBA bytes as BGRA.
-fn render_image(frame: &chirpy_core::image::Rgba) -> Option<Arc<RenderImage>> {
+pub(crate) fn render_image(frame: &chirpy_core::image::Rgba) -> Option<Arc<RenderImage>> {
     let mut bytes = frame.pixels.to_vec();
     for pixel in bytes.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);

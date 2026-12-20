@@ -3266,3 +3266,5 @@ show-older-3554b182 = Tuduhake sing luwih lawas
 not-yet-458dd27c = Durung
 
 suggestions-d2aee5fa = Saran
+
+that-picture-could-not-890bb739 = Gambar kuwi ora bisa diwaca.

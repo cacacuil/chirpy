@@ -13,6 +13,7 @@
 //! owner again.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::prelude::FluentBuilder as _;
@@ -592,39 +593,63 @@ impl Shell {
         };
         let text = thread.composer.read(cx).value().trim().to_string();
         let files = thread.attached.paths.clone();
-        if text.is_empty() && files.is_empty() {
+        let pictures = thread.attached.pictures.clone();
+        if text.is_empty() && files.is_empty() && pictures.is_empty() {
             return;
         }
         let chat = thread.key.chat.clone();
         let quoting = thread.reply.as_ref().map(|reply| reply.id.clone().into());
         let (text, mentions) = self.encoded(thread, text);
-        let command = match &thread.editing {
-            // The caption goes with the first file, as WhatsApp sends it.
-            None if !files.is_empty() => Command::SendFiles {
-                chat,
-                paths: files,
-                documents: thread.attached.as_files,
-                view_once: false,
-                caption: (!text.is_empty()).then_some(text),
-                mentions,
-                quoting,
-            },
-            Some(id) => Command::EditText {
+        // The caption and the quote go with the first thing sent, as
+        // WhatsApp sends them.
+        let mut commands = Vec::new();
+        match &thread.editing {
+            None if !files.is_empty() || !pictures.is_empty() => {
+                let mut caption = (!text.is_empty()).then_some(text);
+                let mut mentions = Some(mentions);
+                let mut quoting = quoting;
+                if !files.is_empty() {
+                    commands.push(Command::SendFiles {
+                        chat: chat.clone(),
+                        paths: files,
+                        documents: thread.attached.as_files,
+                        view_once: false,
+                        caption: caption.take(),
+                        mentions: mentions.take().unwrap_or_default(),
+                        quoting: quoting.take(),
+                    });
+                }
+                for picture in pictures {
+                    commands.push(Command::SendImage {
+                        chat: chat.clone(),
+                        width: picture.width,
+                        height: picture.height,
+                        rgba: Arc::unwrap_or_clone(picture.rgba),
+                        view_once: false,
+                        caption: caption.take(),
+                        mentions: mentions.take().unwrap_or_default(),
+                        quoting: quoting.take(),
+                    });
+                }
+            }
+            Some(id) => commands.push(Command::EditText {
                 chat,
                 id: id.clone(),
                 text,
                 mentions,
-            },
-            None => Command::SendText {
+            }),
+            None => commands.push(Command::SendText {
                 chat,
                 text,
                 quoting,
                 mentions,
                 preview: None,
-            },
-        };
+            }),
+        }
         // The owner unless the person explicitly picked another number.
-        let sent = self.manager.send_from(&thread.sender, &thread.key, command);
+        let sent = commands
+            .into_iter()
+            .all(|command| self.manager.send_from(&thread.sender, &thread.key, command));
         if !sent {
             log::warn!("a message was not sent: its number is gone or cannot answer this chat");
             return;
@@ -902,6 +927,13 @@ impl Shell {
             (None, Some(reply)) => Some((reply.who.clone(), Some(one_line(&reply.summary)))),
             (None, None) => None,
         };
+        // A picture or copied files on the clipboard are staged, not typed.
+        let shell = cx.entity().downgrade();
+        let paste = move |item: &gpui::ClipboardItem, _: &mut Window, cx: &mut gpui::App| {
+            shell
+                .update(cx, |shell, cx| shell.paste_clipboard(item, cx))
+                .unwrap_or(false)
+        };
         v_flex()
             .id("composer")
             .flex_shrink_0()
@@ -963,7 +995,7 @@ impl Shell {
             .when_some(self.picker_panel(thread, tokens, cx), |column, panel| {
                 column.child(panel)
             })
-            .when(!thread.attached.paths.is_empty(), |column| {
+            .when(!thread.attached.is_empty(), |column| {
                 column.child(self.attached_strip(thread, tokens, cx))
             })
             .when(switched, |column| {
@@ -1031,7 +1063,7 @@ impl Shell {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .child(Textarea::new(&thread.composer)),
+                                .child(Textarea::new(&thread.composer).on_paste(paste)),
                         )
                         .child(
                             button("send", send_label, Look::Primary, tokens).on_click(

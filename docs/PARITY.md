@@ -92,7 +92,7 @@ features away from people.
 | View-once | ✅ | "Open on your phone" notice, never shown here |
 | Automatic download limit; click to download larger files | ✅ | The core's 64 MiB limit |
 | Send files and photos: picker, drag and drop, caption | ✅ | As media, or as documents in original quality |
-| Paste an image from the clipboard | ❌ | `SendImage` |
+| Paste an image from the clipboard | ✅ | Ctrl/Cmd+V with a picture (or copied files) and no text stages it above the composer, with a thumbnail; the send goes as `SendImage` with the text as its caption. Not yet: view-once |
 | Send stickers and GIFs; sticker packs | ❌ | `SendSticker`, `SendGif`, `SearchGifs` |
 | Edit a picture before sending | ❌ | `ApplyPictureEdit` |
 | Save an attachment elsewhere, show in folder | ❌ | `SaveAttachmentAs`, `ShowFileInFolder` |
