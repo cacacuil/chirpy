@@ -3259,3 +3259,7 @@ delete-chat-803d927c = Busak obrolan…
 search-in-this-chat-81c0ca32 = Golek ing obrolan iki
 
 showing-only-the-newest-ed82b169 = Mung nuduhake asil paling anyar. Ketik luwih akeh kanggo nyempitake.
+
+media-d10fcaa3 = Media
+
+show-older-3554b182 = Tuduhake sing luwih lawas

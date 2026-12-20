@@ -3259,3 +3259,7 @@ delete-chat-803d927c = Hapus obrolan…
 search-in-this-chat-81c0ca32 = Pilari dina obrolan ieu
 
 showing-only-the-newest-ed82b169 = Ukur nembongkeun hasil panganyarna. Ketik leuwih loba pikeun ngerucutkeun.
+
+media-d10fcaa3 = Media
+
+show-older-3554b182 = Témbongkeun anu langkung lami

@@ -487,6 +487,12 @@ pub(crate) fn admin_items(
         }
     };
     menu
+        // A locked chat's archive stays sealed, so neither lists its media.
+        .item(
+            PopupMenuItem::new(translated(locale, "Media"))
+                .disabled(locked)
+                .on_click(act(Shell::show_shared_media)),
+        )
         // A locked chat cannot be exported: its archive stays sealed.
         .item(
             PopupMenuItem::new(translated(locale, "Export chat…"))

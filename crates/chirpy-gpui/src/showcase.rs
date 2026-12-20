@@ -223,6 +223,47 @@ pub fn fetch(message: &Message, dir: &Path) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Writes the picture a made-up shared-media item downloads, a gradient
+/// whose colours follow `seed`.
+pub fn gallery_picture(id: &str, seed: u8, dir: &Path) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    let path = dir.join(format!("{}-gallery.bmp", id.replace(['@', '.'], "_")));
+    let tint = seed.wrapping_mul(37);
+    let bytes = bmp(
+        360,
+        240,
+        [40, 80u8.wrapping_add(tint / 2), 170],
+        [230, 170, tint],
+    );
+    std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
+/// A small JPEG preview in the colours `seed` picks, as a message's stored
+/// thumbnail would be.
+pub fn gallery_thumbnail(seed: u8) -> Vec<u8> {
+    let tint = seed.wrapping_mul(37);
+    let mut pixels = Vec::with_capacity(32 * 32 * 3);
+    for y in 0..32u32 {
+        for x in 0..32u32 {
+            let mix = ((x + y) * 4) as u8;
+            pixels.extend_from_slice(&[
+                40u8.saturating_add(mix),
+                80u8.wrapping_add(tint / 2).saturating_add(mix / 4),
+                tint.saturating_add(170 - mix / 2),
+            ]);
+        }
+    }
+    let mut out = Vec::new();
+    let _ = image::codecs::jpeg::JpegEncoder::new(&mut out).encode(
+        &pixels,
+        32,
+        32,
+        image::ExtendedColorType::Rgb8,
+    );
+    out
+}
+
 /// One option of the showcase's delivery list.
 fn slot(section: &str, title: &str, description: &str) -> InteractiveOption {
     InteractiveOption {

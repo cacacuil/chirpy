@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use chirpy_core::Waker;
 use chirpy_core::accounts::{ClientFactory, Profile, Roster, Tint, WaClient};
+use chirpy_core::archive::GALLERY_PAGE;
 use chirpy_core::backend::{Command, Event, LinkStatus};
 use chirpy_core::model::{
     AccountId, Chat, ChatActivity, ChatId, ChatKind, Content, Delivery, Label, LastMessage,
@@ -53,7 +54,61 @@ pub struct DemoClient {
     export_allowed: Cell<bool>,
 }
 
+/// Ids of the made-up shared-media items start with this.
+const GALLERY_PREFIX: &str = "demo-media-";
+
+/// How many items the long gallery holds: more than the worker's page.
+const GALLERY_LONG: usize = 230;
+
+/// An item's colour seed, which its id ends with.
+fn gallery_seed(id: &str) -> u8 {
+    id.rsplit('-')
+        .next()
+        .and_then(|n| n.parse::<usize>().ok())
+        .map_or(0, |n| n as u8)
+}
+
+/// Every seventh item is a video.
+fn gallery_video(id: &str) -> bool {
+    id.rsplit('-')
+        .next()
+        .and_then(|n| n.parse::<usize>().ok())
+        .is_some_and(|n| n % 7 == 6)
+}
+
 impl DemoClient {
+    /// A chat's made-up photos and clips, oldest first: Mara's hold more
+    /// than a page, so "Show older" has something to fetch, the others a few.
+    fn gallery(&self, chat: &str) -> Vec<chirpy_core::model::MediaItem> {
+        let name = self
+            .chats
+            .borrow()
+            .get(chat)
+            .map(|chat| chat.name.clone())
+            .unwrap_or_default();
+        let count = if name == "Mara Okafor" {
+            GALLERY_LONG
+        } else {
+            6
+        };
+        let now = chirpy_core::util::now();
+        (0..count)
+            .map(|n| {
+                let id = format!("{GALLERY_PREFIX}{chat}-{n}");
+                chirpy_core::model::MediaItem {
+                    video: gallery_video(&id),
+                    thumbnail: Some(crate::showcase::gallery_thumbnail(n as u8)),
+                    id,
+                    card: None,
+                    timestamp: now - (count - n) as i64 * 3600,
+                    path: None,
+                    sender: chat.to_owned(),
+                    sender_name: None,
+                }
+            })
+            .collect()
+    }
+
     /// Files a message of ours in `chat`, as the archive would once sent.
     fn send_own(
         &self,
@@ -355,6 +410,27 @@ impl WaClient for DemoClient {
                 chat.marked_unread = false;
                 chat.unread_mention = None;
             }),
+            // The shared-media grid's made-up items: a picture arrives, a
+            // video has no file in the demo.
+            Command::Download {
+                chat,
+                message,
+                card,
+                ..
+            } if message.starts_with(GALLERY_PREFIX) => {
+                let seed = gallery_seed(&message);
+                let result = if gallery_video(&message) {
+                    Err("The demo has no video file".to_owned())
+                } else {
+                    crate::showcase::gallery_picture(&message, seed, &self.media)
+                };
+                pending.push(Event::Media {
+                    card,
+                    chat,
+                    message,
+                    result,
+                });
+            }
             // Made-up files, halfway first so the progress shows.
             Command::Download { chat, message, .. } => {
                 let found = self
@@ -545,6 +621,26 @@ impl WaClient for DemoClient {
                 }));
             }
             Command::WatchReceipts(None) => {}
+            // As the archive does: the newest page, oldest first, or the page
+            // around one item.
+            Command::LoadChatMedia { chat, around } => {
+                let all = self.gallery(&chat);
+                let items = match around
+                    .as_deref()
+                    .and_then(|id| all.iter().position(|item| item.id == id))
+                {
+                    Some(at) => {
+                        let start = (at + 1).saturating_sub(GALLERY_PAGE);
+                        all[start..(start + GALLERY_PAGE).min(all.len())].to_vec()
+                    }
+                    None => all[all.len().saturating_sub(GALLERY_PAGE)..].to_vec(),
+                };
+                pending.push(Event::ChatMedia {
+                    chat,
+                    around,
+                    items,
+                });
+            }
             Command::LoadPins(chat) => {
                 let items = self.pins.borrow().get(&chat).cloned().unwrap_or_default();
                 pending.push(Event::Pins { chat, items });
@@ -1548,6 +1644,64 @@ mod tests {
         manager.poll();
         assert!(manager.store().chat(&key).is_none());
         let _ = std::fs::remove_dir_all(media);
+    }
+
+    #[test]
+    fn the_demo_pages_a_chats_shared_media() {
+        let mut manager = AccountManager::new(
+            DemoFactory {
+                media: std::env::temp_dir().join("chirpy-demo-test"),
+                now: 1_800_000_000,
+                long: false,
+                waker: Waker::default(),
+            },
+            roster(1),
+            None,
+        )
+        .unwrap();
+        manager.start();
+        manager.poll();
+        let account = manager.roster().order()[0].clone();
+        let chat = manager
+            .store()
+            .account(&account)
+            .unwrap()
+            .chats
+            .values()
+            .find(|chat| chat.name == "Mara Okafor")
+            .unwrap()
+            .id
+            .clone();
+        let page = |manager: &mut AccountManager<_>, around: Option<String>| {
+            manager.send(
+                &account,
+                Command::LoadChatMedia {
+                    chat: chat.clone(),
+                    around,
+                },
+            );
+            manager
+                .poll()
+                .into_iter()
+                .find_map(|(_, event)| match event {
+                    Event::ChatMedia { items, .. } => Some(items),
+                    _ => None,
+                })
+                .expect("a page")
+        };
+        let newest = page(&mut manager, None);
+        assert_eq!(newest.len(), GALLERY_PAGE);
+        assert!(
+            newest
+                .windows(2)
+                .all(|pair| pair[0].timestamp < pair[1].timestamp)
+        );
+        let older = page(&mut manager, Some(newest[0].id.clone()));
+        assert!(
+            older[0].timestamp < newest[0].timestamp,
+            "reaches older items"
+        );
+        assert!(older.iter().any(|item| item.id == newest[0].id));
     }
 
     #[test]

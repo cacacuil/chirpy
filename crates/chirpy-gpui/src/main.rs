@@ -31,6 +31,7 @@ mod pins;
 mod prefs;
 mod probe;
 mod settings;
+mod shared_media;
 mod shell;
 mod showcase;
 mod states;

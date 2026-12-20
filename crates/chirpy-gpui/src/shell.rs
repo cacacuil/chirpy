@@ -205,6 +205,8 @@ pub enum Overlay {
     Export(ChatKey),
     /// Who has received, read or played one of our messages.
     MessageInfo(ChatKey, String),
+    /// A chat's photos and videos in a grid.
+    SharedMedia(ChatKey),
     /// The code that opens locked chats.
     ChatCode,
     /// Every number's calls.
@@ -254,6 +256,7 @@ pub struct Shell {
     /// Numbers the exports, so a late answer is told apart.
     pub(crate) export_sequence: u64,
     /// The receipts of the group message "Message info" shows.
+    pub(crate) shared: Option<crate::shared_media::SharedMedia>,
     pub(crate) message_receipts: Option<chirpy_core::model::MessageReceipts>,
     /// The New chat form, while it is open.
     pub(crate) new_chat: Option<crate::newchat::NewChat>,
@@ -397,6 +400,7 @@ impl Shell {
             export: None,
             timer_saving: Default::default(),
             export_sequence: 0,
+            shared: None,
             message_receipts: None,
             locked: Default::default(),
             calls: crate::calls::Calls::new(true),
@@ -440,6 +444,7 @@ impl Shell {
                 self.follow_chat_search(&account, &event);
                 self.follow_pins(&account, &event, cx);
                 self.follow_message_info(&account, &event);
+                self.follow_shared_media(&account, &event, cx);
                 self.follow_media(&account, &event, cx);
                 self.follow_thread(&account, event);
             }
@@ -542,6 +547,14 @@ impl Shell {
             Some(Overlay::Link) => self.cancel_linking(cx),
             Some(Overlay::Unlink(_)) => self.overlay = Some(Overlay::Settings),
             Some(Overlay::Export(_)) => self.cancel_export(cx),
+            Some(Overlay::SharedMedia(_)) => self.close_shared_media(),
+            Some(Overlay::Viewer(ref path, _)) => {
+                let path = path.clone();
+                if !self.back_to_shared_media(&path) {
+                    self.overlay = None;
+                    self.palette = None;
+                }
+            }
             Some(Overlay::MessageInfo(ref key, _)) => {
                 let key = key.clone();
                 self.stop_watching_receipts(&key);
@@ -605,8 +618,15 @@ impl Render for Shell {
         // A closed overlay can take the focused field with it, and its
         // handle can outlive it: the keys then reach nothing until the
         // shell holds focus again.
-        if self.overlay.is_none() && self.lock.is_none() && !self.focus.contains_focused(window, cx)
-        {
+        // The same holds for an overlay that has no field of its own: a
+        // picture opened from a grid replaces the tile that was focused.
+        let fieldless = self.overlay.as_ref().is_none_or(|overlay| {
+            matches!(
+                overlay,
+                Overlay::Viewer(..) | Overlay::SharedMedia(_) | Overlay::MessageInfo(..)
+            )
+        });
+        if fieldless && self.lock.is_none() && !self.focus.contains_focused(window, cx) {
             window.focus(&self.focus, cx);
         }
         self.focus_chat_search(window, cx);
@@ -1605,6 +1625,7 @@ impl Shell {
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
             Overlay::Export(_) => self.export_panel(tokens, cx),
             Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
+            Overlay::SharedMedia(_) => self.shared_media_panel(tokens, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
@@ -1620,6 +1641,7 @@ impl Shell {
         let width = match overlay {
             Overlay::Settings => px(680.),
             Overlay::Link => px(600.),
+            Overlay::SharedMedia(_) => px(660.),
             Overlay::Palette
             | Overlay::Unlink(_)
             | Overlay::Poll

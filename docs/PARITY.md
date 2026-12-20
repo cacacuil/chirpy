@@ -98,7 +98,7 @@ features away from people.
 | Save an attachment elsewhere, show in folder | ❌ | `SaveAttachmentAs`, `ShowFileInFolder` |
 | Media cache: size per number and clearing it | ✅ | Settings, Storage |
 | Chosen download folder | ✅ | Settings, Storage: Change, Open folder, Use default; one choice for every number, also those added later (`AccountManager::set_download_folder`) |
-| Shared media of a chat | ❌ | `LoadChatMedia` |
+| Shared media of a chat | 🟡 | "Media" in the chat's ⋯ menu (header or row menu; disabled for a locked chat): a grid of its photos and videos, newest first, from the stored previews; "Show older" pages back past the newest 200. A photo opens in the viewer (downloaded first if needed) and Escape returns to the grid; a video opens in the system player. Not carried over from the egui info panel: documents and links tabs, stepping through the album in the viewer, and playing a video inline |
 
 ## Business messages, polls, locations, contacts
 

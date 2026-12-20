@@ -1538,6 +1538,8 @@ media-cache-476d81e9 = Media cache
 
 media-cache-cleared-13542005 = Media cache cleared
 
+media-d10fcaa3 = Media
+
 media-links-and-docs-82738eac = Media, links and docs
 
 member-eab3757d =
@@ -2493,6 +2495,8 @@ show-in-the-chat-24960f66 = Show in the chat
 show-in-the-menu-e962b92a = Show in the menu bar
 
 show-message-content-in-cfe5e5f9 = Show message content in notifications
+
+show-older-3554b182 = Show older
 
 show-or-hide-chirpy-f14aef1e = Show or hide Chirpy
 
