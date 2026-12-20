@@ -404,6 +404,8 @@ pub struct Shell {
     pub(crate) label_fields: Vec<LabelField>,
     /// The number being renamed in the sidebar.
     pub(crate) renaming: Option<crate::account_menu::Renaming>,
+    /// Every picture drawn from a file, bounded (`images.rs`).
+    images: Entity<crate::images::Images>,
     /// The number the per-number settings show, once one was picked.
     pub(crate) settings_number: Option<AccountId>,
     /// The name and About text being edited in settings.
@@ -569,6 +571,7 @@ impl Shell {
             linking: None,
             label_fields: Vec::new(),
             renaming: None,
+            images: crate::images::Images::new(cx),
             settings_number: None,
             profile_edit: None,
             new_label: None,
@@ -820,8 +823,8 @@ impl Shell {
     }
 }
 
-impl Render for Shell {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl Shell {
+    fn draw(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         if let Some(frames) = &mut self.frames {
             frames.frame();
         }
@@ -951,6 +954,29 @@ impl Render for Shell {
             // A call goes over everything: it rings, or it is on.
             .when_some(call_layer, |shell, layer| shell.child(layer))
             .into_any_element()
+    }
+}
+
+impl Shell {
+    /// `row` drawing its pictures through the window's bounded cache. A
+    /// `list` lays its rows out outside the cache the window sets up, so its
+    /// rows each carry it, or their pictures fall back to GPUI's own cache,
+    /// which keeps every one for good.
+    pub(crate) fn with_images(&self, row: impl IntoElement) -> AnyElement {
+        gpui::image_cache(self.images.clone())
+            .w_full()
+            .child(row)
+            .into_any_element()
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Pictures from files go through the window's bounded cache, not
+        // GPUI's, which keeps every one at full size for good.
+        gpui::image_cache(self.images.clone())
+            .size_full()
+            .child(self.draw(window, cx))
     }
 }
 
@@ -1646,7 +1672,10 @@ impl Shell {
             let tokens = *tokens;
             list(
                 self.rows.clone(),
-                cx.processor(move |this, index, _, cx| this.chat_list_entry(index, &tokens, cx)),
+                cx.processor(move |this, index, _, cx| {
+                    let row = this.chat_list_entry(index, &tokens, cx);
+                    this.with_images(row)
+                }),
             )
             .flex_1()
             .px(px(8.))

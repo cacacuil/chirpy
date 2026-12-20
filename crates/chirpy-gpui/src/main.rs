@@ -28,6 +28,7 @@ mod demo_calls;
 mod demo_statuses;
 mod forward;
 mod group_info;
+mod images;
 mod inbox;
 mod instance;
 mod invite;

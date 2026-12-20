@@ -488,16 +488,38 @@ impl Pasted {
         if width == 0 || height == 0 {
             return None;
         }
-        let rgba = image.into_raw();
-        let frame =
-            chirpy_core::image::Rgba::from_unmultiplied(width as usize, height as usize, &rgba);
+        // The strip draws it small: a full-size preview held a screenshot's
+        // worth of memory, and a texture as large, for every paste.
+        let (small_width, small_height) = preview_size(width, height);
+        let small = image::imageops::thumbnail(&image, small_width, small_height);
+        let frame = chirpy_core::image::Rgba::from_unmultiplied(
+            small_width as usize,
+            small_height as usize,
+            small.as_raw(),
+        );
         Some(Self {
             width,
             height,
             preview: crate::calls::render_image(&frame)?,
-            rgba: Arc::new(rgba),
+            rgba: Arc::new(image.into_raw()),
         })
     }
+}
+
+/// The longest side of a pasted picture's preview in the strip.
+const PREVIEW_SIDE: u32 = 256;
+
+/// `width` by `height` shrunk to fit [`PREVIEW_SIDE`], never enlarged and
+/// never to nothing.
+fn preview_size(width: u32, height: u32) -> (u32, u32) {
+    let longest = width.max(height);
+    if longest <= PREVIEW_SIDE {
+        return (width, height);
+    }
+    let scale = |side: u32| {
+        ((u64::from(side) * u64::from(PREVIEW_SIDE)) / u64::from(longest)).max(1) as u32
+    };
+    (scale(width), scale(height))
 }
 
 impl Attached {
@@ -845,6 +867,14 @@ mod attach_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pasted_preview_is_small_and_keeps_its_shape() {
+        assert_eq!(preview_size(3000, 2000), (256, 170));
+        assert_eq!(preview_size(100, 4000), (6, 256));
+        assert_eq!(preview_size(1, 9000), (1, 256));
+        assert_eq!(preview_size(120, 80), (120, 80));
+    }
 
     fn owned(answers: &[&str]) -> Vec<String> {
         answers.iter().map(|answer| (*answer).to_owned()).collect()

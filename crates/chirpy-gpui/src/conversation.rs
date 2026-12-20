@@ -835,7 +835,10 @@ impl Shell {
             let tokens = *tokens;
             list(
                 thread.list.clone(),
-                cx.processor(move |this, index, _, cx| this.message_row(index, group, &tokens, cx)),
+                cx.processor(move |this, index, _, cx| {
+                    let row = this.message_row(index, group, &tokens, cx);
+                    this.with_images(row)
+                }),
             )
             .size_full()
             .into_any_element()
