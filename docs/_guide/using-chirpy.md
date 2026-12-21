@@ -8,7 +8,9 @@ nav_order: 3
 
 Chirpy's window has up to four columns. The **sidebar** is on the left, then
 the **chat list**, the **open chat**, and the **info panel** when you ask for
-it.
+it: click the chat's name at its top, or press `Ctrl+I`. The info panel has one
+width and closes with its **×**, as every dialog does; dialogs open in the
+middle of the window.
 
 The sidebar lists:
 
@@ -490,8 +492,8 @@ description edit them where WhatsApp lets you, and **Change photo** and **Remove
 photo** change the picture.
 
 A group's info panel lists the first 20 members with a **Group admin** tag, and
-**View all** for the rest. Click a member to see their own panel, with **Back**
-to return. For a group you run it also lets you manage it:
+**View all** for the rest. Click a member, or a sender's name on a message in
+the group, to see their own panel, with **Back** to return. For a group you run it also lets you manage it:
 
 - **Invite via link** shows the group's `https://chat.whatsapp.com/` link, with
   **Copy link** and, for admins, **Reset link**, which asks first and turns the

@@ -348,55 +348,74 @@ impl Shell {
             .announcements()
             .filter(|group| self.is_joined(account, &group.id))
             .map(|group| ChatKey::new(account.clone(), group.id.clone()));
+        let picture = self.profile_picture(account, &community.id, false);
+        let title = h_flex()
+            .gap(px(8.))
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(community.name.clone()),
+            )
+            .when_some(chip, |row, chip| row.child(chip))
+            .when_some(announcements, |row, key| {
+                row.child(
+                    button(
+                        SharedString::from(format!("announce-{}", community.id)),
+                        translated(locale, "Open Announcements"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            this.overlay = None;
+                            this.show_chat(key.clone(), None, window, cx);
+                            cx.notify();
+                        },
+                    )),
+                )
+            });
+        // The community's picture beside its name, size and description,
+        // then a rule between what it is and the groups in it.
+        let head = h_flex()
+            .gap(px(12.))
+            .items_start()
+            .child(avatar_with(
+                picture,
+                &community.name,
+                chirpy_core::model::ChatKind::Group,
+                tokens,
+            ))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(2.))
+                    .child(title)
+                    .child(
+                        div()
+                            .text_size(size::meta())
+                            .text_color(tokens.muted_foreground)
+                            .child(meta.join(" · ")),
+                    )
+                    .when_some(community.description.clone(), |column, text| {
+                        column.child(
+                            div()
+                                .pt(px(2.))
+                                .text_size(size::meta())
+                                .text_color(tokens.muted_foreground)
+                                .child(text),
+                        )
+                    }),
+            );
         let mut card = v_flex()
             .gap(px(2.))
             .pb(px(12.))
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(community.name.clone()),
-                    )
-                    .when_some(chip, |row, chip| row.child(chip))
-                    .when_some(announcements, |row, key| {
-                        row.child(
-                            button(
-                                SharedString::from(format!("announce-{}", community.id)),
-                                translated(locale, "Open Announcements"),
-                                Look::Plain,
-                                tokens,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _: &ClickEvent, window, cx| {
-                                    this.overlay = None;
-                                    this.show_chat(key.clone(), None, window, cx);
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                    }),
-            )
-            .child(
-                div()
-                    .text_size(size::meta())
-                    .text_color(tokens.muted_foreground)
-                    .child(meta.join(" · ")),
-            )
-            .when_some(community.description.clone(), |card, text| {
-                card.child(
-                    div()
-                        .pt(px(2.))
-                        .text_size(size::meta())
-                        .text_color(tokens.muted_foreground)
-                        .child(text),
-                )
-            });
+            .child(head)
+            .child(div().w_full().h(px(1.)).my(px(8.)).bg(tokens.border));
         if !joined.is_empty() {
             card = card.child(crate::widgets::section(
                 SharedString::from(format!(

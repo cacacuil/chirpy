@@ -27,7 +27,7 @@ use chirpy_core::i18n::{self, Locale};
 use chirpy_core::model::{AccountId, Chat, ChatId, ChatKind};
 use chirpy_core::store::{ChatKey, Folder, LabelKey, PhoneAway, Selection, Store, is_unread};
 
-use crate::conversation::{InfoEdge, Thread, Typist};
+use crate::conversation::{Thread, Typist};
 use crate::demo::{DemoClient, DemoFactory};
 use crate::inbox::Entry;
 use crate::link::Linking;
@@ -990,8 +990,6 @@ impl Shell {
                             }),
                     ),
             )
-            .on_drag_move(cx.listener(Self::drag_info_edge))
-            .on_drop(cx.listener(|this, _: &InfoEdge, _, _| this.save_prefs()))
             .when_some(overlay, |shell, overlay| shell.child(overlay))
             // A call goes over everything: it rings, or it is on.
             .when_some(call_layer, |shell, layer| shell.child(layer))
@@ -2181,6 +2179,10 @@ impl Shell {
             Overlay::ChatCode => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
+        // The palette drops from the top, where the eye is when it is
+        // summoned by key; every other dialog sits in the middle of the
+        // window, with a close button on its corner.
+        let palette = matches!(overlay, Overlay::Palette);
         let panel = div()
             .id("overlay-panel")
             .w(width)
@@ -2194,14 +2196,30 @@ impl Shell {
             .shadow_lg()
             .on_click(|_, _, cx| cx.stop_propagation())
             .child(body);
+        let panel = div().relative().child(panel).when(!palette, |frame| {
+            frame.child(
+                div().absolute().top(px(-14.)).right(px(-14.)).child(
+                    crate::calls::round("overlay-close", IconName::X, tokens.foreground, tokens)
+                        .bg(tokens.panel)
+                        .border_1()
+                        .border_color(tokens.border)
+                        .shadow_sm()
+                        .labelled(translated(self.locale, "Close"))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            cx.stop_propagation();
+                            this.dismiss(&Dismiss, window, cx)
+                        })),
+                ),
+            )
+        });
         div()
             .id("overlay")
             .absolute()
             .inset_0()
             .flex()
             .justify_center()
-            .items_start()
-            .pt(px(48.))
+            .when(palette, |scrim| scrim.items_start().pt(px(48.)))
+            .when(!palette, |scrim| scrim.items_center().py(px(48.)))
             .bg(gpui::black().opacity(0.4))
             .on_click(
                 cx.listener(|this, _: &ClickEvent, window, cx| this.dismiss(&Dismiss, window, cx)),

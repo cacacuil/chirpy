@@ -64,8 +64,6 @@ pub struct Prefs {
     /// A reply always goes out from the number that owns the chat; off, the
     /// composer offers another number, named on the send button.
     pub lock_replies: bool,
-    /// The info panel's width in points, as last dragged.
-    pub info_width: f32,
     /// Notifications show who wrote and what; off, only that a message came.
     pub notification_content: bool,
     /// The app lock's password verifier (`chirpy_core::app_lock`); `None`
@@ -231,7 +229,6 @@ impl Default for Prefs {
             system_theme_cache: None,
             on_new_message: OnNewMessage::default(),
             lock_replies: true,
-            info_width: f32::from(crate::theme::size::info()),
             notification_content: true,
             app_lock: None,
             chat_lock: None,
@@ -318,7 +315,6 @@ mod tests {
             system_theme_cache: None,
             on_new_message: OnNewMessage::SwitchToNumber,
             lock_replies: false,
-            info_width: 400.,
             notification_content: false,
             app_lock: Some("pbkdf2-sha256$1$00$00".into()),
             chat_lock: Some("pbkdf2-sha256$1$01$01".into()),

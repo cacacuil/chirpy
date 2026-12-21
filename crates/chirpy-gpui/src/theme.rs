@@ -154,8 +154,8 @@ impl Global for Tokens {}
 pub mod size {
     use super::*;
 
-    /// The info panel's width before the person drags it, in points.
-    pub const INFO_POINTS: f32 = 320.;
+    /// The info panel's width, in points.
+    pub const INFO_POINTS: f32 = 340.;
 
     /// The expanded sidebar.
     pub fn sidebar() -> Pixels {
@@ -172,14 +172,6 @@ pub mod size {
     /// The info panel, when open.
     pub fn info() -> Pixels {
         px(INFO_POINTS)
-    }
-    /// The narrowest and widest the info panel is dragged to.
-    pub fn info_min() -> Pixels {
-        px(260.)
-    }
-    /// See [`info_min`].
-    pub fn info_max() -> Pixels {
-        px(520.)
     }
     /// The narrowest the conversation gets: the info panel gives way first.
     pub fn conversation_min() -> Pixels {

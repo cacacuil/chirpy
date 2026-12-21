@@ -181,11 +181,31 @@ impl Shell {
                             .rounded(px(10.))
                             .bg(tokens.bubble(mine))
                             .when(named, |bubble| {
+                                // The name opens the sender's own panel, as a
+                                // member row in the group's info does.
+                                let person = self.thread.as_ref().map(|thread| {
+                                    chirpy_core::store::ChatKey {
+                                        account: thread.key.account.clone(),
+                                        chat: message.sender.clone(),
+                                    }
+                                });
                                 bubble.child(
                                     div()
+                                        .id(SharedString::from(format!("sender-{}", message.id)))
                                         .text_size(size::meta())
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(name_color)
+                                        .cursor_pointer()
+                                        .hover(|style| style.underline())
+                                        .when_some(person, |name, person| {
+                                            name.on_click(cx.listener(
+                                                move |this, _: &ClickEvent, _, cx| {
+                                                    cx.stop_propagation();
+                                                    this.info_open = true;
+                                                    this.open_person_panel(person.clone(), cx);
+                                                },
+                                            ))
+                                        })
                                         .child(name_of(
                                             &message.sender,
                                             message.sender_name.as_deref(),

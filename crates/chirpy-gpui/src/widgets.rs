@@ -218,10 +218,8 @@ pub fn account_avatar(
         }
         _ => None,
     };
-    div()
-        .relative()
-        .size(px(32.))
-        .flex_shrink_0()
+    let circle = div()
+        .size_full()
         .rounded_full()
         .border_2()
         .border_color(tint)
@@ -234,7 +232,14 @@ pub fn account_avatar(
         .map(|avatar| match picture {
             Some(path) => avatar.child(picture_fill(path)),
             None => avatar.child(chirpy_core::util::initials(name)),
-        })
+        });
+    // The dot is the circle's sibling, not its child: a border paints after
+    // the children it frames, so the ring would cross a dot inside it.
+    div()
+        .relative()
+        .size(px(32.))
+        .flex_shrink_0()
+        .child(circle)
         .when_some(status_color, |avatar, color| {
             avatar.child(
                 div()

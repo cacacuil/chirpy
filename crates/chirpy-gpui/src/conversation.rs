@@ -18,9 +18,9 @@ use std::time::{Duration, Instant};
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, AppContext as _, ClickEvent, Context, DragMoveEvent, Entity, ExternalPaths,
-    FontWeight, InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels,
-    Render, StatefulInteractiveElement, Styled, Subscription, Window, div, list,
+    AnyElement, AppContext as _, ClickEvent, Context, Entity, ExternalPaths, FontWeight,
+    InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, list,
 };
 use gpui_component::input::{Escape, InputEvent, MoveDown, MoveUp, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
@@ -126,16 +126,6 @@ pub struct Reply {
     pub who: String,
     /// What it said, on one line.
     pub summary: String,
-}
-
-/// The info panel's edge, being dragged.
-#[derive(Clone)]
-pub struct InfoEdge;
-
-impl Render for InfoEdge {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div()
-    }
 }
 
 impl Shell {
@@ -857,7 +847,13 @@ impl Shell {
         v_flex()
             .id("conversation")
             .flex_1()
-            .min_w(size::conversation_min())
+            // Beside the info panel the conversation gives up some room, so
+            // the panel keeps its width in a window of the default size.
+            .min_w(if self.info_open {
+                size::conversation_min() - px(80.)
+            } else {
+                size::conversation_min()
+            })
             .h_full()
             // Files dropped anywhere on the chat wait in the composer.
             .drag_over::<ExternalPaths>({
@@ -1317,31 +1313,19 @@ impl Shell {
                 .and_then(|key| self.manager.store().chat(key).map(|chat| (key, chat))),
         };
         let owner = chat.and_then(|(key, _)| self.manager.roster().profile(&key.account));
-        let border = tokens.border;
-        let accent = tokens.accent;
-        // The panel gives way before the conversation does: a width saved
-        // in a wider window shrinks to fit, down to its least.
-        h_flex()
+        // One width, whatever the window: the panel's picture, names and
+        // rows are laid out for it.
+        div()
+            .relative()
             .h_full()
-            .w(px(self.prefs.info_width) + edge())
-            .min_w(size::info_min() + edge())
-            .flex_shrink(1.)
-            .child(
-                div()
-                    .id("info-edge")
-                    .w(edge())
-                    .h_full()
-                    .cursor_col_resize()
-                    .bg(border)
-                    .hover(move |style| style.bg(accent))
-                    .on_drag(InfoEdge, |edge, _, _, cx| cx.new(|_| edge.clone())),
-            )
+            .w(size::info())
+            .flex_shrink_0()
+            .border_l_1()
+            .border_color(tokens.border)
             .child(
                 v_flex()
                     .id("info-body")
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
+                    .size_full()
                     .overflow_y_scroll()
                     .p(px(16.))
                     .gap(px(8.))
@@ -1437,29 +1421,22 @@ impl Shell {
                         )
                     }),
             )
-    }
-
-    /// Follows the info panel's edge while it is dragged.
-    pub(crate) fn drag_info_edge(
-        &mut self,
-        event: &DragMoveEvent<InfoEdge>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let width = window.viewport_size().width - event.event.position.x;
-        let width = width.clamp(size::info_min(), size::info_max());
-        self.prefs.info_width = crate::scale::points(width);
-        cx.notify();
+            .child(
+                div().absolute().top(px(12.)).right(px(12.)).child(
+                    crate::calls::round("info-close", IconName::X, tokens.foreground, tokens)
+                        .labelled(translated(self.locale, "Close"))
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.info_open = false;
+                            this.info_person = None;
+                            cx.notify();
+                        })),
+                ),
+            )
     }
 }
 
 /// The side of the picture at the top of the info panel.
 const INFO_AVATAR: f32 = 120.;
-
-/// The grip between the conversation and the info panel.
-fn edge() -> Pixels {
-    px(5.)
-}
 
 /// The round button at the end of the composer: filled in the accent when it
 /// sends, quiet when it records.
