@@ -16,6 +16,7 @@ mod autostart;
 mod avatars;
 mod blocked;
 mod bubble;
+mod business;
 mod calls;
 mod channels;
 mod chat_admin;

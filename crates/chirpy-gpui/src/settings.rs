@@ -489,6 +489,8 @@ impl Shell {
                 Some(account) => picker
                     .into_iter()
                     .chain([
+                        self.business_section(&account, tokens, cx),
+                        divider(tokens),
                         self.quick_replies_section(&account, tokens, cx),
                         divider(tokens),
                         self.labels_section(&account, tokens, cx),
@@ -1570,7 +1572,7 @@ impl Page {
             ),
             Page::Business => (
                 translated(locale, "Business tools"),
-                translated(locale, "Quick replies and labels"),
+                translated(locale, "Profile, catalog, quick replies, labels"),
             ),
             Page::Help => (
                 translated(locale, "Help and about"),

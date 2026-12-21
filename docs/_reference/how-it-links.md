@@ -39,7 +39,10 @@ changes take precedence, including removing a star or pin.
 The message archive, media, and session keys stay on your computer.
 [Settings & Files](settings-and-files.md) lists their paths. Chirpy connects
 to WhatsApp's servers, GIPHY for the GIF picker and search, and Signal's sticker
-CDN when you import a Signal sticker pack. While you write a link in a new text
+CDN when you import a Signal sticker pack. **View catalog** under
+**Settings > Business tools** reads your own WhatsApp Business catalog from
+Meta's catalog service (`graph.facebook.com`, as WhatsApp's own apps do) and
+downloads its product pictures from Meta's servers. While you write a link in a new text
 message, it also contacts that link's site, and whichever site the page names
 for its picture, to build a [preview](../_guide/using-chirpy.md#writing). It has no
 telemetry. If you turn on **Check for updates** in Settings, it also asks

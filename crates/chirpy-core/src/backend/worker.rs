@@ -44,6 +44,7 @@ mod blocking;
 pub use blocking::locked_contact_mapping_events;
 mod bot_names;
 mod bot_replies;
+mod business;
 mod calls;
 #[cfg(test)]
 mod catch_up_bench;
@@ -9747,6 +9748,10 @@ impl Worker {
                     self.emit_stickers();
                 }
             }
+            Command::FetchBusinessProfile(chat) => self.fetch_business_profile(chat),
+            Command::SaveBusinessProfile(edit) => self.save_business_profile(edit),
+            Command::FetchCatalog => self.fetch_catalog(),
+            Command::BusinessAnswered(answer) => self.business_answered(answer),
             Command::RecentStickers => {
                 self.fetch_missing_stickers();
                 self.emit_stickers();

@@ -2044,7 +2044,6 @@ previews-and-sounds-85c7f0ef = Pratinjau dan suara
 
 profile-cd17328e = Profil
 
-quick-replies-and-labels-a31950f4 = Balasan cepat dan label
 
 search-settings-c0ae2136 = Cari pengaturan
 
@@ -2061,3 +2060,39 @@ thick-250a70ee = Tebal
 thin-45599092 = Tipis
 
 no-stickers-yet-stickers-e2835222 = Belum ada stiker. Stiker yang kamu kirim, terima, atau simpan muncul di sini.
+
+address-700560f3 = Alamat
+
+business-account-f6d50670 = Akun bisnis
+
+business-profile-85a9bb82 = Profil bisnis
+
+business-profile-saved-41431011 = Profil bisnis disimpan.
+
+by-appointment-only-f5032c05 = Hanya dengan janji temu
+
+catalog-a6a0fbb8 = Katalog
+
+closed-3201cae5 = Tutup
+
+email-43352167 = Email
+
+no-products-in-the-9d4ac0cb = Belum ada produk di katalog.
+
+open-24-hours-46ee18c6 = Buka 24 jam
+
+out-of-stock-0565eb1e = Stok habis
+
+profile-catalog-quick-replies-f9e2436f = Profil, katalog, balasan cepat, label
+
+this-number-is-not-0853f026 = Nomor ini sedang tidak tersambung. Coba lagi setelah online.
+
+this-number-is-not-355f489f = Nomor ini bukan akun WhatsApp Business. Profil bisnis dan katalog diatur di aplikasi WhatsApp Business.
+
+view-catalog-b8ebcef7 = Lihat katalog
+
+website-3013116a = Situs web
+
+websites-c703ea5b = Situs web
+
+whatsapp-did-not-answer-59fe5136 = WhatsApp tidak menjawab. Coba lagi nanti.

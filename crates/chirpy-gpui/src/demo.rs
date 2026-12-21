@@ -524,6 +524,76 @@ pub(crate) fn demo_art(
 /// How long a demo chat takes to answer.
 const DEMO_REPLY_DELAY: Duration = Duration::from_secs(3);
 
+/// The made-up business profiles: the Corner Shop number's own, and Noor
+/// Haddad's print shop.
+fn demo_business(chat: &str) -> Option<chirpy_core::model::BusinessProfile> {
+    use chirpy_core::model::{BusinessDay, BusinessProfile, DayHours};
+    let weekdays = |from: u32, until: u32| {
+        (0..5).map(move |day| BusinessDay {
+            day,
+            hours: DayHours::Open { from, until },
+        })
+    };
+    match chat {
+        "15550100003@s.whatsapp.net" => Some(BusinessProfile {
+            description: "Fresh fruit, bread and everyday groceries around the corner.".into(),
+            categories: vec!["Grocery Store".into()],
+            address: Some("12 Example Street, Springfield".into()),
+            email: Some("hello@corner-shop.example".into()),
+            websites: vec!["corner-shop.example".into()],
+            hours: weekdays(8 * 60, 20 * 60)
+                .chain([BusinessDay {
+                    day: 5,
+                    hours: DayHours::Open {
+                        from: 9 * 60,
+                        until: 14 * 60,
+                    },
+                }])
+                .collect(),
+        }),
+        "15550100022@s.whatsapp.net" => Some(BusinessProfile {
+            description: "Printing and binding, same day.".into(),
+            categories: vec!["Printing Service".into()],
+            address: Some("4 Sample Lane, Shelbyville".into()),
+            email: None,
+            websites: vec!["https://haddad-print.example".into()],
+            hours: weekdays(9 * 60, 17 * 60)
+                .chain([BusinessDay {
+                    day: 5,
+                    hours: DayHours::ByAppointment,
+                }])
+                .collect(),
+        }),
+        _ => None,
+    }
+}
+
+/// The Corner Shop's made-up catalog, without pictures.
+fn demo_catalog() -> Vec<chirpy_core::model::Product> {
+    let product = |id: &str, name: &str, price: i64, about: &str| chirpy_core::model::Product {
+        id: id.into(),
+        name: name.into(),
+        description: Some(about.into()),
+        price: Some(chirpy_core::model::price(price, Some("USD"))),
+        image: None,
+        url: None,
+        hidden: false,
+        out_of_stock: false,
+    };
+    vec![
+        product("1", "Sourdough loaf", 4_500, "Baked every morning."),
+        product("2", "Blue enamel mug", 12_990, "Holds 350 ml."),
+        chirpy_core::model::Product {
+            out_of_stock: true,
+            ..product("3", "Honey jar", 8_000, "Local wildflower honey.")
+        },
+        chirpy_core::model::Product {
+            hidden: true,
+            ..product("4", "Gift box", 25_000, "Ask us for a custom one.")
+        },
+    ]
+}
+
 /// What a demo chat answers.
 const DEMO_REPLY: &str = "Got it, thanks!";
 
@@ -1954,6 +2024,12 @@ impl WaClient for DemoClient {
                 token,
                 cleared: false,
             }),
+            Command::FetchBusinessProfile(chat) => pending.push(Event::BusinessProfile {
+                result: Ok(demo_business(&chat)),
+                chat,
+            }),
+            Command::SaveBusinessProfile(_) => pending.push(Event::BusinessProfileSaved(Ok(()))),
+            Command::FetchCatalog => pending.push(Event::Catalog(Ok(demo_catalog()))),
             // As the worker does: only the cache, never the chats.
             Command::ClearMediaCache { token } => {
                 let _ = std::fs::remove_dir_all(&self.media);

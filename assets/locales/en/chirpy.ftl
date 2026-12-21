@@ -76,6 +76,8 @@ added-sticker-pack-name-773b9d9a = Added sticker pack "{ $name }"
 
 added-to-favorites-36880693 = Added to favorites
 
+address-700560f3 = Address
+
 admins-can-4c218fcb = Admins can:
 
 all-75afe364 = All
@@ -178,9 +180,17 @@ blue-e9dd1fed = Blue
 
 built-with-19cc50fd = Built with
 
+business-account-f6d50670 = Business account
+
+business-profile-85a9bb82 = Business profile
+
+business-profile-saved-41431011 = Business profile saved.
+
 business-tools-20953a40 = Business tools
 
 busy-c3dc8aa0 = Busy
+
+by-appointment-only-f5032c05 = By appointment only
 
 call-3697317d = call
 
@@ -207,6 +217,8 @@ cancel-35afca3b = Cancel
 cancel-selection-45b04b79 = Cancel selection
 
 caption-1fbbf805 = Caption
+
+catalog-a6a0fbb8 = Catalog
 
 change-16f90b63 = Change…
 
@@ -319,6 +331,8 @@ close-cd86acc3 = Close
 close-other-programs-using-6ece0241 = Close other programs using the archive before migrating it
 
 close-search-7a930a65 = Close search
+
+closed-3201cae5 = Closed
 
 code-795db914 = Code
 
@@ -725,6 +739,8 @@ edited-6df599e8 = edited
 edited-message-af3e3aef = edited message
 
 editing-message-3e8e797c = Editing message
+
+email-43352167 = Email
 
 emoji-033ebcdd = Emoji
 
@@ -1292,6 +1308,8 @@ no-messages-loaded-yet-28a94b0d = No messages loaded yet
 
 no-one-yet-ff0765b8 = No one yet
 
+no-products-in-the-9d4ac0cb = No products in the catalog yet.
+
 no-quick-replies-yet-baab158b = No quick replies yet.
 
 no-settings-match-4235491c = No settings match.
@@ -1380,6 +1398,8 @@ only-the-channel-s-8569bc19 = Only the channel's admins can post here
 
 only-the-newest-items-140c2435 = Only the newest items are listed.
 
+open-24-hours-46ee18c6 = Open 24 hours
+
 open-538b10e9 = Open
 
 open-announcements-ecc74ad1 = Open Announcements
@@ -1405,6 +1425,8 @@ orange-2d46e3ef = Orange
 original-group-message-unavailable-26a0f4a8 = Original group message unavailable
 
 other-groups-b2470dbf = Other groups
+
+out-of-stock-0565eb1e = Out of stock
 
 participant-details-are-not-91c65806 = Participant details are not available yet
 
@@ -1486,6 +1508,8 @@ private-d01f2cac = Private
 
 product-0e4f3f48 = product
 
+profile-catalog-quick-replies-f9e2436f = Profile, catalog, quick replies, labels
+
 profile-cd17328e = Profile
 
 profile-photo-c2bc7e26 = Profile photo
@@ -1501,8 +1525,6 @@ qr-code-ba6c61c3 = QR code
 question-00a70065 = Question
 
 quick-replies-373f82c4 = Quick replies
-
-quick-replies-and-labels-a31950f4 = Quick replies and labels
 
 quit-c7b3d356 = Quit
 
@@ -1960,7 +1982,11 @@ this-message-is-only-c25f07fe = This message is only on your phone.
 
 this-message-was-deleted-3d9f546a = This message was deleted
 
+this-number-is-not-0853f026 = This number is not connected right now. Try again once it is online.
+
 this-number-is-not-08f31e6a = This number is not on WhatsApp
+
+this-number-is-not-355f489f = This number is not a WhatsApp Business account. A business profile and catalog are set up in the WhatsApp Business app.
 
 this-option-is-unavailable-3b7a3898 = This option is unavailable in Chirpy. Open the message in WhatsApp Web or on your phone.
 
@@ -2092,6 +2118,8 @@ view-all-more-c9194aeb =
        *[1] View all ({ $arg } more)
     }
 
+view-catalog-b8ebcef7 = View catalog
+
 view-community-67031fbd = View community
 
 view-once-audio-68f37a87 = View once audio
@@ -2132,6 +2160,10 @@ wallpaper-18e50da9 = Wallpaper
 
 wants-to-switch-to-aa4292d8 = Wants to switch to video: turn on your camera to answer
 
+website-3013116a = Website
+
+websites-c703ea5b = Websites
+
 wednesday-e8239b77 = Wednesday
 
 weekday-at-time-e5318463 = { $weekday } at { $time }
@@ -2147,6 +2179,8 @@ whatsapp-could-not-open-844edbf9 = WhatsApp could not open this invite link. Try
 whatsapp-did-not-accept-5268c0c9 = WhatsApp did not accept this group's name or members.
 
 whatsapp-did-not-accept-8bea1ee7 = WhatsApp did not accept the quick reply change
+
+whatsapp-did-not-answer-59fe5136 = WhatsApp did not answer. Try again later.
 
 whatsapp-did-not-answer-6476910f = WhatsApp did not answer in time. If the group does not appear shortly, try again.
 

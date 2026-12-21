@@ -1465,6 +1465,14 @@ pub enum Command {
     },
     /// Loads recent and saved stickers for the picker.
     RecentStickers,
+    /// Asks for the business profile of a person, or of our own number.
+    FetchBusinessProfile(ChatId),
+    /// Writes our own business profile.
+    SaveBusinessProfile(crate::model::BusinessProfileEdit),
+    /// Asks for our own business catalog.
+    FetchCatalog,
+    /// Internal: WhatsApp answered a business request.
+    BusinessAnswered(BusinessAnswer),
     /// Reacts to a message with an emoji.
     React {
         /// The chat concerned.
@@ -1970,6 +1978,17 @@ pub enum Event {
     Labels(Vec<crate::model::Label>),
     /// Every quick reply, by shortcut.
     QuickReplies(Vec<crate::model::QuickReply>),
+    /// A business profile: `Ok(None)` when the number is no business.
+    BusinessProfile {
+        /// Whose profile, a person or our own number.
+        chat: ChatId,
+        /// The profile, or why it could not be read.
+        result: Result<Option<crate::model::BusinessProfile>, crate::model::BusinessFailure>,
+    },
+    /// Our own business profile was written, or why not.
+    BusinessProfileSaved(Result<(), crate::model::BusinessFailure>),
+    /// Our own catalog, or why it could not be read.
+    Catalog(Result<Vec<crate::model::Product>, crate::model::BusinessFailure>),
     /// What a channel link leads to.
     ChannelPreview {
         /// The link's code.
@@ -2567,6 +2586,23 @@ pub enum GroupEdit {
     },
     /// The new disappearing-message duration in seconds; zero turns it off.
     Timer(u32),
+}
+
+/// WhatsApp's answer to a business request, read on the runtime and handed
+/// on by the worker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BusinessAnswer {
+    /// A business profile was read.
+    Profile {
+        /// Whose profile.
+        chat: ChatId,
+        /// The profile, `None` when the number is no business.
+        result: Result<Option<crate::model::BusinessProfile>, crate::model::BusinessFailure>,
+    },
+    /// Our own profile was written.
+    Saved(Result<(), crate::model::BusinessFailure>),
+    /// Our own catalog was read.
+    Catalog(Result<Vec<crate::model::Product>, crate::model::BusinessFailure>),
 }
 
 /// WhatsApp's answer to a group management command, read on the runtime and

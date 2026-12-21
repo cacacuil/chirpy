@@ -2044,7 +2044,6 @@ previews-and-sounds-85c7f0ef = Pratinjau sareng sora
 
 profile-cd17328e = Profil
 
-quick-replies-and-labels-a31950f4 = Waleran gancang sareng label
 
 search-settings-c0ae2136 = Milarian setélan
 
@@ -2061,3 +2060,39 @@ thick-250a70ee = Kandel
 thin-45599092 = Ipis
 
 no-stickers-yet-stickers-e2835222 = Can aya stiker. Stiker anu dikirim, ditampi, atawa disimpen ku anjeun muncul di dieu.
+
+address-700560f3 = Alamat
+
+business-account-f6d50670 = Akun bisnis
+
+business-profile-85a9bb82 = Profil bisnis
+
+business-profile-saved-41431011 = Profil bisnis geus disimpen.
+
+by-appointment-only-f5032c05 = Ngan ku jangjian
+
+catalog-a6a0fbb8 = Katalog
+
+closed-3201cae5 = Tutup
+
+email-43352167 = Email
+
+no-products-in-the-9d4ac0cb = Can aya produk dina katalog.
+
+open-24-hours-46ee18c6 = Muka 24 jam
+
+out-of-stock-0565eb1e = Stok béak
+
+profile-catalog-quick-replies-f9e2436f = Profil, katalog, waleran gancang, label
+
+this-number-is-not-0853f026 = Nomer ieu keur teu nyambung. Cobian deui saatos online.
+
+this-number-is-not-355f489f = Nomer ieu sanés akun WhatsApp Business. Profil bisnis jeung katalog diatur dina aplikasi WhatsApp Business.
+
+view-catalog-b8ebcef7 = Tingali katalog
+
+website-3013116a = Situs wéb
+
+websites-c703ea5b = Situs wéb
+
+whatsapp-did-not-answer-59fe5136 = WhatsApp teu ngajawab. Cobian deui engké.

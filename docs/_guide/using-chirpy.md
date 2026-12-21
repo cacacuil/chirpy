@@ -626,6 +626,25 @@ with a check beside those the chat wears; click one to add or remove it. A label
 also appears under **LABELS** in the sidebar, where choosing it lists only the
 chats that wear it.
 
+## Business profiles and catalog
+
+When a person you chat with is a WhatsApp Business account, their info panel
+shows **Business account** with what their profile says: the description,
+category, address, opening hours for each day of the week, email and
+websites. A website opens in your browser. Chirpy asks WhatsApp for it the first
+time you open the panel in a session; nothing is shown for anyone else.
+
+If a number you linked is a WhatsApp Business account,
+**Settings > Business tools > Business profile** shows its profile. **Edit**
+changes the description, address, email and up to two websites, and **Save**
+writes them to WhatsApp; the category and hours are changed in the WhatsApp
+Business app. **View catalog** lists the number's own products with their
+pictures, prices and whether a product is hidden or out of stock. Products are
+added and changed in the WhatsApp Business app. Chirpy cannot show other
+businesses' catalogs yet: the protocol library reads those only with an
+application key Chirpy does not have. Chirpy never sends greeting, away or other
+automatic messages.
+
 ## Quick replies
 
 Quick replies are texts you save under a short word, as in WhatsApp Business.

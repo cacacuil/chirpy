@@ -3177,6 +3177,131 @@ pub struct StickerPack {
     pub local: bool,
 }
 
+/// What a WhatsApp Business account says about itself on its profile.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BusinessProfile {
+    /// The business's own description.
+    pub description: String,
+    /// Its categories, by name ("Restaurant").
+    pub categories: Vec<String>,
+    /// Its street address.
+    pub address: Option<String>,
+    /// Its email address.
+    pub email: Option<String>,
+    /// Its websites, at most two.
+    pub websites: Vec<String>,
+    /// When it is open, a day at a time; a day it is closed is not listed.
+    pub hours: Vec<BusinessDay>,
+}
+
+/// One day's opening hours on a business profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BusinessDay {
+    /// The day, 0 for Monday through 6 for Sunday.
+    pub day: u8,
+    /// How it is open that day.
+    pub hours: DayHours,
+}
+
+/// How a business is open on a day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DayHours {
+    /// Open all day.
+    AllDay,
+    /// By appointment only.
+    ByAppointment,
+    /// Open from one minute past local midnight until another.
+    Open {
+        /// Minutes past midnight it opens.
+        from: u32,
+        /// Minutes past midnight it closes.
+        until: u32,
+    },
+}
+
+/// A minute of the day as a 24-hour clock reads it ("09:30").
+pub fn clock(minutes: u32) -> String {
+    format!("{:02}:{:02}", (minutes / 60) % 24, minutes % 60)
+}
+
+/// What we write to our own business profile: every field replaces what is
+/// there, and an empty one clears it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BusinessProfileEdit {
+    /// The description.
+    pub description: String,
+    /// The street address.
+    pub address: String,
+    /// The email address.
+    pub email: String,
+    /// The websites, at most two; empty ones are dropped.
+    pub websites: Vec<String>,
+}
+
+/// One product in a business's catalog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Product {
+    /// WhatsApp's id for it.
+    pub id: String,
+    /// Its name.
+    pub name: String,
+    /// What it says about itself.
+    pub description: Option<String>,
+    /// Its price, ready to show ("IDR 15,000").
+    pub price: Option<String>,
+    /// Its first picture, downloaded small, when it has one.
+    pub image: Option<PathBuf>,
+    /// A link to it on the business's own site.
+    pub url: Option<String>,
+    /// Kept in the catalog but not shown to customers.
+    pub hidden: bool,
+    /// Out of stock.
+    pub out_of_stock: bool,
+}
+
+/// A price kept, as WhatsApp keeps it, in thousandths of the currency's
+/// unit, written with its currency: whole when it is whole, else with two
+/// decimals, and thousands grouped by commas.
+pub fn price(amount_1000: i64, currency: Option<&str>) -> String {
+    let negative = amount_1000 < 0;
+    let amount = amount_1000.unsigned_abs();
+    let (whole, cents) = (amount / 1000, (amount % 1000 + 5) / 10);
+    let (whole, cents) = if cents == 100 {
+        (whole + 1, 0)
+    } else {
+        (whole, cents)
+    };
+    let digits = whole.to_string();
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    let number = if amount.is_multiple_of(1000) {
+        grouped
+    } else {
+        format!("{grouped}.{cents:02}")
+    };
+    let sign = if negative { "-" } else { "" };
+    match currency.map(str::trim).filter(|code| !code.is_empty()) {
+        Some(code) => format!("{code} {sign}{number}"),
+        None => format!("{sign}{number}"),
+    }
+}
+
+/// Why a business request came back without an answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BusinessFailure {
+    /// The number is not connected.
+    Offline,
+    /// The number is not a WhatsApp Business account.
+    NotBusiness,
+    /// WhatsApp refused or did not answer.
+    Failed,
+}
+
 impl StickerPack {
     /// Whether the pack holds the sticker with this content hash, which
     /// names each file of a local pack.
@@ -3978,6 +4103,17 @@ mod tests {
             points: vec![(1., 1.)],
         };
         assert_eq!(stroke.reach(), None);
+    }
+
+    #[test]
+    fn prices_are_written_from_thousandths() {
+        use super::price;
+        assert_eq!(price(15_000_000, Some("IDR")), "IDR 15,000");
+        assert_eq!(price(1_990, Some("USD")), "USD 1.99");
+        assert_eq!(price(1_999_999, Some("EUR")), "EUR 2,000.00");
+        assert_eq!(price(-2_500, None), "-2.50");
+        assert_eq!(price(123_456_789_000, Some(" ")), "123,456,789");
+        assert_eq!(super::clock(9 * 60 + 5), "09:05");
     }
 
     #[test]

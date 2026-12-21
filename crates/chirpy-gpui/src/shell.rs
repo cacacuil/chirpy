@@ -396,6 +396,8 @@ pub struct Shell {
     pub(crate) sticker_picked: Option<crate::sticker_maker::Picked>,
     pub(crate) sticker_maker: Option<crate::sticker_maker::StickerMaker>,
     pub(crate) quick_reply_form: Option<crate::quick_reply_settings::QuickReplyForm>,
+    /// Business profiles and our own catalog.
+    pub(crate) business: crate::business::Business,
     pub(crate) channel_link: Option<crate::channels::ChannelLink>,
     pub(crate) new_channel: Option<crate::channels::NewChannel>,
     /// The last New channel request, so answers match the form.
@@ -550,6 +552,7 @@ impl Shell {
             sticker_picked: None,
             sticker_maker: None,
             quick_reply_form: None,
+            business: Default::default(),
             channel_link: None,
             new_channel: None,
             channel_requests: 0,
@@ -639,6 +642,7 @@ impl Shell {
                 self.follow_link_previews(&account, &event, cx);
                 self.follow_picker(&account, &event, cx);
                 self.follow_crops(&account, &event, cx);
+                self.follow_business(&account, &event, cx);
                 self.follow_sticker_maker(&account, &event, cx);
                 self.follow_calls(&account, &event, cx);
                 self.follow_alerts(&account, &event, cx);

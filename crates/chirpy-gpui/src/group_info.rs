@@ -333,10 +333,20 @@ impl Shell {
         let common = self.groups_in_common(key);
         let block = self.block_item(key);
         let block_key = key.clone();
+        let own = self
+            .manager
+            .store()
+            .account(&key.account)
+            .and_then(|state| state.me.as_deref())
+            == Some(chat.id.as_str());
+        let business = (chirpy_core::model::phone_of(&chat.id).is_some() && !own)
+            .then(|| self.business_info(key, tokens))
+            .flatten();
         v_flex()
             .w_full()
             .gap(px(2.))
             .pt(px(8.))
+            .children(business)
             .child(
                 row_frame("person-media".into(), false, tokens)
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {

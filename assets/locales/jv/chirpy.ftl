@@ -2044,7 +2044,6 @@ previews-and-sounds-85c7f0ef = Pratinjau lan swara
 
 profile-cd17328e = Profil
 
-quick-replies-and-labels-a31950f4 = Wangsulan cepet lan label
 
 search-settings-c0ae2136 = Golek setelan
 
@@ -2061,3 +2060,39 @@ thick-250a70ee = Kandel
 thin-45599092 = Tipis
 
 no-stickers-yet-stickers-e2835222 = Durung ana stiker. Stiker sing kok kirim, tampa, utawa simpen katon ing kene.
+
+address-700560f3 = Alamat
+
+business-account-f6d50670 = Akun bisnis
+
+business-profile-85a9bb82 = Profil bisnis
+
+business-profile-saved-41431011 = Profil bisnis wis disimpen.
+
+by-appointment-only-f5032c05 = Mung kanthi janjian
+
+catalog-a6a0fbb8 = Katalog
+
+closed-3201cae5 = Tutup
+
+email-43352167 = Email
+
+no-products-in-the-9d4ac0cb = Durung ana produk ing katalog.
+
+open-24-hours-46ee18c6 = Bukak 24 jam
+
+out-of-stock-0565eb1e = Stok entek
+
+profile-catalog-quick-replies-f9e2436f = Profil, katalog, wangsulan cepet, label
+
+this-number-is-not-0853f026 = Nomer iki saiki ora nyambung. Jajal maneh yen wis online.
+
+this-number-is-not-355f489f = Nomer iki dudu akun WhatsApp Business. Profil bisnis lan katalog diatur ing aplikasi WhatsApp Business.
+
+view-catalog-b8ebcef7 = Deleng katalog
+
+website-3013116a = Situs web
+
+websites-c703ea5b = Situs web
+
+whatsapp-did-not-answer-59fe5136 = WhatsApp ora mangsuli. Jajal maneh mengko.
