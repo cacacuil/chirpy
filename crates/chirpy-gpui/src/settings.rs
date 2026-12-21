@@ -267,6 +267,31 @@ impl Shell {
                         "Chirpy is an unofficial client for WhatsApp accounts. It is not affiliated with Meta.",
                     )),
             )
+            .child(
+                h_flex()
+                    .pt(px(4.))
+                    .gap(px(12.))
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(size::meta())
+                            .text_color(tokens.muted_foreground)
+                            .child(crate::about::version_line()),
+                    )
+                    .child(
+                        button(
+                            "settings-about",
+                            translated(self.locale, "About Chirpy"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.overlay = Some(Overlay::About);
+                            cx.notify();
+                        })),
+                    ),
+            )
             .into_any_element()
     }
 

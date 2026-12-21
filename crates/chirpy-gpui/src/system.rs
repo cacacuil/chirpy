@@ -56,6 +56,11 @@ pub(crate) fn set_menus(locale: Locale, cx: &mut gpui::App) {
     use gpui::{Menu, MenuItem, SystemMenuType};
     cx.set_menus([Menu::new("Chirpy").items([
         MenuItem::action(
+            translated(locale, "About Chirpy").to_string(),
+            crate::shell::OpenAbout,
+        ),
+        MenuItem::separator(),
+        MenuItem::action(
             translated(locale, "Settings").to_string(),
             crate::shell::OpenSettings,
         ),

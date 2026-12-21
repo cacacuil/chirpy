@@ -20,6 +20,8 @@ a-new-code-in-9fa04cb2 =
 
 a-pack-needs-a-4c619f32 = A pack needs a name
 
+a-small-native-client-a07d0be3 = A small native client for your WhatsApp accounts: several numbers in one window, no browser engine, no telemetry.
+
 a-status-video-can-5ac1ba35 = A status video can be at most a minute long
 
 about-58e096de = About
@@ -27,6 +29,8 @@ about-58e096de = About
 about-9dce4797 = About
 
 about-c3c05e42 = About
+
+about-chirpy-2ffe3ab1 = About Chirpy
 
 account-privacy-aa841a14 = Account privacy
 
@@ -148,6 +152,8 @@ back-c2954bc2 = Back
 
 back-to-chats-83185b04 = Back to chats
 
+based-on-227ae265 = Based on
+
 behaviour-3856d9b4 = Behaviour
 
 block-bd074002 = Block
@@ -163,6 +169,8 @@ blocked-contacts-695b8504 = Blocked contacts
 blue-58b7e059 = Blue
 
 blue-e9dd1fed = Blue
+
+built-with-19cc50fd = Built with
 
 busy-c3dc8aa0 = Busy
 
@@ -371,6 +379,8 @@ copied-8dc21305 = Copied
 copy-link-23f990dc = Copy link
 
 copy-text-6426ce4b = Copy text
+
+copy-version-info-3d37483c = Copy version info
 
 could-not-add-sticker-374b985e = Could not add sticker pack: { $error }
 
@@ -641,6 +651,8 @@ delivered-e84a8faf = Delivered
 description-66de7a09 = Description
 
 description-optional-31e71764 = Description (optional)
+
+developer-34a3d9ed = Developer
 
 device-store-compatibility-task-869db5ec = Device store compatibility task failed
 
@@ -963,6 +975,8 @@ leave-group-f299bc23 = Leave group
 leave-this-channel-a037b4e0 = Leave this channel?
 
 leave-this-group-79071c30 = Leave this group?
+
+licence-mit-4bee8855 = Licence (MIT)
 
 light-8ad2f8cf = Light
 
@@ -1524,6 +1538,8 @@ reply-d1ca83c7 = Reply
 
 reply-privately-746b6b7b = Reply privately
 
+report-a-problem-7b1728e7 = Report a problem
+
 request-sent-an-admin-06811b6f = Request sent. An admin must approve it before you join.
 
 request-to-join-7d1219d5 = Request to join
@@ -1668,6 +1684,8 @@ smileys-emotion-81a45614 = Smileys & Emotion
 
 some-of-this-works-a22b5030 = Some of this works only on your phone.
 
+source-code-f6a49f4d = Source code
+
 speaker-6c7955e2 = Speaker
 
 speaker-name-is-not-f0acff5e = Speaker “{ $name }” is not available; using the system default
@@ -1762,6 +1780,8 @@ the-call-could-not-cdff7db6 = The call could not be started: { $error }
 
 the-call-link-could-fc7ea78c = The call link could not be joined: { $error }
 
+the-chirpy-contributors-on-28d27760 = The Chirpy contributors, on GitHub as cacacuil
+
 the-clip-has-not-5d6e85f6 = The clip has not arrived
 
 the-codes-differ-a0b69294 = The codes differ.
@@ -1829,6 +1849,8 @@ their-camera-is-off-34188fb7 = Their camera is off
 theme-0c95530a = Theme
 
 theme-4eaf7c92 = Theme
+
+third-party-notices-356b923a = Third-party notices
 
 this-attachment-is-larger-7757cb7f = This attachment is larger than the 64 MiB automatic download limit
 
@@ -2002,6 +2024,8 @@ use-default-1a9ec191 = Use default
 
 using-proxy-from-the-536fa619 = Using { $proxy } from the environment.
 
+version-version-d7f94491 = Version { $version }
+
 video-5b67c80c = Video
 
 video-call-3e6b0ae4 = Video call
@@ -2135,5 +2159,7 @@ your-status-audience-names-cbf9fa65 = Your status audience names someone this de
 your-vote-was-sent-8fe603a6 = Your vote was sent, but could not be saved locally.
 
 your-whatsapp-chats-in-06d16fcb = Your WhatsApp chats in a small native window, read and written by hand.
+
+zapfast-0-22-1-042f90ad = ZapFast 0.22.1 by Carmine Paolino, under the MIT licence
 
 zoom-62399752 = Zoom

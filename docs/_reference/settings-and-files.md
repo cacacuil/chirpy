@@ -231,8 +231,14 @@ the button for that number):
 
 - **Log**: **Open** shows the current run's log. See [The log](#the-log).
 
+Under it, Settings shows the version and platform this copy is, and **About
+Chirpy** opens a page with the same, **Copy version info** for a bug report,
+who makes Chirpy and what it is built on, and links to its source code, release
+notes, issue tracker, licence and third-party notices. The command palette and,
+on macOS, the application menu open it too. It reads nothing from the network.
+
 Some choices are made where they are used and remembered in `window.json`:
-the width of the info panel, the emoji you used last, the GIPHY key pasted
+the emoji you used last, the GIPHY key pasted
 into the GIF tab, and where the window was left (its size, position and
 whether it was maximized; Wayland gives no position, so only the size returns
 there).

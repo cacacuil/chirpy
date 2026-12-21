@@ -85,6 +85,8 @@ actions!(
         OpenPalette,
         /// Opens settings.
         OpenSettings,
+        /// Opens About Chirpy.
+        OpenAbout,
         /// Closes whatever overlay is open.
         Dismiss,
         /// Shows or hides the chat's info panel.
@@ -200,6 +202,8 @@ impl ClientFactory for Clients {
 pub enum Overlay {
     /// The command palette.
     Palette,
+    /// About Chirpy: its version, makers, licence and links.
+    About,
     /// Settings.
     Settings,
     /// Linking a number.
@@ -939,6 +943,7 @@ impl Shell {
             .on_action(cx.listener(Self::switch_account))
             .on_action(cx.listener(Self::open_palette))
             .on_action(cx.listener(Self::open_settings))
+            .on_action(cx.listener(Self::open_about))
             .on_action(cx.listener(Self::dismiss))
             .on_action(cx.listener(Self::open_invite))
             .on_action(cx.listener(Self::open_channel_link))
@@ -2123,6 +2128,7 @@ impl Shell {
             Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
             Overlay::SharedMedia(_) => self.shared_media_panel(tokens, window, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
+            Overlay::About => self.about_panel(tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
             Overlay::Updates => self.statuses_panel(tokens, window, cx),
@@ -2176,15 +2182,19 @@ impl Shell {
             | Overlay::ConfirmBlock { .. }
             | Overlay::PollResults(..)
             | Overlay::Choose { .. } => px(520.),
-            Overlay::ChatCode => px(420.),
+            Overlay::ChatCode | Overlay::About => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
         // The palette drops from the top, where the eye is when it is
         // summoned by key; every other dialog sits in the middle of the
         // window, with a close button on its corner.
         let palette = matches!(overlay, Overlay::Palette);
+        // Each kind of dialog scrolls on its own: one opened from another
+        // (About from Settings) starts at its top.
+        let kind = format!("{overlay:?}");
+        let kind = kind.split(['(', ' ', '{']).next().unwrap_or_default();
         let panel = div()
-            .id("overlay-panel")
+            .id(SharedString::from(format!("overlay-panel-{kind}")))
             .w(width)
             .max_h(window.viewport_size().height - px(96.))
             .overflow_y_scroll()
