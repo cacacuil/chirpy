@@ -964,7 +964,7 @@ activities-8092fcb8 = Aktivitas
 
 add-2-12-answers-45cdd227 = Tambahkan 2–12 jawaban, masing-masing 1–100 karakter.
 
-add-a-picture-7a138429 = Tambahkan gambar
+add-a-picture-or-4893236d = Tambahkan gambar atau video
 
 add-a-sticker-pack-fe9969b5 = Tambahkan paket stiker
 
@@ -1062,7 +1062,7 @@ choose-a-group-photo-3957fb24 = Pilih foto grup
 
 choose-a-notification-sound-c06bcdd5 = Pilih suara notifikasi
 
-choose-a-picture-for-27c49bb5 = Pilih gambar untuk status Anda
+choose-a-picture-or-75a7b9f1 = Pilih gambar atau video untuk status Anda
 
 choose-a-profile-picture-3b4b6114 = Pilih foto profil
 
@@ -1620,7 +1620,7 @@ record-a-voice-note-d9aa7d83 = Rekam catatan suara
 
 red-a37f187c = Merah
 
-remove-the-picture-88b3c0ac = Hapus gambar
+remove-the-picture-or-d9eb6bc6 = Hapus gambar atau video
 
 rename-c80631f3 = Ubah nama
 

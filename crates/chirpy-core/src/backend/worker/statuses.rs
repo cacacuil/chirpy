@@ -21,6 +21,93 @@ enum NoAudience {
     Unmatched,
 }
 
+/// The longest status video WhatsApp takes, in seconds.
+const STATUS_VIDEO_SECS: u32 = 60;
+
+/// Whether a picked status file is a video (an MP4, the one container the
+/// picker offers and phones play).
+fn is_status_video(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("mp4"))
+}
+
+/// Uploads a video and posts it as a status, with the poster frame and length
+/// phones show before it plays. Returns the post's id and what to file.
+async fn send_status_video(
+    client: &Client,
+    path: &std::path::Path,
+    caption: Option<String>,
+    recipients: &[Jid],
+    options: whatsapp_rust::StatusSendOptions,
+    locale: crate::i18n::Locale,
+) -> Result<(String, Content), String> {
+    let data = tokio::fs::read(path)
+        .await
+        .map_err(|error| error.to_string())?;
+    let poster = {
+        let data = data.clone();
+        tokio::task::spawn_blocking(move || crate::mp4_video::poster(&data))
+            .await
+            .ok()
+            .flatten()
+    }
+    .ok_or_else(|| crate::i18n::gettext(locale, "Chirpy could not read that video").into_owned())?;
+    if poster.seconds > STATUS_VIDEO_SECS {
+        return Err(
+            crate::i18n::gettext(locale, "A status video can be at most a minute long")
+                .into_owned(),
+        );
+    }
+    let thumbnail = poster
+        .picture
+        .clone()
+        .and_then(|picture| thumbnail_jpeg(&image::DynamicImage::ImageRgb8(picture)))
+        .unwrap_or_default();
+    let size = data.len() as u64;
+    let upload = client
+        .upload(data, MediaType::Video, UploadOptions::default())
+        .await
+        .map_err(|error| error.to_string())?;
+    let sent = client
+        .status()
+        .send_video(
+            upload,
+            thumbnail,
+            poster.seconds,
+            caption.as_deref(),
+            recipients,
+            options,
+        )
+        .await
+        .map_err(|error| error.to_string())?;
+    let content = Content::Video {
+        caption,
+        media: Media {
+            mime: "video/mp4".to_owned(),
+            size,
+            width: Some(poster.width),
+            height: Some(poster.height),
+            album: None,
+            path: Some(path.to_owned()),
+            state: Default::default(),
+        },
+        seconds: Some(poster.seconds),
+        gif: false,
+        note: false,
+    };
+    Ok((sent.message_id.to_string(), content))
+}
+
+/// Who posted a status and when, however it arrived.
+struct Post {
+    id: String,
+    sender: String,
+    from_me: bool,
+    timestamp: i64,
+    push_name: Option<String>,
+}
+
 /// What a status post downloads: its picture or its video.
 enum StatusMedia {
     Image(wa::message::ImageMessage),
@@ -127,6 +214,78 @@ impl Worker {
             self.canonical(&info.source.sender)
         };
         let from_me = info.source.is_from_me || self.is_me(&sender);
+        let push_name = (!info.push_name.is_empty()).then(|| info.push_name.to_string());
+        let post = Post {
+            id: info.id.to_string(),
+            sender,
+            from_me,
+            timestamp: info.timestamp.as_secs(),
+            push_name,
+        };
+        if self.file_status(message, post) {
+            self.emit_statuses();
+        }
+    }
+
+    /// Files the posts a history chunk carries (`statusV3Messages`): the
+    /// statuses of the last day, which the phone hands a newly linked device
+    /// and sends again later. Live posts alone left the page empty until
+    /// someone posted while Chirpy ran.
+    pub(super) fn file_history_statuses(&mut self, entries: Vec<wa::WebMessageInfo>) {
+        let oldest = crate::util::now() - STATUS_LIFE_SECS;
+        let mut filed = false;
+        for entry in entries {
+            let Some(key) = entry.key.as_option() else {
+                continue;
+            };
+            let Some(id) = key.id.clone().filter(|id| !id.is_empty()) else {
+                continue;
+            };
+            let timestamp = entry.message_timestamp.unwrap_or(0) as i64;
+            let Some(message) = entry.message.as_option() else {
+                continue;
+            };
+            if timestamp < oldest {
+                continue;
+            }
+            let from_me_flag = key.from_me.unwrap_or(false);
+            let sender = if from_me_flag {
+                self.me()
+            } else {
+                let Some(jid) = key
+                    .participant
+                    .as_deref()
+                    .or(entry.participant.as_deref())
+                    .and_then(|participant| participant.parse::<Jid>().ok())
+                else {
+                    continue;
+                };
+                self.canonical(&jid)
+            };
+            let from_me = from_me_flag || self.is_me(&sender);
+            let post = Post {
+                id,
+                sender,
+                from_me,
+                timestamp,
+                push_name: entry.push_name.clone().filter(|name| !name.is_empty()),
+            };
+            filed |= self.file_status(message, post);
+        }
+        if filed {
+            self.emit_statuses();
+        }
+    }
+
+    /// Files one post; true when the feed changed.
+    fn file_status(&mut self, message: &wa::Message, post: Post) -> bool {
+        let Post {
+            id,
+            sender,
+            from_me,
+            timestamp,
+            push_name,
+        } = post;
         let base = message.get_base_message();
         // A revoke takes the post back; a reaction is not part of the feed.
         if let Some(protocol) = base.protocol_message.as_option() {
@@ -134,19 +293,19 @@ impl Worker {
                 && let Some(target) = protocol.key.as_option().and_then(|key| key.id.clone())
             {
                 let _ = self.archive.remove_status(&target);
-                self.emit_statuses();
+                return true;
             }
-            return;
+            return false;
         }
         if base.reaction_message.is_set() || base.enc_reaction_message.is_set() {
-            return;
+            return false;
         }
         let background = base
             .extended_text_message
             .as_option()
             .and_then(|text| text.background_argb);
         let Some(content) = classify(message) else {
-            return;
+            return false;
         };
         // The feed shows text, pictures and clips; anything else WhatsApp
         // adds later is kept as its user-facing description.
@@ -160,19 +319,17 @@ impl Worker {
         // The picture already in the archive stays, however this copy came.
         let already_downloaded = self
             .archive
-            .status(&info.id)
+            .status(&id)
             .ok()
             .flatten()
             .and_then(|stored| stored.content.media().and_then(|media| media.path.clone()))
             .is_some();
-        let sender_name = (!info.push_name.is_empty())
-            .then(|| info.push_name.to_string())
-            .or_else(|| self.name_for(&sender));
+        let sender_name = push_name.or_else(|| self.name_for(&sender));
         let status = StatusUpdate {
-            id: info.id.to_string(),
+            id,
             sender: sender.clone(),
             sender_name,
-            timestamp: info.timestamp.as_secs(),
+            timestamp,
             from_me,
             content,
             background,
@@ -181,7 +338,7 @@ impl Worker {
         };
         if let Err(error) = self.archive.put_status(&status) {
             tracing::warn!("could not store a status update: {error}");
-            return;
+            return false;
         }
         if let Err(error) = self
             .archive
@@ -195,7 +352,7 @@ impl Worker {
         if !already_downloaded && let Some(image) = base.image_message.as_option() {
             self.download_status_media(&status.id, &sender, StatusMedia::Image(image.clone()));
         }
-        self.emit_statuses();
+        true
     }
 
     /// Downloads a status picture or video into the media cache, once at a
@@ -420,6 +577,30 @@ impl Worker {
         let options = whatsapp_rust::StatusSendOptions::default().with_privacy(privacy);
         let session = self.account_session;
         let commands = self.commands.clone();
+        if is_status_video(&path) {
+            let locale = self.locale;
+            tokio::spawn(async move {
+                let command =
+                    match send_status_video(&client, &path, caption, &recipients, options, locale)
+                        .await
+                    {
+                        Ok((id, content)) => Command::StatusPosted {
+                            session,
+                            attempt,
+                            id,
+                            content,
+                            background: None,
+                        },
+                        Err(error) => Command::StatusFailed {
+                            session,
+                            attempt,
+                            error,
+                        },
+                    };
+                let _ = commands.send(command);
+            });
+            return;
+        }
         tokio::spawn(async move {
             let send = async {
                 let data = tokio::fs::read(&path)
@@ -533,11 +714,11 @@ impl Worker {
                 .request(crate::dialogs::Pick::File)
                 .title(crate::i18n::gettext(
                     locale,
-                    "Choose a picture for your status",
+                    "Choose a picture or video for your status",
                 ))
                 .filter(
-                    crate::i18n::gettext(locale, "Images"),
-                    &["jpg", "jpeg", "png", "webp", "gif"],
+                    crate::i18n::gettext(locale, "Pictures and videos"),
+                    &["jpg", "jpeg", "png", "webp", "gif", "mp4"],
                 )
                 .path();
             let _ = events.send(Event::StatusImagePicked { token, path });
@@ -549,6 +730,48 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The statuses a history chunk carries reach the page; one older than a
+    /// day, or one with no sender, does not.
+    #[test]
+    fn statuses_from_history_reach_the_feed() {
+        let (mut worker, _events, _commands, _wa) = super::super::receipt_tests::worker();
+        let now = crate::util::now();
+        let post = |id: &str, participant: Option<&str>, at: i64| {
+            let mut entry = wa::WebMessageInfo::default();
+            entry.key = MessageField::some({
+                let mut key = wa::MessageKey::default();
+                key.remote_jid = Some("status@broadcast".into());
+                key.from_me = Some(false);
+                key.id = Some(id.into());
+                key.participant = participant.map(str::to_owned);
+                key
+            });
+            entry.message = MessageField::some({
+                let mut message = wa::Message::default();
+                message.conversation = Some("Fixture".into());
+                message
+            });
+            entry.message_timestamp = Some(at as u64);
+            entry.push_name = Some("Ana".into());
+            entry
+        };
+        worker.file_history_statuses(vec![
+            post("fresh", Some("15550000001@s.whatsapp.net"), now - 60),
+            post(
+                "stale",
+                Some("15550000001@s.whatsapp.net"),
+                now - STATUS_LIFE_SECS - 60,
+            ),
+            post("nobody", None, now - 60),
+        ]);
+        let feed = worker.archive.statuses().unwrap();
+        assert_eq!(feed.len(), 1);
+        assert_eq!(feed[0].id, "fresh");
+        assert_eq!(feed[0].sender, "15550000001@s.whatsapp.net");
+        assert_eq!(feed[0].sender_name.as_deref(), Some("Ana"));
+        assert!(!feed[0].from_me);
+    }
 
     /// A post's picture downloads under the automatic limit and its video
     /// as one the person asked for; a text post has nothing to download.

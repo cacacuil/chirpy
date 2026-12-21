@@ -20,6 +20,8 @@ a-new-code-in-9fa04cb2 =
 
 a-pack-needs-a-4c619f32 = A pack needs a name
 
+a-status-video-can-5ac1ba35 = A status video can be at most a minute long
+
 about-58e096de = About
 
 about-9dce4797 = About
@@ -36,7 +38,7 @@ add-2-12-answers-45cdd227 = Add 2–12 answers, each with 1–100 characters.
 
 add-9dc3aa14 = Add
 
-add-a-picture-7a138429 = Add a picture
+add-a-picture-or-4893236d = Add a picture or video
 
 add-a-sticker-pack-fe9969b5 = Add a sticker pack
 
@@ -206,6 +208,8 @@ channel-name-0700b8a7 = Channel name
 
 channels-c9409495 = Channels
 
+channels-you-follow-appear-7f15c79d = Channels you follow appear here. Open a channel's link to follow it.
+
 chat-e65df4c1 =
     { $form ->
         [0] { $arg } chat
@@ -231,6 +235,8 @@ checking-87f62cb7 = Checking…
 checking-the-number-a415d039 = Checking the number…
 
 chirpy-c4466532 = Chirpy
+
+chirpy-could-not-read-e3abb520 = Chirpy could not read that video
 
 chirpy-could-not-start-cb05d040 = Chirpy could not start.
 
@@ -258,7 +264,7 @@ choose-a-group-photo-3957fb24 = Choose a group photo
 
 choose-a-notification-sound-c06bcdd5 = Choose a notification sound
 
-choose-a-picture-for-27c49bb5 = Choose a picture for your status
+choose-a-picture-or-75a7b9f1 = Choose a picture or video for your status
 
 choose-a-profile-picture-3b4b6114 = Choose a profile picture
 
@@ -1388,6 +1394,8 @@ picked-of-limit-chats-5dafd97e = { $picked } of { $limit } chats
 
 pictures-0d70feae = Pictures
 
+pictures-and-videos-ba381659 = Pictures and videos
+
 pidgin-alert-2374f16a = Pidgin alert
 
 pin-d4479a34 = Pin
@@ -1498,7 +1506,7 @@ remove-name-feab7316 = Remove { $name }
 
 remove-photo-c21a5f11 = Remove photo
 
-remove-the-picture-88b3c0ac = Remove the picture
+remove-the-picture-or-d9eb6bc6 = Remove the picture or video
 
 remove-this-pack-9e9a91e0 = Remove this pack
 

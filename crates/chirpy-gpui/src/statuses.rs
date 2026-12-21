@@ -30,6 +30,7 @@ use gpui_kit_assets::IconName;
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::model::{AccountId, ChatId, ChatKind, Content, StatusUpdate};
 use chirpy_core::status_feed::{self, BACKGROUNDS, Group};
+use chirpy_core::store::ChatKey;
 use chirpy_core::util;
 
 use crate::calls::round;
@@ -349,7 +350,15 @@ impl Shell {
         let caption = cx
             .new(|cx| InputState::new(window, cx).placeholder(translated(self.locale, "Caption")));
         let subscriptions = vec![
-            cx.subscribe(&text, |_, _, _: &InputEvent, cx| cx.notify()),
+            // WhatsApp's limit on a text status; it ignores the rest.
+            cx.subscribe_in(&text, window, |_, field, _: &InputEvent, window, cx| {
+                let value = field.read(cx).value();
+                if value.chars().count() > STATUS_TEXT_LIMIT {
+                    let cut: String = value.chars().take(STATUS_TEXT_LIMIT).collect();
+                    field.update(cx, |field, cx| field.set_value(cut, window, cx));
+                }
+                cx.notify();
+            }),
             cx.subscribe(&caption, |this, _, event: &InputEvent, cx| {
                 if let InputEvent::PressEnter { .. } = event {
                     this.post_status(cx);
@@ -594,16 +603,14 @@ impl Shell {
                     translated(locale, "Reading this account's status updates."),
                 )
             };
-            return column
-                .child(
-                    v_flex()
-                        .py(px(24.))
-                        .gap(px(4.))
-                        .items_center()
-                        .child(div().font_weight(FontWeight::MEDIUM).child(title))
-                        .child(div().text_color(tokens.muted_foreground).child(body)),
-                )
-                .into_any_element();
+            column = column.child(
+                v_flex()
+                    .py(px(24.))
+                    .gap(px(4.))
+                    .items_center()
+                    .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                    .child(div().text_color(tokens.muted_foreground).child(body)),
+            );
         }
         let account = self.statuses.account.clone();
         for (index, group) in groups.iter().enumerate() {
@@ -671,6 +678,138 @@ impl Shell {
                                 tokens.muted_foreground
                             })
                             .child(util::chat_stamp(locale, group.latest())),
+                    ),
+            );
+        }
+        column
+            .child(self.channel_updates(tokens, cx))
+            .into_any_element()
+    }
+
+    /// The channels the number follows, newest post first, as the phone's
+    /// Updates tab lists them under its statuses. A row opens the channel.
+    fn channel_updates(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let locale = self.locale;
+        let Some(account) = self.statuses.account.clone() else {
+            return div().into_any_element();
+        };
+        let mut channels: Vec<_> = self
+            .store()
+            .account(&account)
+            .map(|state| {
+                state
+                    .chats
+                    .values()
+                    .filter(|chat| chat.is_channel() && !chat.left)
+                    .collect()
+            })
+            .unwrap_or_default();
+        channels.sort_by_key(|chat| std::cmp::Reverse(chat.last_activity));
+        let from = account.clone();
+        let mut column = v_flex()
+            .gap(px(4.))
+            .mt(px(16.))
+            .pt(px(12.))
+            .border_t_1()
+            .border_color(tokens.border)
+            .child(
+                h_flex()
+                    .items_center()
+                    .pb(px(4.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(translated(locale, "Channels")),
+                    )
+                    .child(
+                        button(
+                            "updates-new-channel",
+                            translated(locale, "New channel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, window, cx| {
+                                this.start_new_channel(from.clone(), window, cx)
+                            },
+                        )),
+                    ),
+            );
+        if channels.is_empty() {
+            return column
+                .child(div().text_color(tokens.muted_foreground).child(translated(
+                    locale,
+                    "Channels you follow appear here. Open a channel's link to follow it.",
+                )))
+                .into_any_element();
+        }
+        for (index, chat) in channels.into_iter().enumerate() {
+            let key = ChatKey {
+                account: account.clone(),
+                chat: chat.id.clone(),
+            };
+            let picture = self.profile_picture(&account, &chat.id, false);
+            let unread = chat.unread > 0;
+            let line = chat
+                .last
+                .as_ref()
+                .map(|last| last.full_in(locale).into_owned())
+                .unwrap_or_default();
+            column = column.child(
+                h_flex()
+                    .id(SharedString::from(format!("channel-update-{index}")))
+                    .gap(px(12.))
+                    .px(px(8.))
+                    .py(px(6.))
+                    .rounded(size::radius())
+                    .reachable(tokens)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(tokens.muted))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.stop_video(cx);
+                        this.statuses.leave();
+                        this.overlay = None;
+                        this.open_chat(key.clone(), window, cx);
+                        cx.notify();
+                    }))
+                    .child(avatar_with(
+                        picture,
+                        &chat.name,
+                        ChatKind::Broadcast,
+                        tokens,
+                    ))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .font_weight(if unread {
+                                        FontWeight::SEMIBOLD
+                                    } else {
+                                        FontWeight::MEDIUM
+                                    })
+                                    .child(chat.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(size::meta())
+                                    .text_color(tokens.muted_foreground)
+                                    .child(line),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_size(size::meta())
+                            .text_color(if unread {
+                                tokens.accent
+                            } else {
+                                tokens.muted_foreground
+                            })
+                            .child(util::chat_stamp(locale, chat.last_activity)),
                     ),
             );
         }
@@ -942,7 +1081,26 @@ impl Shell {
         let posting = draft.posting.is_some();
         let text_ready = !draft.text.read(cx).value().trim().is_empty();
         let ready = !posting && (draft.image.is_some() || text_ready);
-        let card = if let Some(path) = draft.image.clone() {
+        let video = draft.image.as_deref().is_some_and(is_video);
+        let card = if video {
+            let name = draft
+                .image
+                .as_deref()
+                .and_then(|path| path.file_name())
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            v_flex()
+                .h(px(300.))
+                .w_full()
+                .gap(px(8.))
+                .rounded(px(10.))
+                .bg(tokens.muted)
+                .items_center()
+                .justify_center()
+                .text_color(tokens.muted_foreground)
+                .child(icon_of(IconName::Film, tokens.muted_foreground).size(px(40.)))
+                .child(div().max_w(px(CARD_INNER_WIDTH)).truncate().child(name))
+        } else if let Some(path) = draft.image.clone() {
             let (width, height) = fitted(
                 draft.image_size.map(|size| size.0),
                 draft.image_size.map(|size| size.1),
@@ -978,7 +1136,7 @@ impl Shell {
                         tokens.muted_foreground,
                         tokens,
                     )
-                    .labelled(translated(locale, "Remove the picture"))
+                    .labelled(translated(locale, "Remove the picture or video"))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         if let Some(draft) = &mut this.statuses.draft {
                             draft.image = None;
@@ -1024,7 +1182,7 @@ impl Shell {
                         tokens.muted_foreground,
                         tokens,
                     )
-                    .labelled(translated(locale, "Add a picture"))
+                    .labelled(translated(locale, "Add a picture or video"))
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.statuses.pick_token += 1;
                         let token = this.statuses.pick_token;
@@ -1083,6 +1241,16 @@ fn status_media_ready(status: &StatusUpdate) -> bool {
         }
         _ => true,
     }
+}
+
+/// The most characters a text status holds, as on the phone.
+const STATUS_TEXT_LIMIT: usize = 700;
+
+/// Whether a picked status file is a video, which posts as one.
+fn is_video(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("mp4"))
 }
 
 type Div = gpui::Stateful<gpui::Div>;

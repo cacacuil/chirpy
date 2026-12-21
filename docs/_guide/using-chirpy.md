@@ -385,7 +385,12 @@ WhatsApp keeps for 24 hours. With several numbers linked, a pill per number
 picks whose updates to see. Each person who posted appears once, your own
 **My status** first, with a ring while there is something you have not seen.
 Click a row to open their posts, and step through them with **Previous** and
-**Next** or the Left and Right arrow keys.
+**Next** or the Left and Right arrow keys. The posts of the last day arrive from
+the phone when the number links and again when it reconnects, so the page fills
+without anyone having to post while Chirpy runs.
+
+Under the statuses, **Channels** lists the channels the number follows, newest
+post first; a row opens the channel. **New channel** creates one.
 
 A post you see on screen is marked seen, and the read receipt goes to the poster
 when read receipts are on for the number, as for chat messages. A picture
@@ -394,9 +399,9 @@ plays there, with the controls a video in a chat has. A picture or video that
 cannot be downloaded offers **Try again**. Posts older than 24 hours disappear on
 their own.
 
-**New status** opens the composer. **Type a status** and pick one of the
-background colours, or **Add a picture** with an optional **Caption**, then
-**Post**. It goes to the audience your phone's status privacy setting names,
+**New status** opens the composer. **Type a status** of up to 700 characters
+and pick one of the background colours, or **Add a picture or video** (an MP4 of
+up to a minute) with an optional **Caption**, then **Post**. It goes to the audience your phone's status privacy setting names,
 never a wider one. A restricted audience that resolves to nobody refuses the
 post, and Chirpy says so. Chirpy cannot reply to a status. The page opens over
 the window rather than beside the chat list.

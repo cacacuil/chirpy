@@ -964,7 +964,7 @@ activities-8092fcb8 = Aktivitas
 
 add-2-12-answers-45cdd227 = Tambahkeun 2–12 waleran, masing-masing 1–100 karakter.
 
-add-a-picture-7a138429 = Tambahkeun gambar
+add-a-picture-or-4893236d = Tambahkeun gambar atawa video
 
 add-a-sticker-pack-fe9969b5 = Tambahkeun paket stiker
 
@@ -1062,7 +1062,7 @@ choose-a-group-photo-3957fb24 = Pilih foto grup
 
 choose-a-notification-sound-c06bcdd5 = Pilih sora notifikasi
 
-choose-a-picture-for-27c49bb5 = Pilih gambar pikeun status anjeun
+choose-a-picture-or-75a7b9f1 = Pilih gambar atawa video pikeun status anjeun
 
 choose-a-profile-picture-3b4b6114 = Pilih foto profil
 
@@ -1620,7 +1620,7 @@ record-a-voice-note-d9aa7d83 = Rekam catetan sora
 
 red-a37f187c = Beureum
 
-remove-the-picture-88b3c0ac = Hapus gambar
+remove-the-picture-or-d9eb6bc6 = Hapus gambar atawa video
 
 rename-c80631f3 = Ganti ngaran
 
