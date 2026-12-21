@@ -634,6 +634,10 @@ impl Chat {
 
     /// Newsletter publishing permissions are not supported by this client.
     pub fn can_send(&self) -> bool {
+        // A channel takes posts from its owner and admins only.
+        if self.is_channel() {
+            return self.admin && !self.left;
+        }
         !self.read_only && !self.left && !self.is_parent_group && self.kind != ChatKind::Broadcast
     }
 
@@ -3638,6 +3642,17 @@ mod tests {
             file.text_matching("zebra").as_deref(),
             Some("Zebra report.pdf")
         );
+    }
+
+    #[test]
+    fn only_a_channel_we_run_takes_posts() {
+        let mut channel = super::Chat::new("1@newsletter".into(), "News".into());
+        channel.kind = super::ChatKind::Broadcast;
+        assert!(!channel.can_send(), "a follower reads only");
+        channel.admin = true;
+        assert!(channel.can_send(), "its owner or an admin posts");
+        channel.left = true;
+        assert!(!channel.can_send(), "not after leaving it");
     }
 
     #[test]

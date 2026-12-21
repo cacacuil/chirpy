@@ -558,6 +558,11 @@ its link.
 **New chat** › **New channel** creates a channel on the number you choose, with a
 name and an optional description. Anyone with its link can follow it.
 
+In a channel you own or administer, the message box posts text. Chirpy does not
+post pictures, files, voice notes, stickers or polls to a channel, nor reply to,
+edit or delete a post there; use the phone for those. In a channel you only
+follow, the message box says that only its admins can post.
+
 ## Locked chats
 
 **Lock chat** in a chat's menu moves it into a **Locked** folder: it leaves the

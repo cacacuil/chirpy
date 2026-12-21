@@ -388,7 +388,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let picker = thread.picker.as_ref()?;
-        let body = match picker.tab {
+        // A channel takes text only, so its picker offers emoji alone.
+        let channel = thread.key.chat.ends_with("@newsletter");
+        let open = if channel { Tab::Emoji } else { picker.tab };
+        let body = match open {
             Tab::Emoji => self.emoji_tab(thread, tokens, cx),
             Tab::Stickers => self.stickers_tab(thread, tokens, cx),
             Tab::Gifs => self.gifs_tab(thread, tokens, cx),
@@ -399,6 +402,7 @@ impl Shell {
             (Tab::Gifs, translated(self.locale, "GIFs")),
         ]
         .into_iter()
+        .filter(|(tab, _)| !channel || *tab == Tab::Emoji)
         .map(|(tab, name)| {
             div()
                 .id(SharedString::from(format!("picker-tab-{tab:?}")))
@@ -408,7 +412,7 @@ impl Shell {
                 .rounded(px(6.))
                 .cursor_pointer()
                 .font_weight(FontWeight::MEDIUM)
-                .when(tab == picker.tab, |button| button.bg(tokens.selected))
+                .when(tab == open, |button| button.bg(tokens.selected))
                 .hover(|style| style.bg(tokens.muted))
                 .child(name)
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {

@@ -4938,6 +4938,15 @@ impl Worker {
                                     .iter()
                                     .map(|channel| (channel.jid.to_string(), channel.name.clone()))
                                     .collect();
+                                let admins = list
+                                    .iter()
+                                    .map(|channel| {
+                                        (
+                                            channel.jid.to_string(),
+                                            channels::may_post(channel.role.as_ref()),
+                                        )
+                                    })
+                                    .collect();
                                 let mutes = list
                                     .into_iter()
                                     .filter_map(|channel| {
@@ -4946,6 +4955,7 @@ impl Worker {
                                     .collect();
                                 let _ = channels.send(Command::ChannelNames { generation, names });
                                 let _ = channels.send(Command::ChannelMutes(mutes));
+                                let _ = channels.send(Command::ChannelAdmins(admins));
                                 let _ = channels.send(Command::ChannelPictures(Some(pictures)));
                             }
                             Err(error) => {
@@ -8210,6 +8220,23 @@ impl Worker {
             }
             return;
         }
+        // A channel post is plaintext with no quote: Chirpy posts only text there.
+        if let Some(chat) = destination
+            && chat.ends_with("@newsletter")
+            && !matches!(&command, Command::SendText { quoting: None, .. })
+        {
+            let error = crate::i18n::gettext(self.locale, "Chirpy posts only text to channels")
+                .into_owned();
+            if matches!(&command, Command::CreatePoll { .. }) {
+                self.emit(Event::PollCreated {
+                    chat: chat.clone(),
+                    error: Some(error),
+                });
+            } else {
+                self.emit(Event::Error(error));
+            }
+            return;
+        }
         match command {
             Command::PreviewChannel(code) => self.preview_channel(code),
             Command::FollowChannel(code) => self.follow_channel(code),
@@ -9964,6 +9991,17 @@ impl Worker {
                     }
                 }
             }
+            Command::ChannelAdmins(admins) => {
+                for (chat, admin) in admins {
+                    let Ok(Some(known)) = self.archive.chat(&chat) else {
+                        continue;
+                    };
+                    if admin != known.admin {
+                        let _ = self.archive.set_channel_admin(&chat, admin);
+                        self.emit_chat(&chat);
+                    }
+                }
+            }
             Command::ChannelNames { generation, names } => {
                 if generation != self.channel_list_generation {
                     return;
@@ -11210,8 +11248,10 @@ impl Worker {
 
     /// A locked chat accepts messages written in it, but never a forward:
     /// the picker does not list it, so one aimed there was locked meanwhile.
+    /// A channel takes no forwards from Chirpy at all.
     fn forward_writable(&self, chat: &str) -> bool {
         self.destination_writable(chat)
+            && !chat.ends_with("@newsletter")
             && !matches!(self.archive.chat(chat), Ok(Some(chat)) if chat.locked)
     }
 
@@ -19030,6 +19070,48 @@ mod tests {
             classify(&copy(None, false)),
             Some(Content::Unsupported { .. })
         ));
+    }
+
+    #[tokio::test]
+    async fn a_channel_we_run_takes_text_and_nothing_else() {
+        let (mut worker, events, _, _) = receipt_tests::worker();
+        const CHANNEL: &str = "120363000000000001@newsletter";
+        worker.archive.ensure_chat(CHANNEL, "Bakery").unwrap();
+        worker
+            .handle_command(Command::ChannelAdmins(vec![
+                (CHANNEL.into(), true),
+                ("unknown@newsletter".into(), true),
+            ]))
+            .await;
+        assert!(worker.archive.chat(CHANNEL).unwrap().unwrap().admin);
+        assert!(worker.archive.chat("unknown@newsletter").unwrap().is_none());
+        while events.try_recv().is_ok() {}
+        assert!(worker.destination_writable(CHANNEL));
+        assert!(
+            !worker.forward_writable(CHANNEL),
+            "no forwards into a channel"
+        );
+        worker
+            .handle_command(Command::SendLocation {
+                chat: CHANNEL.into(),
+                latitude: 1.0,
+                longitude: 2.0,
+                quoting: None,
+            })
+            .await;
+        assert!(matches!(events.try_recv().unwrap(), Event::Error(_)));
+        assert!(
+            worker
+                .archive
+                .messages(CHANNEL, None, 10)
+                .unwrap()
+                .is_empty()
+        );
+        // Losing the role on the server takes posting away again.
+        worker
+            .handle_command(Command::ChannelAdmins(vec![(CHANNEL.into(), false)]))
+            .await;
+        assert!(!worker.destination_writable(CHANNEL));
     }
 
     #[tokio::test]

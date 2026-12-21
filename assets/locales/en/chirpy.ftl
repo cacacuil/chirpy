@@ -204,8 +204,6 @@ channel-655d8a44 = Channel
 
 channel-name-0700b8a7 = Channel name
 
-channels-are-read-only-a263d0f0 = Channels are read-only in Chirpy
-
 channels-c9409495 = Channels
 
 chat-e65df4c1 =
@@ -245,6 +243,8 @@ chirpy-is-locked-b3f124e0 = Chirpy is locked
 chirpy-is-not-connected-054382d9 = Chirpy is not connected to WhatsApp
 
 chirpy-logs-this-number-79e8e3c7 = Chirpy logs this number out of WhatsApp here and deletes its chats, media and keys from this computer. The phone and your other devices keep everything.
+
+chirpy-posts-only-text-4a2cd583 = Chirpy posts only text to channels
 
 chirpy-version-is-available-47b57aa7 = Chirpy { $version } is available
 
@@ -1321,6 +1321,8 @@ only-admins-can-send-719a3ef1 = Only admins can send messages
 only-group-admins-can-57244571 = Only group admins can see the invite link.
 
 only-group-admins-can-73985e0a = Only group admins can do that.
+
+only-the-channel-s-8569bc19 = Only the channel's admins can post here
 
 only-the-newest-items-140c2435 = Only the newest items are listed.
 

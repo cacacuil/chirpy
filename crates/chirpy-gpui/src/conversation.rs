@@ -984,7 +984,7 @@ impl Shell {
         let notice = match notice_of(chat, blocked.is_some(), self.our_ids(key)) {
             Notice::None => return None,
             Notice::Blocked => translated(self.locale, "You blocked this contact"),
-            Notice::Channel => translated(self.locale, "Channels are read-only in Chirpy"),
+            Notice::Channel => translated(self.locale, "Only the channel's admins can post here"),
             Notice::LeftChannel => translated(self.locale, "You left this channel"),
             Notice::LeftGroup => translated(self.locale, "You left this group"),
             Notice::AdminsOnly => translated(self.locale, "Only admins can send messages"),
@@ -1050,7 +1050,9 @@ impl Shell {
         let owner = name_of(&thread.key.account);
         let sender = name_of(&thread.sender);
         let switched = thread.sender != thread.key.account;
-        let can_switch = self.senders().len() > 1;
+        // A channel takes text from the number that runs it, and nothing else.
+        let channel = thread.key.chat.ends_with("@newsletter");
+        let can_switch = !channel && self.senders().len() > 1;
         let compact = self.info_open;
         let send_label = match (&sender, switched) {
             _ if thread.editing.is_some() => translated(self.locale, "Save"),
@@ -1218,7 +1220,7 @@ impl Shell {
                         });
                     // The + sits on the field's middle line, not its bottom
                     // edge: a box as tall as one line of the field holds it.
-                    row.when(!editing, |row| {
+                    row.when(!editing && !channel, |row| {
                         row.child(
                             h_flex()
                                 .h(px(40.))
@@ -1263,7 +1265,7 @@ impl Shell {
                                 )
                             }),
                     )
-                    .child(if empty && !editing {
+                    .child(if empty && !editing && !channel {
                         send_round(
                             "compose-voice",
                             IconName::Mic,
@@ -1560,6 +1562,13 @@ mod tests {
         let mut channel = Chat::new("1@newsletter".into(), "News".into());
         channel.kind = ChatKind::Broadcast;
         assert_eq!(notice_of(&channel, false, ours()), Notice::Channel);
+        channel.admin = true;
+        assert_eq!(
+            notice_of(&channel, false, ours()),
+            Notice::None,
+            "we run it"
+        );
+        channel.admin = false;
         channel.left = true;
         assert_eq!(notice_of(&channel, false, ours()), Notice::LeftChannel);
     }

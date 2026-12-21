@@ -510,8 +510,11 @@ impl Shell {
         let has_info = chirpy_core::messages::has_message_info(message);
         let forwardable = message.content.can_forward();
         let selectable = chirpy_core::messages::can_select(&message.content);
-        let editable = can_edit(message, now);
-        let revocable = can_revoke(message, now);
+        // A channel post goes through the channel's own calls for replies,
+        // edits and deletions, which Chirpy does not make.
+        let channel = message.chat.ends_with("@newsletter");
+        let editable = !channel && can_edit(message, now);
+        let revocable = !channel && can_revoke(message, now);
         let starred = self
             .thread
             .as_ref()
@@ -551,7 +554,7 @@ impl Shell {
                 }
             };
             let mut menu = menu;
-            if !revoked {
+            if !revoked && !channel {
                 menu = menu.item(
                     PopupMenuItem::new(translated(locale, "Reply")).on_click(act(Shell::reply_to)),
                 );
