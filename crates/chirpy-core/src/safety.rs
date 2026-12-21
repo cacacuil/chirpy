@@ -190,6 +190,31 @@ fn is_valid_group_invite_code(code: &str) -> bool {
             .all(|character| character.is_ascii_alphanumeric())
 }
 
+/// The code of a WhatsApp channel link such as
+/// `https://whatsapp.com/channel/0029VaAbCd123`, which Chirpy opens itself
+/// to show the channel before following it.
+pub fn channel_invite_code(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let full = if lower.starts_with("whatsapp.com/") || lower.starts_with("www.whatsapp.com/") {
+        format!("https://{trimmed}")
+    } else {
+        trimmed.to_owned()
+    };
+    let url = reqwest::Url::parse(&full).ok()?;
+    let host = url.host_str()?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !(host.eq_ignore_ascii_case("whatsapp.com")
+            || host.eq_ignore_ascii_case("www.whatsapp.com"))
+    {
+        return None;
+    }
+    let mut segments = url.path_segments()?.filter(|segment| !segment.is_empty());
+    (segments.next()? == "channel").then_some(())?;
+    let code = segments.next()?;
+    (segments.next().is_none() && is_valid_group_invite_code(code)).then(|| code.to_owned())
+}
+
 /// A WhatsApp call link such as `https://call.whatsapp.com/voice/AbCd123`:
 /// its token, and whether it is a video call's (`/video/`) rather than a
 /// voice call's (`/voice/`, or `/audio/` as whatsapp-rust writes it).
@@ -464,6 +489,28 @@ mod tests {
             "file.unknown",
         ] {
             assert!(!can_open_attachment(Path::new(name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn channel_links_give_their_code_and_lookalikes_do_not() {
+        let code = "0029VaAbCdEf1234567890Xy";
+        for link in [
+            format!("https://whatsapp.com/channel/{code}"),
+            format!("https://www.whatsapp.com/channel/{code}"),
+            format!("whatsapp.com/channel/{code}/"),
+            format!("https://whatsapp.com/channel/{code}?utm=1"),
+        ] {
+            assert_eq!(channel_invite_code(&link).as_deref(), Some(code), "{link}");
+        }
+        for link in [
+            format!("https://whatsapp.com.evil.example/channel/{code}"),
+            format!("https://whatsapp.com/chanel/{code}"),
+            format!("https://whatsapp.com/channel/{code}/more"),
+            "https://whatsapp.com/channel/short".to_owned(),
+            format!("ftp://whatsapp.com/channel/{code}"),
+        ] {
+            assert_eq!(channel_invite_code(&link), None, "{link}");
         }
     }
 }

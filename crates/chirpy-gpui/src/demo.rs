@@ -448,6 +448,17 @@ fn sent_file(path: &std::path::Path, documents: bool, caption: Option<String>) -
 
 /// A made-up picture for a sticker or a GIF still: a coloured plate with a
 /// round face, different for every `seed`, written under `dir` once.
+/// The channel the demo's channel link leads to.
+fn demo_channel() -> chirpy_core::model::ChannelPreview {
+    chirpy_core::model::ChannelPreview {
+        id: "120363000000000077@newsletter".into(),
+        name: "Harbour Town News".into(),
+        description: Some("Ferry times, market days and the weather, every morning.".into()),
+        followers: 12_480,
+        verified: true,
+    }
+}
+
 /// Two made-up quick replies every number starts with.
 fn demo_quick_replies() -> Vec<chirpy_core::model::QuickReply> {
     [
@@ -881,6 +892,43 @@ impl WaClient for DemoClient {
                     })
                 };
                 pending.push(Event::InvitePreview { code, result });
+            }
+            // A made-up channel; a code starting with "Gone" leads nowhere.
+            Command::PreviewChannel(code) => {
+                let result = if code.starts_with("Gone") {
+                    Err("That channel link does not work.".to_owned())
+                } else {
+                    Ok(demo_channel())
+                };
+                pending.push(Event::ChannelPreview { code, result });
+            }
+            Command::FollowChannel(code) => {
+                let channel = demo_channel();
+                let mut chat = Chat::new(channel.id.clone(), channel.name);
+                chat.kind = chirpy_core::model::ChatKind::Broadcast;
+                chat.last_activity = chirpy_core::util::now();
+                self.chats
+                    .borrow_mut()
+                    .insert(chat.id.clone(), chat.clone());
+                pending.push(Event::ChatUpdated(Box::new(chat)));
+                pending.push(Event::ChannelFollowed {
+                    code,
+                    result: Ok(channel.id),
+                });
+            }
+            // Ours, so we may post in it.
+            Command::CreateChannel { request, name, .. } => {
+                let id = format!("12036300000000{:04}@newsletter", request);
+                let mut chat = Chat::new(id.clone(), name);
+                chat.kind = chirpy_core::model::ChatKind::Broadcast;
+                chat.admin = true;
+                chat.last_activity = chirpy_core::util::now();
+                self.chats.borrow_mut().insert(id.clone(), chat.clone());
+                pending.push(Event::ChatUpdated(Box::new(chat)));
+                pending.push(Event::ChannelCreated {
+                    request,
+                    result: Ok(id),
+                });
             }
             // The group is filed, unless admins must approve the request.
             Command::JoinInvite(code) => {
@@ -2123,7 +2171,7 @@ const LINES: [&str; 8] = [
     "No rush, take your time. Join the call when ready: https://call.whatsapp.com/voice/DemoCallLink2024",
     "Did you see the *photos*? They're on example.com/album",
     "Not yet, sending them _tonight_, the ~old~ new `v2` set",
-    "Perfect, thanks! The other crew: https://chat.whatsapp.com/DemoCrewInvite2024",
+    "Perfect, thanks! The other crew: https://chat.whatsapp.com/DemoCrewInvite2024 and their news: https://whatsapp.com/channel/0029VaDemoChannel2024",
     "Can you bring the charger?",
     "Sure thing",
 ];

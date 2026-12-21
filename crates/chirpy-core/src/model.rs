@@ -170,6 +170,22 @@ impl ChatKind {
     }
 }
 
+/// A channel a link leads to, as WhatsApp describes it before it is
+/// followed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChannelPreview {
+    /// The channel's id (`…@newsletter`).
+    pub id: ChatId,
+    /// The channel's name.
+    pub name: String,
+    /// What the channel says about itself, if anything.
+    pub description: Option<String>,
+    /// How many people follow it.
+    pub followers: u64,
+    /// WhatsApp's verified badge.
+    pub verified: bool,
+}
+
 /// A quick reply: text saved under a short word, synced with the phone
 /// through WhatsApp's `quick_reply` app state. Typing `/` and the word in the
 /// composer offers it; picking it only writes the text, which the person

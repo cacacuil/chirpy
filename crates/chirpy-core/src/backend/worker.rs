@@ -55,6 +55,7 @@ mod disappearing;
 mod download_folders;
 mod early_events;
 use early_events::WaitingReaction;
+mod channels;
 mod favorite_chats;
 mod group_admin;
 mod interactive;
@@ -2437,8 +2438,8 @@ impl Worker {
                     | Event::Contacts(_)
                     | Event::SearchHits { .. }
                     | Event::Labels(_)
-                    | Event::Communities(_)
                     | Event::QuickReplies(_)
+                    | Event::Communities(_)
                     | Event::Typing { .. }
                     | Event::Call(_)
                     | Event::PhoneOnlyCall(_)
@@ -8210,6 +8211,16 @@ impl Worker {
             return;
         }
         match command {
+            Command::PreviewChannel(code) => self.preview_channel(code),
+            Command::FollowChannel(code) => self.follow_channel(code),
+            Command::CreateChannel {
+                request,
+                name,
+                description,
+            } => self.create_channel(request, name, description),
+            Command::ChannelPreviewed { code, result } => self.channel_previewed(code, result),
+            Command::ChannelFollowed { code, result } => self.channel_followed(code, result),
+            Command::ChannelMade { request, result } => self.channel_made(request, result),
             Command::SaveQuickReply {
                 id,
                 shortcut,

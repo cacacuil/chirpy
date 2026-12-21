@@ -1213,6 +1213,40 @@ pub enum Command {
         /// The pack's directory.
         dir: PathBuf,
     },
+    /// Looks up the channel a link's code leads to.
+    PreviewChannel(String),
+    /// Follows the channel a link's code leads to.
+    FollowChannel(String),
+    /// Creates a channel we own.
+    CreateChannel {
+        /// Matches the answer to the request.
+        request: u64,
+        /// The channel's name.
+        name: String,
+        /// Its description, if any.
+        description: Option<String>,
+    },
+    /// Internal: what a channel link leads to.
+    ChannelPreviewed {
+        /// The link's code.
+        code: String,
+        /// The outcome: the value, or a description of the failure.
+        result: Result<crate::model::ChannelPreview, String>,
+    },
+    /// Internal: a channel followed, with whether we may post in it.
+    ChannelFollowed {
+        /// The link's code.
+        code: String,
+        /// The outcome: the channel and our posting right, or a description of the failure.
+        result: Result<(crate::model::ChannelPreview, bool), String>,
+    },
+    /// Internal: a channel created.
+    ChannelMade {
+        /// Matches the answer to the request.
+        request: u64,
+        /// The outcome: the value, or a description of the failure.
+        result: Result<crate::model::ChannelPreview, String>,
+    },
     /// Saves a quick reply on the phone, a new one when `id` is `None`.
     SaveQuickReply {
         /// The reply being edited, if any.
@@ -1932,6 +1966,27 @@ pub enum Event {
     Labels(Vec<crate::model::Label>),
     /// Every quick reply, by shortcut.
     QuickReplies(Vec<crate::model::QuickReply>),
+    /// What a channel link leads to.
+    ChannelPreview {
+        /// The link's code.
+        code: String,
+        /// The outcome: the value, or a description of the failure.
+        result: Result<crate::model::ChannelPreview, String>,
+    },
+    /// A channel followed from a link, now filed.
+    ChannelFollowed {
+        /// The link's code.
+        code: String,
+        /// The outcome: the channel's id, or a description of the failure.
+        result: Result<ChatId, String>,
+    },
+    /// A channel created here, now filed.
+    ChannelCreated {
+        /// Matches the answer to the request.
+        request: u64,
+        /// The outcome: the channel's id, or a description of the failure.
+        result: Result<ChatId, String>,
+    },
     /// Participating WhatsApp Communities and their linked subgroups.
     Communities(Vec<crate::model::CommunityInfo>),
     /// Failed attempt to refresh participating WhatsApp Communities.

@@ -327,6 +327,20 @@ impl Shell {
                             this.start_new_group(from, window, cx)
                         })),
                     )
+                    .child(
+                        button(
+                            "new-chat-channel",
+                            translated(self.locale, "New channel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            let Some(from) = this.new_chat.take().map(|form| form.from) else {
+                                return;
+                            };
+                            this.start_new_channel(from, window, cx)
+                        })),
+                    )
                     .child(div().flex_1())
                     .child(
                         button(

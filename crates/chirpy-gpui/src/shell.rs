@@ -266,6 +266,10 @@ pub enum Overlay {
     PollResults(ChatKey, String),
     /// Turning a picture into a sticker.
     StickerMaker,
+    /// A channel a clicked link leads to, with its Follow button.
+    ChannelLink,
+    /// Naming a channel of our own.
+    NewChannel,
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -388,6 +392,10 @@ pub struct Shell {
     pub(crate) sticker_picked: Option<crate::sticker_maker::Picked>,
     pub(crate) sticker_maker: Option<crate::sticker_maker::StickerMaker>,
     pub(crate) quick_reply_form: Option<crate::quick_reply_settings::QuickReplyForm>,
+    pub(crate) channel_link: Option<crate::channels::ChannelLink>,
+    pub(crate) new_channel: Option<crate::channels::NewChannel>,
+    /// The last New channel request, so answers match the form.
+    pub(crate) channel_requests: u64,
     /// Runs on made-up numbers: the microphone is simulated.
     pub(crate) demo: bool,
     /// Wakes the window from other threads.
@@ -534,6 +542,9 @@ impl Shell {
             sticker_picked: None,
             sticker_maker: None,
             quick_reply_form: None,
+            channel_link: None,
+            new_channel: None,
+            channel_requests: 0,
             picture_editor: None,
             cropping: HashMap::new(),
             next_attachment: 0,
@@ -629,6 +640,7 @@ impl Shell {
                 self.follow_new_contact(&account, &event);
                 self.follow_group_info(&account, &event, cx);
                 self.follow_invite(&account, &event, cx);
+                self.follow_channels(&account, &event, cx);
                 self.follow_communities(&account, &event, cx);
                 self.follow_statuses(&account, &event, cx);
                 self.follow_chat_search(&account, &event);
@@ -810,6 +822,14 @@ impl Shell {
                 self.sticker_maker = None;
                 self.overlay = None;
             }
+            Some(Overlay::ChannelLink) => {
+                self.channel_link = None;
+                self.overlay = None;
+            }
+            Some(Overlay::NewChannel) => {
+                self.new_channel = None;
+                self.overlay = None;
+            }
             Some(Overlay::Updates) => {
                 self.stop_video(cx);
                 self.statuses.leave();
@@ -921,6 +941,7 @@ impl Shell {
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::dismiss))
             .on_action(cx.listener(Self::open_invite))
+            .on_action(cx.listener(Self::open_channel_link))
             .on_action(cx.listener(Self::open_call_link))
             .on_action(cx.listener(Self::toggle_info))
             .on_action(cx.listener(Self::next_unread))
@@ -2080,6 +2101,8 @@ impl Shell {
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Location => self.location_panel(tokens, cx),
             Overlay::StickerMaker => self.sticker_maker_panel(tokens, cx),
+            Overlay::ChannelLink => self.channel_link_panel(tokens, cx),
+            Overlay::NewChannel => self.new_channel_panel(tokens, cx),
             Overlay::Crop => self.crop_panel(tokens, window, cx),
             Overlay::ConfirmSelection { for_everyone } => {
                 self.confirm_selection_panel(*for_everyone, tokens, cx)
@@ -2133,6 +2156,8 @@ impl Shell {
             | Overlay::Poll
             | Overlay::Location
             | Overlay::StickerMaker
+            | Overlay::ChannelLink
+            | Overlay::NewChannel
             | Overlay::Crop
             | Overlay::ConfirmSelection { .. }
             | Overlay::Forward

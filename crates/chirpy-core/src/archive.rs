@@ -1084,6 +1084,15 @@ impl Archive {
         Ok(())
     }
 
+    /// Records whether we own or administer a channel, which lets us post.
+    pub fn set_channel_admin(&self, id: &str, admin: bool) -> Result<()> {
+        self.connection.execute(
+            "UPDATE chats SET group_admin = ?2 WHERE id = ?1",
+            params![id, admin],
+        )?;
+        Ok(())
+    }
+
     /// Records a lock or unlock of the group's info announced by WhatsApp,
     /// which leaves our own role as it was.
     pub fn set_info_locked(&self, id: &str, info_locked: bool) -> Result<()> {

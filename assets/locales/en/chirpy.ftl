@@ -106,6 +106,8 @@ answer-f94ea0ff = Answer
 
 answered-on-another-device-55d27d0a = Answered on another device
 
+anyone-with-the-channel-fb8d1415 = Anyone with the channel's link can follow it and read what you post.
+
 app-lock-0b6c1eeb = App lock
 
 appearance-31018b9f = Appearance
@@ -197,6 +199,10 @@ change-profile-picture-12eb62ea = Change profile picture
 change-the-group-s-79e831be = Change the group's name, photo, description and disappearing messages.
 
 change-who-is-excluded-ebad314b = Change who is excluded on your phone.
+
+channel-655d8a44 = Channel
+
+channel-name-0700b8a7 = Channel name
 
 channels-are-read-only-a263d0f0 = Channels are read-only in Chirpy
 
@@ -308,7 +314,13 @@ community-d559270e = Community
 
 community-name-83ff0999 = Community: { $name }
 
+connect-this-number-to-0fc0d027 = Connect this number to create a channel
+
+connect-this-number-to-3fd99706 = Connect this number to follow channels
+
 connect-this-number-to-4b16fcca = Connect this number to change its quick replies
+
+connect-this-number-to-4ee5abab = Connect this number to look up channels
 
 connect-to-whatsapp-to-00ff6c11 = Connect to WhatsApp to change your profile picture.
 
@@ -388,6 +400,8 @@ could-not-connect-8e7bf819 = Could not connect
 
 could-not-create-a-9a75d103 = Could not create a unique attachment staging file
 
+could-not-create-the-0aa7f66e = Could not create the channel. Try again.
+
 could-not-create-the-8581d4db = Could not create the pack: { $error }
 
 could-not-create-the-c1caca56 = Could not create the group. Try again.
@@ -411,6 +425,8 @@ could-not-draw-the-0a1ae30c = Could not draw the pack's cover
 could-not-encode-the-0e53dac1 = Could not encode the attachment
 
 could-not-encode-the-3782a3f3 = Could not encode the sticker
+
+could-not-follow-the-11a4e61b = Could not follow the channel. Try again.
 
 could-not-generate-an-625b4158 = Could not generate an archive key
 
@@ -566,9 +582,13 @@ count-updates-a7cdf1fa = { $count } updates
 
 create-990de47d = Create
 
+create-channel-fd2226d6 = Create channel
+
 create-group-12e0eaee = Create group
 
 create-pack-f2090712 = Create pack
+
+creating-01fcd896 = Creating…
 
 ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus and Ctrl+Minus work anywhere, and Ctrl+0 resets it.
 
@@ -613,6 +633,8 @@ delete-this-label-its-1d69dfe2 = Delete this label. Its chats keep their message
 delivered-e84a8faf = Delivered
 
 description-66de7a09 = Description
+
+description-optional-31e71764 = Description (optional)
 
 device-store-compatibility-task-869db5ec = Device store compatibility task failed
 
@@ -730,7 +752,19 @@ first-name-98e75218 = First name
 
 flags-4222ebcc = Flags
 
+follow-8aad7d90 = Follow
+
+follow-as-8fc5c1b0 = Follow as
+
 follow-system-uses-your-8f7334de = Follow system uses your Omarchy colours.
+
+follower-cb5ee455 =
+    { $form ->
+        [0] { $arg } follower
+       *[1] { $arg } followers
+    }
+
+following-20eccca4 = Following…
 
 food-drink-8ff59be1 = Food & Drink
 
@@ -974,6 +1008,8 @@ log-a1dd7bf1 = Log
 
 looking-for-devices-e99bd022 = Looking for devices…
 
+looking-up-the-channel-c44505dd = Looking up the channel…
+
 looking-up-the-group-84f08e95 = Looking up the group…
 
 m-1-555-0100-362a777b = +1 555 0100
@@ -1154,6 +1190,8 @@ names-left-the-group-b66313d0 = { $names } left the group recently and cannot be
 
 network-6974ad65 = Network
 
+new-channel-4047710a = New channel
+
 new-chat-ca5e631d = New chat
 
 new-group-b7b3f75a = New group
@@ -1289,6 +1327,8 @@ only-the-newest-items-140c2435 = Only the newest items are listed.
 open-538b10e9 = Open
 
 open-announcements-ecc74ad1 = Open Announcements
+
+open-channel-c4749f82 = Open channel
 
 open-chat-55994575 = Open chat
 
@@ -1683,6 +1723,8 @@ tap-link-with-phone-4a90e86f = Tap Link with phone number instead, and type this
 teal-4f1a533b = Teal
 
 text-file-f8f2191c = Text file
+
+that-channel-link-does-bf96c80a = That channel link does not work.
 
 that-chat-is-locked-c035113e = That chat is locked. Open it from the Locked folder.
 

@@ -16,6 +16,7 @@ mod avatars;
 mod blocked;
 mod bubble;
 mod calls;
+mod channels;
 mod chat_admin;
 mod chat_search;
 mod choosers;

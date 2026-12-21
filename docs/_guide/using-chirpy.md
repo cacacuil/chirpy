@@ -545,6 +545,19 @@ unlock. An unreadable argument opens nothing and says so.
 A `https://wa.me/...` link opened in a browser still opens WhatsApp Web: the
 desktop decides what a web link means. Use the `whatsapp:` form, or `chirpy`.
 
+## Channels
+
+A channel link (`whatsapp.com/channel/...`) clicked in a message opens a
+**Channel** dialog with its name, follower count, a verified badge when it has
+one, and its description. **Follow** (with **Follow as** a number when several
+are linked) follows it and opens it; a channel you already follow opens with
+**Open channel**. Chirpy has no channel directory to browse: WhatsApp's channel
+search is not available to linked desktop clients, so a channel is found through
+its link.
+
+**New chat** › **New channel** creates a channel on the number you choose, with a
+name and an optional description. Anyone with its link can follow it.
+
 ## Locked chats
 
 **Lock chat** in a chat's menu moves it into a **Locked** folder: it leaves the
