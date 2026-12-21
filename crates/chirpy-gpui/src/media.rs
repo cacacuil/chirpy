@@ -119,12 +119,15 @@ impl Shell {
         let locale = self.locale;
         match &message.content {
             Content::Image { caption, media, .. } => {
-                let (width, height) =
-                    fitted(media.width, media.height, (PICTURE_WIDTH, PICTURE_HEIGHT));
+                let (width, height) = with_caption(
+                    fitted(media.width, media.height, (PICTURE_WIDTH, PICTURE_HEIGHT)),
+                    caption.as_deref(),
+                );
                 let picture = self.picture(message, media.path.as_deref(), width, height, tokens);
                 captioned(
                     self.clickable(message, Then::View, picture, cx),
                     caption.as_deref(),
+                    width,
                 )
             }
             Content::Video {
@@ -142,7 +145,7 @@ impl Shell {
                 let (width, height) = if *note {
                     side
                 } else {
-                    fitted(media.width, media.height, side)
+                    with_caption(fitted(media.width, media.height, side), caption.as_deref())
                 };
                 if !*gif {
                     let card = self.video_card(
@@ -163,6 +166,7 @@ impl Shell {
                             .when_some(state, |column, state| column.child(state))
                             .into_any_element(),
                         caption.as_deref(),
+                        width,
                     );
                 }
                 let label = match (gif, seconds) {
@@ -217,6 +221,7 @@ impl Shell {
                         .when_some(state, |column, state| column.child(state))
                         .into_any_element(),
                     caption.as_deref(),
+                    width,
                 )
             }
             Content::Sticker { media, audio, .. } => {
@@ -281,6 +286,7 @@ impl Shell {
                         cx,
                     ),
                     caption.as_deref(),
+                    PICTURE_WIDTH,
                 )
             }
             Content::Location {
@@ -1476,14 +1482,32 @@ impl Shell {
 }
 
 /// `body` with its caption under it, when it has one.
-fn captioned(body: AnyElement, caption: Option<&str>) -> AnyElement {
+/// `body` with its caption under it, wrapped at `width`: the width of the
+/// picture or card above, so a caption never widens the bubble past it.
+fn captioned(body: AnyElement, caption: Option<&str>, width: f32) -> AnyElement {
     match caption.filter(|caption| !caption.trim().is_empty()) {
         Some(caption) => v_flex()
             .gap(px(6.))
             .child(body)
-            .child(div().max_w(px(PICTURE_WIDTH)).child(caption.to_owned()))
+            .child(div().max_w(px(width)).child(caption.to_owned()))
             .into_any_element(),
         None => body,
+    }
+}
+
+/// The least width of a picture with a caption, so the caption has room
+/// for a few words a line.
+const CAPTIONED_LEAST: f32 = 200.;
+
+/// A picture's size once its caption is counted: a captioned picture
+/// narrower than `CAPTIONED_LEAST` is widened to it at the same height,
+/// its top and bottom cropped as WhatsApp crops a tall picture.
+fn with_caption((width, height): (f32, f32), caption: Option<&str>) -> (f32, f32) {
+    let captioned = caption.is_some_and(|caption| !caption.trim().is_empty());
+    if captioned {
+        (width.max(CAPTIONED_LEAST), height)
+    } else {
+        (width, height)
     }
 }
 
@@ -1560,6 +1584,19 @@ mod tests {
         // Small pictures are not blown up, but not drawn smaller than 80.
         assert_eq!(fitted(Some(100), Some(50), (280., 320.)), (100., 80.));
         assert_eq!(fitted(None, None, (280., 320.)), (238., 179.2));
+    }
+
+    #[test]
+    fn a_caption_never_widens_the_bubble_past_a_narrow_picture() {
+        // A phone screenshot fits 148 wide; with a caption it takes the
+        // least captioned width at the same height, cropped.
+        let tall = fitted(Some(1179), Some(2556), (280., 320.));
+        assert_eq!(with_caption(tall, None), tall);
+        assert_eq!(with_caption(tall, Some("  ")), tall);
+        assert_eq!(with_caption(tall, Some("look")), (200., tall.1));
+        // A wide picture keeps its width.
+        let wide = (280., 140.);
+        assert_eq!(with_caption(wide, Some("look")), wide);
     }
 
     #[test]

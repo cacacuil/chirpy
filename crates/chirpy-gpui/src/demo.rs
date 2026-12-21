@@ -429,6 +429,12 @@ fn sent_file(path: &std::path::Path, documents: bool, caption: Option<String>) -
     media.path = Some(path.to_path_buf());
     if picture && !documents {
         media.mime = format!("image/{extension}");
+        // Sized as the worker sizes what it sends, so the bubble draws it
+        // at its own shape.
+        if let Ok((width, height)) = image::image_dimensions(path) {
+            media.width = Some(width);
+            media.height = Some(height);
+        }
         return Content::Image {
             caption,
             media,
