@@ -2054,6 +2054,8 @@ view-once-video-97e2b896 = View once video
 
 view-once-voice-message-e13f17ac = View once voice message
 
+view-profile-2966916d = View profile
+
 voice-call-ba2214ab = Voice call
 
 voice-message-3e8e0f42 = Voice message

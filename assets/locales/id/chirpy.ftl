@@ -81,6 +81,7 @@ view-once-photo-c4baac45 = Foto sekali lihat
 view-once-video-97e2b896 = Video sekali lihat
 
 view-once-voice-message-e13f17ac = Pesan suara sekali putar
+view-profile-2966916d = Lihat profil
 
 view-once-audio-68f37a87 = Audio sekali putar
 

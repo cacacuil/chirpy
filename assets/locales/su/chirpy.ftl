@@ -81,6 +81,7 @@ view-once-photo-c4baac45 = Foto sakali tingali
 view-once-video-97e2b896 = Video sakali tingali
 
 view-once-voice-message-e13f17ac = Pesen sora sakali denge
+view-profile-2966916d = Tingali profil
 
 view-once-audio-68f37a87 = Audio sakali denge
 

@@ -10,7 +10,7 @@ Chirpy's window has up to four columns. The **sidebar** is on the left, then
 the **chat list**, the **open chat**, and the **info panel** when you ask for
 it: click the chat's name at its top, or press `Ctrl+I`. The info panel has one
 width and closes with its **×**, as every dialog does; dialogs open in the
-middle of the window.
+middle of the window, and while one is open the wheel scrolls only the dialog.
 
 The sidebar lists:
 
@@ -39,7 +39,9 @@ one of them. Chats are grouped under **Today**, **Yesterday** and **Earlier**.
 A chat row shows the chat's picture, its name, the latest message or your
 unsent draft, and its unread count. Icons mark a pinned or muted chat, and an
 **@** marks one where you were mentioned. Right-click a row, or choose the three dots in an open chat's
-header, for the chat's menu (see [Chats](#chats)).
+header, for the chat's menu (see [Chats](#chats)). Click a row's picture, or
+choose **View profile** in its right-click menu, to see the chat's profile in a
+dialog without opening the chat; **Open chat** at its foot opens it.
 
 Banners above the chat list say when a number is offline, when it has been
 unlinked from the phone (**Link again**), and when the phone has not been heard
@@ -481,7 +483,7 @@ as a ZIP with the downloaded attachments. See
 [Chat exports](../_reference/settings-and-files.md#chat-exports).
 
 Click the chat header, or press `Ctrl+I` (Command+I on macOS), to open the info
-panel beside the chat. Drag its edge to change its width. It shows the picture,
+panel beside the chat. It shows the picture,
 the name and number or the members, the disappearing-messages setting, and the
 chat's actions. For a person it has **Add to contacts** (or **Rename** once
 saved), which asks for a **First name** and **Surname** and saves them through

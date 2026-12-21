@@ -274,6 +274,8 @@ pub enum Overlay {
     ChannelLink,
     /// Naming a channel of our own.
     NewChannel,
+    /// A chat's profile, opened from the chat list without opening the chat.
+    Profile(ChatKey),
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -832,6 +834,10 @@ impl Shell {
             }
             Some(Overlay::NewChannel) => {
                 self.new_channel = None;
+                self.overlay = None;
+            }
+            Some(Overlay::Profile(_)) => {
+                self.info_person = None;
                 self.overlay = None;
             }
             Some(Overlay::Updates) => {
@@ -1849,15 +1855,23 @@ impl Shell {
         let community = (group && !self.hides_chat(chat))
             .then(|| self.community_line(&key.account, chat))
             .flatten();
+        let opened = key.clone();
         row_frame(id, active, tokens)
             .h(size::row())
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                this.open_chat(key.clone(), window, cx)
+                this.open_chat(opened.clone(), window, cx)
             }))
             .child(
                 div()
+                    .id("chat-row-avatar")
                     .relative()
                     .flex_shrink_0()
+                    .cursor_pointer()
+                    // The picture shows the profile and leaves the chat shut.
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        cx.stop_propagation();
+                        this.open_profile(key.clone(), cx)
+                    }))
                     .child(avatar_with(picture, &chat.name, chat.kind, tokens))
                     // Which number the chat is on, at a glance.
                     .when_some(chip.as_ref().map(|(_, tint)| *tint), |avatar, tint| {
@@ -2057,7 +2071,18 @@ impl Shell {
         let block = self.block_item(&key);
         let sound = chat.notification_sound.clone();
         let favorite = (!chat.is_channel()).then_some(chat.favorite);
+        let view_profile = translated(locale, "View profile");
         move |menu, window, cx| {
+            let profile = {
+                let shell = shell.clone();
+                let key = key.clone();
+                move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+                    let _ = shell.update(cx, |shell, cx| shell.open_profile(key.clone(), cx));
+                }
+            };
+            let menu = menu
+                .item(PopupMenuItem::new(view_profile.clone()).on_click(profile))
+                .separator();
             let menu = choices.iter().fold(menu, |menu, (label, change)| {
                 menu.item(PopupMenuItem::new(label.clone()).on_click(send(&shell, &key, change)))
             });
@@ -2129,6 +2154,7 @@ impl Shell {
             Overlay::SharedMedia(_) => self.shared_media_panel(tokens, window, cx),
             Overlay::ChatCode => self.chat_code_panel(tokens, cx),
             Overlay::About => self.about_panel(tokens, cx),
+            Overlay::Profile(key) => self.profile_panel(key, tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
             Overlay::Updates => self.statuses_panel(tokens, window, cx),
@@ -2182,7 +2208,7 @@ impl Shell {
             | Overlay::ConfirmBlock { .. }
             | Overlay::PollResults(..)
             | Overlay::Choose { .. } => px(520.),
-            Overlay::ChatCode | Overlay::About => px(420.),
+            Overlay::ChatCode | Overlay::About | Overlay::Profile(_) => px(420.),
             Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
         // The palette drops from the top, where the eye is when it is
@@ -2226,6 +2252,9 @@ impl Shell {
             .id("overlay")
             .absolute()
             .inset_0()
+            // The dialog owns the mouse: a wheel over it, or over the dim
+            // around it, never scrolls the chat or the list behind.
+            .occlude()
             .flex()
             .justify_center()
             .when(palette, |scrim| scrim.items_start().pt(px(48.)))

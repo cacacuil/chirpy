@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, ExternalPaths, FontWeight,
-    InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement,
+    InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels,
     StatefulInteractiveElement, Styled, Subscription, Window, div, list,
 };
 use gpui_component::input::{Escape, InputEvent, MoveDown, MoveUp, Textarea, TextareaState};
@@ -1294,25 +1294,6 @@ impl Shell {
 
     /// The info panel, with its edge dragged to resize it.
     pub(crate) fn info(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        // A group member's own panel covers the group's; the member may have
-        // no chat of ours yet, and is then shown by what the group knows.
-        let fallback;
-        let chat = match self.info_person.as_ref() {
-            Some(person) => Some(match self.manager.store().chat(person) {
-                Some(chat) => (person, chat),
-                None => {
-                    fallback = chirpy_core::model::Chat::new(
-                        person.chat.clone(),
-                        self.person(&person.account, &person.chat),
-                    );
-                    (person, &fallback)
-                }
-            }),
-            None => self
-                .open_key()
-                .and_then(|key| self.manager.store().chat(key).map(|chat| (key, chat))),
-        };
-        let owner = chat.and_then(|(key, _)| self.manager.roster().profile(&key.account));
         // One width, whatever the window: the panel's picture, names and
         // rows are laid out for it.
         div()
@@ -1323,103 +1304,12 @@ impl Shell {
             .border_l_1()
             .border_color(tokens.border)
             .child(
-                v_flex()
+                self.profile_view(self.open_key().cloned(), px(48.), tokens, cx)
                     .id("info-body")
                     .size_full()
                     .overflow_y_scroll()
                     .p(px(16.))
-                    .gap(px(8.))
-                    .bg(tokens.panel)
-                    .items_center()
-                    .when(self.info_person.is_some(), |panel| {
-                        panel.child(
-                            h_flex().w_full().child(
-                                button(
-                                    "info-person-back",
-                                    translated(self.locale, "Back"),
-                                    Look::Plain,
-                                    tokens,
-                                )
-                                .on_click(cx.listener(
-                                    |this, _: &ClickEvent, _, cx| {
-                                        this.info_person = None;
-                                        cx.notify();
-                                    },
-                                )),
-                            ),
-                        )
-                    })
-                    .when_some(chat, |panel, (key, chat)| {
-                        let group = chat.is_group();
-                        panel
-                            // Large: the panel has the room, and the full picture,
-                            // with air above it so it does not meet the edge.
-                            .child(div().pt(px(48.)).child(
-                                crate::widgets::avatar_sized(
-                                    self.profile_picture(&key.account, &chat.id, true).or_else(
-                                        || self.profile_picture(&key.account, &chat.id, false),
-                                    ),
-                                    &chat.name,
-                                    chat.kind,
-                                    INFO_AVATAR,
-                                    tokens,
-                                ),
-                            ))
-                            .when(group, |panel| {
-                                panel.child(self.group_head(key, chat, tokens, cx))
-                            })
-                            .when(!group, |panel| {
-                                panel.child(self.person_head(key, chat, tokens, cx))
-                            })
-                            .when(chat.kind == ChatKind::Direct, |panel| {
-                                panel.child(div().text_color(tokens.muted_foreground).child(
-                                    chirpy_core::util::phone(
-                                        chat.id.split('@').next().unwrap_or_default(),
-                                    ),
-                                ))
-                            })
-                            .when_some(
-                                chirpy_core::util::disappearing_line(
-                                    self.locale,
-                                    chat.ephemeral_expiration,
-                                ),
-                                |panel, line| {
-                                    panel.child(
-                                        div()
-                                            .text_size(size::meta())
-                                            .text_color(tokens.muted_foreground)
-                                            .child(line),
-                                    )
-                                },
-                            )
-                            .when_some(
-                                group
-                                    .then(|| self.community_info_section(key, chat, tokens, cx))
-                                    .flatten(),
-                                |panel, section| panel.child(section),
-                            )
-                            .when(group, |panel| {
-                                panel.child(self.group_body(key, chat, tokens, cx))
-                            })
-                            .when(chat.kind == ChatKind::Direct, |panel| {
-                                panel.child(self.person_body(key, chat, tokens, cx))
-                            })
-                    })
-                    .when_some(owner, |panel, profile| {
-                        panel.child(
-                            h_flex()
-                                .gap(px(6.))
-                                .pt(px(8.))
-                                .text_size(size::meta())
-                                .text_color(tokens.muted_foreground)
-                                .child(translated(self.locale, "In"))
-                                .child(account_chip(
-                                    self.account_name(profile),
-                                    tokens.tint(profile.tint),
-                                    tokens,
-                                )),
-                        )
-                    }),
+                    .bg(tokens.panel),
             )
             .child(
                 div().absolute().top(px(12.)).right(px(12.)).child(
@@ -1432,6 +1322,165 @@ impl Shell {
                         })),
                 ),
             )
+    }
+
+    /// Who `base` is: their picture, names, number and settings, as the info
+    /// panel and the profile dialog both show them. A group member opened
+    /// from it (`info_person`) covers it, with Back to return; the member may
+    /// have no chat of ours yet, and is then shown by what the group knows.
+    pub(crate) fn profile_view(
+        &self,
+        base: Option<ChatKey>,
+        air: Pixels,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let fallback;
+        let chat = match self.info_person.as_ref() {
+            Some(person) => Some(match self.manager.store().chat(person) {
+                Some(chat) => (person, chat),
+                None => {
+                    fallback = chirpy_core::model::Chat::new(
+                        person.chat.clone(),
+                        self.person(&person.account, &person.chat),
+                    );
+                    (person, &fallback)
+                }
+            }),
+            None => base
+                .as_ref()
+                .and_then(|key| self.manager.store().chat(key).map(|chat| (key, chat))),
+        };
+        let owner = chat.and_then(|(key, _)| self.manager.roster().profile(&key.account));
+        v_flex()
+            .gap(px(8.))
+            .items_center()
+            .when(self.info_person.is_some(), |panel| {
+                panel.child(
+                    h_flex().w_full().child(
+                        button(
+                            "info-person-back",
+                            translated(self.locale, "Back"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, _, cx| {
+                                this.info_person = None;
+                                cx.notify();
+                            },
+                        )),
+                    ),
+                )
+            })
+            .when_some(chat, |panel, (key, chat)| {
+                let group = chat.is_group();
+                panel
+                    // Large: the panel has the room, and the full picture,
+                    // with air above it so it does not meet the edge.
+                    .child(
+                        div().pt(air).child(crate::widgets::avatar_sized(
+                            self.profile_picture(&key.account, &chat.id, true)
+                                .or_else(|| self.profile_picture(&key.account, &chat.id, false)),
+                            &chat.name,
+                            chat.kind,
+                            INFO_AVATAR,
+                            tokens,
+                        )),
+                    )
+                    .when(group, |panel| {
+                        panel.child(self.group_head(key, chat, tokens, cx))
+                    })
+                    .when(!group, |panel| {
+                        panel.child(self.person_head(key, chat, tokens, cx))
+                    })
+                    .when(chat.kind == ChatKind::Direct, |panel| {
+                        panel.child(div().text_color(tokens.muted_foreground).child(
+                            chirpy_core::util::phone(chat.id.split('@').next().unwrap_or_default()),
+                        ))
+                    })
+                    .when_some(
+                        chirpy_core::util::disappearing_line(
+                            self.locale,
+                            chat.ephemeral_expiration,
+                        ),
+                        |panel, line| {
+                            panel.child(
+                                div()
+                                    .text_size(size::meta())
+                                    .text_color(tokens.muted_foreground)
+                                    .child(line),
+                            )
+                        },
+                    )
+                    .when_some(
+                        group
+                            .then(|| self.community_info_section(key, chat, tokens, cx))
+                            .flatten(),
+                        |panel, section| panel.child(section),
+                    )
+                    .when(group, |panel| {
+                        panel.child(self.group_body(key, chat, tokens, cx))
+                    })
+                    .when(chat.kind == ChatKind::Direct, |panel| {
+                        panel.child(self.person_body(key, chat, tokens, cx))
+                    })
+            })
+            .when_some(owner, |panel, profile| {
+                panel.child(
+                    h_flex()
+                        .gap(px(6.))
+                        .pt(px(8.))
+                        .text_size(size::meta())
+                        .text_color(tokens.muted_foreground)
+                        .child(translated(self.locale, "In"))
+                        .child(account_chip(
+                            self.account_name(profile),
+                            tokens.tint(profile.tint),
+                            tokens,
+                        )),
+                )
+            })
+    }
+
+    /// Shows `key`'s profile in a dialog, leaving the chat that is open as it
+    /// was: the chat list's pictures and its menu open it.
+    pub(crate) fn open_profile(&mut self, key: ChatKey, cx: &mut Context<Self>) {
+        self.info_edit = None;
+        self.info_person = None;
+        self.overlay = Some(crate::shell::Overlay::Profile(key));
+        cx.notify();
+    }
+
+    /// The profile dialog: what the info panel shows, and a way into the chat.
+    pub(crate) fn profile_panel(
+        &self,
+        key: &ChatKey,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let open = key.clone();
+        v_flex()
+            .gap(px(16.))
+            .child(self.profile_view(Some(key.clone()), px(4.), tokens, cx))
+            .child(
+                h_flex().justify_center().child(
+                    button(
+                        "profile-open-chat",
+                        translated(self.locale, "Open chat"),
+                        Look::Primary,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            this.overlay = None;
+                            this.info_person = None;
+                            this.open_chat(open.clone(), window, cx)
+                        },
+                    )),
+                ),
+            )
+            .into_any_element()
     }
 }
 

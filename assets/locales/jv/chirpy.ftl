@@ -81,6 +81,7 @@ view-once-photo-c4baac45 = Foto sepisan delok
 view-once-video-97e2b896 = Video sepisan delok
 
 view-once-voice-message-e13f17ac = Pesen swara sepisan rungu
+view-profile-2966916d = Deleng profil
 
 view-once-audio-68f37a87 = Audio sepisan rungu
 
