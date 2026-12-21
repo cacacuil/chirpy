@@ -106,6 +106,11 @@ impl Statuses {
     }
 
     /// Puts the page back to its list, with no draft.
+    /// Whether the list is shown, rather than a post or the composer.
+    pub(crate) fn listing(&self) -> bool {
+        matches!(self.view, View::List)
+    }
+
     pub(crate) fn leave(&mut self) {
         self.auto = None;
         self.view = View::List;
@@ -490,14 +495,21 @@ impl Shell {
     }
 
     /// The page: the list, a poster's run, or the composer.
-    pub(crate) fn statuses_panel(
+    /// The Updates list, which takes the chat list's place.
+    pub(crate) fn statuses_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        self.status_list(tokens, cx)
+    }
+
+    /// A post being watched or written, which takes the conversation's
+    /// place; nothing while the list alone is shown.
+    pub(crate) fn status_stage(
         &self,
         tokens: &Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
-        match &self.statuses.view {
-            View::List => self.status_list(tokens, cx),
+    ) -> Option<AnyElement> {
+        let body = match &self.statuses.view {
+            View::List => return None,
             View::Viewing { .. } => {
                 if let Some(focus) = &self.statuses.focus
                     && !focus.contains_focused(window, cx)
@@ -507,7 +519,19 @@ impl Shell {
                 self.status_viewer(tokens, cx)
             }
             View::Composing => self.status_composer(tokens, cx),
-        }
+        };
+        Some(
+            div()
+                .id("status-stage")
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_y_scroll()
+                .flex()
+                .justify_center()
+                .child(div().w_full().max_w(px(560.)).p(px(24.)).child(body))
+                .into_any_element(),
+        )
     }
 
     /// A page header: a back arrow when there is somewhere to go back to.

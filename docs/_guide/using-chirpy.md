@@ -381,9 +381,9 @@ call is up is declined there. Every call takes its place among the chat's
 messages: who called, voice or video, how long it lasted, or that it was missed.
 
 
-**Calls** in the sidebar lists every call of every number, newest first, with
-**Call back** on each row and **No calls yet** when it is empty. **Back to
-chats** returns to the chat list.
+**Calls** in the sidebar lists every call of every number in the chat list's
+place, newest first, with **Call back** on each row and **No calls yet** when it
+is empty. Escape, or any other page of the sidebar, returns to the chats.
 
 If you click a call link in a message (`/voice/`, `/audio/` or `/video/` on
 `call.whatsapp.com`), Chirpy asks **Join the call?**, then joins with your
@@ -393,7 +393,7 @@ and appears in **Calls** as **Call link**.
 ### Group calls
 
 Group calls are experimental and off by default. Turn them on under **Settings
-> Group calls (experimental)**. With them on, a group's header has the same
+> Calls > Group calls (experimental)**. With them on, a group's header has the same
 call buttons as a person's, a call to one of your groups rings here, and the
 call screen shows a tile for each person on the call, with your own tile among
 them. Group video can freeze every few seconds, because group calls do not yet
@@ -409,8 +409,9 @@ starting one says so: ask someone in the group to call it, and answer here.
 WhatsApp keeps for 24 hours. With several numbers linked, a pill per number
 picks whose updates to see. Each person who posted appears once, your own
 **My status** first, with a ring while there is something you have not seen.
-Click a row to open their posts, and step through them with **Previous** and
-**Next** or the Left and Right arrow keys. The posts of the last day arrive from
+The list takes the chat list's place; click a row to open their posts on the
+right, and step through them with **Previous** and **Next** or the Left and
+Right arrow keys. Escape goes back to the list, and again to the chats. The posts of the last day arrive from
 the phone when the number links and again when it reconnects, so the page fills
 without anyone having to post while Chirpy runs.
 

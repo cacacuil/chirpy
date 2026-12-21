@@ -840,10 +840,14 @@ impl Shell {
                 self.info_person = None;
                 self.overlay = None;
             }
+            // A post goes back to the list first, the list then closes.
             Some(Overlay::Updates) => {
-                self.stop_video(cx);
-                self.statuses.leave();
-                self.overlay = None;
+                if self.statuses.listing() {
+                    self.overlay = None;
+                } else {
+                    self.stop_video(cx);
+                    self.statuses.leave();
+                }
             }
             _ => {
                 self.overlay = None;
@@ -929,10 +933,16 @@ impl Shell {
                 .into_any_element();
         }
         self.sync_rows();
+        let pane = self.pane();
         let overlay = self
             .overlay
             .clone()
+            .filter(|_| pane.is_none())
             .map(|overlay| self.overlay(overlay, &tokens, window, cx));
+        let stage = match pane {
+            Some(Overlay::Updates) => self.status_stage(&tokens, window, cx),
+            _ => None,
+        };
         let call_bar = self.call_bar(&tokens, cx);
         let call_layer = self.call_layer(&tokens, window, cx);
         v_flex()
@@ -988,6 +998,10 @@ impl Shell {
                                 // is instead.
                                 if self.manager.roster().accounts.is_empty() {
                                     row.child(self.welcome(&tokens, cx))
+                                } else if let Some(pane) = &pane {
+                                    row.child(self.pane_column(pane, &tokens, cx)).child(
+                                        stage.unwrap_or_else(|| self.conversation(&tokens, cx)),
+                                    )
                                 } else {
                                     row.child(self.chat_list(&tokens, cx))
                                         .child(self.conversation(&tokens, cx))
@@ -1146,8 +1160,8 @@ impl Shell {
             let Some(state) = store.account(&profile.id) else {
                 continue;
             };
-            let selected_here =
-                matches!(&self.selection, Selection::Account { id, .. } if id == &profile.id);
+            let selected_here = self.pane().is_none()
+                && matches!(&self.selection, Selection::Account { id, .. } if id == &profile.id);
             column = column.child(self.account_row(index, profile, tokens, selected_here, cx));
             if let PhoneAway::Days(days) = store.phone_away(&profile.id, now) {
                 let text = i18n::fill(
@@ -1269,7 +1283,7 @@ impl Shell {
                 let selection = Selection::Label(key.clone());
                 // How many chats wear the label, read or not.
                 let count = store.chats(&selection).len();
-                let active = self.selection == selection;
+                let active = self.pane().is_none() && self.selection == selection;
                 column = column.child(
                     row_frame(
                         SharedString::from(format!("label-{}-{}", key.account.as_str(), key.id)),
@@ -1309,7 +1323,7 @@ impl Shell {
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        row_frame(id.into(), active, tokens)
+        row_frame(id.into(), active && self.pane().is_none(), tokens)
             .on_click(
                 cx.listener(move |this, _: &ClickEvent, _, cx| this.select(selection.clone(), cx)),
             )
@@ -1706,6 +1720,45 @@ impl Shell {
                 .map(|label| label.name.clone().into())
                 .unwrap_or_default(),
         }
+    }
+
+    /// Calls, Updates or Communities when one is open: they take the chat
+    /// list's place, as pages of the sidebar, not dialogs over the window.
+    pub(crate) fn pane(&self) -> Option<Overlay> {
+        self.overlay.clone().filter(|overlay| {
+            matches!(
+                overlay,
+                Overlay::Calls | Overlay::Updates | Overlay::Communities
+            )
+        })
+    }
+
+    /// The column an open pane fills, where the chat list was.
+    fn pane_column(&self, pane: &Overlay, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let body = match pane {
+            Overlay::Calls => self.calls_panel(tokens, cx),
+            Overlay::Communities => self.communities_panel(tokens, cx),
+            _ => self.statuses_panel(tokens, cx),
+        };
+        v_flex()
+            .w(size::chat_list())
+            .h_full()
+            .flex_shrink_0()
+            .bg(tokens.panel)
+            .border_r_1()
+            .border_color(tokens.border)
+            .child(
+                div()
+                    .id(SharedString::from(format!("pane-{pane:?}")))
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(px(12.))
+                    .pt(px(12.))
+                    .pb(px(16.))
+                    .child(body),
+            )
+            .into_any_element()
     }
 
     fn chat_list(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2163,7 +2216,7 @@ impl Shell {
             Overlay::Profile(key) => self.profile_panel(key, tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
-            Overlay::Updates => self.statuses_panel(tokens, window, cx),
+            Overlay::Updates => self.statuses_panel(tokens, cx),
             Overlay::ConfirmBlock {
                 key,
                 blocked,
