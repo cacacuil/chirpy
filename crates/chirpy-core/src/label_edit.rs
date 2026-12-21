@@ -15,6 +15,21 @@ pub const PRESET_COLORS: [&str; 10] = [
     "#64748b", "#0ea5e9",
 ];
 
+/// The preset colour for the phone's colour number. WhatsApp numbers its
+/// label colours; Chirpy draws them in its own ten, round and round.
+pub fn color_of_index(index: i32) -> &'static str {
+    PRESET_COLORS[index.rem_euclid(PRESET_COLORS.len() as i32) as usize]
+}
+
+/// The phone's colour number for a colour, its place among the presets
+/// (the first for any other colour).
+pub fn index_of_color(hex: &str) -> i32 {
+    PRESET_COLORS
+        .iter()
+        .position(|preset| preset.eq_ignore_ascii_case(hex))
+        .unwrap_or(0) as i32
+}
+
 /// The spoken name of a preset colour, for screen readers.
 pub fn color_name(locale: Locale, hex: &str) -> Cow<'static, str> {
     match hex {
@@ -73,6 +88,17 @@ pub fn create_refusal(locale: Locale, labels: &[Label], name: &str) -> Option<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_phones_colour_numbers_go_round_the_presets() {
+        assert_eq!(color_of_index(0), PRESET_COLORS[0]);
+        assert_eq!(color_of_index(13), PRESET_COLORS[3]);
+        assert_eq!(color_of_index(-1), PRESET_COLORS[9]);
+        for (index, preset) in PRESET_COLORS.iter().enumerate() {
+            assert_eq!(index_of_color(preset), index as i32);
+        }
+        assert_eq!(index_of_color("#123456"), 0);
+    }
 
     fn label(id: &str, name: &str) -> Label {
         Label {

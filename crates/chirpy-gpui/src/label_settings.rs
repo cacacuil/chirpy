@@ -1,6 +1,6 @@
 //! Labels in Settings, Number settings: make one, rename or recolour it,
-//! delete it. Labels stay on this computer (the number's archive); they
-//! reach neither the phone nor anyone in a chat. Putting a chat under a
+//! delete it. Labels sync with the phone (`labels_sync.rs`); they
+//! never reach anyone in a chat. Putting a chat under a
 //! label is in the chat's menu, and the chat list filters by them.
 
 use gpui::prelude::FluentBuilder as _;
@@ -224,7 +224,7 @@ impl Shell {
                     .text_color(tokens.muted_foreground)
                     .child(translated(
                         locale,
-                        "Labels stay on this computer. They do not reach your phone or anyone you chat with.",
+                        "Labels sync with your phone: WhatsApp Business labels, or lists on a personal account. Nobody you chat with sees them.",
                     )),
             )
             .when(full, |column| {

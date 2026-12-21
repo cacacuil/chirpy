@@ -976,7 +976,7 @@ labels-09c8638a = LABELS
 
 labels-eaa26caa = Labels
 
-labels-stay-on-this-a2fcf163 = Labels stay on this computer. They do not reach your phone or anyone you chat with.
+labels-sync-with-your-28cacb76 = Labels sync with your phone: WhatsApp Business labels, or lists on a personal account. Nobody you chat with sees them.
 
 language-9a73db9b = Language
 

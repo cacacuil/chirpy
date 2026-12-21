@@ -564,7 +564,6 @@ sky-blue-1b795ebe = Himmelblau
 
 colour-c630ee81 = Farbe
 
-labels-stay-on-this-a2fcf163 = Labels bleiben auf diesem Computer. Sie erreichen weder dein Telefon noch deine Chatpartner.
 
 new-label-eb83e12b = Neues Label
 

@@ -564,7 +564,6 @@ sky-blue-1b795ebe = Celeste
 
 colour-c630ee81 = Color
 
-labels-stay-on-this-a2fcf163 = Las etiquetas se quedan en este ordenador. No llegan a tu teléfono ni a nadie con quien chateas.
 
 new-label-eb83e12b = Nueva etiqueta
 

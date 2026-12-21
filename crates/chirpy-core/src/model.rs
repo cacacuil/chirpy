@@ -235,8 +235,9 @@ impl QuickReply {
     }
 }
 
-/// A local chat label: a name, a colour, and nothing that leaves this computer.
-/// Not a WhatsApp Business label; Chirpy neither reads nor syncs those.
+/// A chat label: a name and a colour. It is the phone's WhatsApp Business
+/// label (a list, on a personal account), synced both ways; one made here
+/// has a `label-` id until the phone has it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Label {
     /// Unique id of the label.

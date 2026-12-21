@@ -669,7 +669,6 @@ sky-blue-1b795ebe = Biru langit
 
 colour-c630ee81 = Werna
 
-labels-stay-on-this-a2fcf163 = Label mung kasimpen ing komputer iki. Ora dikirim menyang HP-mu utawa wong liya sing kokajak ngobrol.
 
 new-label-eb83e12b = Label anyar
 
@@ -2096,3 +2095,5 @@ website-3013116a = Situs web
 websites-c703ea5b = Situs web
 
 whatsapp-did-not-answer-59fe5136 = WhatsApp ora mangsuli. Jajal maneh mengko.
+
+labels-sync-with-your-28cacb76 = Label nyinkron karo HP-mu: label WhatsApp Business, utawa dhaptar ing akun pribadi. Wong sing kok ajak chat ora weruh.

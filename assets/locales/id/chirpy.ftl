@@ -669,7 +669,6 @@ sky-blue-1b795ebe = Biru muda
 
 colour-c630ee81 = Warna
 
-labels-stay-on-this-a2fcf163 = Label hanya tersimpan di komputer ini. Label tidak dikirim ke ponsel Anda atau siapa pun yang Anda ajak chat.
 
 new-label-eb83e12b = Label baru
 
@@ -2096,3 +2095,5 @@ website-3013116a = Situs web
 websites-c703ea5b = Situs web
 
 whatsapp-did-not-answer-59fe5136 = WhatsApp tidak menjawab. Coba lagi nanti.
+
+labels-sync-with-your-28cacb76 = Label tersinkron dengan HP kamu: label WhatsApp Business, atau daftar di akun pribadi. Orang yang kamu ajak chat tidak melihatnya.

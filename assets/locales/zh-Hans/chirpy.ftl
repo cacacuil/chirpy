@@ -544,7 +544,6 @@ sky-blue-1b795ebe = 天蓝色
 
 colour-c630ee81 = 颜色
 
-labels-stay-on-this-a2fcf163 = 标签只保存在这台电脑上，不会同步到手机，聊天对象也看不到。
 
 new-label-eb83e12b = 新建标签
 

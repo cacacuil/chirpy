@@ -23,7 +23,7 @@ pub use encryption::{archive_key_identity, copy_archive_key, forget_archive_key}
 mod favorites;
 pub use favorites::Favorite;
 mod labels;
-pub use labels::{DEFAULT_COLOR, LABEL_LIMIT, NAME_LIMIT};
+pub use labels::{DEFAULT_COLOR, LABEL_LIMIT, NAME_LIMIT, made_here};
 mod pins;
 pub use pins::MAX_ACTIVE as MAX_ACTIVE_PINS;
 pub use pins::{Pinned, Pinner, live_pins, next_pin, shown_pin};

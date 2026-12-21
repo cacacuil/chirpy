@@ -564,7 +564,6 @@ sky-blue-1b795ebe = Azzurro
 
 colour-c630ee81 = Colore
 
-labels-stay-on-this-a2fcf163 = Le etichette restano su questo computer. Non arrivano al telefono né a chi ti scrive.
 
 new-label-eb83e12b = Nuova etichetta
 

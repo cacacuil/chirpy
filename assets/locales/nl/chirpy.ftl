@@ -662,7 +662,6 @@ sky-blue-1b795ebe = Hemelsblauw
 
 colour-c630ee81 = Kleur
 
-labels-stay-on-this-a2fcf163 = Labels blijven op deze computer. Ze worden niet gedeeld met je telefoon of je gesprekspartners.
 
 new-label-eb83e12b = Nieuw label
 

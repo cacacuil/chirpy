@@ -1,9 +1,10 @@
-//! Local chat labels: a name, a colour, and the chats that wear them.
+//! Chat labels: a name, a colour, and the chats that wear them.
 //!
-//! Labels never leave this computer. They are not WhatsApp Business labels or
-//! WhatsApp lists: nothing here syncs to the phone and nothing here talks to
-//! the protocol. The tables say `local_` so that a synced kind can live beside
-//! them one day without a clash.
+//! They are the phone's labels (WhatsApp Business labels, which WhatsApp calls
+//! lists on a personal account), kept here so the window can draw them
+//! offline. A label made here before the phone knew it has an id starting
+//! `label-` until the worker gives it the phone's id (`rename_label`). The
+//! tables keep their old `local_` names.
 
 use rusqlite::params;
 
@@ -150,6 +151,86 @@ impl Archive {
         rows.collect()
     }
 
+    /// Files a label as the phone has it, under the phone's id: a new one, or
+    /// a new name and colour. Returns whether anything changed. The phone's
+    /// labels are not held to `LABEL_LIMIT`.
+    pub fn file_label(
+        &self,
+        id: &str,
+        name: &str,
+        color_hex: &str,
+        created_at: i64,
+    ) -> Result<bool> {
+        let name = clean_name(name);
+        if id.is_empty() || name.is_empty() {
+            return Ok(false);
+        }
+        let color = clean_color(color_hex);
+        let held: Option<(String, String)> = self
+            .connection
+            .query_row(
+                "SELECT name, color FROM local_labels WHERE id = ?1",
+                params![id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .ok();
+        if held.as_ref() == Some(&(name.clone(), color.clone())) {
+            return Ok(false);
+        }
+        self.connection.execute(
+            "INSERT INTO local_labels (id, name, color, created_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, color = excluded.color",
+            params![id, name, color, created_at],
+        )?;
+        Ok(true)
+    }
+
+    /// Puts a label on a chat or takes it off, as the phone says. A label
+    /// the phone has not described yet shows on the chat once it does.
+    /// Returns whether anything changed.
+    pub fn file_chat_label(&self, chat: &str, label: &str, on: bool) -> Result<bool> {
+        let changed = if on {
+            self.connection.execute(
+                "INSERT OR IGNORE INTO local_chat_labels (chat, label) VALUES (?1, ?2)",
+                params![chat, label],
+            )?
+        } else {
+            self.connection.execute(
+                "DELETE FROM local_chat_labels WHERE chat = ?1 AND label = ?2",
+                params![chat, label],
+            )?
+        };
+        Ok(changed > 0)
+    }
+
+    /// The chats that wear a label.
+    pub fn chats_with_label(&self, label: &str) -> Result<Vec<String>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT chat FROM local_chat_labels WHERE label = ?1 ORDER BY chat")?;
+        let rows = statement.query_map(params![label], |row| row.get::<_, String>(0))?;
+        rows.collect()
+    }
+
+    /// Gives a label made here the id the phone knows it by, keeping its
+    /// chats.
+    pub fn rename_label(&self, old: &str, new: &str) -> Result<()> {
+        let transaction = super::Batch::begin(&self.connection)?;
+        transaction.execute(
+            "UPDATE local_labels SET id = ?2 WHERE id = ?1",
+            params![old, new],
+        )?;
+        transaction.execute(
+            "UPDATE OR IGNORE local_chat_labels SET label = ?2 WHERE label = ?1",
+            params![old, new],
+        )?;
+        transaction.execute(
+            "DELETE FROM local_chat_labels WHERE label = ?1",
+            params![old],
+        )?;
+        transaction.commit()
+    }
+
     /// An id that is free, derived from the creation time.
     fn label_id(&self, created_at: i64) -> Result<String> {
         for suffix in 0..1000 {
@@ -169,6 +250,11 @@ impl Archive {
         }
         Ok(format!("label-{created_at}-{}", self.labels()?.len()))
     }
+}
+
+/// Whether a label was made here and the phone does not know it yet.
+pub fn made_here(id: &str) -> bool {
+    id.starts_with("label-")
 }
 
 /// Trims a label name and caps its length.
@@ -199,6 +285,75 @@ mod tests {
 
     fn archive() -> Archive {
         Archive::in_memory().expect("opens")
+    }
+
+    #[test]
+    fn the_phones_labels_are_filed_and_a_label_made_here_takes_its_id() {
+        let archive = archive();
+        assert!(
+            archive
+                .file_label("7", "Paid", "#22c55e", 5)
+                .expect("files")
+        );
+        assert!(
+            !archive
+                .file_label("7", "Paid", "#22c55e", 5)
+                .expect("files"),
+            "the same label again changes nothing"
+        );
+        assert!(
+            archive
+                .file_label("7", "Paid in full", "#22c55e", 5)
+                .expect("files")
+        );
+        // An association the phone names before the label shows once it is known.
+        assert!(
+            archive
+                .file_chat_label("a@s.whatsapp.net", "9", true)
+                .expect("files")
+        );
+        assert!(
+            archive
+                .chat_labels("a@s.whatsapp.net")
+                .expect("reads")
+                .is_empty()
+        );
+        archive
+            .file_label("9", "New order", "#3b82f6", 6)
+            .expect("files");
+        assert_eq!(
+            archive.chat_labels("a@s.whatsapp.net").expect("reads"),
+            vec!["9".to_owned()]
+        );
+        assert!(
+            archive
+                .file_chat_label("a@s.whatsapp.net", "9", false)
+                .expect("files")
+        );
+        assert!(
+            !archive
+                .file_chat_label("a@s.whatsapp.net", "9", false)
+                .expect("files")
+        );
+        // One made here gets the phone's id and keeps its chats.
+        let mine = archive
+            .create_label("Family", "#ef4444", 10)
+            .expect("creates")
+            .expect("created");
+        assert!(made_here(&mine.id));
+        archive
+            .set_chat_labels("b@s.whatsapp.net", std::slice::from_ref(&mine.id))
+            .expect("assigns");
+        archive.rename_label(&mine.id, "10").expect("renames");
+        assert_eq!(
+            archive.chat_labels("b@s.whatsapp.net").expect("reads"),
+            vec!["10".to_owned()]
+        );
+        assert_eq!(
+            archive.chats_with_label("10").expect("reads"),
+            vec!["b@s.whatsapp.net".to_owned()]
+        );
+        assert!(!made_here("10"));
     }
 
     #[test]

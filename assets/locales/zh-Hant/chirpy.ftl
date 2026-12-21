@@ -544,7 +544,6 @@ sky-blue-1b795ebe = 天藍色
 
 colour-c630ee81 = 顏色
 
-labels-stay-on-this-a2fcf163 = 標籤只儲存在這部電腦上，不會同步到您的手機或對話對象。
 
 new-label-eb83e12b = 新標籤
 

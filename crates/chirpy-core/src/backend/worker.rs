@@ -60,6 +60,7 @@ mod channels;
 mod favorite_chats;
 mod group_admin;
 mod interactive;
+mod labels_sync;
 mod link_preview;
 mod link_preview_setting;
 mod link_watch;
@@ -1425,6 +1426,7 @@ pub async fn run(
         sticker_fetches: HashSet::new(),
         sticker_downloads: HashSet::new(),
         recent_hashes: HashMap::new(),
+        labels_pushing: HashSet::new(),
         emoji_cache: HashMap::new(),
         favorite_fetches: HashSet::new(),
         sticker_pace: Default::default(),
@@ -2073,6 +2075,8 @@ struct Worker {
     /// Cancel flags of the files being sent.
     /// Content hashes of the stickers last listed in Recent, by file.
     recent_hashes: HashMap<PathBuf, String>,
+    /// Labels made here being written to the phone.
+    labels_pushing: HashSet<String>,
     /// Sticker emojis by file, with the size and time they were read at.
     emoji_cache: HashMap<PathBuf, EmojiStamp>,
     /// Favorite stickers being fetched from the phone's list, by hash.
@@ -2965,7 +2969,10 @@ impl Worker {
             .archive
             .create_label(&name, &color_hex, crate::util::now())
         {
-            Ok(Some(_)) => self.emit_labels(),
+            Ok(Some(_)) => {
+                self.emit_labels();
+                self.push_new_labels();
+            }
             Ok(None) => tracing::info!("label not created: full, empty, or taken"),
             Err(error) => tracing::warn!("could not create label: {error}"),
         }
@@ -4898,6 +4905,7 @@ impl Worker {
                 self.retry_avatars();
                 self.pump_read_sync();
                 self.pump_favorite_chats();
+                self.push_new_labels();
                 self.poll_history.reconnect(Instant::now());
                 self.push_favorites();
                 self.fetch_missing_favorites();
@@ -5275,6 +5283,8 @@ impl Worker {
             E::FavoriteStickerUpdate(update) => self.favorite_sticker_update(update),
             E::FavoritesUpdate(update) => self.favorite_chats_update(update),
             E::QuickReplyUpdate(update) => self.quick_reply_update(update),
+            E::LabelEditUpdate(update) => self.label_edit_update(update),
+            E::LabelAssociationUpdate(update) => self.label_association_update(update),
             E::StarUpdate(update) => self.star_update(update),
             E::LockChatUpdate(update) => {
                 let chat = self.canonical(&update.jid);
@@ -10076,21 +10086,50 @@ impl Worker {
                 name,
                 color_hex,
             } => match self.archive.update_label(&id, &name, &color_hex) {
-                Ok(true) => self.emit_labels(),
+                Ok(true) => {
+                    self.emit_labels();
+                    let label = self
+                        .archive
+                        .labels()
+                        .unwrap_or_default()
+                        .into_iter()
+                        .find(|label| label.id == id);
+                    if let Some(label) = label {
+                        self.tell_phone_label(label);
+                    }
+                }
                 Ok(false) => tracing::info!("label not updated: gone, empty, or taken"),
                 Err(error) => tracing::warn!("could not update label: {error}"),
             },
-            Command::DeleteLabel(id) => match self.archive.delete_label(&id) {
-                Ok(true) => self.emit_labels(),
-                Ok(false) => {}
-                Err(error) => tracing::warn!("could not delete label: {error}"),
-            },
+            Command::DeleteLabel(id) => {
+                let chats = self.archive.chats_with_label(&id).unwrap_or_default();
+                match self.archive.delete_label(&id) {
+                    Ok(true) => {
+                        self.emit_labels();
+                        for chat in chats {
+                            self.emit_chat(&chat);
+                        }
+                        self.tell_phone_label_deleted(id);
+                    }
+                    Ok(false) => {}
+                    Err(error) => tracing::warn!("could not delete label: {error}"),
+                }
+            }
             Command::SetChatLabels { chat, labels } => {
+                let before = self.archive.chat_labels(&chat).unwrap_or_default();
                 if let Err(error) = self.archive.set_chat_labels(&chat, &labels) {
                     tracing::warn!("could not assign labels: {error}");
                 }
+                let after = self.archive.chat_labels(&chat).unwrap_or_default();
+                self.tell_phone_chat_labels(&chat, &before, &after);
                 self.emit_chat(&chat);
             }
+            Command::LabelPushed {
+                old,
+                new,
+                name,
+                color_hex,
+            } => self.label_pushed(old, new, name, color_hex),
             Command::SetLocked(chat, locked) => {
                 let _ = self.archive.set_locked(&chat, locked);
                 self.emit_chat(&chat);
@@ -21623,6 +21662,7 @@ pub mod testing {
             sticker_fetches: HashSet::new(),
             sticker_downloads: HashSet::new(),
             recent_hashes: HashMap::new(),
+            labels_pushing: HashSet::new(),
             emoji_cache: HashMap::new(),
             favorite_fetches: HashSet::new(),
             sticker_pace: Default::default(),

@@ -614,12 +614,20 @@ locking the window, hides the chats again.
 
 ## Labels
 
-Labels are yours alone. They stay on this computer, never reach your phone, and
-nobody else sees them. They are not WhatsApp Business labels, and Chirpy does not
-read or change those. Create them under **Settings > Business tools > Labels**,
-per number: choose a name and one of ten colours and choose **Create**. Chirpy
-keeps up to twenty per number. A pencil renames or recolours a label, and the bin
-deletes it; its chats keep their messages.
+Labels sync with your phone both ways. On a WhatsApp Business number they are
+its business labels; on a personal number WhatsApp shows them as lists. Nobody
+you chat with sees them. Create them under **Settings > Business tools >
+Labels**, per number: choose a name and one of ten colours and choose
+**Create**. Chirpy keeps up to twenty per number. A pencil renames or recolours
+a label, and the bin deletes it; its chats keep their messages.
+
+A change made here shows at once and reaches the phone while the number is
+connected. A label made while the number is offline reaches the phone, with its
+chats, the next time it connects; labels made in Chirpy before it synced them go
+to the phone the same way. WhatsApp numbers its label colours, and Chirpy draws
+the phone's in its own ten, so a colour picked on the phone can look a little
+different here. The phone's system lists (Unread, Favourites, Groups) are not
+labels and do not show here.
 
 A chat can wear several labels. The **Labels** part of a chat's menu lists them
 with a check beside those the chat wears; click one to add or remove it. A label

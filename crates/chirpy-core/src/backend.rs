@@ -1473,6 +1473,18 @@ pub enum Command {
     FetchCatalog,
     /// Internal: WhatsApp answered a business request.
     BusinessAnswered(BusinessAnswer),
+    /// Internal: a label made here was written to the phone, under `new`,
+    /// or not (`None`).
+    LabelPushed {
+        /// The id it had here.
+        old: String,
+        /// The phone's id for it.
+        new: Option<String>,
+        /// The name that was written.
+        name: String,
+        /// The colour that was written.
+        color_hex: String,
+    },
     /// Reacts to a message with an emoji.
     React {
         /// The chat concerned.

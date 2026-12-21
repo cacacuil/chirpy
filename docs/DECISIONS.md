@@ -263,6 +263,11 @@ each section.
   the whole inbox and switches to it. Opening a chat marks it read, so
   pressing again reaches the next. ⌘1 to ⌘9 (Ctrl off macOS) show a
   number's chats, matching the platform's other shortcuts instead of ⌃.
+- **Labels sync with the phone (2026-12-21).** They were local only; the
+  person asked for WhatsApp Business labels to sync. A change is filed here
+  at once and told to the phone while connected, so labels keep working
+  offline; labels made earlier are written to the phone at the next
+  connection. On a personal number the same actions are WhatsApp's lists.
 - **Labels are toggled from a chat's menu.** A chat wears any of its
   number's labels (`Command::SetChatLabels` with the whole new set). Labels
   come from the phone; the GPUI window cannot make or rename one yet

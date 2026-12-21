@@ -638,7 +638,6 @@ sky-blue-1b795ebe = Gök mavisi
 
 colour-c630ee81 = Renk
 
-labels-stay-on-this-a2fcf163 = Etiketler bu bilgisayarda kalır. Telefonunuza veya sohbet ettiğiniz kişilere iletilmez.
 
 new-label-eb83e12b = Yeni etiket
 
