@@ -2097,3 +2097,17 @@ websites-c703ea5b = Situs wéb
 whatsapp-did-not-answer-59fe5136 = WhatsApp teu ngajawab. Cobian deui engké.
 
 labels-sync-with-your-28cacb76 = Label disinkronkeun jeung HP anjeun: label WhatsApp Business, atawa daptar dina akun pribadi. Jalma anu diajak chat teu ningali.
+
+closed-now-opens-time-cb8140d8 = Ayeuna tutup · buka { $time }
+
+closed-today-cda2ace8 = Dinten ieu tutup
+
+crop-1909c537 = Potong
+
+crop-and-turn-6f3c6971 = Potong sareng puter
+
+draw-0f6d1e33 = Gambar
+
+open-now-closes-time-16676830 = Ayeuna buka · tutup { $time }
+
+text-3e142d5e = Téks

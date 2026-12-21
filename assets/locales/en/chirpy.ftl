@@ -334,6 +334,10 @@ close-search-7a930a65 = Close search
 
 closed-3201cae5 = Closed
 
+closed-now-opens-time-cb8140d8 = Closed now · opens { $time }
+
+closed-today-cda2ace8 = Closed today
+
 code-795db914 = Code
 
 collapse-sidebar-e6a40a16 = Collapse sidebar
@@ -630,6 +634,10 @@ create-pack-f2090712 = Create pack
 
 creating-01fcd896 = Creating…
 
+crop-1909c537 = Crop
+
+crop-and-turn-6f3c6971 = Crop and turn
+
 ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus and Ctrl+Minus work anywhere, and Ctrl+0 resets it.
 
 current-password-8eedf1f3 = Current password
@@ -715,6 +723,8 @@ downloads-and-space-used-d6f25b52 = Downloads and space used
 draft-text-2f5739e7 = Draft: { $text }
 
 drag-a-number-to-c38e8151 = Drag a number to change its place in the sidebar.
+
+draw-0f6d1e33 = Draw
 
 each-answer-must-be-10cdb519 = Each answer must be different.
 
@@ -1414,6 +1424,8 @@ open-folder-713a842f = Open folder
 
 open-in-a-map-5ad20d6d = Open in a map
 
+open-now-closes-time-16676830 = Open now · closes { $time }
+
 open-themes-folder-64678e0b = Open themes folder
 
 open-whatsapp-on-your-f3b1743d = Open WhatsApp on your phone.
@@ -1813,6 +1825,8 @@ tab-changes-what-is-540921b1 = Tab changes what is searched · Enter runs
 tap-link-with-phone-4a90e86f = Tap Link with phone number instead, and type this code.
 
 teal-4f1a533b = Teal
+
+text-3e142d5e = Text
 
 text-file-f8f2191c = Text file
 

@@ -340,8 +340,12 @@ impl Shell {
             .and_then(|state| state.me.as_deref())
             == Some(chat.id.as_str());
         let business = (chirpy_core::model::phone_of(&chat.id).is_some() && !own)
-            .then(|| self.business_info(key, tokens))
+            .then(|| self.business_info(key, tokens, cx))
             .flatten();
+        // Three groups, a line between each: who they are (the business
+        // profile), this chat's own settings, then what reaches beyond it.
+        let line = || crate::widgets::rule(tokens).mx(px(8.)).my(px(8.));
+        let business = business.map(|business| v_flex().child(business).child(line()));
         v_flex()
             .w_full()
             .gap(px(2.))
@@ -392,9 +396,9 @@ impl Shell {
                     &[("count", &common.len().to_string())],
                 );
                 column
+                    .child(line())
                     .child(
                         div()
-                            .pt(px(12.))
                             .pb(px(4.))
                             .px(px(8.))
                             .text_size(size::meta())
@@ -416,8 +420,8 @@ impl Shell {
                     }))
             })
             .when_some(block, |column, item| {
-                column.child(
-                    div().pt(px(12.)).child(
+                column.child(line()).child(
+                    div().child(
                         row_frame("person-block".into(), false, tokens)
                             .when(item.enabled, |row| {
                                 row.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
@@ -591,6 +595,8 @@ impl Shell {
             });
         let edit_key = key.clone();
         let permissions_key = key.clone();
+        // A line under the description, when there is one or room for one.
+        let described = describing.is_some() || description.is_some() || editable;
         v_flex()
             .w_full()
             .gap(px(8.))
@@ -630,6 +636,9 @@ impl Shell {
                     })
                     .into_any_element(),
             })
+            .when(described, |column| {
+                column.child(crate::widgets::rule(tokens).mx(px(8.)))
+            })
             .when(chat.can_manage_group(), |column| {
                 column.child(
                     row_frame("group-permissions".into(), false, tokens)
@@ -650,8 +659,8 @@ impl Shell {
                 column.child(self.members_section(key, chat, tokens, cx))
             })
             .when_some(self.leave_kind(key, chat), |column, leave| {
-                column.child(
-                    div().pt(px(8.)).child(
+                column.child(crate::widgets::rule(tokens).mx(px(8.))).child(
+                    div().child(
                         button(
                             "group-leave",
                             match leave {

@@ -208,10 +208,19 @@ impl Shell {
             );
         }
         let profiles: Vec<_> = self.manager.roster().shown().collect();
-        let mut numbers = h_flex().px(px(12.)).pb(px(8.)).gap(px(4.)).flex_wrap();
+        // One line however many numbers there are: it scrolls sideways
+        // (a wheel turned over it scrolls it too) rather than wrapping a
+        // last number onto a line of its own.
+        let mut numbers = h_flex()
+            .id("number-filter")
+            .px(px(12.))
+            .pb(px(8.))
+            .gap(px(4.))
+            .overflow_x_scroll();
         if profiles.len() > 1 {
             numbers = numbers.child(
                 pill("number-all".into(), self.inbox_number.is_none(), tokens)
+                    .flex_shrink_0()
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.set_number(None, cx)))
                     .child(translated(self.locale, "Every number")),
             );
@@ -224,6 +233,7 @@ impl Shell {
                         active,
                         tokens,
                     )
+                    .flex_shrink_0()
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         this.set_number(Some(id.clone()), cx)
                     }))

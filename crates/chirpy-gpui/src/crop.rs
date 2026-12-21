@@ -37,8 +37,29 @@ use crate::shell::{Overlay, Shell};
 use crate::theme::Tokens;
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
-/// The room the picture is fitted into.
+/// The least room the picture is fitted into, in points.
 const ROOM: (f32, f32) = (480., 340.);
+/// The most room it takes on a large window: past this the copy kept for
+/// the screen (`SHOWN_SIDE`) would be stretched.
+const ROOM_MOST: (f32, f32) = (960., 720.);
+/// What the dialog takes around the picture: its padding across, and its
+/// tools, options, buttons and gaps down, with the window's margin.
+const AROUND: (f32, f32) = (40., 260.);
+
+/// The room the picture gets in a window of `viewport`, in points.
+pub(crate) fn room(viewport: gpui::Size<Pixels>) -> (f32, f32) {
+    let width = crate::scale::points(viewport.width) - 96. - AROUND.0;
+    let height = crate::scale::points(viewport.height) - 96. - AROUND.1;
+    (
+        width.clamp(ROOM.0, ROOM_MOST.0),
+        height.clamp(ROOM.1, ROOM_MOST.1),
+    )
+}
+
+/// The editor dialog's width in a window of `viewport`.
+pub(crate) fn dialog_width(viewport: gpui::Size<Pixels>) -> Pixels {
+    px(room(viewport).0 + AROUND.0)
+}
 /// The longest side of the copy kept for the screen; crops are still made
 /// from the original.
 const SHOWN_SIDE: u32 = 960;
@@ -130,6 +151,8 @@ pub(crate) struct PictureEditor {
     /// The text field, made the first time the text tool is chosen.
     text: Option<(Entity<InputState>, Subscription)>,
     area: Rc<Cell<Bounds<Pixels>>>,
+    /// The room the picture has, from the window's size at the last frame.
+    room: Cell<(f32, f32)>,
     /// Takes the arrow keys while the dialog is up.
     focus: FocusHandle,
     focused: Cell<bool>,
@@ -178,6 +201,7 @@ impl PictureEditor {
             stickers: None,
             text: None,
             area: Rc::new(Cell::new(Bounds::default())),
+            room: Cell::new(ROOM),
             focus,
             focused: Cell::new(false),
         })
@@ -186,7 +210,8 @@ impl PictureEditor {
     /// Screen points per source pixel.
     fn zoom(&self) -> f32 {
         let (width, height) = self.edit.displayed_size();
-        (ROOM.0 / width as f32).min(ROOM.1 / height as f32)
+        let (room_width, room_height) = self.room.get();
+        (room_width / width as f32).min(room_height / height as f32)
     }
 
     fn turn(&mut self, clockwise: bool) {
@@ -697,6 +722,7 @@ impl Shell {
         if !editor.focused.replace(true) {
             window.focus(&editor.focus, cx);
         }
+        editor.room.set(room(window.viewport_size()));
         let zoom = editor.zoom();
         let (width, height) = editor.edit.displayed_size();
         let (view_width, view_height) = (width as f32 * zoom, height as f32 * zoom);
@@ -866,29 +892,40 @@ impl Shell {
         let tool = |id: &'static str, label: &'static str| {
             button(id, translated(self.locale, label), Look::Plain, tokens)
         };
-        let picker = |id: &'static str, icon: IconName, label: &'static str, which: Tool| {
+        // Each tool shows its name under its icon; the tooltip may say more.
+        let picker = |id: &'static str,
+                      icon: IconName,
+                      (name, about): (gpui::SharedString, gpui::SharedString),
+                      which: Tool| {
             let chosen = editor.tool == which;
-            div()
+            let color = if chosen {
+                tokens.foreground
+            } else {
+                tokens.muted_foreground
+            };
+            v_flex()
                 .id(id)
                 .reachable(tokens)
-                .labelled(translated(self.locale, label))
-                .p(px(6.))
+                .labelled(about)
+                .items_center()
+                .gap(px(2.))
+                .min_w(px(56.))
+                .px(px(6.))
+                .py(px(4.))
                 .rounded(px(6.))
                 .cursor_pointer()
                 .when(chosen, |it| it.bg(tokens.selected))
                 .hover(|it| it.bg(tokens.muted))
-                .child(icon_of(
-                    icon,
-                    if chosen {
-                        tokens.foreground
-                    } else {
-                        tokens.muted_foreground
-                    },
-                ))
+                .child(icon_of(icon, color))
+                .child(div().text_size(px(11.)).text_color(color).child(name))
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     this.choose_picture_tool(which, window, cx)
                 }))
         };
+        let draw = translated(self.locale, "Draw");
+        let text = translated(self.locale, "Text");
+        let emoji = translated(self.locale, "Emoji");
+        let stickers = translated(self.locale, "Stickers");
         let undo = div()
             .id("picture-undo")
             .reachable(tokens)
@@ -1115,27 +1152,46 @@ impl Shell {
                     .child(picker(
                         "picture-crop",
                         IconName::Crop,
-                        "Crop and turn",
+                        (
+                            translated(self.locale, "Crop"),
+                            translated(self.locale, "Crop and turn"),
+                        ),
                         Tool::Crop,
                     ))
-                    .child(picker("picture-draw", IconName::Pencil, "Draw", Tool::Draw))
-                    .child(picker("picture-text", IconName::Type, "Text", Tool::Text))
+                    .child(picker(
+                        "picture-draw",
+                        IconName::Pencil,
+                        (draw.clone(), draw),
+                        Tool::Draw,
+                    ))
+                    .child(picker(
+                        "picture-text",
+                        IconName::Type,
+                        (text.clone(), text),
+                        Tool::Text,
+                    ))
                     .child(picker(
                         "picture-emoji-tool",
                         IconName::FaceSlightlySmiling,
-                        "Emoji",
+                        (emoji.clone(), emoji),
                         Tool::Emoji,
                     ))
                     .child(picker(
                         "picture-sticker-tool",
                         IconName::Sticker,
-                        "Stickers",
+                        (stickers.clone(), stickers),
                         Tool::Sticker,
                     ))
                     .child(div().flex_1())
                     .child(undo),
             )
-            .child(div().h(px(ROOM.1)).flex().items_center().child(picture))
+            .child(
+                div()
+                    .h(px(editor.room.get().1))
+                    .flex()
+                    .items_center()
+                    .child(picture),
+            )
             // One height for every tool, so the dialog does not jump.
             .child(h_flex().w_full().h(px(64.)).items_start().child(options))
             .child(

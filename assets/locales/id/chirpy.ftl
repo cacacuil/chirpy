@@ -2097,3 +2097,17 @@ websites-c703ea5b = Situs web
 whatsapp-did-not-answer-59fe5136 = WhatsApp tidak menjawab. Coba lagi nanti.
 
 labels-sync-with-your-28cacb76 = Label tersinkron dengan HP kamu: label WhatsApp Business, atau daftar di akun pribadi. Orang yang kamu ajak chat tidak melihatnya.
+
+closed-now-opens-time-cb8140d8 = Tutup sekarang · buka { $time }
+
+closed-today-cda2ace8 = Tutup hari ini
+
+crop-1909c537 = Potong
+
+crop-and-turn-6f3c6971 = Potong dan putar
+
+draw-0f6d1e33 = Gambar
+
+open-now-closes-time-16676830 = Buka sekarang · tutup { $time }
+
+text-3e142d5e = Teks

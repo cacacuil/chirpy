@@ -39,7 +39,13 @@ The sidebar lists:
 The button at the left of the title bar, or `Ctrl+B` (Command+B on macOS),
 narrows the sidebar to a rail of icons and widens it again. In the Inbox, tabs above the list show **All**, **Unread** and
 **Mentions**, and with more than one number a filter picks **Every number** or
-one of them. Chats are grouped under **Today**, **Yesterday** and **Earlier**.
+one of them; the filter stays on one line and scrolls sideways when the numbers
+do not fit. Chats are grouped under **Today**, **Yesterday** and **Earlier**.
+When the list mixes numbers, a coloured dot on each chat's picture says which
+number it is on, and the number's name shows on the row under the pointer and
+on the open chat. A number that is offline or whose phone has been away shows
+one thin line above the list; one that was unlinked or failed shows a box with
+what to do.
 
 A chat row shows the chat's picture, its name, the latest message or your
 unsent draft, and its unread count. Icons mark a pinned or muted chat, and an
@@ -212,8 +218,8 @@ are staged, a **Send as files, in their original quality** switch sends them
 unchanged, as documents. Videos go as playable video messages only when they
 are MP4; other formats go as documents.
 
-On a staged picture, **Edit picture** opens the picture editor. Its tools are
-along the top:
+On a staged picture, **Edit picture** opens the picture editor, which grows
+with the window. Its tools are along the top, each named under its icon:
 
 - **Crop and turn**: drag an edge or corner to resize the region you keep, drag
   inside it to move it, and use **Turn left**, **Turn right** and **Reset**. The
@@ -471,7 +477,8 @@ parts of words, ignoring case and accents. A message result takes you to the
 message in its chat.
 
 `Alt+Down` and `Alt+Up` open the next and the previous unread chat down or up
-the list. `Ctrl+1` to `Ctrl+9` show the chats of the first nine numbers.
+the list. `Ctrl+1` to `Ctrl+9` show the chats of the first nine numbers; a
+number's key shows beside it in the sidebar under the pointer.
 
 **Search in this chat** (the magnifier in the chat header) opens a bar with that
 chat's matches, newest first. A match takes you to its message, loading older
@@ -638,8 +645,9 @@ chats that wear it.
 
 When a person you chat with is a WhatsApp Business account, their info panel
 shows **Business account** with what their profile says: the description,
-category, address, opening hours for each day of the week, email and
-websites. A website opens in your browser. Chirpy asks WhatsApp for it the first
+category, address, opening hours, email and websites. The hours fold into one
+line saying whether the business is open now and until when, by the business's
+own time zone; click it for the whole week, today's in bold. A website opens in your browser. Chirpy asks WhatsApp for it the first
 time you open the panel in a session; nothing is shown for anyone else.
 
 If a number you linked is a WhatsApp Business account,

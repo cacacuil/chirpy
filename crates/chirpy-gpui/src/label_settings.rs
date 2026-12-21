@@ -217,7 +217,7 @@ impl Shell {
         let store = self.manager.store();
         v_flex()
             .gap(px(8.))
-            .child(div().font_weight(FontWeight::MEDIUM).child(translated(locale, "Labels")))
+            .child(crate::settings::heading(translated(locale, "Labels"), tokens))
             .child(
                 div()
                     .text_size(size::meta())

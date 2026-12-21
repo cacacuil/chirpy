@@ -2097,3 +2097,17 @@ websites-c703ea5b = Situs web
 whatsapp-did-not-answer-59fe5136 = WhatsApp ora mangsuli. Jajal maneh mengko.
 
 labels-sync-with-your-28cacb76 = Label nyinkron karo HP-mu: label WhatsApp Business, utawa dhaptar ing akun pribadi. Wong sing kok ajak chat ora weruh.
+
+closed-now-opens-time-cb8140d8 = Saiki tutup · bukak { $time }
+
+closed-today-cda2ace8 = Dina iki tutup
+
+crop-1909c537 = Potong
+
+crop-and-turn-6f3c6971 = Potong lan puter
+
+draw-0f6d1e33 = Gambar
+
+open-now-closes-time-16676830 = Saiki bukak · tutup { $time }
+
+text-3e142d5e = Teks

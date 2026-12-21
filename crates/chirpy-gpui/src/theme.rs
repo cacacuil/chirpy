@@ -282,6 +282,9 @@ pub fn apply(
     Theme::update(cx, |theme| {
         theme.font_size = size::body();
         theme.radius = size::radius();
+        // Toasts sit at the bottom middle, clear of a dialog's close
+        // button and the header's controls in the top corners.
+        theme.notification.placement = gpui::Anchor::BottomCenter;
         let colors = &mut theme.colors;
         colors.background = tokens.background;
         colors.foreground = tokens.foreground;

@@ -180,11 +180,10 @@ impl Shell {
         };
         v_flex()
             .gap(px(8.))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(translated(locale, "Quick replies")),
-            )
+            .child(crate::settings::heading(
+                translated(locale, "Quick replies"),
+                tokens,
+            ))
             .child(note(translated(
                 locale,
                 "Type / and a shortcut in a chat to write the reply, then send it yourself. They sync with your phone.",

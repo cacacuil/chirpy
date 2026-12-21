@@ -87,6 +87,11 @@ pub fn row_frame(id: SharedString, active: bool, tokens: &Tokens) -> gpui::State
         .when(!active, |row| row.hover(|style| style.bg(tokens.muted)))
 }
 
+/// A thin line between groups of rows.
+pub fn rule(tokens: &Tokens) -> gpui::Div {
+    div().flex_shrink_0().h(px(1.)).bg(tokens.border)
+}
+
 pub fn section(text: SharedString, tokens: &Tokens) -> impl IntoElement {
     div()
         .pt(px(12.))

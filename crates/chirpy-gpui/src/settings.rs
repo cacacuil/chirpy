@@ -1441,11 +1441,7 @@ pub(crate) fn heading(text: SharedString, tokens: &Tokens) -> impl IntoElement {
 
 /// A thin line between the sections of a settings page.
 fn divider(tokens: &Tokens) -> AnyElement {
-    div()
-        .my(px(4.))
-        .h(px(1.))
-        .bg(tokens.border)
-        .into_any_element()
+    crate::widgets::rule(tokens).my(px(4.)).into_any_element()
 }
 
 /// A page of the left column: its icon, its name and what it holds.

@@ -536,6 +536,7 @@ fn demo_business(chat: &str) -> Option<chirpy_core::model::BusinessProfile> {
     };
     match chat {
         "15550100003@s.whatsapp.net" => Some(BusinessProfile {
+            timezone: None,
             description: "Fresh fruit, bread and everyday groceries around the corner.".into(),
             categories: vec!["Grocery Store".into()],
             address: Some("12 Example Street, Springfield".into()),
@@ -552,6 +553,7 @@ fn demo_business(chat: &str) -> Option<chirpy_core::model::BusinessProfile> {
                 .collect(),
         }),
         "15550100022@s.whatsapp.net" => Some(BusinessProfile {
+            timezone: None,
             description: "Printing and binding, same day.".into(),
             categories: vec!["Printing Service".into()],
             address: Some("4 Sample Lane, Shelbyville".into()),

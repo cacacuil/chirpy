@@ -296,6 +296,8 @@ pub struct Shell {
     pub(crate) inbox_unread: bool,
     /// The one number the inbox shows, or every number.
     pub(crate) inbox_number: Option<AccountId>,
+    /// The chat row under the pointer, which names its number.
+    pub(crate) hovered_chat: Option<ChatKey>,
     /// The chat list's rows and their scroll.
     pub(crate) rows: ListState,
     pub(crate) entries: Vec<Entry>,
@@ -533,6 +535,7 @@ impl Shell {
             selection: Selection::Inbox,
             inbox_unread: false,
             inbox_number: None,
+            hovered_chat: None,
             rows: ListState::new(0, ListAlignment::Top, px(200.)),
             entries: Vec::new(),
             reveal_open: false,
@@ -1382,6 +1385,7 @@ impl Shell {
             active,
             tokens,
         )
+        .group("account-row")
         .h(px(44.))
         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             if event.click_count() >= 2 {
@@ -1420,9 +1424,13 @@ impl Shell {
                 }),
         )
         .when(unread > 0, |row| row.child(badge(unread, tokens)))
+        // The key that opens the number shows under the pointer only: on
+        // every row at once it was more ink than help.
         .when(index < 9, |row| {
             row.child(
                 div()
+                    .invisible()
+                    .group_hover("account-row", |style| style.visible())
                     .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
                     .child(shortcut(&(index + 1).to_string())),
@@ -1910,7 +1918,23 @@ impl Shell {
             .then(|| self.community_line(&key.account, chat))
             .flatten();
         let opened = key.clone();
+        let hovered = key.clone();
+        // The avatar's dot already says which number; its name shows on
+        // the row in hand only. (A style that hides it until hovered
+        // would change its layout between prepaint and paint.)
+        let named = chip
+            .clone()
+            .filter(|_| active || self.hovered_chat.as_ref() == Some(&key));
         row_frame(id, active, tokens)
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                // Leaving a row clears it only if no other row took over.
+                let now = over.then(|| hovered.clone());
+                let ours = *over || this.hovered_chat.as_ref() == Some(&hovered);
+                if ours && this.hovered_chat != now {
+                    this.hovered_chat = now;
+                    cx.notify();
+                }
+            }))
             .h(size::row())
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 this.open_chat(opened.clone(), window, cx)
@@ -2001,7 +2025,7 @@ impl Shell {
                                     .text_color(preview_color)
                                     .child(preview),
                             )
-                            .when_some(chip, |row, (name, tint)| {
+                            .when_some(named, |row, (name, tint)| {
                                 row.child(account_chip(name, tint, tokens))
                             })
                             .when(muted, |row| {
@@ -2233,6 +2257,7 @@ impl Shell {
             Overlay::Settings => (window.viewport_size().width - px(96.)).min(px(1040.)),
             Overlay::Link => px(600.),
             Overlay::SharedMedia(_) => px(660.),
+            Overlay::Crop => crate::crop::dialog_width(window.viewport_size()),
             Overlay::Palette
             | Overlay::Unlink(_)
             | Overlay::Poll
@@ -2240,7 +2265,6 @@ impl Shell {
             | Overlay::StickerMaker
             | Overlay::ChannelLink
             | Overlay::NewChannel
-            | Overlay::Crop
             | Overlay::ConfirmSelection { .. }
             | Overlay::Forward
             | Overlay::NewChat

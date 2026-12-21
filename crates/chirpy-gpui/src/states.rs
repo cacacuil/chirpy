@@ -118,13 +118,30 @@ impl Shell {
                 ),
             };
             let relink = (found == Trouble::Unlinked).then(|| account.clone());
-            // A number that failed or was unlinked has stopped; the others
-            // only wait.
-            let tone = if matches!(found, Trouble::Failed(_) | Trouble::Unlinked) {
-                tokens.danger
-            } else {
-                tokens.warning
-            };
+            // A number that failed or was unlinked has stopped and asks for
+            // the reader; the others only wait, so they take one thin line
+            // and leave the list its room.
+            if !matches!(found, Trouble::Failed(_) | Trouble::Unlinked) {
+                column = column.child(
+                    h_flex()
+                        .gap(px(6.))
+                        .px(px(8.))
+                        .py(px(3.))
+                        .rounded(size::radius())
+                        .bg(tokens.warning.opacity(0.12))
+                        .text_size(size::meta())
+                        .child(icon_of(icon, tokens.warning))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .child(format!("{number} · {text}")),
+                        ),
+                );
+                continue;
+            }
+            let tone = tokens.danger;
             column = column.child(
                 v_flex()
                     .gap(px(6.))

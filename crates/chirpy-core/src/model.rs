@@ -3193,6 +3193,84 @@ pub struct BusinessProfile {
     pub websites: Vec<String>,
     /// When it is open, a day at a time; a day it is closed is not listed.
     pub hours: Vec<BusinessDay>,
+    /// The time zone its hours are kept in (an IANA name), when it says.
+    pub timezone: Option<String>,
+}
+
+impl BusinessProfile {
+    /// Where the business's day stands at `at` (Unix seconds), by its own
+    /// clock (the reader's when it names no zone), or `None` when it lists
+    /// no hours.
+    pub fn open_now(&self, at: i64) -> Option<OpenNow> {
+        if self.hours.is_empty() {
+            return None;
+        }
+        let (day, minute) = self.clock_at(at)?;
+        Some(open_at(&self.hours, day, minute))
+    }
+
+    /// The day (0 for Monday) and minute past midnight at `at` by the
+    /// business's clock, the reader's when it names no zone.
+    pub fn clock_at(&self, at: i64) -> Option<(u8, u32)> {
+        let zone = self
+            .timezone
+            .as_deref()
+            .and_then(|name| jiff::tz::TimeZone::get(name).ok())
+            .unwrap_or_else(jiff::tz::TimeZone::system);
+        let time = jiff::Timestamp::from_second(at)
+            .ok()?
+            .to_zoned_datetime(zone);
+        let day = time.weekday().to_monday_zero_offset() as u8;
+        Some((day, time.hour() as u32 * 60 + time.minute() as u32))
+    }
+}
+
+/// Where a business's day stands, for the line its hours fold into.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenNow {
+    /// Open all day today.
+    AllDay,
+    /// Today by appointment only.
+    ByAppointment,
+    /// Open now, until this minute of the day.
+    OpenUntil(u32),
+    /// Closed now, opening at this minute later today.
+    OpensAt(u32),
+    /// Closed for the rest of today.
+    ClosedToday,
+}
+
+/// Where `day` (0 for Monday) stands at `minute` past midnight. A range
+/// that ends before it starts runs past midnight.
+pub fn open_at(hours: &[BusinessDay], day: u8, minute: u32) -> OpenNow {
+    let today: Vec<DayHours> = hours
+        .iter()
+        .filter(|open| open.day == day)
+        .map(|open| open.hours)
+        .collect();
+    if today.contains(&DayHours::AllDay) {
+        return OpenNow::AllDay;
+    }
+    let mut opens: Option<u32> = None;
+    for hours in &today {
+        if let DayHours::Open { from, until } = *hours {
+            let open = if until > from {
+                (from..until).contains(&minute)
+            } else {
+                minute >= from
+            };
+            if open {
+                return OpenNow::OpenUntil(until);
+            }
+            if from > minute {
+                opens = Some(opens.map_or(from, |earlier| earlier.min(from)));
+            }
+        }
+    }
+    if today.contains(&DayHours::ByAppointment) {
+        return OpenNow::ByAppointment;
+    }
+    opens.map_or(OpenNow::ClosedToday, OpenNow::OpensAt)
 }
 
 /// One day's opening hours on a business profile.
@@ -4104,6 +4182,46 @@ mod tests {
             points: vec![(1., 1.)],
         };
         assert_eq!(stroke.reach(), None);
+    }
+
+    #[test]
+    fn a_business_day_says_whether_it_is_open_and_until_when() {
+        let open = |day, from, until| BusinessDay {
+            day,
+            hours: DayHours::Open { from, until },
+        };
+        // Monday 08:00 to 12:00 and 13:00 to 17:30; Tuesday by appointment;
+        // Wednesday all day; Friday from 20:00 past midnight to 02:00.
+        let week = [
+            open(0, 480, 720),
+            open(0, 780, 1050),
+            BusinessDay {
+                day: 1,
+                hours: DayHours::ByAppointment,
+            },
+            BusinessDay {
+                day: 2,
+                hours: DayHours::AllDay,
+            },
+            open(4, 1200, 120),
+        ];
+        assert_eq!(open_at(&week, 0, 420), OpenNow::OpensAt(480));
+        assert_eq!(open_at(&week, 0, 600), OpenNow::OpenUntil(720));
+        assert_eq!(open_at(&week, 0, 750), OpenNow::OpensAt(780));
+        assert_eq!(open_at(&week, 0, 1100), OpenNow::ClosedToday);
+        assert_eq!(open_at(&week, 1, 600), OpenNow::ByAppointment);
+        assert_eq!(open_at(&week, 2, 10), OpenNow::AllDay);
+        assert_eq!(open_at(&week, 3, 600), OpenNow::ClosedToday);
+        assert_eq!(open_at(&week, 4, 1300), OpenNow::OpenUntil(120));
+        let profile = BusinessProfile {
+            hours: week.to_vec(),
+            timezone: Some("UTC".into()),
+            ..BusinessProfile::default()
+        };
+        // 2026-12-21 was a Monday; 10:00 UTC.
+        let monday_ten = 1_797_847_200;
+        assert_eq!(profile.open_now(monday_ten), Some(OpenNow::OpenUntil(720)));
+        assert_eq!(BusinessProfile::default().open_now(monday_ten), None);
     }
 
     #[test]

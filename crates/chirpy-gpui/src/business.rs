@@ -12,13 +12,14 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
+use gpui::AppContext as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ObjectFit, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
     StyledImage as _, Subscription, Window, div, img,
 };
-use gpui_component::input::{Input, InputState};
+use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
@@ -26,7 +27,7 @@ use chirpy_core::backend::{Command, Event};
 use chirpy_core::i18n::Locale;
 use chirpy_core::model::{
     AccountId, BusinessDay, BusinessFailure, BusinessProfile, BusinessProfileEdit, DayHours,
-    Product, clock,
+    OpenNow, Product, clock,
 };
 use chirpy_core::store::ChatKey;
 
@@ -53,12 +54,14 @@ pub(crate) struct Business {
     saving: bool,
     /// Our own catalog, once asked for: `None` while it loads.
     catalogs: HashMap<AccountId, Option<Result<Vec<Product>, BusinessFailure>>>,
+    /// The profiles whose whole week of hours is unfolded.
+    week_shown: HashSet<ChatKey>,
 }
 
 /// The fields of our own profile while it is edited.
 struct ProfileForm {
     account: AccountId,
-    description: Entity<InputState>,
+    description: Entity<TextareaState>,
     address: Entity<InputState>,
     email: Entity<InputState>,
     websites: [Entity<InputState>; 2],
@@ -142,10 +145,16 @@ impl Shell {
     }
 
     /// The business part of a person's info panel, when they are a business.
-    pub(crate) fn business_info(&self, key: &ChatKey, tokens: &Tokens) -> Option<AnyElement> {
+    pub(crate) fn business_info(
+        &self,
+        key: &ChatKey,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let Ok(Some(profile)) = self.business_answer(key)? else {
             return None;
         };
+        let hours = self.business_hours(key, profile, tokens, cx);
         Some(
             v_flex()
                 .w_full()
@@ -161,7 +170,92 @@ impl Shell {
                         .child(icon_of(IconName::Briefcase, tokens.muted_foreground))
                         .child(translated(self.locale, "Business account")),
                 )
-                .child(profile_details(self.locale, profile, tokens))
+                .child(profile_details(profile, hours, tokens))
+                .into_any_element(),
+        )
+    }
+
+    /// A business's hours folded to where today stands ("Open now ·
+    /// closes 17:00"), its whole week under it once clicked, today's in
+    /// bold. Nothing when it lists no hours.
+    fn business_hours(
+        &self,
+        key: &ChatKey,
+        profile: &BusinessProfile,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let locale = self.locale;
+        let at = chirpy_core::util::now();
+        let now = profile.open_now(at)?;
+        let today = profile.clock_at(at).map(|(day, _)| day);
+        let at_time = |text: SharedString, minute: u32| {
+            SharedString::from(chirpy_core::i18n::fill(&text, &[("time", &clock(minute))]))
+        };
+        let (state, color) = match now {
+            OpenNow::AllDay => (translated(locale, "Open 24 hours"), tokens.accent),
+            OpenNow::ByAppointment => {
+                (translated(locale, "By appointment only"), tokens.foreground)
+            }
+            OpenNow::OpenUntil(until) => (
+                at_time(translated(locale, "Open now · closes {time}"), until),
+                tokens.accent,
+            ),
+            OpenNow::OpensAt(from) => (
+                at_time(translated(locale, "Closed now · opens {time}"), from),
+                tokens.danger,
+            ),
+            OpenNow::ClosedToday => (translated(locale, "Closed today"), tokens.danger),
+        };
+        let unfolded = self.business.week_shown.contains(key);
+        let toggle = key.clone();
+        Some(
+            v_flex()
+                .gap(px(4.))
+                .child(
+                    h_flex()
+                        .id(SharedString::from(format!(
+                            "business-hours-{}-{}",
+                            key.account.as_str(),
+                            key.chat
+                        )))
+                        .gap(px(8.))
+                        .cursor_pointer()
+                        .child(icon_of(IconName::Clock, tokens.muted_foreground))
+                        .child(div().flex_1().min_w_0().text_color(color).child(state))
+                        .child(icon_of(
+                            if unfolded {
+                                IconName::ChevronUp
+                            } else {
+                                IconName::ChevronDown
+                            },
+                            tokens.muted_foreground,
+                        ))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            let shown = &mut this.business.week_shown;
+                            if !shown.remove(&toggle) {
+                                shown.insert(toggle.clone());
+                            }
+                            cx.notify();
+                        })),
+                )
+                .when(unfolded, |column| {
+                    column.child(v_flex().pl(px(24.)).gap(px(2.)).children(
+                        week(&profile.hours).into_iter().map(|(day, hours)| {
+                            h_flex()
+                                .gap(px(8.))
+                                .when(today == Some(day), |row| {
+                                    row.font_weight(FontWeight::SEMIBOLD)
+                                })
+                                .child(div().w(px(110.)).child(day_name(locale, day)))
+                                .child(
+                                    div()
+                                        .text_color(tokens.muted_foreground)
+                                        .child(hours_text(locale, &hours)),
+                                )
+                        }),
+                    ))
+                })
                 .into_any_element(),
         )
     }
@@ -182,16 +276,32 @@ impl Shell {
         let locale = self.locale;
         let save = |this: &mut Shell, cx: &mut Context<Shell>| this.save_business_profile(cx);
         let mut subscriptions = Vec::new();
+        // The description runs to several lines, so it gets a box that
+        // grows with it; Enter there starts a line rather than saving.
+        let description = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(3, 8)
+                .placeholder(translated(locale, "Description"))
+                .default_value(profile.description.clone())
+        });
+        subscriptions.push(cx.subscribe_in(
+            &description,
+            window,
+            |_, state, event: &InputEvent, window, cx| {
+                if let InputEvent::Change = event {
+                    let value = state.read(cx).value();
+                    if value.chars().count() > DESCRIPTION_LIMIT {
+                        let cut: String = value.chars().take(DESCRIPTION_LIMIT).collect();
+                        state.update(cx, |field, cx| field.set_value(cut, window, cx));
+                    }
+                }
+            },
+        ));
         let mut field = |text: String, limit: usize, hint: SharedString| {
             let (input, subscription) = limited_input(text, limit, Some(hint), save, window, cx);
             subscriptions.push(subscription);
             input
         };
-        let description = field(
-            profile.description.clone(),
-            DESCRIPTION_LIMIT,
-            translated(locale, "Description"),
-        );
         let address = field(
             profile.address.clone().unwrap_or_default(),
             LINE_LIMIT,
@@ -228,7 +338,7 @@ impl Shell {
         }
         let value = |field: &Entity<InputState>| field.read(cx).value().trim().to_owned();
         let edit = BusinessProfileEdit {
-            description: value(&form.description),
+            description: form.description.read(cx).value().trim().to_owned(),
             address: value(&form.address),
             email: value(&form.email),
             websites: form.websites.iter().map(value).collect(),
@@ -254,8 +364,8 @@ impl Shell {
                 .text_color(tokens.muted_foreground)
                 .child(text)
         };
-        let title = |text: SharedString| div().font_weight(FontWeight::MEDIUM).child(text);
-        let labelled = |label: SharedString, field: &Entity<InputState>| {
+        let title = |text: SharedString| crate::settings::heading(text, tokens);
+        let labelled = |label: SharedString, field: AnyElement| {
             v_flex()
                 .gap(px(2.))
                 .pt(px(4.))
@@ -265,7 +375,7 @@ impl Shell {
                         .text_color(tokens.muted_foreground)
                         .child(label),
                 )
-                .child(Input::new(field))
+                .child(field)
         };
         let Some(own) = self.own_key(account) else {
             return note(translated(locale, "Loading…")).into_any_element();
@@ -302,11 +412,20 @@ impl Shell {
                     .gap(px(6.))
                     .child(labelled(
                         translated(locale, "Description"),
-                        &form.description,
+                        Textarea::new(&form.description).into_any_element(),
                     ))
-                    .child(labelled(translated(locale, "Address"), &form.address))
-                    .child(labelled(translated(locale, "Email"), &form.email))
-                    .child(labelled(translated(locale, "Websites"), &form.websites[0]))
+                    .child(labelled(
+                        translated(locale, "Address"),
+                        Input::new(&form.address).into_any_element(),
+                    ))
+                    .child(labelled(
+                        translated(locale, "Email"),
+                        Input::new(&form.email).into_any_element(),
+                    ))
+                    .child(labelled(
+                        translated(locale, "Websites"),
+                        Input::new(&form.websites[0]).into_any_element(),
+                    ))
                     .child(Input::new(&form.websites[1]))
                     .child(
                         h_flex()
@@ -342,23 +461,22 @@ impl Shell {
             ),
             None => {
                 let edit_account = account.clone();
-                column
-                    .child(profile_details(locale, profile, tokens))
-                    .child(
-                        h_flex().child(
-                            button(
-                                "business-edit",
-                                translated(locale, "Edit"),
-                                Look::Plain,
-                                tokens,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _: &ClickEvent, window, cx| {
-                                    this.edit_business_profile(edit_account.clone(), window, cx)
-                                },
-                            )),
-                        ),
-                    )
+                let hours = self.business_hours(&own, profile, tokens, cx);
+                column.child(profile_details(profile, hours, tokens)).child(
+                    h_flex().child(
+                        button(
+                            "business-edit",
+                            translated(locale, "Edit"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, window, cx| {
+                                this.edit_business_profile(edit_account.clone(), window, cx)
+                            },
+                        )),
+                    ),
+                )
             }
         };
         column
@@ -425,7 +543,11 @@ impl Shell {
 
 /// A profile's details: what it says, its category, address, hours, email
 /// and websites, each on its own row.
-fn profile_details(locale: Locale, profile: &BusinessProfile, tokens: &Tokens) -> AnyElement {
+fn profile_details(
+    profile: &BusinessProfile,
+    hours: Option<AnyElement>,
+    tokens: &Tokens,
+) -> AnyElement {
     let row = |icon: IconName, text: SharedString| {
         h_flex()
             .gap(px(8.))
@@ -445,26 +567,7 @@ fn profile_details(locale: Locale, profile: &BusinessProfile, tokens: &Tokens) -
         .when_some(profile.address.clone(), |column, address| {
             column.child(row(IconName::MapPin, address.into()))
         })
-        .when(!profile.hours.is_empty(), |column| {
-            column.child(
-                h_flex()
-                    .gap(px(8.))
-                    .items_start()
-                    .child(icon_of(IconName::Clock, tokens.muted_foreground))
-                    .child(v_flex().flex_1().gap(px(2.)).children(
-                        week(&profile.hours).into_iter().map(|(day, hours)| {
-                            h_flex()
-                                .gap(px(8.))
-                                .child(div().w(px(110.)).child(day_name(locale, day)))
-                                .child(
-                                    div()
-                                        .text_color(tokens.muted_foreground)
-                                        .child(hours_text(locale, &hours)),
-                                )
-                        }),
-                    )),
-            )
-        })
+        .children(hours)
         .when_some(profile.email.clone(), |column, email| {
             column.child(row(IconName::Mail, email.into()))
         })

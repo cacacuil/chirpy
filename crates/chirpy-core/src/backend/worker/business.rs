@@ -209,6 +209,7 @@ fn profile_of(profile: &whatsapp_rust::BusinessProfile) -> crate::model::Busines
         )
     });
     crate::model::BusinessProfile {
+        timezone: profile.business_hours.timezone.clone(),
         description: profile.description.trim().to_owned(),
         categories: profile
             .categories
