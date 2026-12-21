@@ -1643,6 +1643,46 @@ impl WaClient for DemoClient {
                     pending.push(Event::Info("Added sticker pack \"Imported pack\"".into()));
                 })
             }
+            // A made-up picture, wider than tall so the square has room to move.
+            Command::PickStickerPicture => {
+                let path = self.media.join("sticker-source.png");
+                let picture = image::RgbaImage::from_fn(720, 480, |x, y| {
+                    let ring = ((x as i32 - 360).pow(2) + (y as i32 - 240).pow(2)) < 150 * 150;
+                    if ring {
+                        image::Rgba([250, 190, 40, 255])
+                    } else {
+                        image::Rgba([40 + (x / 6) as u8, 120, 200 - (y / 4) as u8, 255])
+                    }
+                });
+                if std::fs::create_dir_all(&self.media).is_ok() && picture.save(&path).is_ok() {
+                    pending.push(Event::StickerPicture {
+                        path,
+                        width: 720,
+                        height: 480,
+                        transparent: false,
+                    });
+                }
+            }
+            // The picture itself stands in for the sticker the worker makes.
+            Command::MakeSticker {
+                source,
+                chat,
+                quoting,
+                ..
+            } => match chat {
+                Some(chat) => {
+                    let mut media = crate::showcase::media("image/webp", 0, Some(128), Some(128));
+                    media.path = Some(source);
+                    let content = Content::Sticker {
+                        media,
+                        animated: false,
+                        audio: None,
+                    };
+                    let summary = content.summary();
+                    self.send_own(chat, content, summary, quoting, false, &mut pending);
+                }
+                None => pending.push(Event::Info("Added to favorites".into())),
+            },
             Command::SendStickerPack { chat, dir } => {
                 let found =
                     self.stickers.borrow().as_ref().and_then(|library| {

@@ -668,6 +668,8 @@ editing-message-3e8e797c = Editing message
 
 emoji-033ebcdd = Emoji
 
+emojis-that-describe-it-8045ee2b = Emojis that describe it, like 😂 or ❤️
+
 enter-a-name-for-bca58798 = Enter a name for the group.
 
 enter-a-phone-number-bac11d8b = Enter a phone number with its country code. The chat starts when you send a message.
@@ -872,6 +874,8 @@ june-0e040057 = June
 
 june-e920f785 = June
 
+keep-the-transparent-background-11a049e3 = Keep the transparent background
+
 keep-this-crop-24e2621a = Keep this crop
 
 label-9eccf29d = Label
@@ -977,6 +981,8 @@ m-7-days-ba4b8279 = 7 days
 m-90-days-2d8a9817 = 90 days
 
 make-a-sticker-f7513e2b = Make a sticker
+
+make-a-sticker-from-3f5e755c = Make a sticker from a picture…
 
 make-group-admin-ecb3a423 = Make group admin
 
@@ -1859,6 +1865,8 @@ troubleshooting-eacc4991 = Troubleshooting
 try-again-213e90fa = Try again
 
 tuesday-fe18fbb0 = Tuesday
+
+turn-a-picture-into-46edf9ee = Turn a picture into a sticker: choose the square to keep, then send it or keep it in your favorites.
 
 turn-camera-off-63dca7b4 = Turn camera off
 

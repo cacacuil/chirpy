@@ -264,6 +264,8 @@ pub enum Overlay {
     },
     /// Who voted for what in a poll of the open chat.
     PollResults(ChatKey, String),
+    /// Turning a picture into a sticker.
+    StickerMaker,
     /// Picking one of a business list's options.
     Choose {
         /// The list's message.
@@ -380,6 +382,11 @@ pub struct Shell {
     pub(crate) next_attachment: u64,
     /// The location being written.
     pub(crate) location_form: Option<crate::location::LocationForm>,
+    /// The chat that asked for a picture to make a sticker from.
+    pub(crate) sticker_asked: Option<ChatKey>,
+    /// The picture read for it, until the window opens the dialog.
+    pub(crate) sticker_picked: Option<crate::sticker_maker::Picked>,
+    pub(crate) sticker_maker: Option<crate::sticker_maker::StickerMaker>,
     /// Runs on made-up numbers: the microphone is simulated.
     pub(crate) demo: bool,
     /// Wakes the window from other threads.
@@ -522,6 +529,9 @@ impl Shell {
             recording: None,
             poll_form: None,
             location_form: None,
+            sticker_asked: None,
+            sticker_picked: None,
+            sticker_maker: None,
             picture_editor: None,
             cropping: HashMap::new(),
             next_attachment: 0,
@@ -606,6 +616,7 @@ impl Shell {
                 self.follow_link_previews(&account, &event, cx);
                 self.follow_picker(&account, &event, cx);
                 self.follow_crops(&account, &event, cx);
+                self.follow_sticker_maker(&account, &event, cx);
                 self.follow_calls(&account, &event, cx);
                 self.follow_alerts(&account, &event, cx);
                 self.follow_sounds(&account, &event, cx);
@@ -791,6 +802,10 @@ impl Shell {
             }
             Some(Overlay::JoinGroup) => {
                 self.joining = None;
+                self.overlay = None;
+            }
+            Some(Overlay::StickerMaker) => {
+                self.sticker_maker = None;
                 self.overlay = None;
             }
             Some(Overlay::Updates) => {
@@ -2062,6 +2077,7 @@ impl Shell {
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Location => self.location_panel(tokens, cx),
+            Overlay::StickerMaker => self.sticker_maker_panel(tokens, cx),
             Overlay::Crop => self.crop_panel(tokens, window, cx),
             Overlay::ConfirmSelection { for_everyone } => {
                 self.confirm_selection_panel(*for_everyone, tokens, cx)
@@ -2114,6 +2130,7 @@ impl Shell {
             | Overlay::Unlink(_)
             | Overlay::Poll
             | Overlay::Location
+            | Overlay::StickerMaker
             | Overlay::Crop
             | Overlay::ConfirmSelection { .. }
             | Overlay::Forward
@@ -2216,6 +2233,7 @@ pub fn open(
                     shell.follow_instance(window, cx);
                     shell.follow_themes(window, cx);
                     shell.follow_group_open(window, cx);
+                    shell.open_sticker_maker(window, cx);
                     shell.follow_updates(cx);
                     shell.follow_system(cx);
                 });

@@ -11,8 +11,9 @@
 //! [`crate::animation`]; a window behind shows posters. A tile's right-click
 //! menu adds the sticker to or takes it out of the favourites, Recent and any
 //! pack made here; the page behind the strip's plus imports a pack from a
-//! signal.art link or a .wastickers file and starts an empty one; a pack's
-//! header sends it to the chat or removes it.
+//! signal.art link or a .wastickers file, starts an empty one and turns a
+//! picture into a sticker (`sticker_maker.rs`); a pack's header sends it to
+//! the chat or removes it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -912,6 +913,25 @@ impl Shell {
             .when(picker.importing, |column| {
                 column.child(note(translated(locale, "Importing the pack…")))
             })
+            .child(div().h(px(6.)))
+            .child(heading(translated(locale, "Make a sticker")))
+            .child(note(translated(
+                locale,
+                "Turn a picture into a sticker: choose the square to keep, then send it or keep it in your favorites.",
+            )))
+            .child(
+                h_flex().child(
+                    button(
+                        "sticker-from-picture",
+                        translated(locale, "Make a sticker from a picture…"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| this.pick_sticker_picture(cx)),
+                    ),
+                ),
+            )
             .child(div().h(px(6.)))
             .child(heading(translated(locale, "Make your own")))
             .child(note(translated(

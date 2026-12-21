@@ -61,6 +61,7 @@ mod showcase;
 mod sounds;
 mod states;
 mod statuses;
+mod sticker_maker;
 mod stickers;
 mod storage;
 mod suggest;
