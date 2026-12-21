@@ -161,6 +161,7 @@ impl Shell {
                 &account,
                 |shell, account, _, cx| {
                     shell.settings_number = Some(account.clone());
+                    shell.settings_page = crate::settings::Page::Profile;
                     shell.overlay = Some(Overlay::Settings);
                     cx.notify();
                 },

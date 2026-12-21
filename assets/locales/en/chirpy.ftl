@@ -168,11 +168,15 @@ block-name-you-will-c9419bd4 = Block { $name }? You will no longer receive their
 
 blocked-contacts-695b8504 = Blocked contacts
 
+blocked-contacts-app-lock-341d07b6 = Blocked contacts, app lock
+
 blue-58b7e059 = Blue
 
 blue-e9dd1fed = Blue
 
 built-with-19cc50fd = Built with
+
+business-tools-20953a40 = Business tools
 
 busy-c3dc8aa0 = Busy
 
@@ -690,6 +694,8 @@ downloading-update-51286c00 = Downloading update…
 
 downloads-539307de = Downloads
 
+downloads-and-space-used-d6f25b52 = Downloads and space used
+
 draft-text-2f5739e7 = Draft: { $text }
 
 drag-a-number-to-c38e8151 = Drag a number to change its place in the sidebar.
@@ -810,6 +816,8 @@ forwarded-7d14ed4b = Forwarded
 
 friday-bc09cf52 = Friday
 
+general-5561fd0b = General
+
 get-a-code-baac5161 = Get a code
 
 getting-the-link-3fc9d9b0 = Getting the link…
@@ -839,6 +847,8 @@ green-a953c75c = Green
 grey-a803ca9a = Grey
 
 group-admin-bf997a5b = Group admin
+
+group-calls-71b6bad5 = Group calls
 
 group-calls-experimental-a22809e2 = Group calls (experimental)
 
@@ -877,6 +887,8 @@ groups-you-re-in-5f26fa61 = Groups you're in
 hang-up-29b02b2e = Hang up
 
 hang-up-the-current-537f0e2a = Hang up the current call first
+
+help-and-about-d258d64e = Help and about
 
 hidden-3c2dfe59 = Hidden
 
@@ -950,6 +962,8 @@ labels-stay-on-this-a2fcf163 = Labels stay on this computer. They do not reach y
 
 language-9a73db9b = Language
 
+language-zoom-and-network-20976ff3 = Language, zoom and network
+
 larger-64cb88d2 = Larger
 
 last-seen-6bf3933c = Last seen
@@ -986,7 +1000,13 @@ light-8ad2f8cf = Light
 
 link-a-number-cd1d67a7 = Link a number
 
+link-a-number-to-13870004 = Link a number to keep quick replies and labels.
+
+link-a-number-to-9a8cd490 = Link a number to set up its profile.
+
 link-again-353675b1 = Link again
+
+link-name-and-order-d00a3f1c = Link, name and order your numbers
 
 link-several-numbers-and-ee16d6b3 = Link several numbers and read them in one inbox. Each reply goes from the number that owns the chat.
 
@@ -1184,6 +1204,8 @@ n-vote-8afe1569 =
        *[1] { $n } votes
     }
 
+name-about-and-profile-28ba531f = Name, about and profile photo
+
 name-called-number-while-02e63fb1 = { $name } called { $number } while you were on another call
 
 name-changed-the-disappearing-21247bf5 = { $name } changed the disappearing messages setting to { $duration }
@@ -1267,6 +1289,8 @@ no-messages-loaded-yet-28a94b0d = No messages loaded yet
 no-one-yet-ff0765b8 = No one yet
 
 no-quick-replies-yet-baab158b = No quick replies yet.
+
+no-settings-match-4235491c = No settings match.
 
 no-sound-6524b26d = No sound
 
@@ -1446,6 +1470,8 @@ post-f0c79167 = Post
 
 preparing-to-restart-db68b959 = Preparing to restart…
 
+previews-and-sounds-85c7f0ef = Previews and sounds
+
 previous-ead1fb48 = Previous
 
 privacy-ebfa87e7 = Privacy
@@ -1453,6 +1479,8 @@ privacy-ebfa87e7 = Privacy
 private-d01f2cac = Private
 
 product-0e4f3f48 = product
+
+profile-cd17328e = Profile
 
 profile-photo-c2bc7e26 = Profile photo
 
@@ -1467,6 +1495,8 @@ qr-code-ba6c61c3 = QR code
 question-00a70065 = Question
 
 quick-replies-373f82c4 = Quick replies
+
+quick-replies-and-labels-a31950f4 = Quick replies and labels
 
 quit-c7b3d356 = Quit
 
@@ -1611,6 +1641,8 @@ search-for-a-gif-8c1ce8f9 = Search for a GIF or browse trending results.
 search-gifs-via-giphy-9761c69f = Search GIFs via GIPHY
 
 search-in-this-chat-81c0ca32 = Search in this chat
+
+search-settings-c0ae2136 = Search settings
 
 searching-c9153c41 = Searching…
 
@@ -1854,6 +1886,8 @@ theme-0c95530a = Theme
 
 theme-4eaf7c92 = Theme
 
+theme-wallpaper-0a14b650 = Theme, wallpaper
+
 third-party-notices-356b923a = Third-party notices
 
 this-attachment-is-larger-7757cb7f = This attachment is larger than the 64 MiB automatic download limit
@@ -2023,6 +2057,8 @@ unstar-e3facb42 = Unstar
 unsupported-message-e5f24987 = Unsupported message
 
 updates-483075a5 = Updates
+
+updates-log-and-version-97ca7acc = Updates, log and version
 
 upload-cancelled-1249862f = Upload cancelled
 

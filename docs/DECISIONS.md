@@ -72,7 +72,7 @@ each section.
 
 - **Both keep egui's `window.json` fields** (`interface_language`, as the
   locale tags `pt-BR` and `zh-Hans`, and `zoom`), so a person's old choice is
-  read as it was. Language is Settings > Appearance, System by default, and
+  read as it was. Language is Settings > General, System by default, and
   applies at once (also to every number's worker, which spoke the language
   detected at start). Both are settings the egui window already had and the
   Phase 7 report listed as the first next steps; neither is a new setting.

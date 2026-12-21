@@ -2015,3 +2015,39 @@ type-something-30861589 = Ketik naon wae
 undo-71fd4acf = Bolaykeun
 
 could-not-draw-on-75e418e1 = Gambar teu tiasa ditandaan
+
+blocked-contacts-app-lock-341d07b6 = Kontak nu diblokir, konci aplikasi
+
+business-tools-20953a40 = Parabot bisnis
+
+downloads-and-space-used-d6f25b52 = Unduhan sareng rohangan nu kapake
+
+general-5561fd0b = Umum
+
+group-calls-71b6bad5 = Telepon grup
+
+help-and-about-d258d64e = Pitulung sareng ngeunaan
+
+language-zoom-and-network-20976ff3 = Basa, zoom sareng jaringan
+
+link-a-number-to-13870004 = Tautkeun nomer pikeun nyimpen waleran gancang sareng label.
+
+link-a-number-to-9a8cd490 = Tautkeun nomer pikeun ngatur profilna.
+
+link-name-and-order-d00a3f1c = Tautkeun, pasihan nami sareng urutkeun nomer anjeun
+
+name-about-and-profile-28ba531f = Nami, info sareng poto profil
+
+no-settings-match-4235491c = Teu aya setélan nu cocog.
+
+previews-and-sounds-85c7f0ef = Pratinjau sareng sora
+
+profile-cd17328e = Profil
+
+quick-replies-and-labels-a31950f4 = Waleran gancang sareng label
+
+search-settings-c0ae2136 = Milarian setélan
+
+theme-wallpaper-0a14b650 = Téma, wallpaper
+
+updates-log-and-version-97ca7acc = Pembaruan, log sareng vérsi

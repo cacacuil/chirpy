@@ -18,7 +18,6 @@ use chirpy_core::i18n;
 use chirpy_core::model::{AccountId, ChatKind};
 
 use crate::scale::px;
-use crate::settings::heading;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, avatar_with, button, icon_of, translated};
@@ -96,8 +95,9 @@ impl Shell {
             .or_else(|| self.manager.roster().order().into_iter().find(linked))
     }
 
-    /// The section of settings for one number, or nothing while none is linked.
-    pub(crate) fn number_settings(
+    /// Buttons to choose which number the page below is for, when more
+    /// than one is linked.
+    pub(crate) fn number_picker(
         &self,
         tokens: &Tokens,
         cx: &mut Context<Self>,
@@ -115,50 +115,36 @@ impl Shell {
                     .is_some_and(|state| state.me.is_some())
             })
             .collect();
-        Some(
-            v_flex()
-                .gap(px(12.))
-                .child(
-                    div()
-                        .pt(px(8.))
-                        .child(heading(translated(self.locale, "Number settings"), tokens)),
-                )
-                .when(linked.len() > 1, |column| {
-                    column.child(h_flex().gap(px(6.)).flex_wrap().children(linked.iter().map(
-                        |profile| {
-                            let id = profile.id.clone();
-                            button(
-                                SharedString::from(format!("settings-for-{}", id.as_str())),
-                                self.account_name(profile).into(),
-                                if id == account {
-                                    Look::Primary
-                                } else {
-                                    Look::Plain
-                                },
-                                tokens,
-                            )
-                            .on_click(cx.listener(
-                                move |this, _: &ClickEvent, _, cx| {
-                                    this.settings_number = Some(id.clone());
-                                    this.profile_edit = None;
-                                    cx.notify();
-                                },
-                            ))
+        (linked.len() > 1).then(|| {
+            h_flex()
+                .gap(px(6.))
+                .flex_wrap()
+                .children(linked.iter().map(|profile| {
+                    let id = profile.id.clone();
+                    button(
+                        SharedString::from(format!("settings-for-{}", id.as_str())),
+                        self.account_name(profile).into(),
+                        if id == account {
+                            Look::Primary
+                        } else {
+                            Look::Plain
                         },
-                    )))
-                })
-                .child(self.profile_section(&account, tokens, cx))
-                .child(self.wallpaper_image_section(&account, tokens, cx))
-                .child(self.privacy_section(&account, tokens, cx))
-                .child(self.blocked_section(&account, tokens, cx))
-                .child(self.labels_section(&account, tokens, cx))
-                .child(self.quick_replies_section(&account, tokens, cx))
-                .into_any_element(),
-        )
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            this.settings_number = Some(id.clone());
+                            this.profile_edit = None;
+                            cx.notify();
+                        },
+                    ))
+                }))
+                .into_any_element()
+        })
     }
 
     /// Our name, About and picture on `account`, with their editor.
-    fn profile_section(
+    pub(crate) fn profile_section(
         &self,
         account: &AccountId,
         tokens: &Tokens,

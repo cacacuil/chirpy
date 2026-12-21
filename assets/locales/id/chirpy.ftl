@@ -2015,3 +2015,39 @@ type-something-30861589 = Ketik sesuatu
 undo-71fd4acf = Urungkan
 
 could-not-draw-on-75e418e1 = Gambar tidak bisa ditandai
+
+blocked-contacts-app-lock-341d07b6 = Kontak diblokir, kunci aplikasi
+
+business-tools-20953a40 = Alat bisnis
+
+downloads-and-space-used-d6f25b52 = Unduhan dan ruang terpakai
+
+general-5561fd0b = Umum
+
+group-calls-71b6bad5 = Panggilan grup
+
+help-and-about-d258d64e = Bantuan dan tentang
+
+language-zoom-and-network-20976ff3 = Bahasa, zoom dan jaringan
+
+link-a-number-to-13870004 = Tautkan nomor untuk menyimpan balasan cepat dan label.
+
+link-a-number-to-9a8cd490 = Tautkan nomor untuk mengatur profilnya.
+
+link-name-and-order-d00a3f1c = Tautkan, beri nama dan urutkan nomormu
+
+name-about-and-profile-28ba531f = Nama, info dan foto profil
+
+no-settings-match-4235491c = Tidak ada pengaturan yang cocok.
+
+previews-and-sounds-85c7f0ef = Pratinjau dan suara
+
+profile-cd17328e = Profil
+
+quick-replies-and-labels-a31950f4 = Balasan cepat dan label
+
+search-settings-c0ae2136 = Cari pengaturan
+
+theme-wallpaper-0a14b650 = Tema, wallpaper
+
+updates-log-and-version-97ca7acc = Pembaruan, log dan versi

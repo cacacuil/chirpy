@@ -2015,3 +2015,39 @@ type-something-30861589 = Ketik apa wae
 undo-71fd4acf = Wurungaké
 
 could-not-draw-on-75e418e1 = Gambar ora bisa ditandhani
+
+blocked-contacts-app-lock-341d07b6 = Kontak sing diblokir, kunci aplikasi
+
+business-tools-20953a40 = Piranti bisnis
+
+downloads-and-space-used-d6f25b52 = Undhuhan lan papan sing kanggo
+
+general-5561fd0b = Umum
+
+group-calls-71b6bad5 = Telpon grup
+
+help-and-about-d258d64e = Pitulung lan babagan
+
+language-zoom-and-network-20976ff3 = Basa, zoom lan jaringan
+
+link-a-number-to-13870004 = Gandhengake nomer kanggo nyimpen wangsulan cepet lan label.
+
+link-a-number-to-9a8cd490 = Gandhengake nomer kanggo nata profile.
+
+link-name-and-order-d00a3f1c = Gandhengake, wenehi jeneng lan urutake nomermu
+
+name-about-and-profile-28ba531f = Jeneng, info lan foto profil
+
+no-settings-match-4235491c = Ora ana setelan sing cocog.
+
+previews-and-sounds-85c7f0ef = Pratinjau lan swara
+
+profile-cd17328e = Profil
+
+quick-replies-and-labels-a31950f4 = Wangsulan cepet lan label
+
+search-settings-c0ae2136 = Golek setelan
+
+theme-wallpaper-0a14b650 = Tema, wallpaper
+
+updates-log-and-version-97ca7acc = Pembaruan, log lan versi

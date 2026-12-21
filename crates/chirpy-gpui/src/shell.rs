@@ -430,6 +430,10 @@ pub struct Shell {
     images: Entity<crate::images::Images>,
     /// The number the per-number settings show, once one was picked.
     pub(crate) settings_number: Option<AccountId>,
+    /// The settings page on screen.
+    pub(crate) settings_page: crate::settings::Page,
+    /// The search field above the settings pages.
+    pub(crate) settings_search: Option<crate::settings::SearchField>,
     /// The name and About text being edited in settings.
     pub(crate) profile_edit: Option<crate::number_settings::ProfileEdit>,
     /// The "New label" row in settings, and the label being renamed.
@@ -603,6 +607,8 @@ impl Shell {
             renaming: None,
             images: crate::images::Images::new(cx),
             settings_number: None,
+            settings_page: crate::settings::Page::default(),
+            settings_search: None,
             profile_edit: None,
             new_label: None,
             label_edit: None,
@@ -2167,7 +2173,7 @@ impl Shell {
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
         };
         let width = match overlay {
-            Overlay::Settings => px(680.),
+            Overlay::Settings => (window.viewport_size().width - px(96.)).min(px(1040.)),
             Overlay::Link => px(600.),
             Overlay::SharedMedia(_) => px(660.),
             Overlay::Palette
@@ -2207,12 +2213,19 @@ impl Shell {
         // (About from Settings) starts at its top.
         let kind = format!("{overlay:?}");
         let kind = kind.split(['(', ' ', '{']).next().unwrap_or_default();
+        // Settings is a window of its own: its two columns scroll apart and
+        // it keeps one height whichever page is shown.
+        let settings = matches!(overlay, Overlay::Settings);
         let panel = div()
             .id(SharedString::from(format!("overlay-panel-{kind}")))
             .w(width)
             .max_h(window.viewport_size().height - px(96.))
-            .overflow_y_scroll()
-            .p(px(20.))
+            .when(settings, |panel| {
+                panel
+                    .h(window.viewport_size().height - px(96.))
+                    .overflow_hidden()
+            })
+            .when(!settings, |panel| panel.overflow_y_scroll().p(px(20.)))
             .bg(tokens.panel)
             .border_1()
             .border_color(tokens.border)

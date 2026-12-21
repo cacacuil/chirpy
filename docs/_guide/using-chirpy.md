@@ -29,7 +29,12 @@ The sidebar lists:
 - **LABELS**, once you have made labels: choosing one lists the chats that wear
   it.
 - **Settings** at the foot, with the count of linked numbers and whether they
-  are in sync.
+  are in sync. Settings lists its pages on the left, under a search field and
+  your number's profile: **General**, **Linked numbers**, **Privacy**,
+  **Chats**, **Notifications**, **Calls**, **Storage**, **Business tools** and
+  **Help and about**. Pages that set up one number at a time (profile, privacy,
+  wallpaper image, business tools) show a button per number when several are
+  linked; **Number settings** in a number's menu opens its profile there.
 
 The button at the left of the title bar, or `Ctrl+B` (Command+B on macOS),
 narrows the sidebar to a rail of icons and widens it again. In the Inbox, tabs above the list show **All**, **Unread** and
@@ -490,7 +495,7 @@ group, only the people who may edit its info can change it.
 To block someone, choose **Block contact** and confirm. Blocking keeps the
 conversation and its history; in its place of the message box the chat says
 **You blocked this contact**, with **Unblock**. A channel, a group you left and a
-group where only admins post say so there too. **Settings > Number settings > Blocked contacts**
+group where only admins post say so there too. **Settings > Privacy > Blocked contacts**
 shows the number's blocked people and unblocks them, including people with no
 chat on this computer.
 
@@ -604,7 +609,7 @@ locking the window, hides the chats again.
 
 Labels are yours alone. They stay on this computer, never reach your phone, and
 nobody else sees them. They are not WhatsApp Business labels, and Chirpy does not
-read or change those. Create them under **Settings > Number settings > Labels**,
+read or change those. Create them under **Settings > Business tools > Labels**,
 per number: choose a name and one of ten colours and choose **Create**. Chirpy
 keeps up to twenty per number. A pencil renames or recolours a label, and the bin
 deletes it; its chats keep their messages.
@@ -618,7 +623,7 @@ chats that wear it.
 
 Quick replies are texts you save under a short word, as in WhatsApp Business.
 They sync with your phone both ways. Add, change and delete them under
-**Settings > Number settings > Quick replies**: type a shortcut and the reply
+**Settings > Business tools > Quick replies**: type a shortcut and the reply
 and choose **Add**; a pencil changes one and the bin deletes it. A change needs
 the number to be connected, and shows once WhatsApp accepts it.
 
@@ -670,12 +675,12 @@ macOS, always): Chirpy then minimizes the window instead of closing it (hides it
 with the app on macOS), and the tray's **Show Chirpy** or launching the app again
 brings it back. A Wayland desktop may refuse to restore a minimized window; use
 the tray there. Without a tray icon, closing the window quits. Where the platform
-allows it, **Settings > Behaviour > Start at login** starts Chirpy with your
+allows it, **Settings > General > Start at login** starts Chirpy with your
 session, minimized.
 
 `Ctrl+Q` (Command+Q on macOS), **Quit** in the tray menu, or `chirpy quit` in a
 terminal quits the running copy; `chirpy quit` does nothing when none runs.
-**Settings > Behaviour > Pause other media while recording or playing** pauses
+**Settings > General > Pause other media while recording or playing** pauses
 music in other apps while you record or play sound, where the platform allows.
 
 ## Keyboard shortcuts

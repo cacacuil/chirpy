@@ -90,6 +90,19 @@ impl Shell {
                 _subscription: subscription,
             });
         }
+        if self.settings_search.is_none() {
+            let hint = translated(self.locale, "Search settings");
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
+            let subscription = cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            });
+            self.settings_search = Some(SearchField {
+                input,
+                _subscription: subscription,
+            });
+        }
         self.prepare_labels(window, cx);
         self.prepare_quick_replies(window, cx);
         let order = self.manager.roster().order();
@@ -129,147 +142,375 @@ impl Shell {
         }
     }
 
-    /// The settings panel.
+    /// The settings window: the pages on the left, under a search field and
+    /// the number's own profile, and the chosen page on the right.
     pub(crate) fn settings_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let page = self.settings_page;
+        let (title, _) = page.words(self.locale);
+        h_flex()
+            .size_full()
+            .items_start()
+            .child(self.settings_nav(tokens, cx))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .px(px(28.))
+                            .h(px(64.))
+                            .flex()
+                            .items_center()
+                            .border_b_1()
+                            .border_color(tokens.border)
+                            .text_size(size::title())
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("settings-page-{page:?}")))
+                            .flex_1()
+                            .min_h_0()
+                            .overflow_y_scroll()
+                            .child(
+                                v_flex()
+                                    .max_w(px(680.))
+                                    .px(px(28.))
+                                    .pt(px(20.))
+                                    .pb(px(32.))
+                                    .gap(px(14.))
+                                    .children(self.settings_page_body(page, tokens, cx)),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// The left column: the title, the search field, the profile of the
+    /// number being set up, and the pages that match the search.
+    fn settings_nav(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let query = self
+            .settings_search
+            .as_ref()
+            .map(|field| field.input.read(cx).value().trim().to_lowercase())
+            .unwrap_or_default();
+        let matches = |words: &(SharedString, SharedString)| {
+            query.is_empty()
+                || words.0.to_lowercase().contains(&query)
+                || words.1.to_lowercase().contains(&query)
+        };
+        let profile = self
+            .settings_number()
+            .filter(|_| matches(&Page::Profile.words(self.locale)))
+            .map(|account| self.settings_profile_item(&account, tokens, cx));
+        let pages: Vec<_> = Page::LISTED
+            .into_iter()
+            .filter(|page| matches(&page.words(self.locale)))
+            .collect();
+        let empty = profile.is_none() && pages.is_empty();
         v_flex()
-            .gap(px(12.))
+            .w(px(300.))
+            .h_full()
+            .flex_shrink_0()
+            .border_r_1()
+            .border_color(tokens.border)
             .child(
                 div()
+                    .px(px(20.))
+                    .h(px(64.))
+                    .flex()
+                    .items_center()
+                    .flex_shrink_0()
                     .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(translated(self.locale, "Settings")),
             )
-            .child(heading(translated(self.locale, "Appearance"), tokens))
-            .child(self.appearance_choices(tokens, cx))
-            .child(self.theme_choices(tokens, cx))
-            .child(self.wallpaper_choices(tokens, cx))
-            .child(self.language_row(tokens, cx))
-            .child(self.zoom_row(tokens, cx))
-            .child(
-                h_flex()
-                    .pt(px(8.))
-                    .child(div().flex_1().child(heading(
-                        translated(self.locale, "Linked numbers"),
-                        tokens,
-                    )))
-                    .child(
-                        button(
-                            "settings-link",
-                            translated(self.locale, "Link a number"),
-                            Look::Plain,
-                            tokens,
-                        )
-                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                            this.start_linking(window, cx)
-                        })),
+            .when_some(self.settings_search.as_ref(), |nav, field| {
+                nav.child(
+                    div().px(px(16.)).pt(px(12.)).pb(px(8.)).child(
+                        Input::new(&field.input)
+                            .cleanable(true)
+                            .prefix(icon_of(IconName::Search, tokens.muted_foreground)),
                     ),
+                )
+            })
+            .child(
+                v_flex()
+                    .id("settings-nav")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .px(px(8.))
+                    .pb(px(12.))
+                    .gap(px(2.))
+                    .when_some(profile, |nav, profile| {
+                        nav.child(profile)
+                            .child(div().mx(px(12.)).my(px(6.)).h(px(1.)).bg(tokens.border))
+                    })
+                    .children(pages.into_iter().map(|page| {
+                        let words = page.words(self.locale);
+                        nav_item(page, page.icon(), words, page == self.settings_page, tokens)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.settings_page = page;
+                                cx.notify();
+                            }))
+                    }))
+                    .when(empty, |nav| {
+                        nav.child(
+                            div()
+                                .px(px(12.))
+                                .py(px(16.))
+                                .text_color(tokens.muted_foreground)
+                                .child(translated(self.locale, "No settings match.")),
+                        )
+                    }),
             )
-            .children(
+    }
+
+    /// The number's own picture and name at the top of the pages, which
+    /// opens its profile.
+    fn settings_profile_item(
+        &self,
+        account: &AccountId,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let store = self.manager.store();
+        let me = store
+            .account(account)
+            .and_then(|state| state.me.clone())
+            .unwrap_or_default();
+        let name = store
+            .account(account)
+            .and_then(|state| state.name.clone())
+            .filter(|name| !name.is_empty())
+            .or_else(|| {
                 self.manager
                     .roster()
                     .accounts
                     .iter()
-                    .map(|profile| self.number_row(profile, tokens, cx)),
-            )
-            .when(self.manager.roster().accounts.len() > 1, |panel| {
-                panel.child(
-                    div()
-                        .text_size(size::meta())
-                        .text_color(tokens.muted_foreground)
-                        .child(translated(
-                            self.locale,
-                            "Drag a number to change its place in the sidebar.",
-                        )),
-                )
+                    .find(|profile| &profile.id == account)
+                    .map(|profile| self.account_name(profile))
             })
-            .children(self.number_settings(tokens, cx))
-            .child(div().pt(px(8.)).child(heading(
-                translated(self.locale, "Notifications"),
+            .unwrap_or_default();
+        let picture = self
+            .profile_picture(account, &me, false)
+            .or_else(|| self.profile_picture(account, &me, true));
+        let (_, about) = Page::Profile.words(self.locale);
+        h_flex()
+            .id("settings-profile")
+            .gap(px(14.))
+            .px(px(12.))
+            .py(px(10.))
+            .rounded(px(8.))
+            .cursor_pointer()
+            .when(self.settings_page == Page::Profile, |row| {
+                row.bg(tokens.selected)
+            })
+            .hover(|row| row.bg(tokens.muted))
+            .child(crate::widgets::avatar_sized(
+                picture,
+                &name,
+                chirpy_core::model::ChatKind::Direct,
+                56.,
                 tokens,
-            )))
-            .child(self.sound_settings(tokens, cx))
-            .child(div().pt(px(8.)).child(heading(
-                translated(self.locale, "Privacy"),
-                tokens,
-            )))
+            ))
             .child(
+                v_flex()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(16.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(name),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(size::meta())
+                            .text_color(tokens.muted_foreground)
+                            .child(about),
+                    ),
+            )
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.settings_page = Page::Profile;
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    /// What the chosen page holds.
+    fn settings_page_body(
+        &self,
+        page: Page,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let locale = self.locale;
+        let note = |text: SharedString| {
+            div()
+                .text_size(size::meta())
+                .text_color(tokens.muted_foreground)
+                .child(text)
+                .into_any_element()
+        };
+        let section = |text: SharedString| heading(text, tokens).into_any_element();
+        let number = self.settings_number();
+        let picker = self.number_picker(tokens, cx);
+        match page {
+            Page::Profile => match number {
+                Some(account) => picker
+                    .into_iter()
+                    .chain([self.profile_section(&account, tokens, cx)])
+                    .collect(),
+                None => vec![note(translated(
+                    locale,
+                    "Link a number to set up its profile.",
+                ))],
+            },
+            Page::General => vec![
+                self.language_row(tokens, cx).into_any_element(),
+                self.zoom_row(tokens, cx).into_any_element(),
+                divider(tokens),
+                section(translated(locale, "Behaviour")),
+                self.behaviour(tokens, cx).into_any_element(),
+                divider(tokens),
+                section(translated(locale, "Network")),
+                self.proxy_settings(tokens).into_any_element(),
+            ],
+            Page::Numbers => {
+                let mut body = vec![
+                    h_flex()
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(heading(translated(locale, "Linked numbers"), tokens)),
+                        )
+                        .child(
+                            button(
+                                "settings-link",
+                                translated(locale, "Link a number"),
+                                Look::Plain,
+                                tokens,
+                            )
+                            .on_click(cx.listener(
+                                |this, _: &ClickEvent, window, cx| this.start_linking(window, cx),
+                            )),
+                        )
+                        .into_any_element(),
+                ];
+                body.extend(
+                    self.manager
+                        .roster()
+                        .accounts
+                        .iter()
+                        .map(|profile| self.number_row(profile, tokens, cx)),
+                );
+                if self.manager.roster().accounts.len() > 1 {
+                    body.push(note(translated(
+                        locale,
+                        "Drag a number to change its place in the sidebar.",
+                    )));
+                }
+                body
+            }
+            Page::Privacy => {
+                let mut body: Vec<AnyElement> = picker.into_iter().collect();
+                if let Some(account) = &number {
+                    body.push(self.privacy_section(account, tokens, cx));
+                    body.push(divider(tokens));
+                    body.push(self.blocked_section(account, tokens, cx));
+                    body.push(divider(tokens));
+                }
+                body.push(section(translated(locale, "App lock")));
+                body.push(self.lock_settings(tokens, cx));
+                body
+            }
+            Page::Chats => {
+                let mut body = vec![
+                    section(translated(locale, "Appearance")),
+                    self.appearance_choices(tokens, cx).into_any_element(),
+                    self.theme_choices(tokens, cx).into_any_element(),
+                    divider(tokens),
+                    self.wallpaper_choices(tokens, cx).into_any_element(),
+                ];
+                if let Some(account) = &number {
+                    body.push(divider(tokens));
+                    body.extend(picker);
+                    body.push(
+                        self.wallpaper_image_section(account, tokens, cx)
+                            .into_any_element(),
+                    );
+                }
+                body
+            }
+            Page::Notifications => vec![
                 Switch::new("notification-content")
                     .checked(self.prefs.notification_content)
-                    .label(translated(self.locale, "Show who wrote and what in notifications"))
+                    .label(translated(
+                        locale,
+                        "Show who wrote and what in notifications",
+                    ))
                     .on_click(cx.listener(|this, checked: &bool, _, cx| {
                         this.prefs.notification_content = *checked;
                         this.save_prefs();
                         cx.notify();
-                    })),
-            )
-            .child(div().pt(px(4.)).font_weight(FontWeight::MEDIUM).child(translated(
-                self.locale,
-                "Calls",
-            )))
-            .child(
+                    }))
+                    .into_any_element(),
+                divider(tokens),
+                self.sound_settings(tokens, cx),
+            ],
+            Page::Calls => vec![
                 Switch::new("group-calls")
                     .checked(self.prefs.group_calls)
-                    .label(translated(self.locale, "Group calls (experimental)"))
+                    .label(translated(locale, "Group calls (experimental)"))
                     .on_click(cx.listener(|this, checked: &bool, _, cx| {
                         this.prefs.group_calls = *checked;
                         chirpy_core::calls::set_group_calls(*checked);
                         this.save_prefs();
                         cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .text_size(size::meta())
-                    .text_color(tokens.muted_foreground)
-                    .child(translated(
-                        self.locale,
-                        "Group video can freeze every few seconds. Off, a group's calls ring on your phone only.",
-                    )),
-            )
-            .child(div().pt(px(4.)).font_weight(FontWeight::MEDIUM).child(translated(
-                self.locale,
-                "App lock",
-            )))
-            .child(self.lock_settings(tokens, cx))
-            .child(div().pt(px(8.)).child(heading(
-                translated(self.locale, "Storage"),
-                tokens,
-            )))
-            .child(self.download_folder_row(tokens, cx))
-            .child(self.storage_settings(tokens, cx))
-            .child(div().pt(px(8.)).child(heading(
-                translated(self.locale, "Network"),
-                tokens,
-            )))
-            .child(self.proxy_settings(tokens))
-            .child(div().pt(px(8.)).child(heading(
-                translated(self.locale, "Behaviour"),
-                tokens,
-            )))
-            .child(self.behaviour(tokens, cx))
-            .child(div().pt(px(8.)).child(heading(
-                translated(self.locale, "Updates"),
-                tokens,
-            )))
-            .child(self.update_settings(tokens, cx))
-            .child(div().pt(px(8.)).child(heading(
-                translated(self.locale, "Troubleshooting"),
-                tokens,
-            )))
-            .child(self.log_row(tokens, cx))
-            .child(
-                div()
-                    .pt(px(8.))
-                    .text_size(size::meta())
-                    .text_color(tokens.muted_foreground)
-                    .child(translated(
-                        self.locale,
-                        "Chirpy is an unofficial client for WhatsApp accounts. It is not affiliated with Meta.",
-                    )),
-            )
-            .child(
+                    }))
+                    .into_any_element(),
+                note(translated(
+                    locale,
+                    "Group video can freeze every few seconds. Off, a group's calls ring on your phone only.",
+                )),
+            ],
+            Page::Storage => vec![
+                self.download_folder_row(tokens, cx).into_any_element(),
+                divider(tokens),
+                self.storage_settings(tokens, cx),
+            ],
+            Page::Business => match number {
+                Some(account) => picker
+                    .into_iter()
+                    .chain([
+                        self.quick_replies_section(&account, tokens, cx),
+                        divider(tokens),
+                        self.labels_section(&account, tokens, cx),
+                    ])
+                    .collect(),
+                None => vec![note(translated(
+                    locale,
+                    "Link a number to keep quick replies and labels.",
+                ))],
+            },
+            Page::Help => vec![
+                section(translated(locale, "Updates")),
+                self.update_settings(tokens, cx).into_any_element(),
+                divider(tokens),
+                section(translated(locale, "Troubleshooting")),
+                self.log_row(tokens, cx).into_any_element(),
+                divider(tokens),
+                note(translated(
+                    locale,
+                    "Chirpy is an unofficial client for WhatsApp accounts. It is not affiliated with Meta.",
+                )),
                 h_flex()
-                    .pt(px(4.))
                     .gap(px(12.))
                     .items_center()
                     .child(
@@ -282,17 +523,20 @@ impl Shell {
                     .child(
                         button(
                             "settings-about",
-                            translated(self.locale, "About Chirpy"),
+                            translated(locale, "About Chirpy"),
                             Look::Plain,
                             tokens,
                         )
-                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.overlay = Some(Overlay::About);
-                            cx.notify();
-                        })),
-                    ),
-            )
-            .into_any_element()
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, _, cx| {
+                                this.overlay = Some(Overlay::About);
+                                cx.notify();
+                            },
+                        )),
+                    )
+                    .into_any_element(),
+            ],
+        }
     }
 
     /// Where downloads go, for every number.
@@ -1189,8 +1433,157 @@ pub(crate) fn heading(text: SharedString, tokens: &Tokens) -> impl IntoElement {
     div()
         .text_size(size::meta())
         .font_weight(FontWeight::MEDIUM)
-        .text_color(tokens.muted_foreground)
+        .text_color(tokens.accent)
         .child(text)
+}
+
+/// A thin line between the sections of a settings page.
+fn divider(tokens: &Tokens) -> AnyElement {
+    div()
+        .my(px(4.))
+        .h(px(1.))
+        .bg(tokens.border)
+        .into_any_element()
+}
+
+/// A page of the left column: its icon, its name and what it holds.
+fn nav_item(
+    page: Page,
+    icon: IconName,
+    (title, about): (SharedString, SharedString),
+    chosen: bool,
+    tokens: &Tokens,
+) -> gpui::Stateful<gpui::Div> {
+    h_flex()
+        .id(SharedString::from(format!("settings-nav-{page:?}")))
+        .gap(px(16.))
+        .px(px(12.))
+        .py(px(10.))
+        .rounded(px(8.))
+        .cursor_pointer()
+        .when(chosen, |row| row.bg(tokens.selected))
+        .hover(|row| row.bg(tokens.muted))
+        .child(icon_of(icon, tokens.muted_foreground).size(px(20.)))
+        .child(
+            v_flex()
+                .min_w_0()
+                .child(div().truncate().child(title))
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(size::meta())
+                        .text_color(tokens.muted_foreground)
+                        .child(about),
+                ),
+        )
+}
+
+/// A page of settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Page {
+    /// The number's name, About and picture.
+    Profile,
+    /// Language, zoom, behaviour and the network.
+    #[default]
+    General,
+    /// The linked numbers, their names, colours and order.
+    Numbers,
+    /// Who sees what, blocked contacts and the app lock.
+    Privacy,
+    /// Theme and wallpaper.
+    Chats,
+    /// Notification previews and sounds.
+    Notifications,
+    /// Group calls.
+    Calls,
+    /// The download folder and the space used.
+    Storage,
+    /// Quick replies and labels.
+    Business,
+    /// Updates, the log and the version.
+    Help,
+}
+
+impl Page {
+    /// The pages listed under the profile, in order.
+    const LISTED: [Page; 9] = [
+        Page::General,
+        Page::Numbers,
+        Page::Privacy,
+        Page::Chats,
+        Page::Notifications,
+        Page::Calls,
+        Page::Storage,
+        Page::Business,
+        Page::Help,
+    ];
+
+    fn icon(self) -> IconName {
+        match self {
+            Page::Profile => IconName::User,
+            Page::General => IconName::Laptop,
+            Page::Numbers => IconName::Smartphone,
+            Page::Privacy => IconName::Lock,
+            Page::Chats => IconName::MessageCircle,
+            Page::Notifications => IconName::Bell,
+            Page::Calls => IconName::Phone,
+            Page::Storage => IconName::HardDrive,
+            Page::Business => IconName::Briefcase,
+            Page::Help => IconName::CircleQuestionMark,
+        }
+    }
+
+    /// The page's name and a line on what it holds, which the search reads.
+    fn words(self, locale: i18n::Locale) -> (SharedString, SharedString) {
+        match self {
+            Page::Profile => (
+                translated(locale, "Profile"),
+                translated(locale, "Name, about and profile photo"),
+            ),
+            Page::General => (
+                translated(locale, "General"),
+                translated(locale, "Language, zoom and network"),
+            ),
+            Page::Numbers => (
+                translated(locale, "Linked numbers"),
+                translated(locale, "Link, name and order your numbers"),
+            ),
+            Page::Privacy => (
+                translated(locale, "Privacy"),
+                translated(locale, "Blocked contacts, app lock"),
+            ),
+            Page::Chats => (
+                translated(locale, "Chats"),
+                translated(locale, "Theme, wallpaper"),
+            ),
+            Page::Notifications => (
+                translated(locale, "Notifications"),
+                translated(locale, "Previews and sounds"),
+            ),
+            Page::Calls => (
+                translated(locale, "Calls"),
+                translated(locale, "Group calls"),
+            ),
+            Page::Storage => (
+                translated(locale, "Storage"),
+                translated(locale, "Downloads and space used"),
+            ),
+            Page::Business => (
+                translated(locale, "Business tools"),
+                translated(locale, "Quick replies and labels"),
+            ),
+            Page::Help => (
+                translated(locale, "Help and about"),
+                translated(locale, "Updates, log and version"),
+            ),
+        }
+    }
+}
+
+/// The search field above the pages, kept while settings is open.
+pub struct SearchField {
+    pub(crate) input: Entity<InputState>,
+    _subscription: Subscription,
 }
 
 #[cfg(test)]

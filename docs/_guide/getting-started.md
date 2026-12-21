@@ -59,7 +59,7 @@ The packaged desktop entry is `packaging/applications/chirpy.desktop`;
 ## Link with your phone
 
 On first launch, Chirpy follows your system appearance. Choose another theme
-in **Settings > Appearance**; Chirpy remembers your choice.
+in **Settings > Chats**; Chirpy remembers your choice.
 
 Chirpy links as a companion device, like WhatsApp Web. With no number linked,
 the window offers to link one. Later, **Link a number** in the sidebar, in
@@ -94,7 +94,7 @@ Drag a number in Settings to change its place in the sidebar. `Ctrl+1` to
 
 A chat always answers from the number that owns it. If you let the composer
 offer another number, **Reply as** in the message box names the number, and a
-click on it moves to the next one; **Settings > Behaviour > Always reply from the number
+click on it moves to the next one; **Settings > General > Always reply from the number
 that owns the chat** removes the choice. While the info panel is open, the
 **Reply as** folds to the number's coloured dot to leave room for the
 message; point at it to see the number.
