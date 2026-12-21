@@ -54,6 +54,9 @@ pub(crate) enum Then {
     Play,
     /// Play or pause it in its bubble.
     PlayVideo,
+    /// Only download it: a sticker or a GIF plays in its bubble by itself,
+    /// so a click on one never opens anything.
+    Fetch,
 }
 
 /// The open chat's attachments: what was asked for, how far downloads have
@@ -124,11 +127,13 @@ impl Shell {
                     caption.as_deref(),
                 );
                 let picture = self.picture(message, media.path.as_deref(), width, height, tokens);
-                captioned(
-                    self.clickable(message, Then::View, picture, cx),
-                    caption.as_deref(),
-                    width,
-                )
+                // A GIF sent as a picture plays where it is: nothing to open.
+                let picture = if media.path.as_deref().is_some_and(is_gif) {
+                    picture
+                } else {
+                    self.clickable(message, Then::View, picture, cx)
+                };
+                captioned(picture, caption.as_deref(), width)
             }
             Content::Video {
                 caption,
@@ -214,10 +219,17 @@ impl Shell {
                     })
                     .into_any_element();
                 let state = self.download_line(message, tokens);
+                // A GIF plays in its bubble; a click only fetches one that
+                // is not here yet.
+                let picture = if media.path.is_some() {
+                    picture
+                } else {
+                    self.clickable(message, Then::Fetch, picture, cx)
+                };
                 captioned(
                     v_flex()
                         .gap(px(4.))
-                        .child(self.clickable(message, Then::Open, picture, cx))
+                        .child(picture)
                         .when_some(state, |column, state| column.child(state))
                         .into_any_element(),
                     caption.as_deref(),
@@ -227,7 +239,13 @@ impl Shell {
             Content::Sticker { media, audio, .. } => {
                 let picture =
                     self.picture(message, media.path.as_deref(), STICKER, STICKER, tokens);
-                let picture = self.clickable(message, Then::View, picture, cx);
+                // A sticker is not a photo: it opens no viewer, and a click
+                // only fetches one that is not here yet.
+                let picture = if media.path.is_some() {
+                    picture
+                } else {
+                    self.clickable(message, Then::Fetch, picture, cx)
+                };
                 match audio {
                     Some(audio) => div()
                         .relative()
@@ -630,8 +648,11 @@ impl Shell {
                         chirpy_core::model::MediaItem::of_message(message),
                     ))
                 });
+                let gif = is_gif(path);
                 match found {
                     Some((key, items)) if !items.is_empty() => self.view_in_album(key, items, cx),
+                    // A GIF sent as a picture plays in its bubble already.
+                    _ if gif => {}
                     // A picture the viewer cannot draw goes to the system's.
                     _ => self.with_file(id, path, Then::Open, cx),
                 }
@@ -643,6 +664,7 @@ impl Shell {
             }
             Then::Play => self.play(id, path, cx),
             Then::PlayVideo => self.play_video(id, path, cx),
+            Then::Fetch => {}
         }
     }
 
@@ -1493,6 +1515,12 @@ fn captioned(body: AnyElement, caption: Option<&str>, width: f32) -> AnyElement 
             .into_any_element(),
         None => body,
     }
+}
+
+/// Whether `path` is a GIF, which plays in its bubble and opens nothing.
+fn is_gif(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("gif"))
 }
 
 /// The least width of a picture with a caption, so the caption has room

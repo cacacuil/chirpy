@@ -179,6 +179,10 @@ accepts it.
 The **Emoji** button opens a panel with tabs for emoji, **Stickers** and
 **GIFs**.
 
+In a chat, stickers and GIFs play in their bubble and open nothing when
+clicked; a click on one that has not downloaded yet only downloads it. Photos
+and videos open in the viewer.
+
 The sticker tabs hold **Recent**, **Favorites**, **Received**, and each of your
 packs, with a **+** for adding more. Click a sticker to send it. The search
 field finds stickers by emoji, by a word that names an emoji, or by pack name.
