@@ -28,6 +28,7 @@ mod pins;
 pub use pins::MAX_ACTIVE as MAX_ACTIVE_PINS;
 pub use pins::{Pinned, Pinner, live_pins, next_pin, shown_pin};
 mod polls;
+mod quick_replies;
 mod receipts;
 mod reconcile;
 #[cfg(test)]
@@ -735,6 +736,7 @@ impl Archive {
         connection.execute_batch(favorites::SCHEMA)?;
         connection.execute_batch(stars::SCHEMA)?;
         connection.execute_batch(pins::SCHEMA)?;
+        connection.execute_batch(quick_replies::SCHEMA)?;
         for (table, column, definition) in MIGRATIONS {
             let exists = connection
                 .prepare(&format!("PRAGMA table_info({table})"))?

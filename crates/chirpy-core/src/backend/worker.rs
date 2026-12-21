@@ -65,6 +65,7 @@ mod new_group;
 mod poll_history;
 mod polls;
 mod prefetch;
+mod quick_replies;
 mod star_recovery;
 mod statuses;
 mod sticker_pace;
@@ -2437,6 +2438,7 @@ impl Worker {
                     | Event::SearchHits { .. }
                     | Event::Labels(_)
                     | Event::Communities(_)
+                    | Event::QuickReplies(_)
                     | Event::Typing { .. }
                     | Event::Call(_)
                     | Event::PhoneOnlyCall(_)
@@ -2772,6 +2774,7 @@ impl Worker {
                     None => Event::Chats(chats),
                 });
                 self.emit_labels();
+                self.emit_quick_replies();
                 self.emit_communities();
                 self.emit(Event::Drafts(self.archive.drafts().unwrap_or_default()));
             }
@@ -5254,6 +5257,7 @@ impl Worker {
             E::RemoveRecentStickerUpdate(update) => self.recent_sticker_removed(update),
             E::FavoriteStickerUpdate(update) => self.favorite_sticker_update(update),
             E::FavoritesUpdate(update) => self.favorite_chats_update(update),
+            E::QuickReplyUpdate(update) => self.quick_reply_update(update),
             E::StarUpdate(update) => self.star_update(update),
             E::LockChatUpdate(update) => {
                 let chat = self.canonical(&update.jid);
@@ -5560,6 +5564,7 @@ impl Worker {
         let _ = std::fs::remove_dir_all(self.dirs.media_cache_dir());
         self.emit(Event::Chats(Vec::new()));
         self.emit_labels();
+        self.emit(Event::QuickReplies(Vec::new()));
         self.emit_communities();
         self.emit(Event::Drafts(Vec::new()));
         self.privacy_ready = false;
@@ -8205,6 +8210,18 @@ impl Worker {
             return;
         }
         match command {
+            Command::SaveQuickReply {
+                id,
+                shortcut,
+                message,
+            } => self.save_quick_reply(id, shortcut, message),
+            Command::DeleteQuickReply { id } => self.delete_quick_reply(id),
+            Command::QuickReplyChanged {
+                id,
+                reply,
+                at,
+                accepted,
+            } => self.quick_reply_changed(id, reply, at, accepted),
             Command::FetchBlocklist => self.fetch_blocklist(),
             Command::SetBlocked { chat, blocked } => self.set_blocked(chat, blocked),
             Command::BlocklistFetched { generation, result } => {

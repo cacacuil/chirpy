@@ -1213,6 +1213,32 @@ pub enum Command {
         /// The pack's directory.
         dir: PathBuf,
     },
+    /// Saves a quick reply on the phone, a new one when `id` is `None`.
+    SaveQuickReply {
+        /// The reply being edited, if any.
+        id: Option<String>,
+        /// The word typed after `/`.
+        shortcut: String,
+        /// The text it writes.
+        message: String,
+    },
+    /// Deletes a quick reply on the phone.
+    DeleteQuickReply {
+        /// The reply's id.
+        id: String,
+    },
+    /// Internal: WhatsApp's answer to a quick reply change; `reply` is `None`
+    /// for a deletion.
+    QuickReplyChanged {
+        /// The reply's id.
+        id: String,
+        /// The reply as saved, or `None` when it was deleted.
+        reply: Option<crate::model::QuickReply>,
+        /// When the change was made, in milliseconds.
+        at: i64,
+        /// Whether WhatsApp accepted it.
+        accepted: bool,
+    },
     /// Chooses a picture to make a sticker from.
     PickStickerPicture,
     /// Internal: the chosen picture, its size, and whether it has see-through
@@ -1904,6 +1930,8 @@ pub enum Event {
     Chats(Vec<Chat>),
     /// Every label in creation order. Chats carry the labels they wear.
     Labels(Vec<crate::model::Label>),
+    /// Every quick reply, by shortcut.
+    QuickReplies(Vec<crate::model::QuickReply>),
     /// Participating WhatsApp Communities and their linked subgroups.
     Communities(Vec<crate::model::CommunityInfo>),
     /// Failed attempt to refresh participating WhatsApp Communities.

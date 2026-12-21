@@ -166,6 +166,8 @@ the button for that number):
   number is connected.
 - **Blocked contacts**: the number's blocked people, each with **Unblock**.
 - **Labels**: create, rename, recolour and delete the number's labels.
+- **Quick replies**: add, change and delete the number's quick replies, which
+  sync with your phone.
 - **Wallpaper**: **Choose image…** and **Remove image** for that number.
 
 **Notifications**
@@ -241,7 +243,8 @@ and attachments up to 64 MiB download as they come into view (larger ones, and
 videos, on a click).
 
 Labels are kept in the message archive, next to your chats, and never leave
-this computer. Names from your address book come before public profile names.
+this computer. Quick replies are kept there too, and also go to your phone
+through WhatsApp, as the phone's own do. Names from your address book come before public profile names.
 
 ## App lock
 

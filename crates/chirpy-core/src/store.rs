@@ -146,6 +146,8 @@ pub struct AccountState {
     pub chats: HashMap<ChatId, Chat>,
     /// The account's labels, in the phone's order.
     pub labels: Vec<Label>,
+    /// The account's quick replies, by shortcut.
+    pub quick_replies: Vec<crate::model::QuickReply>,
     /// The people the account knows, by id.
     pub contacts: HashMap<String, Contact>,
 }
@@ -161,6 +163,7 @@ impl Default for AccountState {
             phone_seen: None,
             chats: HashMap::new(),
             labels: Vec::new(),
+            quick_replies: Vec::new(),
             contacts: HashMap::new(),
         }
     }
@@ -272,6 +275,7 @@ impl Store {
                 state.chats.remove(chat);
             }
             Event::Labels(labels) => state.labels = labels.clone(),
+            Event::QuickReplies(replies) => state.quick_replies = replies.clone(),
             Event::Contacts(contacts) => {
                 for contact in contacts {
                     state.contacts.insert(contact.id.clone(), contact.clone());

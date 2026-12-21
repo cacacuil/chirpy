@@ -63,6 +63,8 @@ pub struct DemoClient {
     privacy: RefCell<Vec<(PrivacyKind, PrivacyChoice)>>,
     /// The number's labels, which the settings add, change and delete.
     labels: RefCell<Vec<Label>>,
+    /// The number's quick replies, which the settings add, change and delete.
+    quick_replies: RefCell<Vec<chirpy_core::model::QuickReply>>,
     /// The people the number blocked.
     blocked: RefCell<std::collections::BTreeSet<ChatId>>,
     /// The sticker library the picker lists, made on first use.
@@ -446,6 +448,21 @@ fn sent_file(path: &std::path::Path, documents: bool, caption: Option<String>) -
 
 /// A made-up picture for a sticker or a GIF still: a coloured plate with a
 /// round face, different for every `seed`, written under `dir` once.
+/// Two made-up quick replies every number starts with.
+fn demo_quick_replies() -> Vec<chirpy_core::model::QuickReply> {
+    [
+        ("demo-1", "hours", "We are open 9 to 5, Monday to Friday."),
+        ("demo-2", "thanks", "Thank you! Talk soon."),
+    ]
+    .into_iter()
+    .map(|(id, shortcut, message)| chirpy_core::model::QuickReply {
+        id: id.into(),
+        shortcut: shortcut.into(),
+        message: message.into(),
+    })
+    .collect()
+}
+
 pub(crate) fn demo_art(
     dir: &std::path::Path,
     name: &str,
@@ -574,6 +591,28 @@ impl WaClient for DemoClient {
                     }
                 }
                 pending.push(Event::AccountPrivacySaved { kind });
+            }
+            // As the worker does once WhatsApp accepts the change.
+            Command::SaveQuickReply {
+                id,
+                shortcut,
+                message,
+            } => {
+                let mut replies = self.quick_replies.borrow_mut();
+                let id = id.unwrap_or_else(|| format!("demo-{}", replies.len() + 1));
+                replies.retain(|reply| reply.id != id);
+                replies.push(chirpy_core::model::QuickReply {
+                    id,
+                    shortcut: chirpy_core::model::QuickReply::clean_shortcut(&shortcut),
+                    message,
+                });
+                replies.sort_by_key(|reply| reply.shortcut.to_lowercase());
+                pending.push(Event::QuickReplies(replies.clone()));
+            }
+            Command::DeleteQuickReply { id } => {
+                let mut replies = self.quick_replies.borrow_mut();
+                replies.retain(|reply| reply.id != id);
+                pending.push(Event::QuickReplies(replies.clone()));
             }
             // As the worker does: the label list comes back whole, and a
             // deleted label leaves every chat that wore it.
@@ -2011,6 +2050,7 @@ impl ClientFactory for DemoFactory {
             pictures: Cell::new(0),
             privacy: RefCell::new(demo_privacy(account.as_str())),
             labels: RefCell::new(labels),
+            quick_replies: RefCell::new(demo_quick_replies()),
             blocked: RefCell::new(demo_blocked(account.as_str()).into_iter().collect()),
             stickers: RefCell::new(None),
         })
@@ -2490,6 +2530,7 @@ fn script(account: &str, now: i64) -> Vec<Event> {
         },
         blocklist_event(demo_blocked(account)),
         Event::Labels(labels),
+        Event::QuickReplies(demo_quick_replies()),
         Event::Contacts(members),
         Event::Chats(chats),
         Event::PhoneSeen {

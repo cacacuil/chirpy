@@ -34,6 +34,8 @@ activities-8092fcb8 = Activities
 
 add-2-12-answers-45cdd227 = Add 2–12 answers, each with 1–100 characters.
 
+add-9dc3aa14 = Add
+
 add-a-picture-7a138429 = Add a picture
 
 add-a-sticker-pack-fe9969b5 = Add a sticker pack
@@ -95,6 +97,8 @@ an-attachment-is-not-702c1817 = An attachment is not a regular file
 animals-nature-431413db = Animals & Nature
 
 announcements-3f2266eb = Announcements
+
+another-quick-reply-has-a75a5000 = Another quick reply has that shortcut.
 
 another-whatsapp-web-session-d1693b28 = Another WhatsApp Web session replaced this one
 
@@ -303,6 +307,8 @@ communities-f0874356 = Communities
 community-d559270e = Community
 
 community-name-83ff0999 = Community: { $name }
+
+connect-this-number-to-4b16fcca = Connect this number to change its quick replies
 
 connect-to-whatsapp-to-00ff6c11 = Connect to WhatsApp to change your profile picture.
 
@@ -1198,6 +1204,8 @@ no-messages-loaded-yet-28a94b0d = No messages loaded yet
 
 no-one-yet-ff0765b8 = No one yet
 
+no-quick-replies-yet-baab158b = No quick replies yet.
+
 no-sound-6524b26d = No sound
 
 no-stickers-could-be-b6ed10dd = No stickers could be read from this pack
@@ -1390,6 +1398,8 @@ qr-code-ba6c61c3 = QR code
 
 question-00a70065 = Question
 
+quick-replies-373f82c4 = Quick replies
+
 quit-c7b3d356 = Quit
 
 react-feb8d4fc = React
@@ -1581,6 +1591,8 @@ set-a-password-c52cc3b1 = Set a password
 settings-4b058728 = Settings
 
 sharing-ended-c7a872ef = Sharing ended
+
+shortcut-97dcc893 = Shortcut
 
 show-chirpy-48f1ebc3 = Show Chirpy
 
@@ -1880,6 +1892,8 @@ type-a-message-7ca0a4c5 = Type a message
 
 type-a-status-ebe1b368 = Type a status
 
+type-and-a-shortcut-8032b98a = Type / and a shortcut in a chat to write the reply, then send it yourself. They sync with your phone.
+
 typing-54886946 = typing…
 
 unarchive-48015320 = Unarchive
@@ -1999,6 +2013,8 @@ whatsapp-connection-failed-detail-23c3095d = WhatsApp connection failed ({"{"}:?
 whatsapp-could-not-open-844edbf9 = WhatsApp could not open this invite link. Try again later.
 
 whatsapp-did-not-accept-5268c0c9 = WhatsApp did not accept this group's name or members.
+
+whatsapp-did-not-accept-8bea1ee7 = WhatsApp did not accept the quick reply change
 
 whatsapp-did-not-answer-6476910f = WhatsApp did not answer in time. If the group does not appear shortly, try again.
 

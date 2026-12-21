@@ -52,6 +52,7 @@ mod pins;
 mod poll_results;
 mod prefs;
 mod probe;
+mod quick_reply_settings;
 mod scale;
 mod select;
 mod settings;

@@ -1,6 +1,6 @@
 //! Settings that belong to one linked number: its WhatsApp profile (name,
 //! About, picture), and the sections other rows add (privacy, blocked
-//! people, labels, sounds). A row of buttons picks the number when several
+//! people, labels, quick replies, sounds). A row of buttons picks the number when several
 //! are linked; what is shown always comes from the chosen number alone.
 
 use gpui::prelude::FluentBuilder as _;
@@ -152,6 +152,7 @@ impl Shell {
                 .child(self.privacy_section(&account, tokens, cx))
                 .child(self.blocked_section(&account, tokens, cx))
                 .child(self.labels_section(&account, tokens, cx))
+                .child(self.quick_replies_section(&account, tokens, cx))
                 .into_any_element(),
         )
     }

@@ -571,6 +571,19 @@ with a check beside those the chat wears; click one to add or remove it. A label
 also appears under **LABELS** in the sidebar, where choosing it lists only the
 chats that wear it.
 
+## Quick replies
+
+Quick replies are texts you save under a short word, as in WhatsApp Business.
+They sync with your phone both ways. Add, change and delete them under
+**Settings > Number settings > Quick replies**: type a shortcut and the reply
+and choose **Add**; a pencil changes one and the bin deletes it. A change needs
+the number to be connected, and shows once WhatsApp accepts it.
+
+In a chat, type `/` and the start of a shortcut. Chirpy lists the matching
+replies of the number you are replying from; pick one with Enter or a click and
+its text takes the place of the shortcut in the message box. Nothing is sent
+until you send it.
+
 ## Communities
 
 **Communities** in the sidebar lists the WhatsApp Communities of every connected

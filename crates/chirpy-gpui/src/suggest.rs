@@ -1,5 +1,6 @@
 //! The list above the composer that completes what is being typed: group
-//! members after an `@`, emoji after a `:` and two letters. Up and Down move
+//! members after an `@`, the number's quick replies after a `/`, emoji after
+//! a `:` and two letters. Up and Down move
 //! through it, Enter picks, Escape closes; a click picks too.
 //!
 //! A picked member is written as `@Name` and remembered in
@@ -14,7 +15,7 @@ use gpui::{
 };
 use gpui_component::{h_flex, v_flex};
 
-use chirpy_core::model::{ChatKind, ComposerMention};
+use chirpy_core::model::{ChatKind, ComposerMention, QuickReply};
 use chirpy_core::{emoji_set, mentions};
 
 use crate::conversation::Thread;
@@ -37,6 +38,9 @@ pub(crate) enum Pick {
     Mention(String),
     /// An emoji, written in place of its `:shortcode`.
     Emoji(&'static str),
+    /// A quick reply's text, written in place of its `/shortcut`; the
+    /// person still reads it and sends it.
+    Reply(String),
 }
 
 /// One row of the list.
@@ -137,6 +141,23 @@ impl Shell {
             .collect();
             suggest = Suggest::of(at, query, items);
         } else if chat.is_some_and(|chat| chat.can_send())
+            && let Some((slash, query)) = QuickReply::active_query(&text, cursor)
+            && let Some(replies) = store
+                .account(&thread.sender)
+                .map(|state| &state.quick_replies)
+                .filter(|replies| !replies.is_empty())
+        {
+            let items: Vec<Suggestion> = QuickReply::matching(replies, query)
+                .into_iter()
+                .take(MOST_ROWS)
+                .map(|reply| Suggestion {
+                    label: format!("/{}", reply.shortcut),
+                    detail: reply.message.lines().next().unwrap_or_default().to_owned(),
+                    pick: Pick::Reply(reply.message.clone()),
+                })
+                .collect();
+            suggest = Suggest::of(slash, query, items);
+        } else if chat.is_some_and(|chat| chat.can_send())
             && let Some((colon, query)) = emoji_set::active_shortcode(&text, cursor)
             && query.chars().count() >= SHORTCODE_LEAST
         {
@@ -230,6 +251,7 @@ impl Shell {
                 format!("@{} ", row.label)
             }
             Pick::Emoji(emoji) => (*emoji).to_owned(),
+            Pick::Reply(message) => message.clone(),
         };
         if let Pick::Emoji(emoji) = row.pick {
             self.remember_emoji(emoji);
@@ -273,7 +295,18 @@ impl Shell {
                 .cursor_pointer()
                 .when(active, |row| row.bg(tokens.selected))
                 .hover(|style| style.bg(tokens.muted))
-                .child(if let Pick::Emoji(glyph) = row.pick {
+                .child(if matches!(row.pick, Pick::Reply(_)) {
+                    div()
+                        .size(px(40.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(tokens.muted)
+                        .text_color(tokens.muted_foreground)
+                        .child("/")
+                        .into_any_element()
+                } else if let Pick::Emoji(glyph) = row.pick {
                     div()
                         .size(px(40.))
                         .flex()

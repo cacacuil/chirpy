@@ -387,6 +387,7 @@ pub struct Shell {
     /// The picture read for it, until the window opens the dialog.
     pub(crate) sticker_picked: Option<crate::sticker_maker::Picked>,
     pub(crate) sticker_maker: Option<crate::sticker_maker::StickerMaker>,
+    pub(crate) quick_reply_form: Option<crate::quick_reply_settings::QuickReplyForm>,
     /// Runs on made-up numbers: the microphone is simulated.
     pub(crate) demo: bool,
     /// Wakes the window from other threads.
@@ -532,6 +533,7 @@ impl Shell {
             sticker_asked: None,
             sticker_picked: None,
             sticker_maker: None,
+            quick_reply_form: None,
             picture_editor: None,
             cropping: HashMap::new(),
             next_attachment: 0,

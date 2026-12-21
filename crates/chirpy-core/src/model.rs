@@ -170,6 +170,55 @@ impl ChatKind {
     }
 }
 
+/// A quick reply: text saved under a short word, synced with the phone
+/// through WhatsApp's `quick_reply` app state. Typing `/` and the word in the
+/// composer offers it; picking it only writes the text, which the person
+/// still reads and sends.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickReply {
+    /// WhatsApp's id for it, the app-state index key.
+    pub id: String,
+    /// The word typed after `/`, without the slash.
+    pub shortcut: String,
+    /// The text it writes.
+    pub message: String,
+}
+
+impl QuickReply {
+    /// The shortcut as stored: no leading slash, no spaces around it.
+    pub fn clean_shortcut(typed: &str) -> String {
+        typed.trim().trim_start_matches('/').trim().to_owned()
+    }
+
+    /// The `/word` being typed at `cursor` (a byte offset): a slash at the
+    /// start of the text or after a space, then no space up to the cursor.
+    /// Returns where the slash is and the word after it.
+    pub fn active_query(text: &str, cursor: usize) -> Option<(usize, &str)> {
+        let before = text.get(..cursor)?;
+        let slash = before.rfind('/')?;
+        let word = &before[slash + 1..];
+        let starts_word = before[..slash]
+            .chars()
+            .next_back()
+            .is_none_or(char::is_whitespace);
+        (starts_word && !word.contains(char::is_whitespace)).then_some((slash, word))
+    }
+
+    /// Replies whose shortcut starts with `query`, any case, shortest first.
+    pub fn matching<'a>(replies: &'a [QuickReply], query: &str) -> Vec<&'a QuickReply> {
+        let query = query.to_lowercase();
+        let mut found: Vec<&QuickReply> = replies
+            .iter()
+            .filter(|reply| reply.shortcut.to_lowercase().starts_with(&query))
+            .collect();
+        found.sort_by(|a, b| {
+            (a.shortcut.len(), a.shortcut.to_lowercase())
+                .cmp(&(b.shortcut.len(), b.shortcut.to_lowercase()))
+        });
+        found
+    }
+}
+
 /// A local chat label: a name, a colour, and nothing that leaves this computer.
 /// Not a WhatsApp Business label; Chirpy neither reads nor syncs those.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -4150,6 +4199,38 @@ mod tests {
     fn a_broadcast_list_is_not_a_channel() {
         assert!(!Chat::new("1@broadcast".into(), "List".into()).is_channel());
         assert!(Chat::new("1@newsletter".into(), "News".into()).is_channel());
+    }
+
+    #[test]
+    fn a_slash_word_offers_quick_replies_and_a_path_does_not() {
+        assert_eq!(QuickReply::active_query("/ho", 3), Some((0, "ho")));
+        assert_eq!(QuickReply::active_query("hi /", 4), Some((3, "")));
+        assert_eq!(QuickReply::active_query("a/b", 3), None);
+        assert_eq!(QuickReply::active_query("/ho there", 9), None);
+        assert_eq!(QuickReply::active_query("plain", 5), None);
+        let replies = [
+            QuickReply {
+                id: "1".into(),
+                shortcut: "hours".into(),
+                message: "9 to 5".into(),
+            },
+            QuickReply {
+                id: "2".into(),
+                shortcut: "Hi".into(),
+                message: "Hello!".into(),
+            },
+            QuickReply {
+                id: "3".into(),
+                shortcut: "thanks".into(),
+                message: "Thank you".into(),
+            },
+        ];
+        let found: Vec<&str> = QuickReply::matching(&replies, "h")
+            .into_iter()
+            .map(|reply| reply.shortcut.as_str())
+            .collect();
+        assert_eq!(found, ["Hi", "hours"]);
+        assert_eq!(QuickReply::clean_shortcut(" /hours "), "hours");
     }
 
     #[test]
