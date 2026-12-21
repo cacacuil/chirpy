@@ -84,6 +84,8 @@ all-c2e7e516 = all
 
 all-communities-24b8d0e5 = All communities
 
+all-media-d6c6a920 = All media
+
 all-synced-37abfd8e = all synced
 
 allow-chirpy-in-system-f09d95c5 = Allow Chirpy in System Settings, under Login Items.
@@ -667,6 +669,8 @@ dismiss-as-admin-58b2e012 = Dismiss as admin
 docs-c56d8a41 = Docs
 
 document-f843faf4 = Document
+
+done-8dd31791 = Done
 
 download-failed-click-to-40857cd8 = Download failed · click to retry
 

@@ -284,11 +284,15 @@ built-in player supports H.264 video in MP4 files; other formats open in your
 system player. Videos over the [64 MiB limit](#attachments) download when you
 click them.
 
-Click a downloaded photo to open it in the full-window viewer; Escape closes
-it. A photo opened from **Media** in the chat menu (below) steps through the
-chat's album with the arrow keys or the arrows beside it; a video there plays
-in place, where Space pauses, M mutes and S cycles the speed. A photo opened
-from a message has no arrows to the rest of the album.
+Click a downloaded photo to open it in the viewer, which fills the window.
+Its top names who sent it and when, with **Save as…**, **Star**, **Forward…**
+and **Delete for me**. The arrow keys, or the arrows at its sides, step
+through the chat's other photos and videos, which also line its foot as
+thumbnails to click. **All media** shows the chat's media grid, the face
+button reacts, **Reply** quotes the photo in the composer, and **Done** or
+Escape closes the viewer. A video plays in place, where Space pauses, M mutes
+and S cycles the speed. A photo opened from **Media** in the chat menu (below)
+opens the same viewer, and Escape goes back to the grid.
 
 GIFs download by themselves within the 64 MiB limit and loop without sound in
 the message. A click on a GIF opens it in your system player. With the

@@ -703,7 +703,7 @@ impl Shell {
         );
     }
 
-    fn message(&self, id: &str) -> Option<&Message> {
+    pub(crate) fn message(&self, id: &str) -> Option<&Message> {
         let thread = self.thread.as_ref()?;
         thread.messages.iter().find(|message| message.id == id)
     }
@@ -719,7 +719,7 @@ impl Shell {
     }
 
     /// Quotes `id` in the next message.
-    fn reply_to(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn reply_to(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(message) = self.message(id) else {
             return;
         };
@@ -797,7 +797,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn toggle_star(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_star(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
         let Some(thread) = &self.thread else {
             return;
         };
@@ -824,7 +824,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn delete_for_me(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn delete_for_me(&mut self, id: &str, _: &mut Window, cx: &mut Context<Self>) {
         let Some(thread) = &self.thread else {
             return;
         };

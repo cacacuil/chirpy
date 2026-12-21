@@ -210,8 +210,6 @@ pub enum Overlay {
     Link,
     /// Asking before a number is unlinked.
     Unlink(AccountId),
-    /// A picture, with the width and height its message gave.
-    Viewer(PathBuf, Option<(Option<u32>, Option<u32>)>),
     /// Writing a poll.
     Poll,
     /// Writing a location.
@@ -807,10 +805,6 @@ impl Shell {
             ) => self.overlay = Some(Overlay::Settings),
             Some(Overlay::Export(_)) => self.cancel_export(cx),
             Some(Overlay::SharedMedia(_)) => self.dismiss_shared_media(cx),
-            Some(Overlay::Viewer(..)) => {
-                self.overlay = None;
-                self.palette = None;
-            }
             Some(Overlay::MessageInfo(ref key, _)) => {
                 let key = key.clone();
                 self.stop_watching_receipts(&key);
@@ -904,10 +898,7 @@ impl Shell {
         let fieldless = self.info_edit.is_none()
             && self.renaming.is_none()
             && self.overlay.as_ref().is_none_or(|overlay| {
-                matches!(
-                    overlay,
-                    Overlay::Viewer(..) | Overlay::SharedMedia(_) | Overlay::MessageInfo(..)
-                )
+                matches!(overlay, Overlay::SharedMedia(_) | Overlay::MessageInfo(..))
             });
         if fieldless && self.lock.is_none() && !self.focus.contains_focused(window, cx) {
             window.focus(&self.focus, cx);
@@ -2121,6 +2112,15 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // A picture shown large fills the window, as a viewer does.
+        if matches!(overlay, Overlay::SharedMedia(_))
+            && self
+                .shared
+                .as_ref()
+                .is_some_and(|shared| shared.is_viewing())
+        {
+            return self.shared_media_panel(tokens, window, cx);
+        }
         let body = match &overlay {
             Overlay::Palette => self.palette_panel(cx),
             Overlay::Settings => self.settings_panel(tokens, cx),
@@ -2165,21 +2165,10 @@ impl Shell {
             } => self.confirm_block_panel(key, *blocked, *from_list, tokens, cx),
             Overlay::PollResults(key, id) => self.poll_results_panel(key, id, tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
-            Overlay::Viewer(path, size) => {
-                let room = window.viewport_size();
-                self.viewer(
-                    path,
-                    *size,
-                    gpui::size(room.width - px(160.), room.height - px(200.)),
-                )
-            }
         };
         let width = match overlay {
             Overlay::Settings => px(680.),
             Overlay::Link => px(600.),
-            Overlay::SharedMedia(_) if self.shared.as_ref().is_some_and(|s| s.is_viewing()) => {
-                window.viewport_size().width - px(120.)
-            }
             Overlay::SharedMedia(_) => px(660.),
             Overlay::Palette
             | Overlay::Unlink(_)
@@ -2209,7 +2198,6 @@ impl Shell {
             | Overlay::PollResults(..)
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode | Overlay::About | Overlay::Profile(_) => px(420.),
-            Overlay::Viewer(..) => window.viewport_size().width - px(120.),
         };
         // The palette drops from the top, where the eye is when it is
         // summoned by key; every other dialog sits in the middle of the

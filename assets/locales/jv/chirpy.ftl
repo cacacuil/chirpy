@@ -2009,3 +2009,5 @@ larger-64cb88d2 = Luwih gedhe
 ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus lan Ctrl+Minus bisa ing ngendi wae, lan Ctrl+0 mbalekake.
 
 reset-zoom-b3fca67b = Setel ulang zoom
+all-media-d6c6a920 = Kabeh media
+done-8dd31791 = Rampung

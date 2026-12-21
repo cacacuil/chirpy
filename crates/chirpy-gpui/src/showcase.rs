@@ -245,6 +245,16 @@ pub(crate) const SAMPLE_VIDEO: &[u8] =
 
 /// A made-up animated sticker: a bright square going round a dark one, as a
 /// GIF of twelve frames.
+/// `bmp` as a PNG.
+fn png(bmp: &[u8]) -> Vec<u8> {
+    let picture = image::load_from_memory(bmp).expect("the made-up picture");
+    let mut out = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut out, image::ImageFormat::Png)
+        .expect("a PNG");
+    out.into_inner()
+}
+
 fn spinner() -> Vec<u8> {
     let mut out = Vec::new();
     {
@@ -280,7 +290,11 @@ fn spinner() -> Vec<u8> {
 pub fn fetch(message: &Message, dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let (name, bytes) = match &message.content {
-        Content::Image { .. } => ("view.bmp", bmp(360, 240, [40, 110, 170], [230, 170, 90])),
+        // A PNG, as a phone sends: the viewer shows it in the window.
+        Content::Image { .. } => (
+            "view.png",
+            png(&bmp(360, 240, [40, 110, 170], [230, 170, 90])),
+        ),
         Content::Sticker { animated: true, .. } => ("sticker.gif", spinner()),
         Content::Sticker { .. } => ("sticker.bmp", bmp(128, 128, [250, 200, 60], [240, 90, 120])),
         Content::Video { .. } => ("clip.mp4", SAMPLE_VIDEO.to_vec()),

@@ -1,4 +1,5 @@
-//! A chat's shared media, opened from the chat's menu: three tabs, Media (a
+//! A chat's shared media, opened from the chat's menu, and the viewer a
+//! photo clicked in a chat opens on the same album: three tabs, Media (a
 //! grid of its photos and videos, newest first), Docs and Links (the same
 //! lists as egui's info panel, from `Command::ListChatShared`). A photo or
 //! video opens in the panel itself (downloaded first when it is not here
@@ -31,10 +32,15 @@ use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::video::Stage;
-use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
+use crate::widgets::{Look, Reachable as _, avatar_sized, button, icon_of, translated};
 
 /// How wide and tall each square of the grid is.
 const TILE: f32 = 96.;
+/// The viewer's top bar, its strip of thumbnails, and the room beside the
+/// picture for the arrows.
+const VIEWER_HEAD: f32 = 64.;
+const VIEWER_FOOT: f32 = 68.;
+const VIEWER_SIDE: f32 = 80.;
 
 /// One photo or video of the grid.
 struct Tile {
@@ -78,6 +84,13 @@ pub(crate) struct SharedMedia {
     failed: bool,
     /// Takes the keys while a tile is shown large.
     focus: FocusHandle,
+    /// Opened on a message of the chat rather than from the grid: leaving
+    /// the picture leaves the panel too, and All media shows the grid.
+    from_chat: bool,
+    /// The viewer's strip of thumbnails, kept on the one shown.
+    strip: gpui::ScrollHandle,
+    /// The viewer's quick reactions are open.
+    reacting: bool,
 }
 
 impl SharedMedia {
@@ -100,12 +113,24 @@ impl SharedMedia {
             request: 0,
             failed: false,
             focus,
+            from_chat: false,
+            strip: gpui::ScrollHandle::new(),
+            reacting: false,
         }
+    }
+
+    /// The tile shown large.
+    fn viewed(&self) -> Option<&Tile> {
+        self.viewing.and_then(|at| self.tiles.get(at))
     }
 
     /// Takes in a page, keeping what is already shown and each item once.
     fn merge(&mut self, items: Vec<MediaItem>) -> bool {
         let before = self.tiles.len();
+        // The tile shown large stays shown when a page lands around it.
+        let viewed = self
+            .viewed()
+            .map(|tile| (tile.item.id.clone(), tile.item.card));
         for item in items {
             if let Some(known) = self
                 .tiles
@@ -123,6 +148,15 @@ impl SharedMedia {
         }
         self.tiles
             .sort_by_key(|tile| (tile.item.timestamp, tile.item.id.clone(), tile.item.card));
+        if let Some((id, card)) = viewed {
+            self.viewing = self
+                .tiles
+                .iter()
+                .position(|tile| tile.item.id == id && tile.item.card == card);
+            if let Some(at) = self.viewing {
+                self.strip.scroll_to_item(at);
+            }
+        }
         self.tiles.len() > before
     }
 }
@@ -138,6 +172,36 @@ impl Shell {
             },
         );
         let mut shared = SharedMedia::new(key.clone(), cx.focus_handle());
+        self.ask_shared_listing(&mut shared);
+        self.shared = Some(shared);
+        self.overlay = Some(Overlay::SharedMedia(key));
+        cx.notify();
+    }
+
+    /// Shows `items`, the album pictures of one of `key`'s messages, large,
+    /// with the rest of the chat's photos and clips around them to step
+    /// through: a picture clicked in a chat opens here.
+    pub(crate) fn view_in_album(
+        &mut self,
+        key: ChatKey,
+        items: Vec<MediaItem>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = items.first().map(|item| item.id.clone()) else {
+            return;
+        };
+        self.manager.send_in_chat(
+            &key,
+            Command::LoadChatMedia {
+                chat: key.chat.clone(),
+                around: Some(id.clone()),
+            },
+        );
+        let mut shared = SharedMedia::new(key.clone(), cx.focus_handle());
+        shared.asked = Some(Some(id));
+        shared.from_chat = true;
+        shared.merge(items);
+        shared.viewing = Some(0);
         self.ask_shared_listing(&mut shared);
         self.shared = Some(shared);
         self.overlay = Some(Overlay::SharedMedia(key));
@@ -173,8 +237,9 @@ impl Shell {
     /// Escape: back from a large tile to the tabs, else out of the panel.
     pub(crate) fn dismiss_shared_media(&mut self, cx: &mut Context<Self>) {
         match &mut self.shared {
-            Some(shared) if shared.viewing.is_some() => {
+            Some(shared) if shared.viewing.is_some() && !shared.from_chat => {
                 shared.viewing = None;
+                shared.reacting = false;
                 self.stop_video(cx);
             }
             _ => self.close_shared_media(cx),
@@ -271,6 +336,8 @@ impl Shell {
             return;
         };
         let was = shared.viewing.replace(index);
+        shared.reacting = false;
+        shared.strip.scroll_to_item(index);
         let (id, card) = (tile.item.id.clone(), tile.item.card);
         let key = shared.key.clone();
         let fetch = tile.item.path.is_none() && shared.waiting.insert((id.clone(), card));
@@ -712,6 +779,10 @@ impl Shell {
 
     /// A tile shown large: its picture, or its clip with the player's
     /// controls, between the arrows that step through the album.
+    /// The viewer: the window darkened edge to edge around one photo or clip,
+    /// who sent it and when above, the chat's other pictures in a strip
+    /// below, arrows on either side, and what can be done with the message
+    /// (only while its chat is the one open, whose message it is).
     fn album_view(
         &self,
         shared: &SharedMedia,
@@ -727,10 +798,9 @@ impl Shell {
         let item = &tile.item;
         let viewport = window.viewport_size();
         let room = (
-            crate::scale::points(viewport.width) - 260.,
-            crate::scale::points(viewport.height) - 300.,
+            crate::scale::points(viewport.width) - 2. * VIEWER_SIDE,
+            crate::scale::points(viewport.height) - VIEWER_HEAD - VIEWER_FOOT - 24.,
         );
-        let waiting = item.path.is_none();
         let stage = if item.video {
             let width = room.0.min(room.1 * 16. / 9.).max(120.);
             let size = (width, width * 9. / 16.);
@@ -766,8 +836,7 @@ impl Shell {
                 _ => None,
             };
             div()
-                .w(px(room.0))
-                .h(px(room.1))
+                .size_full()
                 .flex()
                 .items_center()
                 .justify_center()
@@ -779,102 +848,453 @@ impl Shell {
                             .object_fit(ObjectFit::Contain),
                     )
                 })
+                .when(item.path.is_none(), |frame| {
+                    frame.child(
+                        div()
+                            .absolute()
+                            .bottom(px(12.))
+                            .text_color(tokens.muted_foreground)
+                            .child(translated(locale, "Loading…")),
+                    )
+                })
                 .into_any_element()
         };
-        let arrow =
-            |id: &'static str, icon: IconName, label: &'static str, delta: isize, enabled: bool| {
-                div()
-                    .id(id)
-                    .size(px(36.))
-                    .flex_shrink_0()
-                    .rounded_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .reachable(tokens)
-                    .labelled(translated(locale, label))
-                    .when(enabled, |arrow| {
-                        arrow
-                            .cursor_pointer()
-                            .hover(|style| style.bg(tokens.muted))
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.step_album(delta, cx)
-                            }))
-                    })
-                    .child(icon_of(
-                        icon,
-                        if enabled {
-                            tokens.foreground
-                        } else {
-                            tokens.muted_foreground.opacity(0.4)
-                        },
-                    ))
-            };
+        let arrow = |id: &'static str, icon: IconName, label: &'static str, delta: isize| {
+            crate::calls::round(id, icon, tokens.foreground, tokens)
+                .size(px(44.))
+                .bg(tokens.panel.opacity(0.7))
+                .labelled(translated(locale, label))
+                .on_click(
+                    cx.listener(move |this, _: &ClickEvent, _, cx| this.step_album(delta, cx)),
+                )
+        };
+        let body = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .child(stage)
+            .when(at > 0, |body| {
+                body.child(
+                    div()
+                        .absolute()
+                        .left(px(16.))
+                        .top_0()
+                        .bottom_0()
+                        .flex()
+                        .items_center()
+                        .child(arrow(
+                            "viewer-previous",
+                            IconName::ChevronLeft,
+                            "Previous",
+                            -1,
+                        )),
+                )
+            })
+            .when(at + 1 < shared.tiles.len(), |body| {
+                body.child(
+                    div()
+                        .absolute()
+                        .right(px(16.))
+                        .top_0()
+                        .bottom_0()
+                        .flex()
+                        .items_center()
+                        .child(arrow("viewer-next", IconName::ChevronRight, "Next", 1)),
+                )
+            });
         v_flex()
+            .id("viewer")
+            .absolute()
+            .inset_0()
+            .occlude()
+            .bg(tokens.background)
+            .text_color(tokens.foreground)
             .key_context("Album")
             .track_focus(&shared.focus)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.album_key(event, cx)))
-            .gap(px(10.))
+            .child(self.viewer_head(shared, item, tokens, cx))
+            .child(body)
+            .when(shared.reacting, |viewer| {
+                viewer.child(self.viewer_reactions(&item.id, tokens, cx))
+            })
+            .child(self.viewer_strip(shared, at, tokens, cx))
+            .into_any_element()
+    }
+
+    /// Whether the viewer may act on its message: its chat is the one open,
+    /// where the message's actions live.
+    fn viewer_acts(&self, shared: &SharedMedia) -> bool {
+        self.open_key() == Some(&shared.key)
+    }
+
+    /// The viewer's top: back, who sent the picture and when, and what can
+    /// be done with it.
+    fn viewer_head(
+        &self,
+        shared: &SharedMedia,
+        item: &MediaItem,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let locale = self.locale;
+        let account = &shared.key.account;
+        let mine = item.sender.is_empty()
+            || self
+                .thread
+                .as_ref()
+                .and_then(|thread| thread.messages.iter().find(|m| m.id == item.id))
+                .is_some_and(|message| message.from_me);
+        let name = if mine {
+            translated(locale, "You").to_string()
+        } else {
+            self.manager
+                .store()
+                .person_name(account, &item.sender, item.sender_name.as_deref())
+                .unwrap_or_else(|| {
+                    chirpy_core::util::phone(item.sender.split('@').next().unwrap_or_default())
+                })
+        };
+        let picture = (!mine)
+            .then(|| self.profile_picture(account, &item.sender, false))
+            .flatten();
+        let stamp = chirpy_core::util::chat_stamp(locale, item.timestamp);
+        let acts = self.viewer_acts(shared);
+        let starred = self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| thread.stars.contains(&item.id));
+        let tool = |id: &'static str, icon: IconName, label: SharedString, color| {
+            crate::calls::round(id, icon, color, tokens)
+                .size(px(40.))
+                .labelled(label)
+        };
+        let message = item.id.clone();
+        let path = item.path.clone();
+        h_flex()
+            .h(px(VIEWER_HEAD))
+            .flex_shrink_0()
+            .px(px(16.))
+            .gap(px(12.))
             .items_center()
             .child(
-                h_flex()
-                    .w_full()
-                    .gap(px(8.))
+                tool(
+                    "viewer-back",
+                    IconName::ChevronLeft,
+                    translated(locale, "Back"),
+                    tokens.foreground,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                    this.dismiss(&crate::shell::Dismiss, window, cx)
+                })),
+            )
+            .child(avatar_sized(
+                picture,
+                &name,
+                chirpy_core::model::ChatKind::Direct,
+                36.,
+                tokens,
+            ))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
                     .child(
-                        button(
-                            "shared-media-back",
-                            translated(locale, "Back"),
-                            Look::Plain,
-                            tokens,
-                        )
-                        .on_click(cx.listener(
-                            |this, _: &ClickEvent, window, cx| {
-                                this.dismiss(&crate::shell::Dismiss, window, cx)
-                            },
-                        )),
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(name),
                     )
-                    .child(div().flex_1())
                     .child(
                         div()
                             .text_size(size::meta())
                             .text_color(tokens.muted_foreground)
                             .child(format!(
-                                "{} · {}",
-                                chirpy_core::util::chat_stamp(locale, item.timestamp),
-                                format_args!("{} / {}", at + 1, shared.tiles.len())
+                                "{stamp} · {} / {}",
+                                shared.viewing.map_or(0, |at| at + 1),
+                                shared.tiles.len()
                             )),
                     ),
             )
-            .child(
-                h_flex()
-                    .w_full()
-                    .gap(px(8.))
-                    .items_center()
-                    .justify_center()
-                    .child(arrow(
-                        "shared-media-previous",
-                        IconName::ChevronLeft,
-                        "Previous",
-                        -1,
-                        at > 0,
-                    ))
-                    .child(stage)
-                    .child(arrow(
-                        "shared-media-next",
-                        IconName::ChevronRight,
-                        "Next",
-                        1,
-                        at + 1 < shared.tiles.len(),
+            .when_some(path.filter(|_| acts), |row, path| {
+                let name = self
+                    .message(&message)
+                    .map(|message| chirpy_core::messages::attachment_name(&message.content, &path))
+                    .unwrap_or_else(|| {
+                        path.file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_default()
+                    });
+                row.child(
+                    tool(
+                        "viewer-save",
+                        IconName::Download,
+                        translated(locale, "Save as…"),
+                        tokens.foreground,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, _| {
+                            if let Some(thread) = &this.thread {
+                                this.manager.send_in_chat(
+                                    &thread.key,
+                                    Command::SaveAttachmentAs {
+                                        source: path.clone(),
+                                        name: name.clone(),
+                                    },
+                                );
+                            }
+                        },
                     )),
-            )
-            .when(waiting && !item.video, |column| {
-                column.child(
-                    div()
-                        .text_color(tokens.muted_foreground)
-                        .child(translated(locale, "Loading…")),
                 )
             })
+            .when(acts, |row| {
+                let (star, forward, delete) = (message.clone(), message.clone(), message.clone());
+                row.child(
+                    tool(
+                        "viewer-star",
+                        IconName::Star,
+                        if starred {
+                            translated(locale, "Unstar")
+                        } else {
+                            translated(locale, "Star")
+                        },
+                        if starred {
+                            tokens.accent
+                        } else {
+                            tokens.foreground
+                        },
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| this.toggle_star(&star, window, cx),
+                    )),
+                )
+                .child(
+                    tool(
+                        "viewer-forward",
+                        IconName::Forward,
+                        translated(locale, "Forward…"),
+                        tokens.foreground,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            this.close_shared_media(cx);
+                            this.start_forward(&forward, window, cx)
+                        },
+                    )),
+                )
+                .child(
+                    tool(
+                        "viewer-delete",
+                        IconName::Trash,
+                        translated(locale, "Delete for me"),
+                        tokens.foreground,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            this.viewer_delete(&delete, window, cx)
+                        },
+                    )),
+                )
+            })
+    }
+
+    /// The viewer's foot: All media, the strip of the chat's pictures with
+    /// the one shown ringed, then react, reply and Done.
+    fn viewer_strip(
+        &self,
+        shared: &SharedMedia,
+        at: usize,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let locale = self.locale;
+        let acts = self.viewer_acts(shared);
+        let id = shared.tiles.get(at).map(|tile| tile.item.id.clone());
+        let thumbs = shared.tiles.iter().enumerate().map(|(index, tile)| {
+            let current = index == at;
+            let picture = match (&tile.preview, &tile.item.path) {
+                (Some(preview), _) => Some(img(preview.clone())),
+                (None, Some(path)) if !tile.item.video => Some(img(path.clone())),
+                _ => None,
+            };
+            div()
+                .id(SharedString::from(format!(
+                    "viewer-thumb-{}-{}",
+                    tile.item.id,
+                    tile.item.card.map_or(0, |card| card + 1)
+                )))
+                .relative()
+                .flex_shrink_0()
+                .size(px(44.))
+                .rounded(px(6.))
+                .overflow_hidden()
+                .bg(tokens.muted)
+                .border_2()
+                .border_color(if current {
+                    tokens.accent
+                } else {
+                    gpui::transparent_black()
+                })
+                .when(!current, |thumb| thumb.opacity(0.7))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.view_tile(index, cx)))
+                .when_some(picture, |thumb, picture| {
+                    thumb.child(picture.size_full().object_fit(ObjectFit::Cover))
+                })
+                .when(tile.item.video, |thumb| {
+                    thumb.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon_of(IconName::Play, tokens.foreground)),
+                    )
+                })
+        });
+        h_flex()
+            .h(px(VIEWER_FOOT))
+            .flex_shrink_0()
+            .px(px(16.))
+            .gap(px(12.))
+            .items_center()
+            .border_t_1()
+            .border_color(tokens.border)
+            .child(
+                button(
+                    "viewer-all-media",
+                    translated(locale, "All media"),
+                    Look::Plain,
+                    tokens,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    if let Some(shared) = &mut this.shared {
+                        shared.viewing = None;
+                        shared.from_chat = false;
+                        shared.reacting = false;
+                    }
+                    this.stop_video(cx);
+                    cx.notify();
+                })),
+            )
+            .child(
+                h_flex()
+                    .id("viewer-strip")
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(6.))
+                    .overflow_x_scroll()
+                    .track_scroll(&shared.strip)
+                    .children(thumbs),
+            )
+            .when(acts, |row| {
+                let reply = id.clone();
+                row.child(
+                    crate::calls::round(
+                        "viewer-react",
+                        IconName::FaceSlightlySmiling,
+                        tokens.foreground,
+                        tokens,
+                    )
+                    .size(px(40.))
+                    .labelled(translated(locale, "React"))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        if let Some(shared) = &mut this.shared {
+                            shared.reacting = !shared.reacting;
+                        }
+                        cx.notify();
+                    })),
+                )
+                .child(
+                    button(
+                        "viewer-reply",
+                        translated(locale, "Reply"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, window, cx| {
+                            this.close_shared_media(cx);
+                            if let Some(id) = &reply {
+                                this.reply_to(id, window, cx);
+                            }
+                        },
+                    )),
+                )
+            })
+            .child(
+                button(
+                    "viewer-done",
+                    translated(locale, "Done"),
+                    Look::Primary,
+                    tokens,
+                )
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.close_shared_media(cx);
+                    cx.notify();
+                })),
+            )
+    }
+
+    /// The quick reactions, over the viewer's foot.
+    fn viewer_reactions(&self, id: &str, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        h_flex()
+            .w_full()
+            .justify_end()
+            .px(px(16.))
+            .pb(px(8.))
+            .child(
+                h_flex()
+                    .gap(px(2.))
+                    .px(px(6.))
+                    .py(px(4.))
+                    .rounded_full()
+                    .bg(tokens.panel)
+                    .border_1()
+                    .border_color(tokens.border)
+                    .text_size(px(22.))
+                    .children(crate::bubble::QUICK_REACTIONS.into_iter().map(|emoji| {
+                        let id = id.to_owned();
+                        div()
+                            .id(SharedString::from(format!("viewer-react-{emoji}")))
+                            .size(px(36.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .reachable(tokens)
+                            .cursor_pointer()
+                            .hover(|style| style.bg(tokens.muted))
+                            .child(emoji)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                if let Some(shared) = &mut this.shared {
+                                    shared.reacting = false;
+                                }
+                                this.react_to(&id, emoji, cx)
+                            }))
+                    })),
+            )
             .into_any_element()
+    }
+
+    /// Deletes the shown message for us and moves on to the picture beside
+    /// it, or closes the viewer when it was the last.
+    fn viewer_delete(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_video(cx);
+        self.delete_for_me(id, window, cx);
+        let Some(shared) = &mut self.shared else {
+            return;
+        };
+        shared.tiles.retain(|tile| tile.item.id != id);
+        if shared.tiles.is_empty() {
+            self.close_shared_media(cx);
+        } else if let Some(at) = shared.viewing {
+            let at = at.min(shared.tiles.len() - 1);
+            shared.viewing = None;
+            self.view_tile(at, cx);
+        }
+        cx.notify();
     }
 
     fn tile(

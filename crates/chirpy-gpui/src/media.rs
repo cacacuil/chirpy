@@ -617,13 +617,18 @@ impl Shell {
     fn with_file(&mut self, id: &str, path: &Path, then: Then, cx: &mut Context<Self>) {
         match then {
             Then::View => {
-                let size = self
-                    .thread
-                    .as_ref()
-                    .and_then(|thread| thread.messages.iter().find(|message| message.id == id))
-                    .and_then(|message| message.content.media())
-                    .map(|media| (media.width, media.height));
-                self.overlay = Some(Overlay::Viewer(path.to_owned(), size));
+                let found = self.thread.as_ref().and_then(|thread| {
+                    let message = thread.messages.iter().find(|message| message.id == id)?;
+                    Some((
+                        thread.key.clone(),
+                        chirpy_core::model::MediaItem::of_message(message),
+                    ))
+                });
+                match found {
+                    Some((key, items)) if !items.is_empty() => self.view_in_album(key, items, cx),
+                    // A picture the viewer cannot draw goes to the system's.
+                    _ => self.with_file(id, path, Then::Open, cx),
+                }
             }
             Then::Open => {
                 if let Err(error) = chirpy_core::opener::open_or_reveal(self.locale, path) {
@@ -1467,28 +1472,6 @@ impl Shell {
             );
         }
         column.into_any_element()
-    }
-
-    /// The picture viewer's body: the picture as large as the window allows.
-    /// The picture as large as `room` allows, never above its own size,
-    /// centred. `size` is the width and height its message gave, when known.
-    pub(crate) fn viewer(
-        &self,
-        path: &Path,
-        size: Option<(Option<u32>, Option<u32>)>,
-        room: gpui::Size<gpui::Pixels>,
-    ) -> AnyElement {
-        let room = (
-            crate::scale::points(room.width),
-            crate::scale::points(room.height),
-        );
-        let (width, height) = size.unwrap_or_default();
-        let (width, height) = fitted(width, height, room);
-        h_flex()
-            .w_full()
-            .justify_center()
-            .child(img(path.to_path_buf()).w(px(width)).h(px(height)))
-            .into_any_element()
     }
 }
 

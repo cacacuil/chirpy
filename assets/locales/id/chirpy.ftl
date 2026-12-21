@@ -2009,3 +2009,5 @@ larger-64cb88d2 = Lebih besar
 ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus dan Ctrl+Minus berfungsi di mana saja, dan Ctrl+0 untuk meresetnya.
 
 reset-zoom-b3fca67b = Atur ulang zoom
+all-media-d6c6a920 = Semua media
+done-8dd31791 = Selesai

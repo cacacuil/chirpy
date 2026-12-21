@@ -2009,3 +2009,5 @@ larger-64cb88d2 = Leuwih gede
 ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus jeung Ctrl+Minus jalan di mana wae, sarta Ctrl+0 malikkeunana.
 
 reset-zoom-b3fca67b = Setél deui zoom
+all-media-d6c6a920 = Sadaya média
+done-8dd31791 = Réngsé
