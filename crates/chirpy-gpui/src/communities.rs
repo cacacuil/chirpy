@@ -344,10 +344,6 @@ impl Shell {
         if let Some(members) = community.participant_count {
             meta.push(members_count_label(locale, members as usize));
         }
-        let announcements = community
-            .announcements()
-            .filter(|group| self.is_joined(account, &group.id))
-            .map(|group| ChatKey::new(account.clone(), group.id.clone()));
         let picture = self.profile_picture(account, &community.id, false);
         let title = h_flex()
             .gap(px(8.))
@@ -360,24 +356,7 @@ impl Shell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(community.name.clone()),
             )
-            .when_some(chip, |row, chip| row.child(chip))
-            .when_some(announcements, |row, key| {
-                row.child(
-                    button(
-                        SharedString::from(format!("announce-{}", community.id)),
-                        translated(locale, "Open Announcements"),
-                        Look::Plain,
-                        tokens,
-                    )
-                    .on_click(cx.listener(
-                        move |this, _: &ClickEvent, window, cx| {
-                            this.overlay = None;
-                            this.show_chat(key.clone(), None, window, cx);
-                            cx.notify();
-                        },
-                    )),
-                )
-            });
+            .when_some(chip, |row, chip| row.child(chip));
         // The community's picture beside its name, size and description,
         // then a rule between what it is and the groups in it.
         let head = h_flex()
