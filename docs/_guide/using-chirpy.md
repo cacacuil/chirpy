@@ -207,11 +207,23 @@ are staged, a **Send as files, in their original quality** switch sends them
 unchanged, as documents. Videos go as playable video messages only when they
 are MP4; other formats go as documents.
 
-On a staged picture, **Edit picture** opens a cropper: drag an edge or corner to
-resize the region you keep, drag inside it to move it, and use **Turn left**,
-**Turn right** and **Reset**. The arrow keys move the region, and Shift with an
-arrow resizes it. **Keep this crop** keeps the change. The file you picked is not
-changed.
+On a staged picture, **Edit picture** opens the picture editor. Its tools are
+along the top:
+
+- **Crop and turn**: drag an edge or corner to resize the region you keep, drag
+  inside it to move it, and use **Turn left**, **Turn right** and **Reset**. The
+  arrow keys move the region, and Shift with an arrow resizes it.
+- **Draw**: drag on the picture to draw, in the colour you pick.
+- **Text**: type a line and press Enter or **Add**, in the colour you pick.
+- **Emoji**: click an emoji to put it on the picture.
+
+Text and emoji land in the middle of the kept region; with the Text or Emoji
+tool, drag one to move it. **Undo** takes back the last thing you drew or put on.
+Turning the picture carries everything round with it, and text stays upright.
+**Done** keeps the change. The file you picked is not changed, and editing the
+picture again starts from the original with your crop and marks. Text and emoji
+are drawn in your system's fonts, so they can look slightly different on
+another computer's screen than in the editor.
 
 Chirpy cannot send a picture as view-once. A view-once message you receive shows
 **View once. Open it on your phone.**

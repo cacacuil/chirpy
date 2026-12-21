@@ -202,6 +202,9 @@ fn sticker_failure(locale: crate::i18n::Locale, failure: &str) -> String {
         "Too many sticker packs have this name" => {
             crate::i18n::gettext(locale, "Too many sticker packs have this name")
         }
+        "Could not draw on the picture" => {
+            crate::i18n::gettext(locale, "Could not draw on the picture")
+        }
         // Around the system's or WhatsApp's own words.
         written => {
             if let Some(rest) = written.strip_prefix("This picture could not be read: ") {
@@ -9350,12 +9353,14 @@ impl Worker {
                 height,
                 crop,
                 turns,
+                marks,
             } => {
                 let commands = self.commands.clone();
                 let dir = self.dirs.media_cache_dir().join("edited");
                 tokio::task::spawn_blocking(move || {
-                    let result =
-                        super::picture_edit::write(&source, width, height, crop, turns, &dir);
+                    let result = super::picture_edit::write(
+                        &source, width, height, crop, turns, &marks, &dir,
+                    );
                     let _ = commands.send(Command::PictureEdited { target, result });
                 });
             }

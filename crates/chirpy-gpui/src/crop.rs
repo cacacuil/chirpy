@@ -1,32 +1,39 @@
-//! Cropping and turning a staged picture before it is sent. The picture is
-//! shown at a size that fits the dialog with the kept region marked; its
-//! edges and corners resize the region, the inside moves it, and turning
-//! carries it round (`chirpy_core::model::PictureEdit`). The worker writes
-//! the result (`Command::ApplyPictureEdit`) and the staged picture is
-//! replaced by the file it answers with.
+//! Editing a staged picture before it is sent: cropping and turning it, and
+//! drawing, writing or putting emoji on it. The picture is shown at a size
+//! that fits the dialog with the kept region marked; with the crop tool its
+//! edges and corners resize the region and the inside moves it, with the pen
+//! a drag draws, and text or emoji are dragged where they go. Turning carries
+//! the region and the marks round (`chirpy_core::model::PictureEdit`). The
+//! worker writes the result (`Command::ApplyPictureEdit`) and the staged
+//! picture is replaced by the file it answers with.
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, Bounds, ClickEvent, Context, FocusHandle, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Point, RenderImage, StatefulInteractiveElement as _, Styled, Window, canvas, div, hsla, img,
+    AnyElement, AppContext as _, Bounds, ClickEvent, Context, Entity, FocusHandle, FontWeight,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, PathBuilder, Pixels, Point, RenderImage,
+    StatefulInteractiveElement as _, Styled, Subscription, Window, canvas, div, hsla, img,
 };
+use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::model::{
-    AccountId, AttachmentId, CropEdge, PictureCrop, PictureEdit, PictureOrigin, PictureSource,
+    AccountId, AttachmentId, CropEdge, MarkColor, PictureCrop, PictureEdit, PictureMark,
+    PictureOrigin, PictureSource,
 };
 use chirpy_core::store::ChatKey;
 
 use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::Tokens;
-use crate::widgets::{Look, button, translated};
+use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
 /// The room the picture is fitted into.
 const ROOM: (f32, f32) = (480., 340.);
@@ -35,6 +42,45 @@ const ROOM: (f32, f32) = (480., 340.);
 const SHOWN_SIDE: u32 = 960;
 /// How close to an edge, in screen points, a press grabs it.
 const GRAB: f32 = 10.;
+/// The colours to draw and write in: white, black, red, yellow, green, blue
+/// and purple.
+const COLORS: [MarkColor; 7] = [
+    [255, 255, 255],
+    [0, 0, 0],
+    [234, 67, 53],
+    [251, 188, 4],
+    [52, 168, 83],
+    [66, 133, 244],
+    [156, 39, 176],
+];
+/// The emoji offered to put on a picture.
+const EMOJI: [&str; 16] = [
+    "😀", "😂", "😍", "🥰", "😎", "🤔", "😢", "😡", "👍", "👎", "🙏", "👏", "🔥", "❤️", "🎉", "✨",
+];
+
+/// What a press on the picture does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tool {
+    /// Moves and resizes the kept region.
+    Crop,
+    /// Draws a line.
+    Draw,
+    /// Writes text; text and emoji can be dragged.
+    Text,
+    /// Puts emoji on; text and emoji can be dragged.
+    Emoji,
+}
+
+/// What a drag on the picture is doing.
+#[derive(Clone, Copy)]
+enum Drag {
+    /// Resizing or moving the region by one of its parts.
+    Region(CropEdge, Point<f32>),
+    /// Drawing the line that is the last mark.
+    Line,
+    /// Moving the text or emoji at this index.
+    Mark(usize, Point<f32>),
+}
 
 /// Which staged picture is being edited.
 #[derive(Clone)]
@@ -63,7 +109,11 @@ pub(crate) struct PictureEditor {
     small: image::RgbaImage,
     /// `small` turned the way the crop is measured.
     shown: Arc<RenderImage>,
-    drag: Option<(CropEdge, Point<f32>)>,
+    drag: Option<Drag>,
+    tool: Tool,
+    color: MarkColor,
+    /// The text field, made the first time the text tool is chosen.
+    text: Option<(Entity<InputState>, Subscription)>,
     area: Rc<Cell<Bounds<Pixels>>>,
     /// Takes the arrow keys while the dialog is up.
     focus: FocusHandle,
@@ -76,7 +126,7 @@ impl PictureEditor {
         staged: Staged,
         source: PictureSource,
         picture: image::RgbaImage,
-        start: Option<(PictureCrop, u8)>,
+        start: Option<(PictureCrop, u8, Vec<PictureMark>)>,
         focus: FocusHandle,
     ) -> Option<Self> {
         let (width, height) = picture.dimensions();
@@ -93,9 +143,10 @@ impl PictureEditor {
             picture
         };
         let mut edit = PictureEdit::new(0, source, width, height);
-        if let Some((crop, turns)) = start {
+        if let Some((crop, turns, marks)) = start {
             edit.crop = crop;
             edit.turns = turns;
+            edit.marks = marks;
         }
         let shown = shown_of(&small, edit.turns)?;
         Some(Self {
@@ -105,6 +156,9 @@ impl PictureEditor {
             small,
             shown,
             drag: None,
+            tool: Tool::Crop,
+            color: COLORS[2],
+            text: None,
             area: Rc::new(Cell::new(Bounds::default())),
             focus,
             focused: Cell::new(false),
@@ -137,6 +191,44 @@ impl PictureEditor {
     fn grab(&self, at: Point<f32>) -> Option<CropEdge> {
         edge_at(self.edit.crop, at, GRAB / self.zoom())
     }
+
+    /// The topmost text or emoji under `at`, in source pixels.
+    fn mark_at(&self, at: Point<f32>) -> Option<usize> {
+        self.edit.marks.iter().rposition(|mark| {
+            mark.reach().is_some_and(|(left, top, right, bottom)| {
+                (left..=right).contains(&at.x) && (top..=bottom).contains(&at.y)
+            })
+        })
+    }
+
+    /// Puts text or an emoji in the middle of the kept region.
+    fn place(&mut self, text: String, size: f32) {
+        let crop = self.edit.crop;
+        self.edit.marks.push(PictureMark::Text {
+            text,
+            color: self.color,
+            size,
+            at: (
+                crop.x as f32 + crop.width as f32 / 2.,
+                crop.y as f32 + crop.height as f32 / 2.,
+            ),
+        });
+    }
+
+    /// The shorter side of the picture as shown, which sizes what is put on.
+    fn short_side(&self) -> f32 {
+        let (width, height) = self.edit.displayed_size();
+        width.min(height) as f32
+    }
+}
+
+/// How thick a drawn line is: about a hundredth of the picture.
+fn line_width(width: u32, height: u32) -> f32 {
+    (width.max(height) as f32 / 120.).max(2.)
+}
+
+fn color_of([red, green, blue]: MarkColor) -> gpui::Hsla {
+    gpui::rgb(u32::from(red) << 16 | u32::from(green) << 8 | u32::from(blue)).into()
 }
 
 /// `small` turned by `turns` quarter turns clockwise, as a picture to draw.
@@ -151,11 +243,8 @@ fn shown_of(small: &image::RgbaImage, turns: u8) -> Option<Arc<RenderImage>> {
 }
 
 /// The pixels of a pasted original, for a second edit.
-fn start_pixels(
-    rgba: &Arc<Vec<u8>>,
-    start: Option<(PictureCrop, u8, u32, u32)>,
-) -> Option<image::RgbaImage> {
-    let (_, _, width, height) = start?;
+fn start_pixels(rgba: &Arc<Vec<u8>>, size: Option<(u32, u32)>) -> Option<image::RgbaImage> {
+    let (width, height) = size?;
     image::RgbaImage::from_raw(width, height, (**rgba).clone())
 }
 
@@ -277,15 +366,24 @@ impl Shell {
         let (source, start) = match origin {
             Some(origin) => (
                 origin.source.clone(),
-                Some((origin.crop, origin.turns, origin.width, origin.height)),
+                Some((
+                    origin.crop,
+                    origin.turns,
+                    origin.width,
+                    origin.height,
+                    origin.marks,
+                )),
             ),
             None => (PictureSource::File(path.clone()), None),
         };
         let read = source.clone();
+        let size = start
+            .as_ref()
+            .map(|(_, _, width, height, _)| (*width, *height));
         let decoded = cx.background_executor().spawn(async move {
             match read {
                 PictureSource::File(file) => image::open(&file).ok().map(|p| p.to_rgba8()),
-                PictureSource::Pasted(rgba) => start_pixels(&rgba, start),
+                PictureSource::Pasted(rgba) => start_pixels(&rgba, size),
             }
         });
         let focus = cx.focus_handle();
@@ -302,7 +400,7 @@ impl Shell {
                         Staged::Path(path),
                         source,
                         picture,
-                        start.map(|(crop, turns, ..)| (crop, turns)),
+                        start.map(|(crop, turns, _, _, marks)| (crop, turns, marks)),
                         focus,
                     )
                 });
@@ -365,7 +463,14 @@ impl Shell {
         self.overlay = None;
         self.next_attachment += 1;
         let target: AttachmentId = self.next_attachment;
-        let thumbnail = thumbnail_of(&editor.small, &editor.edit);
+        // A marked picture's thumbnail is made from the file the worker
+        // writes, which has the marks drawn in its fonts.
+        let thumbnail = editor
+            .edit
+            .marks
+            .is_empty()
+            .then(|| thumbnail_of(&editor.small, &editor.edit))
+            .flatten();
         let PictureEditor {
             key, staged, edit, ..
         } = editor;
@@ -375,6 +480,7 @@ impl Shell {
             height: edit.height,
             crop: edit.crop,
             turns: edit.turns,
+            marks: edit.marks.clone(),
         };
         self.manager.send_in_chat(
             &key,
@@ -385,6 +491,7 @@ impl Shell {
                 height: edit.height,
                 crop: edit.crop,
                 turns: edit.turns,
+                marks: edit.marks,
             },
         );
         self.cropping.insert(
@@ -446,16 +553,58 @@ impl Shell {
                 attached.add([path.clone()]);
             }
         }
+        let marked = !origin.marks.is_empty();
         attached.origins.insert(path.clone(), origin);
         if let Some(thumbnail) = thumbnail.and_then(crate::compose::Pasted::new) {
             attached.thumbnails.insert(path, thumbnail);
+        } else if marked {
+            self.thumbnail_from_file(key, path, cx);
         }
         cx.notify();
     }
 
+    /// Makes a staged file's thumbnail from the file itself, off the
+    /// interface thread.
+    fn thumbnail_from_file(&mut self, key: ChatKey, path: PathBuf, cx: &mut Context<Self>) {
+        let read = path.clone();
+        let made = cx.background_executor().spawn(async move {
+            let picture = image::open(&read).ok()?.to_rgba8();
+            let edit = PictureEdit::new(
+                0,
+                PictureSource::File(read),
+                picture.width(),
+                picture.height(),
+            );
+            thumbnail_of(&picture, &edit)
+        });
+        cx.spawn(async move |this, cx| {
+            let Some(thumbnail) = made.await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                let Some(thread) = this.thread.as_mut().filter(|thread| thread.key == key) else {
+                    return;
+                };
+                if !thread.attached.paths.contains(&path) {
+                    return;
+                }
+                if let Some(thumbnail) = crate::compose::Pasted::new(thumbnail) {
+                    thread.attached.thumbnails.insert(path, thumbnail);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Moves or resizes the region with an arrow key, as a drag would.
     fn nudge_crop(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        let Some(editor) = &mut self.picture_editor else {
+        let Some(editor) = self
+            .picture_editor
+            .as_mut()
+            .filter(|editor| editor.tool == Tool::Crop)
+        else {
             return;
         };
         let size = editor.edit.displayed_size();
@@ -522,6 +671,7 @@ impl Shell {
                     .w(px(view_width))
                     .h(px(view_height)),
             )
+            .child(marks_layer(&editor.edit.marks, zoom))
             .child(
                 canvas(
                     {
@@ -568,7 +718,21 @@ impl Shell {
                     let zoom = editor.zoom();
                     let at = down_origin(event.position);
                     let at = Point::new(at.x / zoom, at.y / zoom);
-                    editor.drag = editor.grab(at).map(|edge| (edge, at));
+                    editor.drag = match editor.tool {
+                        Tool::Crop => editor.grab(at).map(|edge| Drag::Region(edge, at)),
+                        Tool::Draw => {
+                            let (width, height) = editor.edit.displayed_size();
+                            editor.edit.marks.push(PictureMark::Stroke {
+                                color: editor.color,
+                                width: line_width(width, height),
+                                points: vec![(at.x, at.y)],
+                            });
+                            Some(Drag::Line)
+                        }
+                        Tool::Text | Tool::Emoji => {
+                            editor.mark_at(at).map(|index| Drag::Mark(index, at))
+                        }
+                    };
                     cx.notify();
                 }),
             )
@@ -576,7 +740,7 @@ impl Shell {
                 let Some(editor) = &mut this.picture_editor else {
                     return;
                 };
-                let Some((edge, last)) = editor.drag else {
+                let Some(drag) = editor.drag else {
                     return;
                 };
                 if !event.dragging() {
@@ -586,16 +750,44 @@ impl Shell {
                 let zoom = editor.zoom();
                 let at = move_origin(event.position);
                 let at = Point::new(at.x / zoom, at.y / zoom);
-                let (dx, dy) = ((at.x - last.x).round(), (at.y - last.y).round());
-                if dx == 0. && dy == 0. {
-                    return;
+                match drag {
+                    Drag::Region(edge, last) => {
+                        let (dx, dy) = ((at.x - last.x).round(), (at.y - last.y).round());
+                        if dx == 0. && dy == 0. {
+                            return;
+                        }
+                        let (width, height) = editor.edit.displayed_size();
+                        editor.edit.crop = editor
+                            .edit
+                            .crop
+                            .drag(edge, dx as i64, dy as i64, width, height);
+                        editor.drag =
+                            Some(Drag::Region(edge, Point::new(last.x + dx, last.y + dy)));
+                    }
+                    Drag::Line => {
+                        let (width, height) = editor.edit.displayed_size();
+                        let at = (at.x.clamp(0., width as f32), at.y.clamp(0., height as f32));
+                        let Some(PictureMark::Stroke { points, .. }) = editor.edit.marks.last_mut()
+                        else {
+                            return;
+                        };
+                        // A point a screen point from the last adds nothing.
+                        let far = points.last().is_none_or(|(x, y)| {
+                            (x - at.0).abs().max((y - at.1).abs()) * zoom >= 1.
+                        });
+                        if !far {
+                            return;
+                        }
+                        points.push(at);
+                    }
+                    Drag::Mark(index, last) => {
+                        let Some(mark) = editor.edit.marks.get_mut(index) else {
+                            return;
+                        };
+                        *mark = mark.clone().moved(at.x - last.x, at.y - last.y);
+                        editor.drag = Some(Drag::Mark(index, at));
+                    }
                 }
-                let (width, height) = editor.edit.displayed_size();
-                editor.edit.crop = editor
-                    .edit
-                    .crop
-                    .drag(edge, dx as i64, dy as i64, width, height);
-                editor.drag = Some((edge, Point::new(last.x + dx, last.y + dy)));
                 cx.notify();
             }))
             .on_mouse_up(
@@ -610,6 +802,137 @@ impl Shell {
         let tool = |id: &'static str, label: &'static str| {
             button(id, translated(self.locale, label), Look::Plain, tokens)
         };
+        let picker = |id: &'static str, icon: IconName, label: &'static str, which: Tool| {
+            let chosen = editor.tool == which;
+            div()
+                .id(id)
+                .reachable(tokens)
+                .labelled(translated(self.locale, label))
+                .p(px(6.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .when(chosen, |it| it.bg(tokens.selected))
+                .hover(|it| it.bg(tokens.muted))
+                .child(icon_of(
+                    icon,
+                    if chosen {
+                        tokens.foreground
+                    } else {
+                        tokens.muted_foreground
+                    },
+                ))
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.choose_picture_tool(which, window, cx)
+                }))
+        };
+        let undo = div()
+            .id("picture-undo")
+            .reachable(tokens)
+            .labelled(translated(self.locale, "Undo"))
+            .p(px(6.))
+            .rounded(px(6.))
+            .cursor_pointer()
+            .hover(|it| it.bg(tokens.muted))
+            .child(icon_of(
+                IconName::Undo2,
+                if editor.edit.marks.is_empty() {
+                    tokens.border
+                } else {
+                    tokens.foreground
+                },
+            ))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                if let Some(editor) = &mut this.picture_editor {
+                    editor.edit.marks.pop();
+                }
+                cx.notify();
+            }));
+        let colors = h_flex().gap(px(6.)).children(COLORS.iter().map(|&color| {
+            let chosen = editor.color == color;
+            div()
+                .id((
+                    "picture-color",
+                    u32::from_be_bytes([0, color[0], color[1], color[2]]),
+                ))
+                .size(px(20.))
+                .rounded_full()
+                .cursor_pointer()
+                .bg(color_of(color))
+                .border_2()
+                .border_color(if chosen {
+                    tokens.primary
+                } else {
+                    tokens.border
+                })
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    if let Some(editor) = &mut this.picture_editor {
+                        editor.color = color;
+                    }
+                    cx.notify();
+                }))
+        }));
+        let options = match editor.tool {
+            Tool::Crop => h_flex()
+                .gap(px(8.))
+                .child(tool("crop-left", "Turn left").on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        if let Some(editor) = &mut this.picture_editor {
+                            editor.turn(false);
+                        }
+                        cx.notify();
+                    },
+                )))
+                .child(tool("crop-right", "Turn right").on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        if let Some(editor) = &mut this.picture_editor {
+                            editor.turn(true);
+                        }
+                        cx.notify();
+                    },
+                )))
+                .child(tool("crop-reset", "Reset").on_click(cx.listener(
+                    |this, _: &ClickEvent, _, cx| {
+                        if let Some(editor) = &mut this.picture_editor {
+                            editor.reset();
+                        }
+                        cx.notify();
+                    },
+                )))
+                .into_any_element(),
+            Tool::Draw => colors.into_any_element(),
+            Tool::Text => h_flex()
+                .w_full()
+                .gap(px(8.))
+                .when_some(editor.text.as_ref(), |row, (field, _)| {
+                    row.child(div().flex_1().child(Input::new(field)))
+                })
+                .child(tool("picture-add-text", "Add").on_click(cx.listener(
+                    |this, _: &ClickEvent, window, cx| this.add_picture_text(window, cx),
+                )))
+                .child(colors)
+                .into_any_element(),
+            Tool::Emoji => h_flex()
+                .flex_wrap()
+                .gap(px(2.))
+                .children(EMOJI.iter().enumerate().map(|(index, &emoji)| {
+                    div()
+                        .id(("picture-emoji", index))
+                        .p(px(4.))
+                        .rounded(px(6.))
+                        .cursor_pointer()
+                        .text_size(px(20.))
+                        .hover(|it| it.bg(tokens.muted))
+                        .child(emoji)
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            if let Some(editor) = &mut this.picture_editor {
+                                let size = editor.short_side() / 6.;
+                                editor.place(emoji.to_owned(), size);
+                            }
+                            cx.notify();
+                        }))
+                }))
+                .into_any_element(),
+        };
         v_flex()
             .key_context("Crop")
             .track_focus(&editor.focus)
@@ -618,35 +941,34 @@ impl Shell {
             )
             .gap(px(12.))
             .items_center()
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap(px(4.))
+                    .child(picker(
+                        "picture-crop",
+                        IconName::Crop,
+                        "Crop and turn",
+                        Tool::Crop,
+                    ))
+                    .child(picker("picture-draw", IconName::Pencil, "Draw", Tool::Draw))
+                    .child(picker("picture-text", IconName::Type, "Text", Tool::Text))
+                    .child(picker(
+                        "picture-emoji-tool",
+                        IconName::FaceSlightlySmiling,
+                        "Emoji",
+                        Tool::Emoji,
+                    ))
+                    .child(div().flex_1())
+                    .child(undo),
+            )
             .child(div().h(px(ROOM.1)).flex().items_center().child(picture))
+            // One height for every tool, so the dialog does not jump.
+            .child(h_flex().w_full().h(px(64.)).items_start().child(options))
             .child(
                 h_flex()
                     .w_full()
                     .gap(px(8.))
-                    .child(tool("crop-left", "Turn left").on_click(cx.listener(
-                        |this, _: &ClickEvent, _, cx| {
-                            if let Some(editor) = &mut this.picture_editor {
-                                editor.turn(false);
-                            }
-                            cx.notify();
-                        },
-                    )))
-                    .child(tool("crop-right", "Turn right").on_click(cx.listener(
-                        |this, _: &ClickEvent, _, cx| {
-                            if let Some(editor) = &mut this.picture_editor {
-                                editor.turn(true);
-                            }
-                            cx.notify();
-                        },
-                    )))
-                    .child(tool("crop-reset", "Reset").on_click(cx.listener(
-                        |this, _: &ClickEvent, _, cx| {
-                            if let Some(editor) = &mut this.picture_editor {
-                                editor.reset();
-                            }
-                            cx.notify();
-                        },
-                    )))
                     .child(div().flex_1())
                     .child(tool("crop-cancel", "Cancel").on_click(cx.listener(
                         |this, _: &ClickEvent, window, cx| {
@@ -656,7 +978,7 @@ impl Shell {
                     .child(
                         button(
                             "crop-keep",
-                            translated(self.locale, "Keep this crop"),
+                            translated(self.locale, "Done"),
                             Look::Primary,
                             tokens,
                         )
@@ -665,6 +987,140 @@ impl Shell {
             )
             .into_any_element()
     }
+
+    /// Switches the editor's tool; the text tool makes its field the first
+    /// time and puts the cursor in it.
+    fn choose_picture_tool(&mut self, tool: Tool, window: &mut Window, cx: &mut Context<Self>) {
+        let hint = translated(self.locale, "Type something");
+        let Some(editor) = &mut self.picture_editor else {
+            return;
+        };
+        editor.tool = tool;
+        editor.drag = None;
+        if tool == Tool::Text {
+            let field = editor
+                .text
+                .get_or_insert_with(|| {
+                    let field = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
+                    let subscription = cx.subscribe_in(
+                        &field,
+                        window,
+                        |this, _, event: &InputEvent, window, cx| {
+                            if let InputEvent::PressEnter { .. } = event {
+                                this.add_picture_text(window, cx);
+                            }
+                        },
+                    );
+                    (field, subscription)
+                })
+                .0
+                .clone();
+            field.update(cx, |field, cx| field.focus(window, cx));
+        } else {
+            window.focus(&editor.focus, cx);
+        }
+        cx.notify();
+    }
+
+    /// Puts what was typed on the picture and empties the field.
+    fn add_picture_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(editor) = &mut self.picture_editor else {
+            return;
+        };
+        let Some((field, _)) = &editor.text else {
+            return;
+        };
+        let field = field.clone();
+        let typed = field.read(cx).value().trim().to_owned();
+        if typed.is_empty() {
+            return;
+        }
+        let size = editor.short_side() / 10.;
+        editor.place(typed, size);
+        field.update(cx, |field, cx| field.set_value("", window, cx));
+        cx.notify();
+    }
+}
+
+/// A drawn line on screen: its colour, thickness and points.
+type Line = (gpui::Hsla, f32, Vec<(f32, f32)>);
+
+/// The marks drawn over the picture on screen, `zoom` points per pixel:
+/// lines on a canvas, text and emoji as text centred on their point.
+fn marks_layer(marks: &[PictureMark], zoom: f32) -> impl IntoElement {
+    let lines: Vec<Line> = marks
+        .iter()
+        .filter_map(|mark| match mark {
+            PictureMark::Stroke {
+                color,
+                width,
+                points,
+            } => Some((color_of(*color), *width * zoom, points.clone())),
+            PictureMark::Text { .. } => None,
+        })
+        .collect();
+    let texts = marks.iter().filter_map(|mark| {
+        let PictureMark::Text {
+            text, color, size, ..
+        } = mark
+        else {
+            return None;
+        };
+        let (left, top, right, bottom) = mark.reach()?;
+        // Wider than the text, so centring it never cuts it.
+        let spare = size;
+        Some(
+            div()
+                .absolute()
+                .left(px((left - spare) * zoom))
+                .top(px(top * zoom))
+                .w(px((right - left + spare * 2.) * zoom))
+                .h(px((bottom - top) * zoom))
+                .flex()
+                .items_center()
+                .justify_center()
+                .whitespace_nowrap()
+                .text_size(px(size * zoom))
+                .line_height(px((bottom - top) * zoom))
+                .font_weight(FontWeight::BOLD)
+                .text_color(color_of(*color))
+                .child(text.clone()),
+        )
+    });
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    for (color, width, points) in &lines {
+                        let at = |(x, y): (f32, f32)| {
+                            bounds.origin + Point::new(px(x * zoom), px(y * zoom))
+                        };
+                        let mut path = PathBuilder::stroke(px(*width));
+                        let Some((&first, rest)) = points.split_first() else {
+                            continue;
+                        };
+                        path.move_to(at(first));
+                        if rest.is_empty() {
+                            // A single press still shows a dot.
+                            path.line_to(at((first.0 + 0.5 / zoom, first.1)));
+                        }
+                        for &point in rest {
+                            path.line_to(at(point));
+                        }
+                        if let Ok(path) = path.build() {
+                            window.paint_path(path, *color);
+                        }
+                    }
+                },
+            )
+            .size_full(),
+        )
+        .children(texts)
 }
 
 #[cfg(test)]

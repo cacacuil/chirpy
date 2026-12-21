@@ -438,6 +438,8 @@ could-not-download-the-cb145758 = Could not download the sticker pack: { $error 
 
 could-not-download-the-dfdbe2a0 = Could not download the picture
 
+could-not-draw-on-75e418e1 = Could not draw on the picture
+
 could-not-draw-the-0a1ae30c = Could not draw the pack's cover
 
 could-not-encode-the-0e53dac1 = Could not encode the attachment
@@ -937,8 +939,6 @@ june-0e040057 = June
 june-e920f785 = June
 
 keep-the-transparent-background-11a049e3 = Keep the transparent background
-
-keep-this-crop-24e2621a = Keep this crop
 
 label-9eccf29d = Label
 
@@ -1972,6 +1972,8 @@ type-a-status-ebe1b368 = Type a status
 
 type-and-a-shortcut-8032b98a = Type / and a shortcut in a chat to write the reply, then send it yourself. They sync with your phone.
 
+type-something-30861589 = Type something
+
 typing-54886946 = typing…
 
 unarchive-48015320 = Unarchive
@@ -1987,6 +1989,8 @@ unblock-name-you-will-f93a4165 = Unblock { $name }? You will be able to exchange
 unblock-this-contact-to-51e291aa = Unblock this contact to send messages.
 
 unblock-this-contact-to-d7aa72c2 = Unblock this contact to call them.
+
+undo-71fd4acf = Undo
 
 unknown-cc200e59 = Unknown
 

@@ -670,8 +670,6 @@ same-as-last-seen-a6dee892 = Как время посещения
 
 silence-unknown-callers-a064d2ea = Заглушать неизвестных абонентов
 
-keep-this-crop-24e2621a = Сохранить обрезку
-
 chirpy-is-locked-b3f124e0 = Chirpy заблокирован
 
 password-2cc30838 = Пароль

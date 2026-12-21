@@ -750,8 +750,6 @@ same-as-last-seen-a6dee892 = Son görülme ile aynı
 
 silence-unknown-callers-a064d2ea = Bilinmeyen numaraları sessize al
 
-keep-this-crop-24e2621a = Bu kırpmayı koru
-
 chirpy-is-locked-b3f124e0 = Chirpy kilitli
 
 password-2cc30838 = Parola

@@ -640,8 +640,6 @@ same-as-last-seen-a6dee892 = 与最后上线时间相同
 
 silence-unknown-callers-a064d2ea = 静音未知来电
 
-keep-this-crop-24e2621a = 保留此裁剪
-
 chirpy-is-locked-b3f124e0 = Chirpy 已锁定
 
 password-2cc30838 = 密码

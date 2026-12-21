@@ -1,10 +1,14 @@
-//! Crops and turns a picture on its way out, so an attachment can be trimmed
-//! before it is sent.
+//! Crops and turns a picture on its way out, and draws what was put on it
+//! (lines, text, emoji), so an attachment can be trimmed and marked up
+//! before it is sent. The marks are written as SVG and drawn with resvg, in
+//! the system's own fonts, emoji included.
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use crate::model::{PictureCrop, PictureSource};
+use std::sync::{Arc, OnceLock};
+
+use crate::model::{MarkColor, PictureCrop, PictureMark, PictureSource};
 
 /// Quality of an opaque picture written back. The send path passes a JPEG
 /// through untouched, so this is the only lossy step for one.
@@ -57,13 +61,19 @@ pub fn inspect(bytes: &[u8]) -> Result<(u32, u32), String> {
     Ok((picture.width(), picture.height()))
 }
 
-/// The picture turned by whole quarter turns clockwise, then cropped. The
-/// crop is measured in the turned picture, which is what the editor showed.
-pub fn edit(bytes: &[u8], crop: PictureCrop, turns: u8) -> Result<Edited, String> {
+/// The picture turned by whole quarter turns clockwise, marked, then
+/// cropped. The crop and the marks are measured in the turned picture, which
+/// is what the editor showed.
+pub fn edit(
+    bytes: &[u8],
+    crop: PictureCrop,
+    turns: u8,
+    marks: &[PictureMark],
+) -> Result<Edited, String> {
     let picture = image::load_from_memory(bytes)
         .map_err(|error| format!("This picture could not be read: {error}"))?
         .to_rgba8();
-    turned_and_cropped(picture, crop, turns)
+    turned_and_cropped(picture, crop, turns, marks)
 }
 
 /// The same for a pasted picture, which has no file to read back.
@@ -73,10 +83,11 @@ pub fn edit_pasted(
     height: u32,
     crop: PictureCrop,
     turns: u8,
+    marks: &[PictureMark],
 ) -> Result<Edited, String> {
     let picture = image::RgbaImage::from_raw(width.max(1), height.max(1), rgba.to_vec())
         .ok_or_else(|| "This picture could not be read".to_owned())?;
-    turned_and_cropped(picture, crop, turns)
+    turned_and_cropped(picture, crop, turns, marks)
 }
 
 /// Turns and crops a staged picture, writes the result in `dir` beside the
@@ -88,13 +99,14 @@ pub fn write(
     height: u32,
     crop: PictureCrop,
     turns: u8,
+    marks: &[PictureMark],
     dir: &Path,
 ) -> Result<PathBuf, String> {
     let picture = match source {
         PictureSource::File(path) => std::fs::read(path)
             .map_err(|error| error.to_string())
-            .and_then(|bytes| edit(&bytes, crop, turns)),
-        PictureSource::Pasted(rgba) => edit_pasted(rgba, width, height, crop, turns),
+            .and_then(|bytes| edit(&bytes, crop, turns, marks)),
+        PictureSource::Pasted(rgba) => edit_pasted(rgba, width, height, crop, turns, marks),
     }?;
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let name = super::sticker_store::content_hash(&picture.bytes);
@@ -103,23 +115,165 @@ pub fn write(
     Ok(path)
 }
 
-/// Turns the picture, keeps the region, and writes it out.
+/// Turns the picture, draws the marks, keeps the region, and writes it out.
 fn turned_and_cropped(
     picture: image::RgbaImage,
     crop: PictureCrop,
     turns: u8,
+    marks: &[PictureMark],
 ) -> Result<Edited, String> {
-    let picture = match turns % 4 {
+    let mut picture = match turns % 4 {
         1 => image::imageops::rotate90(&picture),
         2 => image::imageops::rotate180(&picture),
         3 => image::imageops::rotate270(&picture),
         _ => picture,
     };
+    draw_marks(&mut picture, marks)?;
     let (width, height) = picture.dimensions();
     let crop = crop.clamped(width, height);
     let kept =
         image::imageops::crop_imm(&picture, crop.x, crop.y, crop.width, crop.height).to_image();
     encode(&kept)
+}
+
+/// Fonts tried for text, in order; the first one installed is used.
+const TEXT_FONTS: &str =
+    "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, 'Noto Sans', 'DejaVu Sans', sans-serif";
+/// Fonts tried first for a mark that is only emoji, so it comes out in colour.
+const EMOJI_FONTS: &str = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+
+/// What a picture that cannot be drawn on says.
+const DRAW_FAILED: &str = "Could not draw on the picture";
+
+/// Draws the marks on the picture, in its own pixels.
+pub fn draw_marks(picture: &mut image::RgbaImage, marks: &[PictureMark]) -> Result<(), String> {
+    if marks.is_empty() {
+        return Ok(());
+    }
+    let (width, height) = picture.dimensions();
+    let svg = marks_svg(width, height, marks);
+    let mut options = resvg::usvg::Options::default();
+    if marks
+        .iter()
+        .any(|mark| matches!(mark, PictureMark::Text { .. }))
+    {
+        options.fontdb = fonts();
+    }
+    let tree = resvg::usvg::Tree::from_str(&svg, &options).map_err(|_| DRAW_FAILED.to_owned())?;
+    let size =
+        resvg::tiny_skia::IntSize::from_wh(width, height).ok_or_else(|| DRAW_FAILED.to_owned())?;
+    let premultiplied = picture
+        .as_raw()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|pixel| crate::image::premultiply(*pixel))
+        .collect();
+    let mut pixmap = resvg::tiny_skia::Pixmap::from_vec(premultiplied, size)
+        .ok_or_else(|| DRAW_FAILED.to_owned())?;
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::identity(),
+        &mut pixmap.as_mut(),
+    );
+    for (pixel, drawn) in picture.pixels_mut().zip(pixmap.pixels()) {
+        let color = drawn.demultiply();
+        *pixel = image::Rgba([color.red(), color.green(), color.blue(), color.alpha()]);
+    }
+    Ok(())
+}
+
+/// The system's fonts, read once: reading them takes a moment, and only
+/// text needs them.
+fn fonts() -> Arc<resvg::usvg::fontdb::Database> {
+    static FONTS: OnceLock<Arc<resvg::usvg::fontdb::Database>> = OnceLock::new();
+    FONTS
+        .get_or_init(|| {
+            let mut fonts = resvg::usvg::fontdb::Database::new();
+            fonts.load_system_fonts();
+            Arc::new(fonts)
+        })
+        .clone()
+}
+
+/// The marks as an SVG document the size of the picture.
+fn marks_svg(width: u32, height: u32, marks: &[PictureMark]) -> String {
+    use std::fmt::Write as _;
+    let mut svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#
+    );
+    for mark in marks {
+        match mark {
+            PictureMark::Stroke {
+                color,
+                width,
+                points,
+            } => {
+                let mut line = points
+                    .iter()
+                    .map(|(x, y)| format!("{x:.1},{y:.1}"))
+                    .collect::<Vec<_>>();
+                // A single press still leaves a dot.
+                if let [(x, y)] = points.as_slice() {
+                    line.push(format!("{:.1},{y:.1}", x + 0.1));
+                }
+                let _ = write!(
+                    svg,
+                    r#"<polyline points="{}" fill="none" stroke="{}" stroke-width="{width:.1}" stroke-linecap="round" stroke-linejoin="round"/>"#,
+                    line.join(" "),
+                    rgb(*color),
+                );
+            }
+            PictureMark::Text {
+                text,
+                color,
+                size,
+                at: (x, y),
+            } => {
+                let fonts = if only_emoji(text) {
+                    EMOJI_FONTS
+                } else {
+                    TEXT_FONTS
+                };
+                // The baseline sits a third of the size below the middle.
+                let _ = write!(
+                    svg,
+                    r#"<text x="{x:.1}" y="{:.1}" font-size="{size:.1}" font-family="{fonts}" font-weight="bold" text-anchor="middle" fill="{}">{}</text>"#,
+                    y + size * 0.35,
+                    rgb(*color),
+                    escaped(text),
+                );
+            }
+        }
+    }
+    svg.push_str("</svg>");
+    svg
+}
+
+fn rgb([red, green, blue]: MarkColor) -> String {
+    format!("rgb({red},{green},{blue})")
+}
+
+/// Whether the text has no letters or digits, so it is drawn as emoji.
+pub fn only_emoji(text: &str) -> bool {
+    !text.trim().is_empty()
+        && !text
+            .chars()
+            .any(|letter| letter.is_alphanumeric() || letter.is_ascii_punctuation())
+}
+
+/// Text made safe to put inside an SVG element.
+fn escaped(text: &str) -> String {
+    text.chars()
+        .map(|letter| match letter {
+            '&' => "&amp;".to_owned(),
+            '<' => "&lt;".to_owned(),
+            '>' => "&gt;".to_owned(),
+            '"' => "&quot;".to_owned(),
+            letter if letter.is_control() => String::new(),
+            letter => letter.to_string(),
+        })
+        .collect()
 }
 
 /// Writes the picture as a PNG when any of it is see-through, so the crop
@@ -243,6 +397,7 @@ mod tests {
                 height: 120,
             },
             0,
+            &[],
         )
         .expect("edits");
         assert_eq!(decoded(&bytes).dimensions(), (200, 120));
@@ -250,7 +405,7 @@ mod tests {
 
     #[test]
     fn a_quarter_turn_clockwise_moves_the_top_left_to_the_top_right() {
-        let bytes = edit(&png(4, 2), PictureCrop::full(2, 4), 1).expect("edits");
+        let bytes = edit(&png(4, 2), PictureCrop::full(2, 4), 1, &[]).expect("edits");
         let picture = decoded(&bytes);
         assert_eq!(picture.dimensions(), (2, 4));
         // The red corner started top-left of a wide picture, so turning
@@ -280,6 +435,7 @@ mod tests {
                 height: 2,
             },
             1,
+            &[],
         )
         .expect("edits");
         let picture = decoded(&bytes);
@@ -306,7 +462,7 @@ mod tests {
                 image::ExtendedColorType::Rgba8,
             )
             .expect("encodes");
-        let edited = edit(&source, PictureCrop::full(8, 8), 0).expect("edits");
+        let edited = edit(&source, PictureCrop::full(8, 8), 0, &[]).expect("edits");
         assert_eq!(edited.extension, "png");
         let picture = decoded(&edited);
         assert_eq!(picture.get_pixel(2, 2)[3], 0);
@@ -315,7 +471,7 @@ mod tests {
 
     #[test]
     fn an_opaque_picture_is_written_as_a_jpeg() {
-        let edited = edit(&png(8, 8), PictureCrop::full(8, 8), 0).expect("edits");
+        let edited = edit(&png(8, 8), PictureCrop::full(8, 8), 0, &[]).expect("edits");
         assert_eq!(edited.extension, "jpg");
     }
 
@@ -325,7 +481,8 @@ mod tests {
         let (width, height) = (4u32, 2u32);
         let mut rgba = [0u8, 0, 255, 255].repeat((width * height) as usize);
         rgba[..4].copy_from_slice(&[255, 0, 0, 255]);
-        let bytes = edit_pasted(&rgba, width, height, PictureCrop::full(2, 4), 1).expect("edits");
+        let bytes =
+            edit_pasted(&rgba, width, height, PictureCrop::full(2, 4), 1, &[]).expect("edits");
         let picture = decoded(&bytes);
         assert_eq!(picture.dimensions(), (2, 4));
         let top_right = picture.get_pixel(1, 0);
@@ -337,7 +494,7 @@ mod tests {
 
     #[test]
     fn a_pasted_picture_that_is_not_rgba_is_refused() {
-        assert!(edit_pasted(&[0, 0, 0], 4, 4, PictureCrop::full(4, 4), 0).is_err());
+        assert!(edit_pasted(&[0, 0, 0], 4, 4, PictureCrop::full(4, 4), 0, &[]).is_err());
     }
 
     #[test]
@@ -358,6 +515,7 @@ mod tests {
             600,
             crop,
             0,
+            &[],
             &dir,
         )
         .expect("writes the crop");
@@ -368,14 +526,105 @@ mod tests {
         assert_eq!(read(&written).dimensions(), (200, 120));
         // The same crop of the same picture lands on the same name, so a
         // second look at it writes nothing new.
-        let again =
-            write(&PictureSource::File(source), 800, 600, crop, 0, &dir).expect("writes it again");
+        let again = write(&PictureSource::File(source), 800, 600, crop, 0, &[], &dir)
+            .expect("writes it again");
         assert_eq!(again, written);
         // A pasted picture goes the same way, from the pixels it was given.
         let pasted = std::sync::Arc::new([0u8, 0, 255, 255].repeat(800 * 600));
-        let pasted = write(&PictureSource::Pasted(pasted), 800, 600, crop, 0, &dir)
+        let pasted = write(&PictureSource::Pasted(pasted), 800, 600, crop, 0, &[], &dir)
             .expect("writes the pasted crop");
         assert_eq!(read(&pasted).dimensions(), (200, 120));
+    }
+
+    #[test]
+    fn a_stroke_is_drawn_where_it_was_made_and_the_crop_keeps_it() {
+        // A red line across the middle of a blue picture, then the right
+        // half kept: the line is still across the middle.
+        let marks = [PictureMark::Stroke {
+            color: [255, 0, 0],
+            width: 4.,
+            points: vec![(0., 10.), (40., 10.)],
+        }];
+        let crop = PictureCrop {
+            x: 20,
+            y: 0,
+            width: 20,
+            height: 20,
+        };
+        let edited = edit(&png(40, 20), crop, 0, &marks).expect("edits");
+        let picture = decoded(&edited);
+        assert_eq!(picture.dimensions(), (20, 20));
+        let on = picture.get_pixel(10, 10);
+        assert!(on[0] > 200 && on[2] < 60, "red on the line, got {on:?}");
+        let off = picture.get_pixel(10, 2);
+        assert!(off[2] > 200 && off[0] < 60, "blue off it, got {off:?}");
+    }
+
+    #[test]
+    fn text_is_escaped_and_centred_on_its_point() {
+        let svg = marks_svg(
+            100,
+            50,
+            &[PictureMark::Text {
+                text: "<a & b>".into(),
+                color: [1, 2, 3],
+                size: 20.,
+                at: (50., 25.),
+            }],
+        );
+        assert!(svg.contains("&lt;a &amp; b&gt;"));
+        assert!(svg.contains(r#"text-anchor="middle""#));
+        assert!(svg.contains("rgb(1,2,3)"));
+        assert!(!svg.contains("<a &"));
+        // An emoji asks for the colour fonts first.
+        let emoji = marks_svg(
+            10,
+            10,
+            &[PictureMark::Text {
+                text: "\u{1F600}".into(),
+                color: [0, 0, 0],
+                size: 5.,
+                at: (5., 5.),
+            }],
+        );
+        assert!(emoji.contains("Color Emoji"));
+        assert!(only_emoji("\u{1F600}\u{2764}\u{FE0F}"));
+        assert!(!only_emoji("hi \u{1F600}"));
+        assert!(!only_emoji(" "));
+    }
+
+    #[test]
+    fn written_text_changes_the_picture_when_a_font_is_installed() {
+        let marks = [PictureMark::Text {
+            text: "Hi".into(),
+            color: [255, 255, 255],
+            size: 30.,
+            at: (40., 20.),
+        }];
+        let mut picture = image::RgbaImage::from_pixel(80, 40, image::Rgba([0, 0, 0, 255]));
+        draw_marks(&mut picture, &marks).expect("draws");
+        // A machine with no fonts at all draws nothing, which is no error.
+        if fonts().is_empty() {
+            return;
+        }
+        assert!(picture.pixels().any(|pixel| pixel[0] > 200));
+        // An emoji comes out of a colour font, as a picture inside it.
+        let colour_font = fonts().faces().any(|face| {
+            face.families
+                .iter()
+                .any(|(name, _)| name.contains("Color Emoji"))
+        });
+        if colour_font {
+            let mut picture = image::RgbaImage::from_pixel(80, 80, image::Rgba([255; 4]));
+            let emoji = [PictureMark::Text {
+                text: "\u{1F600}".into(),
+                color: [0, 0, 0],
+                size: 40.,
+                at: (40., 40.),
+            }];
+            draw_marks(&mut picture, &emoji).expect("draws");
+            assert!(picture.pixels().any(|pixel| pixel.0 != [255; 4]));
+        }
     }
 
     fn read(path: &Path) -> image::RgbaImage {
@@ -392,6 +641,7 @@ mod tests {
             4,
             PictureCrop::full(4, 4),
             0,
+            &[],
             &dir,
         )
         .expect_err("refuses");

@@ -783,8 +783,6 @@ same-as-last-seen-a6dee892 = Sarua jeung panungtung katingali
 
 silence-unknown-callers-a064d2ea = Bisukeun nu nelepon teu dikenal
 
-keep-this-crop-24e2621a = Simpen potongan ieu
-
 chirpy-is-locked-b3f124e0 = Chirpy dikonci
 
 password-2cc30838 = Kecap akses
@@ -2011,3 +2009,9 @@ ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus jeung Ctrl+Minus jalan di mana wae, sart
 reset-zoom-b3fca67b = Setél deui zoom
 all-media-d6c6a920 = Sadaya média
 done-8dd31791 = Réngsé
+
+type-something-30861589 = Ketik naon wae
+
+undo-71fd4acf = Bolaykeun
+
+could-not-draw-on-75e418e1 = Gambar teu tiasa ditandaan

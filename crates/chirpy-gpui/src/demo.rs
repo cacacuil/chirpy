@@ -1897,6 +1897,7 @@ impl WaClient for DemoClient {
                 height,
                 crop,
                 turns,
+                marks,
             } => pending.push(Event::PictureEdited {
                 target,
                 result: chirpy_core::backend::picture_edit::write(
@@ -1905,6 +1906,7 @@ impl WaClient for DemoClient {
                     height,
                     crop,
                     turns,
+                    &marks,
                     &self.media.join("edited"),
                 ),
             }),

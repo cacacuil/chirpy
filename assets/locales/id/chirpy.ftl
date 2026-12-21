@@ -783,8 +783,6 @@ same-as-last-seen-a6dee892 = Sama seperti terakhir dilihat
 
 silence-unknown-callers-a064d2ea = Bisukan penelepon tidak dikenal
 
-keep-this-crop-24e2621a = Simpan potongan ini
-
 chirpy-is-locked-b3f124e0 = Chirpy terkunci
 
 password-2cc30838 = Kata sandi
@@ -2011,3 +2009,9 @@ ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus dan Ctrl+Minus berfungsi di mana saja, d
 reset-zoom-b3fca67b = Atur ulang zoom
 all-media-d6c6a920 = Semua media
 done-8dd31791 = Selesai
+
+type-something-30861589 = Ketik sesuatu
+
+undo-71fd4acf = Urungkan
+
+could-not-draw-on-75e418e1 = Gambar tidak bisa ditandai

@@ -2951,6 +2951,8 @@ pub struct PictureEdit {
     pub crop: PictureCrop,
     /// Quarter turns clockwise already applied to the source.
     pub turns: u8,
+    /// What was drawn, written or stuck on the picture, oldest first.
+    pub marks: Vec<PictureMark>,
 }
 
 impl PictureEdit {
@@ -2963,6 +2965,7 @@ impl PictureEdit {
             height: height.max(1),
             crop: PictureCrop::full(width, height),
             turns: 0,
+            marks: Vec::new(),
         }
     }
 
@@ -2983,6 +2986,11 @@ impl PictureEdit {
         } else {
             self.crop.turned_counter_clockwise(width)
         };
+        let marks = self
+            .marks
+            .into_iter()
+            .map(|mark| mark.turned(clockwise, width, height))
+            .collect();
         Self {
             turns: if clockwise {
                 (self.turns + 1) % 4
@@ -2990,18 +2998,129 @@ impl PictureEdit {
                 (self.turns + 3) % 4
             },
             crop,
+            marks,
             ..self
         }
     }
 
     /// The whole picture again, the way it started: no turn and nothing
     /// cropped away. This is what the editor's Reset does, so it has to undo
-    /// the turn as well as the region.
+    /// the turn as well as the region. What was drawn stays, turned back
+    /// with the picture; Undo is what takes marks away.
     pub fn reset(self) -> Self {
+        let mut edit = self;
+        while edit.turns != 0 {
+            edit = edit.turned(false);
+        }
         Self {
-            crop: PictureCrop::full(self.width, self.height),
-            turns: 0,
-            ..self
+            crop: PictureCrop::full(edit.width, edit.height),
+            ..edit
+        }
+    }
+}
+
+/// A colour drawn or written on a picture, as red, green and blue.
+pub type MarkColor = [u8; 3];
+
+/// Something put on a picture before it is sent. Its places are in the
+/// picture's pixels as the editor shows it (turned, before the crop), so a
+/// crop made afterwards keeps it where it was drawn.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PictureMark {
+    /// A line drawn by hand, through its points in order.
+    Stroke {
+        /// The line's colour.
+        color: MarkColor,
+        /// How thick the line is, in pixels.
+        width: f32,
+        /// The points the line passes through.
+        points: Vec<(f32, f32)>,
+    },
+    /// A line of text or an emoji, standing upright and centred on a point.
+    Text {
+        /// What it says.
+        text: String,
+        /// The text's colour; an emoji keeps its own.
+        color: MarkColor,
+        /// The font size, in pixels.
+        size: f32,
+        /// Where its middle is.
+        at: (f32, f32),
+    },
+}
+
+impl PictureMark {
+    /// The same mark after the picture, `width` by `height` as shown, is
+    /// turned a quarter. Text moves with the picture but stays upright.
+    pub fn turned(self, clockwise: bool, width: u32, height: u32) -> Self {
+        let (width, height) = (width as f32, height as f32);
+        let turn = |(x, y): (f32, f32)| {
+            if clockwise {
+                (height - y, x)
+            } else {
+                (y, width - x)
+            }
+        };
+        match self {
+            Self::Stroke {
+                color,
+                width,
+                points,
+            } => Self::Stroke {
+                color,
+                width,
+                points: points.into_iter().map(turn).collect(),
+            },
+            Self::Text {
+                text,
+                color,
+                size,
+                at,
+            } => Self::Text {
+                text,
+                color,
+                size,
+                at: turn(at),
+            },
+        }
+    }
+
+    /// Roughly the box a text mark covers, as left, top, right and bottom,
+    /// for picking it up; a stroke is never picked up.
+    pub fn reach(&self) -> Option<(f32, f32, f32, f32)> {
+        let Self::Text { text, size, at, .. } = self else {
+            return None;
+        };
+        let wide = text
+            .chars()
+            .map(|letter| if letter.is_ascii() { 0.6 } else { 1.1 })
+            .sum::<f32>()
+            .max(1.)
+            * size;
+        let (half_wide, half_high) = (wide / 2., size * 0.65);
+        Some((
+            at.0 - half_wide,
+            at.1 - half_high,
+            at.0 + half_wide,
+            at.1 + half_high,
+        ))
+    }
+
+    /// The text mark moved by this much; a stroke stays where it is.
+    pub fn moved(self, dx: f32, dy: f32) -> Self {
+        match self {
+            Self::Text {
+                text,
+                color,
+                size,
+                at,
+            } => Self::Text {
+                text,
+                color,
+                size,
+                at: (at.0 + dx, at.1 + dy),
+            },
+            stroke => stroke,
         }
     }
 }
@@ -3021,6 +3140,8 @@ pub struct PictureOrigin {
     pub crop: PictureCrop,
     /// Quarter turns clockwise last applied to the picture.
     pub turns: u8,
+    /// What was last drawn or written on it.
+    pub marks: Vec<PictureMark>,
 }
 
 /// A picture on its way to becoming a sticker.
@@ -3773,7 +3894,71 @@ mod tests {
         assert_eq!(StickerCrop::centered(0, 0).side, 1);
     }
 
-    use super::{CropEdge, PictureCrop, PictureEdit, PictureSource};
+    use super::{CropEdge, PictureCrop, PictureEdit, PictureMark, PictureSource};
+
+    #[test]
+    fn marks_turn_with_the_picture_and_come_back_on_reset() {
+        let mut edit = PictureEdit::new(0, PictureSource::File("a.png".into()), 400, 200);
+        edit.marks = vec![
+            PictureMark::Stroke {
+                color: [255, 0, 0],
+                width: 4.,
+                points: vec![(10., 20.), (30., 40.)],
+            },
+            PictureMark::Text {
+                text: "hi".into(),
+                color: [255, 255, 255],
+                size: 20.,
+                at: (100., 50.),
+            },
+        ];
+        let start = edit.marks.clone();
+        // A quarter clockwise: the top-left corner goes to the top right.
+        let turned = edit.clone().turned(true);
+        assert_eq!(turned.displayed_size(), (200, 400));
+        let PictureMark::Stroke { points, .. } = &turned.marks[0] else {
+            panic!("a stroke");
+        };
+        assert_eq!(points[0], (180., 10.));
+        let PictureMark::Text { at, .. } = &turned.marks[1] else {
+            panic!("a text");
+        };
+        assert_eq!(*at, (150., 100.));
+        // Turning back, or four times round, puts every mark where it was.
+        assert_eq!(turned.clone().turned(false).marks, start);
+        let round = (0..4).fold(edit.clone(), |edit, _| edit.turned(true));
+        assert_eq!(round.marks, start);
+        // Reset undoes the turn and the crop but keeps what was drawn.
+        let reset = turned.turned(true).reset();
+        assert_eq!((reset.turns, reset.marks), (0, start));
+    }
+
+    #[test]
+    fn a_text_mark_is_picked_up_inside_its_box_and_moves() {
+        let mark = PictureMark::Text {
+            text: "ab".into(),
+            color: [0, 0, 0],
+            size: 10.,
+            at: (50., 50.),
+        };
+        let (left, top, right, bottom) = mark.reach().expect("a box");
+        assert!(left < 50. && right > 50. && top < 50. && bottom > 50.);
+        assert_eq!(
+            mark.moved(5., -5.),
+            PictureMark::Text {
+                text: "ab".into(),
+                color: [0, 0, 0],
+                size: 10.,
+                at: (55., 45.),
+            }
+        );
+        let stroke = PictureMark::Stroke {
+            color: [0, 0, 0],
+            width: 1.,
+            points: vec![(1., 1.)],
+        };
+        assert_eq!(stroke.reach(), None);
+    }
 
     #[test]
     fn a_crop_keeps_its_size_and_stays_inside_the_picture() {

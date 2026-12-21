@@ -783,8 +783,6 @@ same-as-last-seen-a6dee892 = Tak jak „Ostatnio widziane”
 
 silence-unknown-callers-a064d2ea = Wycisz nieznanych dzwoniących
 
-keep-this-crop-24e2621a = Zachowaj to kadrowanie
-
 chirpy-is-locked-b3f124e0 = Chirpy jest zablokowany
 
 password-2cc30838 = Hasło

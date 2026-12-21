@@ -783,8 +783,6 @@ same-as-last-seen-a6dee892 = Padha karo pungkasan katon
 
 silence-unknown-callers-a064d2ea = Bisukna penelepon ora dikenal
 
-keep-this-crop-24e2621a = Simpen potongan iki
-
 chirpy-is-locked-b3f124e0 = Chirpy dikunci
 
 password-2cc30838 = Tembung sandi
@@ -2011,3 +2009,9 @@ ctrl-plus-and-ctrl-c755ee4e = Ctrl+Plus lan Ctrl+Minus bisa ing ngendi wae, lan 
 reset-zoom-b3fca67b = Setel ulang zoom
 all-media-d6c6a920 = Kabeh media
 done-8dd31791 = Rampung
+
+type-something-30861589 = Ketik apa wae
+
+undo-71fd4acf = Wurungaké
+
+could-not-draw-on-75e418e1 = Gambar ora bisa ditandhani

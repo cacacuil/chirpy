@@ -664,8 +664,6 @@ same-as-last-seen-a6dee892 = Igual que la última vez
 
 silence-unknown-callers-a064d2ea = Silenciar llamadas desconocidas
 
-keep-this-crop-24e2621a = Conservar este recorte
-
 chirpy-is-locked-b3f124e0 = Chirpy está bloqueado
 
 password-2cc30838 = Contraseña

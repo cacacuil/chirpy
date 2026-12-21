@@ -776,8 +776,6 @@ same-as-last-seen-a6dee892 = Hetzelfde als laatst gezien
 
 silence-unknown-callers-a064d2ea = Onbekende bellers dempen
 
-keep-this-crop-24e2621a = Bijsnijden toepassen
-
 chirpy-is-locked-b3f124e0 = Chirpy is vergrendeld
 
 password-2cc30838 = Wachtwoord

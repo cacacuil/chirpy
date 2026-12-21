@@ -1353,6 +1353,8 @@ pub enum Command {
         crop: crate::model::PictureCrop,
         /// How many quarter turns the picture is rotated.
         turns: u8,
+        /// What was drawn or written on it, in the turned picture's pixels.
+        marks: Vec<crate::model::PictureMark>,
     },
     /// Internal: the edited picture, ready to replace the staged attachment.
     PictureEdited {
