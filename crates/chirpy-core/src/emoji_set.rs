@@ -70,6 +70,29 @@ pub fn group_emoji(group: emojis::Group) -> Vec<&'static str> {
         .collect()
 }
 
+/// The skin tones a picker offers, the default yellow first. Mixed tones
+/// (two people of different tones) stay out: one choice cannot name both.
+pub const TONES: [emojis::SkinTone; 6] = [
+    emojis::SkinTone::Default,
+    emojis::SkinTone::Light,
+    emojis::SkinTone::MediumLight,
+    emojis::SkinTone::Medium,
+    emojis::SkinTone::MediumDark,
+    emojis::SkinTone::Dark,
+];
+
+/// `emoji` in skin tone `tone` (an index into [`TONES`]) when it takes a
+/// tone and that form is offered; anything else is left as it is.
+pub fn toned(emoji: &'static str, tone: u8) -> &'static str {
+    let Some(&tone) = TONES.get(usize::from(tone)) else {
+        return emoji;
+    };
+    emojis::get(emoji)
+        .and_then(|found| found.with_skin_tone(tone))
+        .filter(|found| offered(found))
+        .map_or(emoji, emojis::Emoji::as_str)
+}
+
 /// The saved `recent` emoji that are still offered, in the order saved.
 pub fn usable_recent(recent: &[String]) -> Vec<&'static str> {
     recent
@@ -215,6 +238,15 @@ mod tests {
         let newest = lookup("\u{1FAEB}").expect("an Emoji 18.0 face is offered");
         assert_eq!(newest.emoji_version(), BUNDLED_VERSION);
         assert!(lookup("not an emoji").is_none());
+    }
+
+    #[test]
+    fn a_tone_changes_only_emoji_that_take_one() {
+        assert_eq!(toned("👍", 3), "👍🏽");
+        assert_eq!(toned("👍", 0), "👍");
+        assert_eq!(toned("🚀", 3), "🚀");
+        assert_eq!(toned("👍", 42), "👍");
+        assert!(lookup(toned("👋", 5)).is_some());
     }
 
     #[test]

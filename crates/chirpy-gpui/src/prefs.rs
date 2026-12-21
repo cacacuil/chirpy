@@ -87,6 +87,10 @@ pub struct Prefs {
     /// The emoji last picked, newest first: the picker's Recent tab and the
     /// first `:` completions. Not a setting; the window keeps it.
     pub recent_emoji: Vec<String>,
+    /// The skin tone the emoji picker draws people in, an index into
+    /// `emoji_set::TONES` (0 is the default yellow). Not a setting either:
+    /// the picker's hand chooses it.
+    pub emoji_tone: u8,
     /// The sound of a new message's notification. `System` leaves it to the
     /// desktop, as the window always did.
     pub message_sound: NotificationSound,
@@ -237,6 +241,7 @@ impl Default for Prefs {
             download_folder: None,
             proxy: String::new(),
             recent_emoji: Vec::new(),
+            emoji_tone: 0,
             giphy_key: String::new(),
             show_wallpaper: true,
             wallpaper_color: WallpaperColor::Theme,
@@ -323,6 +328,7 @@ mod tests {
             download_folder: Some("/downloads".into()),
             proxy: "socks5h://127.0.0.1:9050".into(),
             recent_emoji: vec!["🚀".into()],
+            emoji_tone: 3,
             giphy_key: "abc".into(),
             message_sound: NotificationSound::Custom("/sounds/ding.wav".into()),
             mention_sound: NotificationSound::None,

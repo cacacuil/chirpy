@@ -1760,6 +1760,8 @@ signal-art-request-failed-6d54951a = signal.art request failed: { $error }
 
 silence-unknown-callers-a064d2ea = Silence unknown callers
 
+skin-tone-f8d186a8 = Skin tone
+
 sky-blue-1b795ebe = Sky blue
 
 smaller-3dfa3cdb = Smaller

@@ -51,6 +51,8 @@ pub(crate) struct Picker {
     /// The emoji search.
     pub(crate) search: Entity<InputState>,
     pub(crate) section: Section,
+    /// The skin tones show in place of the categories, to choose one.
+    pub(crate) toning: bool,
     /// The sticker search, and what the archive listed once asked.
     pub(crate) sticker_search: Entity<InputState>,
     pub(crate) stickers: Option<crate::stickers::Stickers>,
@@ -192,6 +194,7 @@ impl Shell {
                 } else {
                     Section::Group(emoji_set::Group::SmileysAndEmotion)
                 },
+                toning: false,
                 sticker_search,
                 stickers: None,
                 shelf: Default::default(),
@@ -287,15 +290,21 @@ impl Shell {
         let picker = thread.picker.as_ref()?;
         let query = picker.search.read(cx).value().to_string();
         let searching = !query.trim().is_empty();
+        let tone = self.prefs.emoji_tone;
+        // Recent keeps each emoji as it was picked; the rest take the tone.
         let shown: Vec<&'static str> = if searching {
             emoji_set::search(&query)
                 .into_iter()
                 .take(MOST_FOUND)
+                .map(|emoji| emoji_set::toned(emoji, tone))
                 .collect()
         } else {
             match picker.section {
                 Section::Recent => emoji_set::usable_recent(&self.prefs.recent_emoji),
-                Section::Group(group) => emoji_set::group_emoji(group),
+                Section::Group(group) => emoji_set::group_emoji(group)
+                    .into_iter()
+                    .map(|emoji| emoji_set::toned(emoji, tone))
+                    .collect(),
             }
         };
         let mut sections = vec![];
@@ -348,11 +357,57 @@ impl Shell {
                     this.put_emoji(emoji, window, cx)
                 }))
         });
+        let toning = picker.toning;
+        let hand = |id: SharedString, tone: u8| {
+            div()
+                .id(id)
+                .reachable(tokens)
+                .size(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .cursor_pointer()
+                .text_size(px(18.))
+                .hover(|style| style.bg(tokens.muted))
+                .child(emoji_set::toned("✋", tone))
+        };
+        let tone_button = hand("emoji-tone".into(), tone)
+            .labelled(translated(self.locale, "Skin tone"))
+            .when(toning, |button| button.bg(tokens.selected))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                if let Some(picker) = this.thread.as_mut().and_then(|t| t.picker.as_mut()) {
+                    picker.toning = !picker.toning;
+                }
+                cx.notify();
+            }));
+        let tones = (0..emoji_set::TONES.len() as u8).map(|choice| {
+            hand(SharedString::from(format!("emoji-tone-{choice}")), choice)
+                .when(choice == tone, |hand| hand.bg(tokens.selected))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.prefs.emoji_tone = choice;
+                    this.save_prefs();
+                    if let Some(picker) = this.thread.as_mut().and_then(|t| t.picker.as_mut()) {
+                        picker.toning = false;
+                    }
+                    cx.notify();
+                }))
+        });
+        let row = if toning {
+            h_flex().gap(px(2.)).children(tones).into_any_element()
+        } else {
+            h_flex().gap(px(2.)).children(tabs).into_any_element()
+        };
         Some(
             v_flex()
                 .gap(px(6.))
-                .child(Input::new(&picker.search))
-                .child(h_flex().gap(px(2.)).children(tabs))
+                .child(
+                    h_flex()
+                        .gap(px(4.))
+                        .child(div().flex_1().child(Input::new(&picker.search)))
+                        .child(tone_button),
+                )
+                .child(row)
                 .child(if shown.is_empty() {
                     div()
                         .h(px(72.))

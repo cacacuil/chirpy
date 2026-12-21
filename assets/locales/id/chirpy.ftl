@@ -2119,3 +2119,5 @@ none-of-this-chat-9c43d5ff = Belum ada lampiran chat ini yang diunduh
 save-all-6dd82845 = Simpan semua…
 
 this-chat-has-no-1098ff5e = Chat ini tidak punya lampiran
+
+skin-tone-f8d186a8 = Warna kulit

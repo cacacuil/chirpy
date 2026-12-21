@@ -82,8 +82,10 @@ picker (it also holds stickers and GIFs). The round button after the box sends;
 while there is nothing to send, it is a microphone that records a voice note.
 
 `:` followed by a name completes an emoji in the box. The emoji picker has a
-search field, category tabs, and **Recent**. It has no skin-tone chooser, and
-flags draw only where your system font joins them.
+search field, category tabs, and **Recent**. The hand beside the search field
+chooses the skin tone people are drawn in; Chirpy remembers it, and **Recent**
+keeps each emoji as you picked it. Flags draw only where your system font joins
+them.
 
 Mentions in a group are written with `@`. A list of the group's members opens
 as you type; Up and Down choose, and Enter or a click picks. Choose **all** to

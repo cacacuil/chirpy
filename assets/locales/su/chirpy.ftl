@@ -2119,3 +2119,5 @@ none-of-this-chat-9c43d5ff = Can aya lampiran obrolan ieu anu diunduh
 save-all-6dd82845 = Simpen sadayana…
 
 this-chat-has-no-1098ff5e = Obrolan ieu teu gaduh lampiran
+
+skin-tone-f8d186a8 = Warna kulit
