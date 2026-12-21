@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, ExternalPaths, FontWeight,
-    InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement, Pixels,
+    InteractiveElement, IntoElement, ListAlignment, ListState, ParentElement,
     StatefulInteractiveElement, Styled, Subscription, Window, div, list,
 };
 use gpui_component::input::{Escape, InputEvent, MoveDown, MoveUp, Textarea, TextareaState};
@@ -1304,7 +1304,7 @@ impl Shell {
             .border_l_1()
             .border_color(tokens.border)
             .child(
-                self.profile_view(self.open_key().cloned(), px(48.), tokens, cx)
+                self.profile_view(self.open_key().cloned(), false, tokens, cx)
                     .id("info-body")
                     .size_full()
                     .overflow_y_scroll()
@@ -1331,10 +1331,16 @@ impl Shell {
     pub(crate) fn profile_view(
         &self,
         base: Option<ChatKey>,
-        air: Pixels,
+        dialog: bool,
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
+        // The panel leaves air above the picture for its close button; the
+        // dialog's sits outside it, and the dialog leads into the chat.
+        let air = px(if dialog { 4. } else { 48. });
+        let open = base
+            .clone()
+            .filter(|_| dialog && self.info_person.is_none());
         let fallback;
         let chat = match self.info_person.as_ref() {
             Some(person) => Some(match self.manager.store().chat(person) {
@@ -1399,6 +1405,25 @@ impl Shell {
                             chirpy_core::util::phone(chat.id.split('@').next().unwrap_or_default()),
                         ))
                     })
+                    .when_some(open, |panel, open| {
+                        panel.child(
+                            div().pt(px(4.)).child(
+                                button(
+                                    "profile-open-chat",
+                                    translated(self.locale, "Open chat"),
+                                    Look::Primary,
+                                    tokens,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _: &ClickEvent, window, cx| {
+                                        this.overlay = None;
+                                        this.info_person = None;
+                                        this.open_chat(open.clone(), window, cx)
+                                    },
+                                )),
+                            ),
+                        )
+                    })
                     .when_some(
                         chirpy_core::util::disappearing_line(
                             self.locale,
@@ -1452,34 +1477,15 @@ impl Shell {
         cx.notify();
     }
 
-    /// The profile dialog: what the info panel shows, and a way into the chat.
+    /// The profile dialog: what the info panel shows, with Open chat under
+    /// the name.
     pub(crate) fn profile_panel(
         &self,
         key: &ChatKey,
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let open = key.clone();
-        v_flex()
-            .gap(px(16.))
-            .child(self.profile_view(Some(key.clone()), px(4.), tokens, cx))
-            .child(
-                h_flex().justify_center().child(
-                    button(
-                        "profile-open-chat",
-                        translated(self.locale, "Open chat"),
-                        Look::Primary,
-                        tokens,
-                    )
-                    .on_click(cx.listener(
-                        move |this, _: &ClickEvent, window, cx| {
-                            this.overlay = None;
-                            this.info_person = None;
-                            this.open_chat(open.clone(), window, cx)
-                        },
-                    )),
-                ),
-            )
+        self.profile_view(Some(key.clone()), true, tokens, cx)
             .into_any_element()
     }
 }

@@ -41,7 +41,7 @@ unsent draft, and its unread count. Icons mark a pinned or muted chat, and an
 **@** marks one where you were mentioned. Right-click a row, or choose the three dots in an open chat's
 header, for the chat's menu (see [Chats](#chats)). Click a row's picture, or
 choose **View profile** in its right-click menu, to see the chat's profile in a
-dialog without opening the chat; **Open chat** at its foot opens it.
+dialog without opening the chat; **Open chat**, under the name, opens it.
 
 Banners above the chat list say when a number is offline, when it has been
 unlinked from the phone (**Link again**), and when the phone has not been heard
