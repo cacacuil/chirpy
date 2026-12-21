@@ -125,12 +125,23 @@ Two kinds of run:
 
 | Date | Machine | Renderer | Run | PSS (3 runs) | Of which anonymous | RSS | Threads |
 |---|---|---|---|---|---|---|---|
+| 2026-12-21 | Cloud container, 4 vCPU Xeon @ 2.3 GHz, no GPU | llvmpipe under Xvfb, 1280×800 window on a 1600×1000 screen | Demo, 1 number, before 0.1.0-beta.5 (picture editor, business tools, two-column Settings) | 224.9, 226.0, 224.5 MB, median **224.9 MB** | 79.5 MB | 246 MB | 36 |
+| 2026-12-21 | same | same | Demo, 3 numbers, same build | 227.5, 225.0, 225.6 MB, median **225.6 MB** | 81.1 MB | 247 MB | 36 |
+| 2026-12-21 | same | same | Demo, 3 numbers, same build, after a tour (the showcase chat's media scrolled through, Business tools and the catalog, the picture editor on a 1179×2556 picture), then 60 s idle | one run, **236.6 MB** | | 258 MB | |
 | 2026-12-20 | Cloud container, 4 vCPU Xeon @ 2.3 GHz, no GPU | llvmpipe under Xvfb, 1280×800 window on a 1440×900 screen | Demo, 1 number, the merged `chirpy` | 219.7, 220.3, 220.6 MB, median **220.3 MB** | 75.6 MB | 223 MB | 36 |
 | 2026-12-20 | same | same | Demo, 3 numbers, the merged `chirpy` | 224.4, 225.3, 221.4 MB, median **224.4 MB** | 79.2 MB | 227 MB | 36 |
 | 2026-12-19 | Cloud container, 4 vCPU Xeon @ 2.3 GHz, no GPU | llvmpipe under Xvfb, 1280×800 | Demo, 1 number | **218.8, 218.8, 219.2 MB** | 68.6 MB | 222 MB | 36 |
 | 2026-12-19 | same | same | Demo, 3 numbers | **224.5, 222.2, 223.8 MB** | 72.3 MB | 227 MB | 36 |
 | 2026-12-19 | same | same | Live, 1 number, not linked | **226.0, 226.6, 225.9 MB** | 65.7 MB | 230 MB | 45 |
 | 2026-12-19 | same | same | Live, 3 numbers, not linked | **232.1, 233.4, 232.6 MB** | 71.5 MB | 236 MB | 51 |
+
+The 2026-12-21 rows add the picture editor, labels and business tools,
+the two-column Settings and the sidebar pages: about 5 MB at idle with one
+number and 1 MB with three, within the target. Their RSS is about 20 MB
+higher than the day before while PSS moved little, so most of that is
+shared pages, counted once in PSS; the screen was also larger (1600×1000),
+and which libraries or fonts the extra pages are was not looked into. Using the new pages adds about 11 MB, most of it the showcase
+chat's stickers, GIF and video.
 
 The 2026-12-20 rows are the binary that ships since the egui window was
 deleted: one workspace, built with the root release profile (thin LTO, one

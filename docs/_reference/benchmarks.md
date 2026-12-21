@@ -17,13 +17,14 @@ MB are decimal (1,000,000 bytes) throughout.
 | Measurement | Chirpy | Where |
 |---|---|---|
 | Idle memory, several linked numbers | **181 MB** | A MacBook Air (Apple silicon), 0.1.0-beta.1, `phys_footprint` |
-| Idle memory, demo with one number | **220 MB** | Linux container without a GPU, PSS, median of three |
+| Idle memory, demo with one number | **225 MB** | Linux container without a GPU, PSS, median of three, before 0.1.0-beta.5 (220 MB in beta.2) |
+| The same after using the new pages | **237 MB** | Same container, the picture editor, business tools and a chat full of media opened, then idle |
 | Memory added by sixteen 3000×2000 photos | **131 MB**, bounded | Same container, 0.1.0-beta.2 (496 MB, never returned, in beta.1) |
 | Process start to first window | **234 ms** | Same container, median of ten |
 
 **The Mac figure is the one to read.** It is a real session with linked
 numbers on ordinary hardware. The container's figures are dominated by its
-software renderer, about 80 MB of the 220 MB, which a machine with a graphics
+software renderer, about 80 MB of the 225 MB, which a machine with a graphics
 card does not load.
 
 ## The runs
@@ -44,6 +45,13 @@ under Xvfb, window 1280×800. Release builds, the demo's made-up chats.
 | Idle, demo, one number (PSS) | 219.7, 220.3, 220.6 MB | 220.3 MB |
 | Idle, demo, three numbers (PSS) | 224.4, 225.3, 221.4 MB | 224.4 MB |
 | Start to first window | ten runs, 229 to 525 ms (the first, cold) | 234 ms |
+
+**Linux container, 21 December 2026.** The same container and method,
+with the picture editor, labels, business tools and the new Settings: 224.9
+MB idle with one number and 225.6 MB with three (medians of three). After
+scrolling through a chat of stickers, GIFs and videos, opening Business tools
+and the catalog, and the picture editor on a tall photo, it settled at 236.6
+MB.
 
 **Photos, 20 December 2026.** Same container, the demo with sixteen
 3000×2000 pictures pasted and sent into one chat and scrolled through. With
