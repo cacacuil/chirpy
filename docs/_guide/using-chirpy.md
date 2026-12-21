@@ -637,6 +637,13 @@ notification opens the chat at the message it announced; while the app lock is
 up, it opens after you unlock. Muted chats do not notify, and a number with
 **Notifications** off in Settings is silent while staying connected.
 
+On macOS, a build of Chirpy without an Apple developer signature (every build
+so far) shows its notifications through macOS's older notification service,
+since the current one refuses unsigned apps. They look the same and clicking
+one still opens its chat, but a call's notification has no **Answer** and
+**Decline** buttons: clicking it brings up the call. They are allowed or
+silenced under **System Settings > Notifications > Chirpy**.
+
 To keep messages off the screen, turn off **Show who wrote and what in
 notifications**: notifications then say only "New message". **Message sound** and
 **Mention sound** under **Settings > Notifications** choose the sounds, and a

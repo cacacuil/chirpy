@@ -140,7 +140,7 @@ impl Shown {
     /// Takes back every notification of `key`'s chat.
     pub(crate) fn clear(&mut self, key: &ChatKey, cx: &App) {
         for tag in self.0.remove(key).unwrap_or_default() {
-            cx.dismiss_system_notification(&tag).detach();
+            crate::system_notify::dismiss(&tag, cx);
         }
     }
 
@@ -208,12 +208,15 @@ impl Shell {
         };
         self.play_alert_sound(&key, message, seen.locked || !seen.content);
         self.shown.add(&key, alert.tag.clone());
-        cx.show_system_notification(SystemNotification {
-            tag: SharedString::from(alert.tag),
-            title: SharedString::from(alert.title),
-            body: SharedString::from(alert.body),
-            actions: Vec::new(),
-        });
+        crate::system_notify::show(
+            SystemNotification {
+                tag: SharedString::from(alert.tag),
+                title: SharedString::from(alert.title),
+                body: SharedString::from(alert.body),
+                actions: Vec::new(),
+            },
+            cx,
+        );
     }
 
     /// Opens the chat a clicked notification named, at its message. While

@@ -207,8 +207,7 @@ impl Shell {
             self.announce_call(account, &update, cx);
         }
         if let Some((account, chat)) = applied.stop_announcing {
-            cx.dismiss_system_notification(&call_tag(&account, &chat))
-                .detach();
+            crate::system_notify::dismiss(&call_tag(&account, &chat), cx);
         }
         if !phase.is_live() {
             self.forget_pictures(cx);
@@ -320,21 +319,24 @@ impl Shell {
         } else {
             call_screen::incoming_text(self.locale, call, None)
         };
-        cx.show_system_notification(SystemNotification {
-            tag: call_tag(account, &call.chat).into(),
-            title: title.into(),
-            body: body.into(),
-            actions: vec![
-                SystemNotificationAction {
-                    id: ANSWER.into(),
-                    label: translated(self.locale, "Answer"),
-                },
-                SystemNotificationAction {
-                    id: DECLINE.into(),
-                    label: translated(self.locale, "Decline"),
-                },
-            ],
-        });
+        crate::system_notify::show(
+            SystemNotification {
+                tag: call_tag(account, &call.chat).into(),
+                title: title.into(),
+                body: body.into(),
+                actions: vec![
+                    SystemNotificationAction {
+                        id: ANSWER.into(),
+                        label: translated(self.locale, "Answer"),
+                    },
+                    SystemNotificationAction {
+                        id: DECLINE.into(),
+                        label: translated(self.locale, "Decline"),
+                    },
+                ],
+            },
+            cx,
+        );
     }
 
     /// Says that a call to another number was turned away while this one
@@ -360,19 +362,22 @@ impl Shell {
             &[("name", &name), ("number", &number)],
         );
         self.toast(text.clone(), cx);
-        cx.show_system_notification(SystemNotification {
-            tag: format!("{}|missed", call_tag(account, &call.chat)).into(),
-            title: translated(self.locale, "Missed call"),
-            body: text.into(),
-            actions: Vec::new(),
-        });
+        crate::system_notify::show(
+            SystemNotification {
+                tag: format!("{}|missed", call_tag(account, &call.chat)).into(),
+                title: translated(self.locale, "Missed call"),
+                body: text.into(),
+                actions: Vec::new(),
+            },
+            cx,
+        );
     }
 
     /// A group call that rings on the phone only, while group calls are off.
     fn phone_only_call(&mut self, account: &AccountId, call: &CallUpdate, cx: &mut Context<Self>) {
         let tag = format!("{}|phone", call_tag(account, &call.chat));
         if call.phase != CallPhase::Incoming {
-            cx.dismiss_system_notification(&tag).detach();
+            crate::system_notify::dismiss(&tag, cx);
             return;
         }
         let key = ChatKey::new(account.clone(), call.chat.as_str());
@@ -387,12 +392,15 @@ impl Shell {
             &[("group", &self.call_name(account, &call.chat))],
         );
         self.toast(text.clone(), cx);
-        cx.show_system_notification(SystemNotification {
-            tag: tag.into(),
-            title: translated(self.locale, "Incoming call"),
-            body: text.into(),
-            actions: Vec::new(),
-        });
+        crate::system_notify::show(
+            SystemNotification {
+                tag: tag.into(),
+                title: translated(self.locale, "Incoming call"),
+                body: text.into(),
+                actions: Vec::new(),
+            },
+            cx,
+        );
     }
 
     /// Answers a click on a call notification; false when the tag is not
@@ -588,8 +596,7 @@ impl Shell {
         };
         self.manager.send(&account, command);
         if let Some((account, chat)) = self.calls.screen.dismiss() {
-            cx.dismiss_system_notification(&call_tag(&account, &chat))
-                .detach();
+            crate::system_notify::dismiss(&call_tag(&account, &chat), cx);
         }
         self.forget_pictures(cx);
         self.after_call_change(cx);

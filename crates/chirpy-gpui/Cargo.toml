@@ -58,6 +58,13 @@ ff-theme = { path = "../../vendor/ff-theme" }
 # The desktop entry a Flatpak exports, for the launcher's badge.
 ff-desktop = { path = "../../vendor/ff-desktop" }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Notifications for a build without an Apple certificate, which
+# UserNotifications refuses (system_notify.rs).
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSBundle", "NSEnumerator", "NSObject", "NSString", "NSUserNotification"] }
+security-framework = "3"
+
 [target.'cfg(windows)'.dependencies]
 # The system's animation setting, for reduced motion.
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }

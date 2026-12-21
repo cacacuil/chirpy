@@ -2319,7 +2319,7 @@ pub fn open(
     // A clicked notification opens its chat in this window.
     let handle = window.window_handle();
     let weak = shell.downgrade();
-    cx.on_system_notification_response(move |response, cx| {
+    crate::system_notify::on_response(cx, move |response, cx| {
         let Some(shell) = weak.upgrade() else {
             return;
         };

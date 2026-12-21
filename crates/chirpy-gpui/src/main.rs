@@ -69,6 +69,7 @@ mod stickers;
 mod storage;
 mod suggest;
 mod system;
+mod system_notify;
 mod theme;
 mod themes;
 mod tray;
