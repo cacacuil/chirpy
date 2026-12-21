@@ -216,7 +216,8 @@ impl Shell {
             .px(px(12.))
             .pb(px(8.))
             .gap(px(4.))
-            .overflow_x_scroll();
+            .overflow_x_scroll()
+            .track_scroll(&self.number_scroll);
         if profiles.len() > 1 {
             numbers = numbers.child(
                 pill("number-all".into(), self.inbox_number.is_none(), tokens)
@@ -251,9 +252,25 @@ impl Shell {
             div()
                 .flex_shrink_0()
                 .child(row)
-                .when(profiles.len() > 1, |column| column.child(numbers))
+                .when(profiles.len() > 1, |column| {
+                    column.child(
+                        div()
+                            .relative()
+                            .child(numbers)
+                            .when(self.more_numbers_past_the_edge(), |row| {
+                                row.child(edge_fade(tokens))
+                            }),
+                    )
+                })
                 .into_any_element(),
         )
+    }
+
+    /// Whether the row of numbers runs on past its right edge. The handle
+    /// reads the frame before, which a scroll redraws.
+    fn more_numbers_past_the_edge(&self) -> bool {
+        let hidden = self.number_scroll.max_offset().x;
+        hidden > px(0.) && self.number_scroll.offset().x > -hidden + px(1.)
     }
 
     /// One row of the chat list: a day heading or a chat.
@@ -305,6 +322,22 @@ pub(crate) fn pill(id: SharedString, active: bool, tokens: &Tokens) -> gpui::Sta
             tokens,
         )
         .cursor_pointer()
+}
+
+/// A short fade over the right end of a row that scrolls sideways, so a
+/// number cut in half reads as more to come rather than a clipped label.
+fn edge_fade(tokens: &Tokens) -> gpui::Div {
+    div()
+        .absolute()
+        .top_0()
+        .right_0()
+        .bottom(px(8.))
+        .w(px(32.))
+        .bg(gpui::linear_gradient(
+            90.,
+            gpui::linear_color_stop(tokens.panel.opacity(0.), 0.),
+            gpui::linear_color_stop(tokens.panel, 1.),
+        ))
 }
 
 #[cfg(test)]

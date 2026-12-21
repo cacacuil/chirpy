@@ -45,12 +45,18 @@ The window cannot be made smaller than 720 by 480 points at the zoom it opened
 with; after changing the zoom, that least size follows at the next start. In the Inbox, tabs above the list show **All**, **Unread** and
 **Mentions**, and with more than one number a filter picks **Every number** or
 one of them; the filter stays on one line and scrolls sideways when the numbers
-do not fit. Chats are grouped under **Today**, **Yesterday** and **Earlier**.
+do not fit, its right edge fading while more lie past it. Chats are grouped under **Today**, **Yesterday** and **Earlier**.
 When the list mixes numbers, a coloured dot on each chat's picture says which
 number it is on, and the number's name shows on the row under the pointer and
-on the open chat. A number that is offline or whose phone has been away shows
-one thin line above the list; one that was unlinked or failed shows a box with
-what to do.
+on the open chat. A number that is offline shows one thin line above the list;
+one that was unlinked or failed shows a box with what to do. A phone not heard
+from for several days is said under its number in the sidebar, with a dot on
+its picture, and above the list only while the sidebar is a rail.
+
+The title bar names the open chat. The system's own window title never does,
+so the taskbar and a screen share's window picker do not show who you are
+talking to, and the lock screen names nothing. The search icon beside **+** at the top
+of the list opens the palette, as `Ctrl+K` does.
 
 A chat row shows the chat's picture, its name, the latest message or your
 unsent draft, and its unread count. Icons mark a pinned or muted chat, and an
@@ -59,9 +65,8 @@ header, for the chat's menu (see [Chats](#chats)). Click a row's picture, or
 choose **View profile** in its right-click menu, to see the chat's profile in a
 dialog without opening the chat; **Open chat**, under the name, opens it.
 
-Banners above the chat list say when a number is offline, when it has been
-unlinked from the phone (**Link again**), and when the phone has not been heard
-from for several days.
+Banners above the chat list say when a number is offline and when it has been
+unlinked from the phone (**Link again**).
 
 ## Writing
 

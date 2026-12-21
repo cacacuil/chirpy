@@ -298,6 +298,9 @@ pub struct Shell {
     pub(crate) inbox_number: Option<AccountId>,
     /// The chat row under the pointer, which names its number.
     pub(crate) hovered_chat: Option<ChatKey>,
+    /// Where the inbox's row of numbers is scrolled, to fade its edge only
+    /// while more numbers lie past it.
+    pub(crate) number_scroll: gpui::ScrollHandle,
     /// The chat list's rows and their scroll.
     pub(crate) rows: ListState,
     pub(crate) entries: Vec<Entry>,
@@ -538,6 +541,7 @@ impl Shell {
             inbox_unread: false,
             inbox_number: None,
             hovered_chat: None,
+            number_scroll: gpui::ScrollHandle::new(),
             rows: ListState::new(0, ListAlignment::Top, px(200.)),
             entries: Vec::new(),
             reveal_open: false,
@@ -1065,6 +1069,12 @@ impl Shell {
         // In a window too narrow for the whole sidebar there is nothing
         // for the toggle to do, so it is left out until the window widens.
         let narrow = self.fit.rail && !self.prefs.sidebar_collapsed;
+        // The lock screen draws the bar without a context, and names nothing.
+        let title = if cx.is_some() {
+            self.window_title()
+        } else {
+            translated(self.locale, "Chirpy")
+        };
         let toggle = cx.filter(|_| !narrow).map(|cx| {
             let (icon, label) = if self.fit.rail {
                 (
@@ -1099,8 +1109,22 @@ impl Shell {
                 .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
                 .children(toggle)
-                .child(translated(self.locale, "Chirpy")),
+                .child(div().truncate().child(title)),
         )
+    }
+
+    /// What the title bar says: the chat on screen, which the window's own
+    /// title (and so the taskbar and a screen share's picker) never names.
+    fn window_title(&self) -> SharedString {
+        self.pane()
+            .is_none()
+            .then(|| self.open_key())
+            .flatten()
+            .and_then(|key| self.store().chat(key))
+            .map_or_else(
+                || translated(self.locale, "Chirpy"),
+                |chat| chat.name.clone().into(),
+            )
     }
 
     pub(crate) fn store(&self) -> &Store {
@@ -1845,9 +1869,24 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .text_size(size::meta())
-                            .text_color(tokens.muted_foreground)
-                            .child(shortcut("K")),
+                            .id("open-palette")
+                            .reachable(tokens)
+                            .size(px(28.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .hover(|style| style.bg(tokens.muted))
+                            .child(icon_of(IconName::Search, tokens.muted_foreground))
+                            .labelled(SharedString::from(format!(
+                                "{} ({})",
+                                translated(self.locale, "Search"),
+                                shortcut("K")
+                            )))
+                            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                this.open_palette(&OpenPalette, window, cx)
+                            })),
                     ),
             )
             .when_some(controls, |column, controls| column.child(controls))

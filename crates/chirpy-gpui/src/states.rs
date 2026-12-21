@@ -79,7 +79,15 @@ impl Shell {
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let troubles = self.troubles();
+        // The expanded sidebar already says a phone has gone quiet under
+        // its number, with a dot on the avatar; saying it again over the
+        // list is noise. A railed sidebar has no room for it, so the list
+        // carries it then.
+        let troubles: Vec<_> = self
+            .troubles()
+            .into_iter()
+            .filter(|(_, found)| self.fit.rail || !matches!(found, Trouble::PhoneAway(_)))
+            .collect();
         if troubles.is_empty() {
             return None;
         }
