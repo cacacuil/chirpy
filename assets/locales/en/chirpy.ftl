@@ -1424,6 +1424,8 @@ open-folder-713a842f = Open folder
 
 open-in-a-map-5ad20d6d = Open in a map
 
+open-it-on-your-9bd2fdb2 = Open it on your phone
+
 open-now-closes-time-16676830 = Open now · closes { $time }
 
 open-themes-folder-64678e0b = Open themes folder
@@ -2141,8 +2143,6 @@ view-once-audio-68f37a87 = View once audio
 view-once-is-only-372eb2a8 = View once is only available for photos
 
 view-once-message-a38e6e32 = View once message
-
-view-once-open-it-bc483c32 = View once. Open it on your phone.
 
 view-once-photo-c4baac45 = View once photo
 

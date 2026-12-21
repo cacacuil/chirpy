@@ -159,11 +159,18 @@ impl Shell {
                             seconds: *seconds,
                             note: *note,
                             size: (width, height),
+                            fetch: (media.path.is_none()
+                                && matches!(media.state, MediaState::Idle))
+                            .then_some(media.size),
                         },
                         tokens,
                         cx,
                     );
-                    let state = self.download_line(message, tokens);
+                    // Waiting for a click is said on the poster itself;
+                    // the line below only follows a download or its failure.
+                    let state = (!matches!(media.state, MediaState::Idle))
+                        .then(|| self.download_line(message, tokens))
+                        .flatten();
                     return captioned(
                         v_flex()
                             .gap(px(4.))
@@ -355,12 +362,18 @@ impl Shell {
                 None => crate::markup::Body::new(text, &[], tokens)
                     .into_element(SharedString::from(format!("body-{}", message.id))),
             },
-            Content::PhoneOnly { view_once, .. } => phone_only(
-                if *view_once {
-                    translated(locale, "View once. Open it on your phone.")
-                } else {
-                    translated(locale, "This message is only on your phone.")
-                },
+            // WhatsApp gives a linked device a view-once message's keys
+            // never, only a stub, so the card says what it was and where it
+            // opens, as WhatsApp's own linked devices do.
+            Content::PhoneOnly {
+                view_once: true, ..
+            } => view_once_card(
+                message.content.summary_in(locale),
+                translated(locale, "Open it on your phone"),
+                tokens,
+            ),
+            Content::PhoneOnly { .. } => phone_only(
+                translated(locale, "This message is only on your phone."),
                 tokens,
             ),
             Content::Call { .. } => self.call_entry(message, tokens, cx),
@@ -1552,6 +1565,42 @@ fn vcard_number(vcard: &str) -> String {
 }
 
 /// A muted note that something is on the phone only.
+/// A view-once message: the round "1" WhatsApp marks them with, what it
+/// was, and that the phone opens it.
+fn view_once_card(what: String, hint: SharedString, tokens: &Tokens) -> AnyElement {
+    h_flex()
+        .gap(px(10.))
+        .child(
+            div()
+                .size(px(28.))
+                .flex_shrink_0()
+                .rounded_full()
+                .border_2()
+                .border_color(tokens.accent)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(size::meta())
+                .font_weight(FontWeight::BOLD)
+                .text_color(tokens.accent)
+                .child("1"),
+        )
+        .child(
+            v_flex()
+                .min_w_0()
+                .child(div().font_weight(FontWeight::MEDIUM).child(what))
+                .child(
+                    h_flex()
+                        .gap(px(4.))
+                        .text_size(size::meta())
+                        .text_color(tokens.muted_foreground)
+                        .child(icon_of(IconName::Smartphone, tokens.muted_foreground))
+                        .child(hint),
+                ),
+        )
+        .into_any_element()
+}
+
 fn phone_only(text: SharedString, tokens: &Tokens) -> AnyElement {
     h_flex()
         .gap(px(6.))

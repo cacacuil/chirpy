@@ -1890,7 +1890,7 @@ view-community-67031fbd = Lihat komunitas
 
 view-once-is-only-372eb2a8 = Sekali lihat hanya tersedia untuk foto
 
-view-once-open-it-bc483c32 = Sekali lihat. Buka di ponsel Anda.
+open-it-on-your-9bd2fdb2 = Buka di ponsel Anda
 
 waiting-for-a-code-0aaa1b77 = Menunggu kode…
 

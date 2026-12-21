@@ -958,6 +958,7 @@ impl Shell {
                                     seconds: None,
                                     note: false,
                                     size: (width, height),
+                                    fetch: None,
                                 },
                                 toggle,
                                 tokens,

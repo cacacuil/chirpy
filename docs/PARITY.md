@@ -92,7 +92,7 @@ macOS, or on Windows: see that section and docs/reports/phase-7.md.
 | Stickers | 🟡 | Animated WebP, GIF and Lottie (`.was`) stickers decode through `chirpy_core::animation` (shared with egui) on a background thread and play in the bubble through GPUI's `img`; a window that is not in front decodes and draws only the poster (first frame), the rest once it is. Not seen moving here (no window manager under the headless X server, see GIFs); the decoded frames and poster rule are tested. An audio sticker carries a speaker badge: a click fetches the sound if needed and plays it through the voice player at normal speed, with no played receipt and no voice run, a second click stops it. Seen in the demo (the fetch and the play call; the sandbox has no sound device, so the toast said so). Not yet: the sticker viewer stays still
 | Voice notes: waveform, seek, playback speed | ✅ | |
 | Record and send a voice note | ✅ | Live level bars, cancel, quote kept |
-| View-once | ✅ | "Open on your phone" notice, never shown here |
+| View-once | ✅ | A card saying what it was and "Open it on your phone"; WhatsApp keeps them for the phone alone |
 | Automatic download limit; click to download larger files | ✅ | The core's 64 MiB limit |
 | Send files and photos: picker, drag and drop, caption | ✅ | As media, or as documents in original quality |
 | Paste an image from the clipboard | ✅ | Ctrl/Cmd+V with a picture (or copied files) and no text stages it above the composer, with a thumbnail; the send goes as `SendImage` with the text as its caption. Not yet: view-once |

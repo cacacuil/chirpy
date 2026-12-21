@@ -1890,7 +1890,7 @@ view-community-67031fbd = Deleng komunitas
 
 view-once-is-only-372eb2a8 = Sepisan delok mung kasedhiya kanggo foto
 
-view-once-open-it-bc483c32 = Sepisan delok. Bukak ing HP-mu.
+open-it-on-your-9bd2fdb2 = Bukak ing HP-mu
 
 waiting-for-a-code-0aaa1b77 = Ngenteni kode…
 

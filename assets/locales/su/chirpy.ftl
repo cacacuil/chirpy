@@ -1890,7 +1890,7 @@ view-community-67031fbd = Tingali komunitas
 
 view-once-is-only-372eb2a8 = Sakali tingali ngan sayogi pikeun foto
 
-view-once-open-it-bc483c32 = Sakali tingali. Buka dina HP anjeun.
+open-it-on-your-9bd2fdb2 = Buka dina HP anjeun
 
 waiting-for-a-code-0aaa1b77 = Ngadagoan kode…
 

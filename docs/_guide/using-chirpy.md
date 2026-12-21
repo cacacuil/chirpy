@@ -257,11 +257,15 @@ are drawn in your system's fonts, so they can look slightly different on
 another computer's screen than in the editor.
 
 Chirpy cannot send a picture as view-once. A view-once message you receive shows
-**View once. Open it on your phone.**
+as a card with a round **1**, what it was (**View once photo**, **View once
+video**, a voice message) and **Open it on your phone**. WhatsApp keeps these for
+the phone alone, so no linked device opens one.
 
 Incoming pictures, stickers, voice messages and GIFs up to 64 MiB download as
 they come into view. Videos, documents and anything larger wait for a click.
-Click one (**Click to download**) and it downloads whatever its size; a failed
+Click one (**Click to download**) and it downloads whatever its size. A video
+waiting for a click shows the preview WhatsApp sent with it and a download
+button with its size; a click fetches and plays it. A failed
 download says so and offers a retry. If an attachment has expired, Chirpy asks
 your phone to upload it again.
 

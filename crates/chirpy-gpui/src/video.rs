@@ -76,6 +76,9 @@ pub(crate) struct Stage {
     pub(crate) seconds: Option<u32>,
     pub(crate) note: bool,
     pub(crate) size: (f32, f32),
+    /// The file's size in bytes while it waits for a click to download, so
+    /// the button over the poster says what a click costs.
+    pub(crate) fetch: Option<u64>,
 }
 
 /// The ring round a started video note: a faint track, and the played part
@@ -160,6 +163,7 @@ impl Shell {
             seconds,
             note,
             size: (width, height),
+            fetch,
         } = shape;
         self.video.player.saw(id);
         let status = self.video.player.status(id);
@@ -197,21 +201,34 @@ impl Shell {
             (None, Some(total)) => clock(total),
             (None, None) => String::new(),
         };
-        let button = div()
-            .size(px(44.))
-            .rounded_full()
-            .bg(gpui::black().opacity(0.55))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(icon_of(
-                if playing {
-                    IconName::Pause
-                } else {
-                    IconName::Play
-                },
-                gpui::white(),
-            ));
+        let button = match fetch.filter(|_| status.is_none()) {
+            // Not here yet: what a click fetches, as WhatsApp shows it.
+            Some(bytes) => h_flex()
+                .h(px(36.))
+                .px(px(12.))
+                .gap(px(6.))
+                .rounded_full()
+                .bg(gpui::black().opacity(0.55))
+                .text_color(gpui::white())
+                .text_size(size::meta())
+                .child(icon_of(IconName::Download, gpui::white()))
+                .when(bytes > 0, |pill| {
+                    pill.child(chirpy_core::util::bytes(bytes))
+                }),
+            None => h_flex()
+                .size(px(44.))
+                .rounded_full()
+                .bg(gpui::black().opacity(0.55))
+                .justify_center()
+                .child(icon_of(
+                    if playing {
+                        IconName::Pause
+                    } else {
+                        IconName::Play
+                    },
+                    gpui::white(),
+                )),
+        };
         let mut stage = div()
             .id(SharedString::from(format!("video-{id}")))
             .relative()

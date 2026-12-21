@@ -200,7 +200,7 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
             Content::PhoneOnly {
                 view_once: true,
                 live_location: false,
-                once: None,
+                once: Some(chirpy_core::model::OnceMedia::Photo),
             },
         ),
     ];
@@ -208,32 +208,38 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
     contents
         .into_iter()
         .enumerate()
-        .map(|(index, (from_me, content))| Message {
-            id: format!("show-{}-{index}", chat.id),
-            chat: chat.id.clone(),
-            sender: if from_me {
-                String::new()
-            } else {
-                chat.id.to_string()
-            },
-            sender_name: None,
-            from_me,
-            timestamp: before - (count - index as i64) * 600,
-            history_order: None,
-            content,
-            status: if from_me {
-                Delivery::Read
-            } else {
-                Delivery::None
-            },
-            delivered_at: None,
-            read_at: None,
-            quoted: None,
-            reactions: Vec::new(),
-            edited: false,
-            mentions: Vec::new(),
-            forwarded: false,
-            thumbnail: None,
+        .map(|(index, (from_me, content))| {
+            // A video carries its JPEG preview, as WhatsApp's do, to stand
+            // in for the picture until the file is fetched.
+            let thumbnail = matches!(content, Content::Video { gif: false, .. })
+                .then(|| gallery_thumbnail(index as u8));
+            Message {
+                id: format!("show-{}-{index}", chat.id),
+                chat: chat.id.clone(),
+                sender: if from_me {
+                    String::new()
+                } else {
+                    chat.id.to_string()
+                },
+                sender_name: None,
+                from_me,
+                timestamp: before - (count - index as i64) * 600,
+                history_order: None,
+                content,
+                status: if from_me {
+                    Delivery::Read
+                } else {
+                    Delivery::None
+                },
+                delivered_at: None,
+                read_at: None,
+                quoted: None,
+                reactions: Vec::new(),
+                edited: false,
+                mentions: Vec::new(),
+                forwarded: false,
+                thumbnail,
+            }
         })
         .collect()
 }

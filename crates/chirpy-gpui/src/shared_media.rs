@@ -824,6 +824,7 @@ impl Shell {
                     seconds: None,
                     note: false,
                     size,
+                    fetch: None,
                 },
                 click,
                 tokens,

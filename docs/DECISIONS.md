@@ -601,6 +601,16 @@ each section.
   (vendor/README.md). Cargo.lock names no fastframe crate any more. Fixes
   worth having upstream still go to crmne/fastframe.
 
+## 2026-12-21: View-once messages stay on the phone
+
+- **A view-once message received here is a card, never the media.** Since
+  2023 WhatsApp delivers view-once messages to linked devices as an
+  `<unavailable type="view_once"/>` stub (`UnavailableType::ViewOnce` in
+  whatsapp-rust), or as media marked for the phone alone: the phone is the
+  only device meant to open one, and opening it elsewhere would defeat what
+  the sender chose. The card names the kind when the message says it and points
+  to the phone, as WhatsApp's own linked devices do.
+
 ## Open questions
 
 1. **Update signing key.** The signing step is in `release.yml` (Phase 9);
