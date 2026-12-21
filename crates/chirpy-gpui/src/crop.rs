@@ -1,8 +1,9 @@
 //! Editing a staged picture before it is sent: cropping and turning it, and
-//! drawing, writing or putting emoji on it. The picture is shown at a size
+//! drawing (in three thicknesses), writing (plain or on a box) or putting
+//! emoji and stickers from the collection on it. The picture is shown at a size
 //! that fits the dialog with the kept region marked; with the crop tool its
 //! edges and corners resize the region and the inside moves it, with the pen
-//! a drag draws, and text or emoji are dragged where they go. Turning carries
+//! a drag draws, and text, emoji and stickers are dragged where they go. Turning carries
 //! the region and the marks round (`chirpy_core::model::PictureEdit`). The
 //! worker writes the result (`Command::ApplyPictureEdit`) and the staged
 //! picture is replaced by the file it answers with.
@@ -17,7 +18,8 @@ use gpui::{
     AnyElement, AppContext as _, Bounds, ClickEvent, Context, Entity, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, PathBuilder, Pixels, Point, RenderImage,
-    StatefulInteractiveElement as _, Styled, Subscription, Window, canvas, div, hsla, img,
+    StatefulInteractiveElement as _, Styled, StyledImage as _, Subscription, Window, canvas, div,
+    hsla, img,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
@@ -26,7 +28,7 @@ use gpui_kit_assets::IconName;
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::model::{
     AccountId, AttachmentId, CropEdge, MarkColor, PictureCrop, PictureEdit, PictureMark,
-    PictureOrigin, PictureSource,
+    PictureOrigin, PictureSource, contrast,
 };
 use chirpy_core::store::ChatKey;
 
@@ -53,6 +55,10 @@ const COLORS: [MarkColor; 7] = [
     [66, 133, 244],
     [156, 39, 176],
 ];
+/// How thick a line is drawn, against the picture's own pen.
+const THICKNESS: [f32; 3] = [0.5, 1., 2.];
+/// The most stickers the sticker tool offers.
+const STICKER_SHELF: usize = 60;
 /// The emoji offered to put on a picture.
 const EMOJI: [&str; 16] = [
     "😀", "😂", "😍", "🥰", "😎", "🤔", "😢", "😡", "👍", "👎", "🙏", "👏", "🔥", "❤️", "🎉", "✨",
@@ -69,6 +75,8 @@ enum Tool {
     Text,
     /// Puts emoji on; text and emoji can be dragged.
     Emoji,
+    /// Puts stickers from the collection on; they can be dragged too.
+    Sticker,
 }
 
 /// What a drag on the picture is doing.
@@ -78,7 +86,7 @@ enum Drag {
     Region(CropEdge, Point<f32>),
     /// Drawing the line that is the last mark.
     Line,
-    /// Moving the text or emoji at this index.
+    /// Moving the text, emoji or sticker at this index.
     Mark(usize, Point<f32>),
 }
 
@@ -112,6 +120,13 @@ pub(crate) struct PictureEditor {
     drag: Option<Drag>,
     tool: Tool,
     color: MarkColor,
+    /// Which of `THICKNESS` the pen draws with.
+    thickness: usize,
+    /// Whether text is written on a box of its colour.
+    boxed: bool,
+    /// The number's stickers, asked for the first time the sticker tool is
+    /// chosen.
+    stickers: Option<Vec<PathBuf>>,
     /// The text field, made the first time the text tool is chosen.
     text: Option<(Entity<InputState>, Subscription)>,
     area: Rc<Cell<Bounds<Pixels>>>,
@@ -158,6 +173,9 @@ impl PictureEditor {
             drag: None,
             tool: Tool::Crop,
             color: COLORS[2],
+            thickness: 1,
+            boxed: false,
+            stickers: None,
             text: None,
             area: Rc::new(Cell::new(Bounds::default())),
             focus,
@@ -192,7 +210,7 @@ impl PictureEditor {
         edge_at(self.edit.crop, at, GRAB / self.zoom())
     }
 
-    /// The topmost text or emoji under `at`, in source pixels.
+    /// The topmost text, emoji or sticker under `at`, in source pixels.
     fn mark_at(&self, at: Point<f32>) -> Option<usize> {
         self.edit.marks.iter().rposition(|mark| {
             mark.reach().is_some_and(|(left, top, right, bottom)| {
@@ -201,18 +219,35 @@ impl PictureEditor {
         })
     }
 
-    /// Puts text or an emoji in the middle of the kept region.
-    fn place(&mut self, text: String, size: f32) {
+    /// The middle of the kept region, where new text and stickers go.
+    fn middle(&self) -> (f32, f32) {
         let crop = self.edit.crop;
+        (
+            crop.x as f32 + crop.width as f32 / 2.,
+            crop.y as f32 + crop.height as f32 / 2.,
+        )
+    }
+
+    /// Puts text or an emoji in the middle of the kept region.
+    fn place(&mut self, text: String, size: f32, boxed: bool) {
+        let at = self.middle();
         self.edit.marks.push(PictureMark::Text {
             text,
             color: self.color,
             size,
-            at: (
-                crop.x as f32 + crop.width as f32 / 2.,
-                crop.y as f32 + crop.height as f32 / 2.,
-            ),
+            at,
+            boxed,
         });
+    }
+
+    /// Puts a sticker in the middle of the kept region, a third of the
+    /// picture's shorter side across.
+    fn place_sticker(&mut self, path: PathBuf) {
+        let at = self.middle();
+        let side = self.short_side() / 3.;
+        self.edit
+            .marks
+            .push(PictureMark::Sticker { path, side, at });
     }
 
     /// The shorter side of the picture as shown, which sizes what is put on.
@@ -508,7 +543,36 @@ impl Shell {
 
     /// Takes the worker's answer: the edited file takes the staged
     /// picture's place, as long as it is still staged.
-    pub(crate) fn follow_crops(&mut self, _: &AccountId, event: &Event, cx: &mut Context<Self>) {
+    pub(crate) fn follow_crops(
+        &mut self,
+        account: &AccountId,
+        event: &Event,
+        cx: &mut Context<Self>,
+    ) {
+        if let Event::Stickers {
+            favorites,
+            packs,
+            recent,
+            received,
+            ..
+        } = event
+        {
+            if let Some(editor) = self
+                .picture_editor
+                .as_mut()
+                .filter(|editor| &editor.key.account == account)
+            {
+                editor.stickers = Some(sticker_shelf(
+                    favorites
+                        .iter()
+                        .chain(recent)
+                        .chain(packs.iter().flat_map(|pack| &pack.stickers))
+                        .chain(received),
+                ));
+                cx.notify();
+            }
+            return;
+        }
         let Event::PictureEdited { target, result } = event else {
             return;
         };
@@ -724,12 +788,12 @@ impl Shell {
                             let (width, height) = editor.edit.displayed_size();
                             editor.edit.marks.push(PictureMark::Stroke {
                                 color: editor.color,
-                                width: line_width(width, height),
+                                width: line_width(width, height) * THICKNESS[editor.thickness],
                                 points: vec![(at.x, at.y)],
                             });
                             Some(Drag::Line)
                         }
-                        Tool::Text | Tool::Emoji => {
+                        Tool::Text | Tool::Emoji | Tool::Sticker => {
                             editor.mark_at(at).map(|index| Drag::Mark(index, at))
                         }
                     };
@@ -899,7 +963,45 @@ impl Shell {
                     },
                 )))
                 .into_any_element(),
-            Tool::Draw => colors.into_any_element(),
+            Tool::Draw => h_flex()
+                .gap(px(16.))
+                .child(
+                    h_flex()
+                        .gap(px(4.))
+                        .children(THICKNESS.iter().enumerate().map(|(index, _)| {
+                            let chosen = editor.thickness == index;
+                            div()
+                                .id(("picture-thickness", index))
+                                .reachable(tokens)
+                                .labelled(match index {
+                                    0 => translated(self.locale, "Thin"),
+                                    1 => translated(self.locale, "Medium"),
+                                    _ => translated(self.locale, "Thick"),
+                                })
+                                .size(px(28.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(6.))
+                                .cursor_pointer()
+                                .when(chosen, |it| it.bg(tokens.selected))
+                                .hover(|it| it.bg(tokens.muted))
+                                .child(
+                                    div()
+                                        .size(px(4. + index as f32 * 5.))
+                                        .rounded_full()
+                                        .bg(tokens.foreground),
+                                )
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    if let Some(editor) = &mut this.picture_editor {
+                                        editor.thickness = index;
+                                    }
+                                    cx.notify();
+                                }))
+                        })),
+                )
+                .child(colors)
+                .into_any_element(),
             Tool::Text => h_flex()
                 .w_full()
                 .gap(px(8.))
@@ -909,8 +1011,73 @@ impl Shell {
                 .child(tool("picture-add-text", "Add").on_click(cx.listener(
                     |this, _: &ClickEvent, window, cx| this.add_picture_text(window, cx),
                 )))
+                .child(
+                    div()
+                        .id("picture-text-box")
+                        .reachable(tokens)
+                        .labelled(translated(self.locale, "Background"))
+                        .p(px(6.))
+                        .rounded(px(6.))
+                        .cursor_pointer()
+                        .when(editor.boxed, |it| it.bg(tokens.selected))
+                        .hover(|it| it.bg(tokens.muted))
+                        .child(icon_of(
+                            IconName::Baseline,
+                            if editor.boxed {
+                                tokens.foreground
+                            } else {
+                                tokens.muted_foreground
+                            },
+                        ))
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            if let Some(editor) = &mut this.picture_editor {
+                                editor.boxed = !editor.boxed;
+                            }
+                            cx.notify();
+                        })),
+                )
                 .child(colors)
                 .into_any_element(),
+            Tool::Sticker => match editor.stickers.as_deref() {
+                Some([]) => div()
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(
+                        self.locale,
+                        "No stickers yet. Stickers you send, receive or save show up here.",
+                    ))
+                    .into_any_element(),
+                None => div()
+                    .text_color(tokens.muted_foreground)
+                    .child(translated(self.locale, "Loading your stickers…"))
+                    .into_any_element(),
+                Some(stickers) => h_flex()
+                    .id("picture-stickers")
+                    .w_full()
+                    .gap(px(4.))
+                    .overflow_x_scroll()
+                    .children(stickers.iter().enumerate().map(|(index, path)| {
+                        let chosen = path.clone();
+                        div()
+                            .id(("picture-sticker", index))
+                            .flex_shrink_0()
+                            .p(px(2.))
+                            .rounded(px(6.))
+                            .cursor_pointer()
+                            .hover(|it| it.bg(tokens.muted))
+                            .child(
+                                img(path.clone())
+                                    .size(px(52.))
+                                    .object_fit(gpui::ObjectFit::Contain),
+                            )
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                if let Some(editor) = &mut this.picture_editor {
+                                    editor.place_sticker(chosen.clone());
+                                }
+                                cx.notify();
+                            }))
+                    }))
+                    .into_any_element(),
+            },
             Tool::Emoji => h_flex()
                 .flex_wrap()
                 .gap(px(2.))
@@ -926,7 +1093,7 @@ impl Shell {
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                             if let Some(editor) = &mut this.picture_editor {
                                 let size = editor.short_side() / 6.;
-                                editor.place(emoji.to_owned(), size);
+                                editor.place(emoji.to_owned(), size, false);
                             }
                             cx.notify();
                         }))
@@ -958,6 +1125,12 @@ impl Shell {
                         IconName::FaceSlightlySmiling,
                         "Emoji",
                         Tool::Emoji,
+                    ))
+                    .child(picker(
+                        "picture-sticker-tool",
+                        IconName::Sticker,
+                        "Stickers",
+                        Tool::Sticker,
                     ))
                     .child(div().flex_1())
                     .child(undo),
@@ -997,6 +1170,10 @@ impl Shell {
         };
         editor.tool = tool;
         editor.drag = None;
+        if tool == Tool::Sticker && editor.stickers.is_none() {
+            self.manager
+                .send_in_chat(&editor.key, Command::RecentStickers);
+        }
         if tool == Tool::Text {
             let field = editor
                 .text
@@ -1036,10 +1213,22 @@ impl Shell {
             return;
         }
         let size = editor.short_side() / 10.;
-        editor.place(typed, size);
+        let boxed = editor.boxed;
+        editor.place(typed, size, boxed);
         field.update(cx, |field, cx| field.set_value("", window, cx));
         cx.notify();
     }
+}
+
+/// The stickers the sticker tool offers: each once, in the order given, up
+/// to `STICKER_SHELF`.
+fn sticker_shelf<'a>(stickers: impl Iterator<Item = &'a PathBuf>) -> Vec<PathBuf> {
+    let mut seen = std::collections::HashSet::new();
+    stickers
+        .filter(|path| seen.insert(*path))
+        .take(STICKER_SHELF)
+        .cloned()
+        .collect()
 }
 
 /// A drawn line on screen: its colour, thickness and points.
@@ -1056,36 +1245,60 @@ fn marks_layer(marks: &[PictureMark], zoom: f32) -> impl IntoElement {
                 width,
                 points,
             } => Some((color_of(*color), *width * zoom, points.clone())),
-            PictureMark::Text { .. } => None,
+            PictureMark::Text { .. } | PictureMark::Sticker { .. } => None,
         })
         .collect();
-    let texts = marks.iter().filter_map(|mark| {
-        let PictureMark::Text {
-            text, color, size, ..
-        } = mark
-        else {
-            return None;
-        };
+    let placed = marks.iter().filter_map(|mark| {
         let (left, top, right, bottom) = mark.reach()?;
-        // Wider than the text, so centring it never cuts it.
-        let spare = size;
-        Some(
-            div()
+        Some(match mark {
+            PictureMark::Stroke { .. } => return None,
+            PictureMark::Sticker { path, .. } => div()
                 .absolute()
-                .left(px((left - spare) * zoom))
+                .left(px(left * zoom))
                 .top(px(top * zoom))
-                .w(px((right - left + spare * 2.) * zoom))
-                .h(px((bottom - top) * zoom))
-                .flex()
-                .items_center()
-                .justify_center()
-                .whitespace_nowrap()
-                .text_size(px(size * zoom))
-                .line_height(px((bottom - top) * zoom))
-                .font_weight(FontWeight::BOLD)
-                .text_color(color_of(*color))
-                .child(text.clone()),
-        )
+                .child(
+                    img(path.clone())
+                        .w(px((right - left) * zoom))
+                        .h(px((bottom - top) * zoom))
+                        .object_fit(gpui::ObjectFit::Contain),
+                )
+                .into_any_element(),
+            PictureMark::Text {
+                text,
+                color,
+                size,
+                boxed,
+                ..
+            } => {
+                // Wider than the text, so centring it never cuts it.
+                let spare = size;
+                let line = (bottom - top) * zoom;
+                let words = div()
+                    .text_size(px(size * zoom))
+                    .line_height(px(line))
+                    .font_weight(FontWeight::BOLD)
+                    .when(!boxed, |it| it.text_color(color_of(*color)))
+                    .when(*boxed, |it| {
+                        it.text_color(color_of(contrast(*color)))
+                            .bg(color_of(*color))
+                            .px(px(size * 0.35 * zoom))
+                            .rounded(px(size * 0.3 * zoom))
+                    })
+                    .child(text.clone());
+                div()
+                    .absolute()
+                    .left(px((left - spare) * zoom))
+                    .top(px(top * zoom))
+                    .w(px((right - left + spare * 2.) * zoom))
+                    .h(px(line))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .whitespace_nowrap()
+                    .child(words)
+                    .into_any_element()
+            }
+        })
     });
     div()
         .absolute()
@@ -1120,7 +1333,7 @@ fn marks_layer(marks: &[PictureMark], zoom: f32) -> impl IntoElement {
             )
             .size_full(),
         )
-        .children(texts)
+        .children(placed)
 }
 
 #[cfg(test)]

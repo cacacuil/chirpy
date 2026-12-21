@@ -154,6 +154,8 @@ back-c2954bc2 = Back
 
 back-to-chats-83185b04 = Back to chats
 
+background-bafc0abd = Background
+
 based-on-227ae265 = Based on
 
 behaviour-3856d9b4 = Behaviour
@@ -1100,6 +1102,8 @@ media-d10fcaa3 = Media
 
 media-links-and-docs-82738eac = Media, links and docs
 
+medium-09be5f96 = Medium
+
 member-eab3757d =
     { $form ->
         [0] { $arg } member
@@ -1297,6 +1301,8 @@ no-sound-6524b26d = No sound
 no-stickers-could-be-b6ed10dd = No stickers could be read from this pack
 
 no-stickers-match-your-c5536e54 = No stickers match your search.
+
+no-stickers-yet-stickers-e2835222 = No stickers yet. Stickers you send, receive or save show up here.
 
 no-updates-2e62ac0c = No updates
 
@@ -1887,6 +1893,10 @@ theme-0c95530a = Theme
 theme-4eaf7c92 = Theme
 
 theme-wallpaper-0a14b650 = Theme, wallpaper
+
+thick-250a70ee = Thick
+
+thin-45599092 = Thin
 
 third-party-notices-356b923a = Third-party notices
 

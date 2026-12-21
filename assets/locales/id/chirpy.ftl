@@ -2051,3 +2051,13 @@ search-settings-c0ae2136 = Cari pengaturan
 theme-wallpaper-0a14b650 = Tema, wallpaper
 
 updates-log-and-version-97ca7acc = Pembaruan, log dan versi
+
+background-bafc0abd = Latar
+
+medium-09be5f96 = Sedang
+
+thick-250a70ee = Tebal
+
+thin-45599092 = Tipis
+
+no-stickers-yet-stickers-e2835222 = Belum ada stiker. Stiker yang kamu kirim, terima, atau simpan muncul di sini.

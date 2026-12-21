@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use std::sync::{Arc, OnceLock};
 
-use crate::model::{MarkColor, PictureCrop, PictureMark, PictureSource};
+use crate::model::{MarkColor, PictureCrop, PictureMark, PictureSource, contrast};
 
 /// Quality of an opaque picture written back. The send path passes a JPEG
 /// through untouched, so this is the only lossy step for one.
@@ -229,25 +229,72 @@ fn marks_svg(width: u32, height: u32, marks: &[PictureMark]) -> String {
                 color,
                 size,
                 at: (x, y),
+                boxed,
             } => {
                 let fonts = if only_emoji(text) {
                     EMOJI_FONTS
                 } else {
                     TEXT_FONTS
                 };
+                let mut ink = *color;
+                if *boxed {
+                    let wide = text_width(text, *size, fonts)
+                        .or_else(|| mark.reach().map(|(left, _, right, _)| right - left))
+                        .unwrap_or(*size);
+                    let (pad, high) = (size * 0.35, size * 1.4);
+                    let _ = write!(
+                        svg,
+                        r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{high:.1}" rx="{:.1}" fill="{}"/>"#,
+                        x - wide / 2. - pad,
+                        y - high / 2.,
+                        wide + pad * 2.,
+                        size * 0.3,
+                        rgb(*color),
+                    );
+                    ink = contrast(*color);
+                }
                 // The baseline sits a third of the size below the middle.
                 let _ = write!(
                     svg,
                     r#"<text x="{x:.1}" y="{:.1}" font-size="{size:.1}" font-family="{fonts}" font-weight="bold" text-anchor="middle" fill="{}">{}</text>"#,
                     y + size * 0.35,
-                    rgb(*color),
+                    rgb(ink),
                     escaped(text),
+                );
+            }
+            PictureMark::Sticker {
+                path,
+                side,
+                at: (x, y),
+            } => {
+                let _ = write!(
+                    svg,
+                    r#"<image x="{:.1}" y="{:.1}" width="{side:.1}" height="{side:.1}" href="{}"/>"#,
+                    x - side / 2.,
+                    y - side / 2.,
+                    escaped(&path.to_string_lossy()),
                 );
             }
         }
     }
     svg.push_str("</svg>");
     svg
+}
+
+/// How wide the text comes out in bold at `size`, measured by laying it
+/// out in the same fonts.
+fn text_width(text: &str, size: f32, family: &str) -> Option<f32> {
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><text x="0" y="0" font-size="{size:.1}" font-family="{family}" font-weight="bold">{}</text></svg>"#,
+        escaped(text)
+    );
+    let options = resvg::usvg::Options {
+        fontdb: fonts(),
+        ..Default::default()
+    };
+    let tree = resvg::usvg::Tree::from_str(&svg, &options).ok()?;
+    let wide = tree.root().abs_bounding_box().width();
+    (wide > 0.).then_some(wide)
 }
 
 fn rgb([red, green, blue]: MarkColor) -> String {
@@ -570,6 +617,7 @@ mod tests {
                 color: [1, 2, 3],
                 size: 20.,
                 at: (50., 25.),
+                boxed: false,
             }],
         );
         assert!(svg.contains("&lt;a &amp; b&gt;"));
@@ -585,6 +633,7 @@ mod tests {
                 color: [0, 0, 0],
                 size: 5.,
                 at: (5., 5.),
+                boxed: false,
             }],
         );
         assert!(emoji.contains("Color Emoji"));
@@ -600,6 +649,7 @@ mod tests {
             color: [255, 255, 255],
             size: 30.,
             at: (40., 20.),
+            boxed: false,
         }];
         let mut picture = image::RgbaImage::from_pixel(80, 40, image::Rgba([0, 0, 0, 255]));
         draw_marks(&mut picture, &marks).expect("draws");
@@ -621,10 +671,54 @@ mod tests {
                 color: [0, 0, 0],
                 size: 40.,
                 at: (40., 40.),
+                boxed: false,
             }];
             draw_marks(&mut picture, &emoji).expect("draws");
             assert!(picture.pixels().any(|pixel| pixel.0 != [255; 4]));
         }
+    }
+
+    #[test]
+    fn boxed_text_sits_on_its_colour_in_black_or_white() {
+        let svg = marks_svg(
+            100,
+            50,
+            &[PictureMark::Text {
+                text: "hi".into(),
+                color: [251, 188, 4],
+                size: 20.,
+                at: (50., 25.),
+                boxed: true,
+            }],
+        );
+        let rect = svg.find("<rect").expect("a box");
+        let text = svg.find("<text").expect("the text");
+        assert!(rect < text, "the box goes under the text");
+        assert!(svg.contains(r#"fill="rgb(251,188,4)""#));
+        assert!(svg.contains(r#"fill="rgb(0,0,0)""#));
+    }
+
+    #[test]
+    fn a_sticker_is_drawn_in_its_square() {
+        let root = tempfile::tempdir().expect("makes the directory");
+        let sticker = root.path().join("red & sticker.png");
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([255, 0, 0, 255]))
+            .save(&sticker)
+            .expect("writes the sticker");
+        let marks = [PictureMark::Sticker {
+            path: sticker,
+            side: 20.,
+            at: (20., 20.),
+        }];
+        let mut picture = image::RgbaImage::from_pixel(40, 40, image::Rgba([0, 0, 255, 255]));
+        draw_marks(&mut picture, &marks).expect("draws");
+        let inside = picture.get_pixel(20, 20);
+        assert!(
+            inside[0] > 200 && inside[2] < 60,
+            "red inside, got {inside:?}"
+        );
+        let outside = picture.get_pixel(2, 2);
+        assert!(outside[2] > 200, "blue outside, got {outside:?}");
     }
 
     fn read(path: &Path) -> image::RgbaImage {

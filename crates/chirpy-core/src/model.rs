@@ -3040,10 +3040,22 @@ pub enum PictureMark {
     Text {
         /// What it says.
         text: String,
-        /// The text's colour; an emoji keeps its own.
+        /// The text's colour; an emoji keeps its own. On a box, the box's
+        /// colour, and the text takes whichever of black or white reads on it.
         color: MarkColor,
         /// The font size, in pixels.
         size: f32,
+        /// Where its middle is.
+        at: (f32, f32),
+        /// Written on a rounded box of its colour.
+        boxed: bool,
+    },
+    /// A sticker from the collection, standing upright in a square.
+    Sticker {
+        /// The sticker's file.
+        path: PathBuf,
+        /// The square's side, in pixels.
+        side: f32,
         /// Where its middle is.
         at: (f32, f32),
     },
@@ -3051,8 +3063,9 @@ pub enum PictureMark {
 
 impl PictureMark {
     /// The same mark after the picture, `width` by `height` as shown, is
-    /// turned a quarter. Text moves with the picture but stays upright.
-    pub fn turned(self, clockwise: bool, width: u32, height: u32) -> Self {
+    /// turned a quarter. Text and stickers move with the picture but stay
+    /// upright.
+    pub fn turned(mut self, clockwise: bool, width: u32, height: u32) -> Self {
         let (width, height) = (width as f32, height as f32);
         let turn = |(x, y): (f32, f32)| {
             if clockwise {
@@ -3061,43 +3074,31 @@ impl PictureMark {
                 (y, width - x)
             }
         };
-        match self {
-            Self::Stroke {
-                color,
-                width,
-                points,
-            } => Self::Stroke {
-                color,
-                width,
-                points: points.into_iter().map(turn).collect(),
-            },
-            Self::Text {
-                text,
-                color,
-                size,
-                at,
-            } => Self::Text {
-                text,
-                color,
-                size,
-                at: turn(at),
-            },
+        match &mut self {
+            Self::Stroke { points, .. } => {
+                points.iter_mut().for_each(|point| *point = turn(*point))
+            }
+            Self::Text { at, .. } | Self::Sticker { at, .. } => *at = turn(*at),
         }
+        self
     }
 
-    /// Roughly the box a text mark covers, as left, top, right and bottom,
-    /// for picking it up; a stroke is never picked up.
+    /// Roughly the box a text or sticker covers, as left, top, right and
+    /// bottom, for picking it up; a stroke is never picked up.
     pub fn reach(&self) -> Option<(f32, f32, f32, f32)> {
-        let Self::Text { text, size, at, .. } = self else {
-            return None;
+        let (half_wide, half_high, at) = match self {
+            Self::Stroke { .. } => return None,
+            Self::Text { text, size, at, .. } => {
+                let wide = text
+                    .chars()
+                    .map(|letter| if letter.is_ascii() { 0.6 } else { 1.1 })
+                    .sum::<f32>()
+                    .max(1.)
+                    * size;
+                (wide / 2., size * 0.65, at)
+            }
+            Self::Sticker { side, at, .. } => (side / 2., side / 2., at),
         };
-        let wide = text
-            .chars()
-            .map(|letter| if letter.is_ascii() { 0.6 } else { 1.1 })
-            .sum::<f32>()
-            .max(1.)
-            * size;
-        let (half_wide, half_high) = (wide / 2., size * 0.65);
         Some((
             at.0 - half_wide,
             at.1 - half_high,
@@ -3106,22 +3107,22 @@ impl PictureMark {
         ))
     }
 
-    /// The text mark moved by this much; a stroke stays where it is.
-    pub fn moved(self, dx: f32, dy: f32) -> Self {
-        match self {
-            Self::Text {
-                text,
-                color,
-                size,
-                at,
-            } => Self::Text {
-                text,
-                color,
-                size,
-                at: (at.0 + dx, at.1 + dy),
-            },
-            stroke => stroke,
+    /// The text or sticker moved by this much; a stroke stays where it is.
+    pub fn moved(mut self, dx: f32, dy: f32) -> Self {
+        if let Self::Text { at, .. } | Self::Sticker { at, .. } = &mut self {
+            *at = (at.0 + dx, at.1 + dy);
         }
+        self
+    }
+}
+
+/// Black or white, whichever reads better on `color`.
+pub fn contrast([red, green, blue]: MarkColor) -> MarkColor {
+    let light = 0.299 * f32::from(red) + 0.587 * f32::from(green) + 0.114 * f32::from(blue);
+    if light > 150. {
+        [0, 0, 0]
+    } else {
+        [255, 255, 255]
     }
 }
 
@@ -3910,6 +3911,12 @@ mod tests {
                 color: [255, 255, 255],
                 size: 20.,
                 at: (100., 50.),
+                boxed: true,
+            },
+            PictureMark::Sticker {
+                path: "s.webp".into(),
+                side: 40.,
+                at: (300., 150.),
             },
         ];
         let start = edit.marks.clone();
@@ -3924,6 +3931,10 @@ mod tests {
             panic!("a text");
         };
         assert_eq!(*at, (150., 100.));
+        let PictureMark::Sticker { at, .. } = &turned.marks[2] else {
+            panic!("a sticker");
+        };
+        assert_eq!(*at, (50., 300.));
         // Turning back, or four times round, puts every mark where it was.
         assert_eq!(turned.clone().turned(false).marks, start);
         let round = (0..4).fold(edit.clone(), |edit, _| edit.turned(true));
@@ -3940,6 +3951,7 @@ mod tests {
             color: [0, 0, 0],
             size: 10.,
             at: (50., 50.),
+            boxed: false,
         };
         let (left, top, right, bottom) = mark.reach().expect("a box");
         assert!(left < 50. && right > 50. && top < 50. && bottom > 50.);
@@ -3950,14 +3962,30 @@ mod tests {
                 color: [0, 0, 0],
                 size: 10.,
                 at: (55., 45.),
+                boxed: false,
             }
         );
+        let sticker = PictureMark::Sticker {
+            path: "s.webp".into(),
+            side: 20.,
+            at: (50., 50.),
+        };
+        assert_eq!(sticker.reach(), Some((40., 40., 60., 60.)));
+        assert_eq!(sticker.moved(1., 2.).reach(), Some((41., 42., 61., 62.)));
         let stroke = PictureMark::Stroke {
             color: [0, 0, 0],
             width: 1.,
             points: vec![(1., 1.)],
         };
         assert_eq!(stroke.reach(), None);
+    }
+
+    #[test]
+    fn a_box_takes_black_or_white_text_whichever_reads() {
+        assert_eq!(super::contrast([255, 255, 255]), [0, 0, 0]);
+        assert_eq!(super::contrast([251, 188, 4]), [0, 0, 0]);
+        assert_eq!(super::contrast([0, 0, 0]), [255, 255, 255]);
+        assert_eq!(super::contrast([66, 133, 244]), [255, 255, 255]);
     }
 
     #[test]

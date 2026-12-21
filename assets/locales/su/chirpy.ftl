@@ -2051,3 +2051,13 @@ search-settings-c0ae2136 = Milarian setélan
 theme-wallpaper-0a14b650 = Téma, wallpaper
 
 updates-log-and-version-97ca7acc = Pembaruan, log sareng vérsi
+
+background-bafc0abd = Latar
+
+medium-09be5f96 = Sedeng
+
+thick-250a70ee = Kandel
+
+thin-45599092 = Ipis
+
+no-stickers-yet-stickers-e2835222 = Can aya stiker. Stiker anu dikirim, ditampi, atawa disimpen ku anjeun muncul di dieu.

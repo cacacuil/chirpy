@@ -218,15 +218,21 @@ along the top:
 - **Crop and turn**: drag an edge or corner to resize the region you keep, drag
   inside it to move it, and use **Turn left**, **Turn right** and **Reset**. The
   arrow keys move the region, and Shift with an arrow resizes it.
-- **Draw**: drag on the picture to draw, in the colour you pick.
+- **Draw**: drag on the picture to draw, in the colour and thickness (thin,
+  medium or thick) you pick.
 - **Text**: type a line and press Enter or **Add**, in the colour you pick.
+  **Background** writes it on a rounded box of that colour instead, in black or
+  white, whichever reads better.
 - **Emoji**: click an emoji to put it on the picture.
+- **Stickers**: click one of your stickers (favourites, recent ones, your packs
+  and stickers people sent you) to put it on the picture.
 
-Text and emoji land in the middle of the kept region; with the Text or Emoji
-tool, drag one to move it. **Undo** takes back the last thing you drew or put on.
+Text, emoji and stickers land in the middle of the kept region; with the Text,
+Emoji or Stickers tool, drag one to move it. **Undo** takes back the last thing you drew or put on.
 Turning the picture carries everything round with it, and text stays upright.
 **Done** keeps the change. The file you picked is not changed, and editing the
-picture again starts from the original with your crop and marks. Text and emoji
+picture again starts from the original with your crop and marks. A sticker goes
+on as a still picture. Text and emoji
 are drawn in your system's fonts, so they can look slightly different on
 another computer's screen than in the editor.
 

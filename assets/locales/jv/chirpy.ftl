@@ -2051,3 +2051,13 @@ search-settings-c0ae2136 = Golek setelan
 theme-wallpaper-0a14b650 = Tema, wallpaper
 
 updates-log-and-version-97ca7acc = Pembaruan, log lan versi
+
+background-bafc0abd = Latar
+
+medium-09be5f96 = Sedheng
+
+thick-250a70ee = Kandel
+
+thin-45599092 = Tipis
+
+no-stickers-yet-stickers-e2835222 = Durung ana stiker. Stiker sing kok kirim, tampa, utawa simpen katon ing kene.
