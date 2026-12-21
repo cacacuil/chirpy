@@ -1,6 +1,6 @@
 //! Settings that belong to one linked number: its WhatsApp profile (name,
 //! About, picture), and the sections other rows add (privacy, blocked
-//! people, labels, quick replies, sounds). A row of buttons picks the number when several
+//! people, labels, quick replies, sounds). A row of pills picks the number when several
 //! are linked; what is shown always comes from the chosen number alone.
 
 use gpui::prelude::FluentBuilder as _;
@@ -115,22 +115,26 @@ impl Shell {
                     .is_some_and(|state| state.me.is_some())
             })
             .collect();
+        // The same pills as the inbox's number filter: the number's colour,
+        // its name, and the chosen one lit.
         (linked.len() > 1).then(|| {
             h_flex()
-                .gap(px(6.))
+                .gap(px(4.))
                 .flex_wrap()
                 .children(linked.iter().map(|profile| {
                     let id = profile.id.clone();
-                    button(
+                    crate::inbox::pill(
                         SharedString::from(format!("settings-for-{}", id.as_str())),
-                        self.account_name(profile).into(),
-                        if id == account {
-                            Look::Primary
-                        } else {
-                            Look::Plain
-                        },
+                        id == account,
                         tokens,
                     )
+                    .child(
+                        div()
+                            .size(px(6.))
+                            .rounded_full()
+                            .bg(tokens.tint(profile.tint)),
+                    )
+                    .child(self.account_name(profile))
                     .on_click(cx.listener(
                         move |this, _: &ClickEvent, _, cx| {
                             this.settings_number = Some(id.clone());

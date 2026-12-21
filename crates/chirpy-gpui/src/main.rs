@@ -285,10 +285,16 @@ fn main() {
                     WindowBounds::Windowed(Bounds::centered(None, size(px(1280.), px(800.)), cx))
                 }
             };
+            // The least window is the design's 720 by 480 points at the zoom
+            // the window opens with, so a zoomed window cannot be dragged
+            // narrower than the columns need. GPUI sets it only on opening;
+            // a zoom changed later takes it at the next start.
+            let zoom = scale::clamp(prefs::Prefs::load(&prefs_file).zoom);
+            let (min_width, min_height) = (prefs::MIN_WIDTH * zoom, prefs::MIN_HEIGHT * zoom);
             let options = WindowOptions {
                 window_bounds: Some(window_bounds),
                 titlebar: Some(TitleBar::title_bar_options()),
-                window_min_size: Some(size(px(prefs::MIN_WIDTH), px(prefs::MIN_HEIGHT))),
+                window_min_size: Some(size(px(min_width), px(min_height))),
                 app_id: Some(APP_ID.into()),
                 window_background: theme::window_background(),
                 ..Default::default()

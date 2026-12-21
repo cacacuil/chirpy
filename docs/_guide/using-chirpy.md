@@ -33,14 +33,16 @@ The sidebar lists:
   your number's profile: **General**, **Linked numbers**, **Privacy**,
   **Chats**, **Notifications**, **Calls**, **Storage**, **Business tools** and
   **Help and about**. Pages that set up one number at a time (profile, privacy,
-  wallpaper image, business tools) show a button per number when several are
+  wallpaper image, business tools) show a pill per number when several are
   linked; **Number settings** in a number's menu opens its profile there.
 
 The button at the left of the title bar, or `Ctrl+B` (Command+B on macOS),
 narrows the sidebar to a rail of icons and widens it again. A window narrower
 than about 1000 points shows the rail by itself, and the button waits until
 the window is wide enough again; the chat list then gives up a little width,
-and the info panel lies over the chat's right edge instead of squeezing it. In the Inbox, tabs above the list show **All**, **Unread** and
+and the info panel lies over the chat's right edge instead of squeezing it.
+The window cannot be made smaller than 720 by 480 points at the zoom it opened
+with; after changing the zoom, that least size follows at the next start. In the Inbox, tabs above the list show **All**, **Unread** and
 **Mentions**, and with more than one number a filter picks **Every number** or
 one of them; the filter stays on one line and scrolls sideways when the numbers
 do not fit. Chats are grouped under **Today**, **Yesterday** and **Earlier**.
