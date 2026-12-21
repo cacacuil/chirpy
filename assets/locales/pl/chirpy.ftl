@@ -1303,9 +1303,9 @@ saved-e12b9b78 = Zapisano { $arg }
 
 could-not-save-the-c70aa47e = Nie udało się zapisać załącznika: { $error }
 
-save-album-5c02b757 = Zapisz album
+save-attachments-6b19a582 = Zapisz załączniki
 
-saved-saved-album-attachments-6fd434a2 = Zapisano załączniki albumu: { $saved }
+saved-saved-attachments-c2f12855 = Zapisano załączniki: { $saved }
 
 saved-saved-failed-could-b992c511 = Zapisano: { $saved }; nie udało się zapisać: { $failed }: { $names }
 

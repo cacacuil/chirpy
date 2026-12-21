@@ -1632,7 +1632,7 @@ return-to-call-7d4992d4 = Bali menyang telpon
 
 ringing-on-d9c3d3f2 = Muni ing
 
-save-album-5c02b757 = Simpen album
+save-attachments-6b19a582 = Simpen lampiran
 
 save-all-messages-stored-1c52c406 = Simpen kabeh pesen sing kasimpen ing komputer iki. Riwayat lan lampiran sing ora ana ora bakal diundhuh.
 
@@ -1640,7 +1640,7 @@ save-attachment-6db5bdc5 = Simpen lampiran
 
 saved-e12b9b78 = Kasimpen { $arg }
 
-saved-saved-album-attachments-6fd434a2 = { $saved } lampiran album kasimpen
+saved-saved-attachments-c2f12855 = { $saved } lampiran kasimpen
 
 saved-saved-failed-could-b992c511 = { $saved } kasimpen; { $failed } ora bisa disimpen: { $names }
 
@@ -2111,3 +2111,11 @@ draw-0f6d1e33 = Gambar
 open-now-closes-time-16676830 = Saiki bukak · tutup { $time }
 
 text-3e142d5e = Teks
+
+saved-saved-attachments-missing-ffc3ba56 = { $saved } lampiran kasimpen; { $missing } durung diundhuh
+
+none-of-this-chat-9c43d5ff = Durung ana lampiran chat iki sing diundhuh
+
+save-all-6dd82845 = Simpen kabeh…
+
+this-chat-has-no-1098ff5e = Chat iki ora duwe lampiran

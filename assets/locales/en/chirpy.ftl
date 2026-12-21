@@ -1340,6 +1340,8 @@ none-304ff7fb = None
 
 none-cdd72cc2 = None
 
+none-of-this-chat-9c43d5ff = None of this chat's attachments are downloaded yet
+
 not-connected-to-whatsapp-2445274e = Not connected to WhatsApp yet
 
 not-connected-to-whatsapp-54003ab4 = Not connected to WhatsApp
@@ -1646,7 +1648,7 @@ saturday-0e68b936 = Saturday
 
 save-4d2d5d68 = Save
 
-save-album-5c02b757 = Save album
+save-all-6dd82845 = Save all…
 
 save-all-messages-stored-1c52c406 = Save all messages stored on this computer. Missing history and attachments will not be downloaded.
 
@@ -1654,11 +1656,15 @@ save-as-03e14184 = Save as…
 
 save-attachment-6db5bdc5 = Save attachment
 
+save-attachments-6b19a582 = Save attachments
+
 saved-e12b9b78 = Saved { $arg }
 
 saved-path-messages-messages-a61a062a = Saved { $path }. Messages: { $messages }; attachments: { $files }; unavailable: { $missing }.
 
-saved-saved-album-attachments-6fd434a2 = Saved { $saved } album attachments
+saved-saved-attachments-c2f12855 = Saved { $saved } attachments
+
+saved-saved-attachments-missing-ffc3ba56 = Saved { $saved } attachments; { $missing } are not downloaded yet
 
 saved-saved-failed-could-b992c511 = { $saved } saved; { $failed } could not be saved: { $names }
 
@@ -1951,6 +1957,8 @@ this-card-has-no-28bef2d9 = This card has no downloadable image
 this-chat-already-has-33c74f37 = This chat already has three pinned messages
 
 this-chat-f1b306ad = this chat
+
+this-chat-has-no-1098ff5e = This chat has no attachments
 
 this-chat-is-no-6098a0bc = This chat is no longer available
 

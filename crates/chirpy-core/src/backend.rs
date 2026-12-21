@@ -1175,6 +1175,12 @@ pub enum Command {
         /// Pairs of the cached file's path and the name to save it under.
         files: Vec<(std::path::PathBuf, String)>,
     },
+    /// Asks for one folder, then saves into it every attachment of `chat`
+    /// that is on this computer, saying how many are not downloaded.
+    SaveChatAttachments {
+        /// The chat whose attachments are saved.
+        chat: ChatId,
+    },
     /// Reads and decodes an image file off the UI thread for clipboard writing.
     PrepareClipboardImage(PathBuf),
     /// Deletes an imported pack directory.

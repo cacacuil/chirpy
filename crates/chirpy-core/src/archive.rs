@@ -1631,6 +1631,44 @@ impl Archive {
         rows.collect()
     }
 
+    /// What Save all copies out of `chat`: each picture, video, audio and
+    /// document whose file is on this computer, oldest first, with the name
+    /// to save it under (a document's own, else its file's), and how many of
+    /// them are not downloaded.
+    pub fn chat_attachment_files(&self, chat: &str) -> Result<(Vec<(PathBuf, String)>, usize)> {
+        let mut statement = self.connection.prepare(
+            "SELECT json_extract(content, '$.media.path'), json_extract(content, '$.file_name')
+             FROM messages
+             WHERE chat = ?1 AND json_valid(content)
+               AND json_extract(content, '$.kind') IN ('image', 'video', 'audio', 'document')
+             ORDER BY timestamp, rowid",
+        )?;
+        let rows = statement.query_map(params![chat], |row| {
+            Ok((
+                row.get::<_, Option<String>>(0)?,
+                row.get::<_, Option<String>>(1)?,
+            ))
+        })?;
+        let mut files = Vec::new();
+        let mut missing = 0;
+        for row in rows {
+            let (path, name) = row?;
+            let Some(path) = path.map(PathBuf::from).filter(|path| path.is_file()) else {
+                missing += 1;
+                continue;
+            };
+            let name = name
+                .filter(|name| !name.trim().is_empty())
+                .or_else(|| {
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                })
+                .unwrap_or_default();
+            files.push((path, name));
+        }
+        Ok((files, missing))
+    }
+
     /// Includes each carousel attachment separately so moves and cache cleanup
     /// never reuse one card's image for another.
     pub fn carousel_media_paths(&self) -> Result<Vec<(String, String, usize, std::path::PathBuf)>> {
@@ -7093,6 +7131,96 @@ pub mod tests {
     }
 
     /// A statement that succeeds without changing a row cannot confirm either media path.
+    #[test]
+    fn save_all_lists_a_chats_files_on_disk_and_counts_the_rest() {
+        let archive = Archive::in_memory().unwrap();
+        let chat = "fixture@s.whatsapp.net";
+        let elsewhere = "other@s.whatsapp.net";
+        let folder = tempfile::tempdir().unwrap();
+        let media = |path: Option<PathBuf>| crate::model::Media {
+            mime: "application/octet-stream".into(),
+            size: 1,
+            width: None,
+            height: None,
+            album: None,
+            path,
+            state: Default::default(),
+        };
+        let file = |name: &str| {
+            let path = folder.path().join(name);
+            std::fs::write(&path, b"synthetic").unwrap();
+            path
+        };
+        let rows = [
+            (
+                chat,
+                "picture",
+                100,
+                Content::Image {
+                    caption: None,
+                    motion: None,
+                    media: media(Some(file("cache-1.jpg"))),
+                },
+            ),
+            (
+                chat,
+                "report",
+                200,
+                Content::Document {
+                    media: media(Some(file("cache-2.bin"))),
+                    file_name: "Report.pdf".into(),
+                    caption: None,
+                    pages: None,
+                },
+            ),
+            (
+                chat,
+                "later",
+                300,
+                Content::Image {
+                    caption: None,
+                    motion: None,
+                    media: media(None),
+                },
+            ),
+            (
+                chat,
+                "gone",
+                400,
+                Content::Image {
+                    caption: None,
+                    motion: None,
+                    media: media(Some(folder.path().join("deleted.jpg"))),
+                },
+            ),
+            (
+                elsewhere,
+                "theirs",
+                500,
+                Content::Image {
+                    caption: None,
+                    motion: None,
+                    media: media(Some(file("cache-3.jpg"))),
+                },
+            ),
+        ];
+        for (at, id, time, content) in rows {
+            archive.ensure_chat(at, "Fixture").unwrap();
+            let mut row = message(at, id, time, false);
+            row.content = content;
+            archive.insert_message(&row, None).unwrap();
+        }
+        let (files, missing) = archive.chat_attachment_files(chat).unwrap();
+        assert_eq!(
+            files,
+            vec![
+                (folder.path().join("cache-1.jpg"), "cache-1.jpg".to_owned()),
+                (folder.path().join("cache-2.bin"), "Report.pdf".to_owned()),
+            ]
+        );
+        assert_eq!(missing, 2);
+    }
+
     #[test]
     fn media_path_updates_must_actually_write_the_row() {
         let archive = Archive::in_memory().unwrap();

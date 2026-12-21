@@ -1632,7 +1632,7 @@ return-to-call-7d4992d4 = Balik ka telepon
 
 ringing-on-d9c3d3f2 = Nelepon dina
 
-save-album-5c02b757 = Simpen albeum
+save-attachments-6b19a582 = Simpen lampiran
 
 save-all-messages-stored-1c52c406 = Simpen sadaya pesen nu disimpen dina komputer ieu. Riwayat jeung lampiran nu euweuh moal diunduh.
 
@@ -1640,7 +1640,7 @@ save-attachment-6db5bdc5 = Simpen lampiran
 
 saved-e12b9b78 = Disimpen { $arg }
 
-saved-saved-album-attachments-6fd434a2 = { $saved } lampiran albeum disimpen
+saved-saved-attachments-c2f12855 = { $saved } lampiran disimpen
 
 saved-saved-failed-could-b992c511 = { $saved } disimpen; { $failed } teu bisa disimpen: { $names }
 
@@ -2111,3 +2111,11 @@ draw-0f6d1e33 = Gambar
 open-now-closes-time-16676830 = Ayeuna buka · tutup { $time }
 
 text-3e142d5e = Téks
+
+saved-saved-attachments-missing-ffc3ba56 = { $saved } lampiran disimpen; { $missing } can diunduh
+
+none-of-this-chat-9c43d5ff = Can aya lampiran obrolan ieu anu diunduh
+
+save-all-6dd82845 = Simpen sadayana…
+
+this-chat-has-no-1098ff5e = Obrolan ieu teu gaduh lampiran

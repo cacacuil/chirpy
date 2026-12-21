@@ -456,11 +456,37 @@ impl Shell {
             }
             return self.album_view(shared, at, tokens, window, cx);
         }
+        let key = shared.key.clone();
         let mut panel = v_flex().gap(px(12.)).child(
-            div()
-                .text_size(size::title())
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(translated(locale, "Media")),
+            h_flex()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(size::title())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(translated(locale, "Media")),
+                )
+                // Every downloaded picture, video, audio and document of the
+                // chat, not only the pages listed here, into one folder.
+                .child(
+                    button(
+                        "shared-media-save-all",
+                        translated(locale, "Save all…"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, _| {
+                            this.manager.send(
+                                &key.account,
+                                Command::SaveChatAttachments {
+                                    chat: key.chat.clone(),
+                                },
+                            );
+                        },
+                    )),
+                ),
         );
         let counts = [
             (Tab::Media, shared.tiles.len()),

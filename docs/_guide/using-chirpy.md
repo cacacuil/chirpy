@@ -274,8 +274,11 @@ document shows its name and size, and a click opens it with your system's
 program.
 
 **Save as…** in a downloaded attachment's menu keeps a copy wherever you
-choose, and **Show in folder** opens its folder. Where Chirpy keeps downloads is
-set under **Settings > Storage**.
+choose, and **Show in folder** opens its folder. **Save all…** at the top of a
+chat's **Media, links and docs** copies every picture, video, audio file and
+document of the chat that is on this computer into one folder you choose, the
+older ones not yet listed included, and says how many were not downloaded yet.
+Where Chirpy keeps downloads is set under **Settings > Storage**.
 
 ## Locations
 

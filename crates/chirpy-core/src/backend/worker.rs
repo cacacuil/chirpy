@@ -9180,53 +9180,24 @@ impl Worker {
                     }
                 });
             }
-            Command::SaveAttachments { files } => {
-                let events = self.events.clone();
-                let waker = self.waker.clone();
-                let locale = self.locale;
-
-                let dialogs = self.dialogs.clone();
-                tokio::task::spawn_blocking(move || {
-                    let mut dialog = dialogs
-                        .request(crate::dialogs::Pick::Folder)
-                        .title(crate::i18n::gettext(locale, "Save album"));
-                    if let Some(downloads) = directories::UserDirs::new()
-                        .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
-                    {
-                        dialog = dialog.directory(downloads);
+            Command::SaveAttachments { files } => self.save_attachments(files, 0),
+            Command::SaveChatAttachments { chat } => {
+                match self.archive.chat_attachment_files(chat.as_str()) {
+                    Ok((files, missing)) if files.is_empty() => {
+                        self.emit(Event::Info(if missing == 0 {
+                            crate::i18n::gettext(self.locale, "This chat has no attachments")
+                                .into_owned()
+                        } else {
+                            crate::i18n::gettext(
+                                self.locale,
+                                "None of this chat's attachments are downloaded yet",
+                            )
+                            .into_owned()
+                        }));
                     }
-                    let Some(folder) = dialog.path() else {
-                        return;
-                    };
-                    let mut saved = 0usize;
-                    let mut failed = Vec::new();
-                    for (source, name) in files {
-                        match save_album_copy(&source, &folder, &name) {
-                            Ok(_) => saved += 1,
-                            Err(error) => failed.push(format!("{name}: {error}")),
-                        }
-                    }
-                    let saved_words =
-                        crate::i18n::gettext(locale, "Saved {saved} album attachments")
-                            .replace("{saved}", &saved.to_string());
-                    let event = if failed.is_empty() {
-                        Event::Info(saved_words)
-                    } else {
-                        Event::Error(crate::i18n::fill(
-                            &crate::i18n::gettext(
-                                locale,
-                                "{saved} saved; {failed} could not be saved: {names}",
-                            ),
-                            &[
-                                ("saved", &saved.to_string()),
-                                ("failed", &failed.len().to_string()),
-                                ("names", &failed.join("; ")),
-                            ],
-                        ))
-                    };
-                    let _ = events.send(event);
-                    waker.wake();
-                });
+                    Ok((files, missing)) => self.save_attachments(files, missing),
+                    Err(error) => self.emit(Event::Error(error.to_string())),
+                }
             }
             Command::PrepareClipboardImage(path) => {
                 let events = self.events.clone();
@@ -14265,6 +14236,71 @@ fn same_inode(_source: &Path, _target: &Path) -> bool {
 
 /// Reserve each destination atomically, including when another save is racing
 /// us. Checking existence before fs::copy could still overwrite a user's file.
+impl Worker {
+    /// Asks for one folder, off the runtime, and copies `files` into it under
+    /// their names, saying how many were saved, and how many of the chat's
+    /// were left out for `missing` a download.
+    fn save_attachments(&self, files: Vec<(PathBuf, String)>, missing: usize) {
+        let events = self.events.clone();
+        let waker = self.waker.clone();
+        let locale = self.locale;
+        let dialogs = self.dialogs.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut dialog = dialogs
+                .request(crate::dialogs::Pick::Folder)
+                .title(crate::i18n::gettext(locale, "Save attachments"));
+            if let Some(downloads) = directories::UserDirs::new()
+                .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
+            {
+                dialog = dialog.directory(downloads);
+            }
+            let Some(folder) = dialog.path() else {
+                return;
+            };
+            let mut saved = 0usize;
+            let mut failed = Vec::new();
+            for (source, name) in files {
+                match save_album_copy(&source, &folder, &name) {
+                    Ok(_) => saved += 1,
+                    Err(error) => failed.push(format!("{name}: {error}")),
+                }
+            }
+            let counts = [
+                ("saved", saved.to_string()),
+                ("failed", failed.len().to_string()),
+                ("missing", missing.to_string()),
+                ("names", failed.join("; ")),
+            ];
+            let counts: Vec<(&str, &str)> = counts
+                .iter()
+                .map(|(key, value)| (*key, value.as_str()))
+                .collect();
+            let event = match (failed.is_empty(), missing) {
+                (true, 0) => Event::Info(crate::i18n::fill(
+                    &crate::i18n::gettext(locale, "Saved {saved} attachments"),
+                    &counts,
+                )),
+                (true, _) => Event::Info(crate::i18n::fill(
+                    &crate::i18n::gettext(
+                        locale,
+                        "Saved {saved} attachments; {missing} are not downloaded yet",
+                    ),
+                    &counts,
+                )),
+                (false, _) => Event::Error(crate::i18n::fill(
+                    &crate::i18n::gettext(
+                        locale,
+                        "{saved} saved; {failed} could not be saved: {names}",
+                    ),
+                    &counts,
+                )),
+            };
+            let _ = events.send(event);
+            waker.wake();
+        });
+    }
+}
+
 fn save_album_copy(source: &Path, folder: &Path, name: &str) -> std::io::Result<PathBuf> {
     use std::io::ErrorKind;
     let name = Path::new(name)

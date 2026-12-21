@@ -751,6 +751,31 @@ impl WaClient for DemoClient {
                         .replacen("{}", &name, 1),
                 ));
             }
+            // No dialog either: the demo counts what Save all would copy.
+            Command::SaveChatAttachments { chat } => {
+                let gallery = self.gallery(&chat);
+                let saved = gallery.iter().filter(|item| item.path.is_some()).count();
+                let english = chirpy_core::i18n::Locale::English;
+                let words = match (saved, gallery.len() - saved) {
+                    (0, 0) => chirpy_core::i18n::gettext(english, "This chat has no attachments"),
+                    (0, _) => chirpy_core::i18n::gettext(
+                        english,
+                        "None of this chat's attachments are downloaded yet",
+                    ),
+                    (_, 0) => chirpy_core::i18n::gettext(english, "Saved {saved} attachments"),
+                    _ => chirpy_core::i18n::gettext(
+                        english,
+                        "Saved {saved} attachments; {missing} are not downloaded yet",
+                    ),
+                };
+                pending.push(Event::Info(chirpy_core::i18n::fill(
+                    &words,
+                    &[
+                        ("saved", &saved.to_string()),
+                        ("missing", &(gallery.len() - saved).to_string()),
+                    ],
+                )));
+            }
             // The demo has no file manager to open.
             Command::ShowFileInFolder { .. } => {}
             Command::FetchBlocklist => {

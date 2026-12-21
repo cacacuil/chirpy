@@ -1632,7 +1632,7 @@ return-to-call-7d4992d4 = Kembali ke panggilan
 
 ringing-on-d9c3d3f2 = Berdering di
 
-save-album-5c02b757 = Simpan album
+save-attachments-6b19a582 = Simpan lampiran
 
 save-all-messages-stored-1c52c406 = Simpan semua pesan yang tersimpan di komputer ini. Riwayat dan lampiran yang hilang tidak akan diunduh.
 
@@ -1640,7 +1640,7 @@ save-attachment-6db5bdc5 = Simpan lampiran
 
 saved-e12b9b78 = Disimpan { $arg }
 
-saved-saved-album-attachments-6fd434a2 = { $saved } lampiran album disimpan
+saved-saved-attachments-c2f12855 = { $saved } lampiran disimpan
 
 saved-saved-failed-could-b992c511 = { $saved } disimpan; { $failed } tidak dapat disimpan: { $names }
 
@@ -2111,3 +2111,11 @@ draw-0f6d1e33 = Gambar
 open-now-closes-time-16676830 = Buka sekarang · tutup { $time }
 
 text-3e142d5e = Teks
+
+saved-saved-attachments-missing-ffc3ba56 = { $saved } lampiran disimpan; { $missing } belum diunduh
+
+none-of-this-chat-9c43d5ff = Belum ada lampiran chat ini yang diunduh
+
+save-all-6dd82845 = Simpan semua…
+
+this-chat-has-no-1098ff5e = Chat ini tidak punya lampiran
