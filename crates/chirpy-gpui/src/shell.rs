@@ -421,6 +421,8 @@ pub struct Shell {
     /// each number hears it.
     pub(crate) presence: HashMap<ChatKey, (bool, Option<i64>)>,
     pub(crate) info_open: bool,
+    /// How the columns share the window's width, as of this frame.
+    pub(crate) fit: size::Fit,
     /// A group member whose own panel covers the group's in the info panel.
     pub(crate) info_person: Option<ChatKey>,
     /// Frame times, with `--frame-times`.
@@ -605,6 +607,7 @@ impl Shell {
             typing: HashMap::new(),
             presence: HashMap::new(),
             info_open: false,
+            fit: size::fit(1280., false),
             info_person: None,
             frames: None,
             overlay: None,
@@ -893,6 +896,10 @@ impl Shell {
         // Whatever changed what is on screen (a chat opened, the lock, the
         // window's focus) leads to a frame, so this is where it is noticed.
         self.report_presence();
+        self.fit = size::fit(
+            crate::scale::points(window.viewport_size().width),
+            self.prefs.sidebar_collapsed,
+        );
         for toast in std::mem::take(&mut self.toasts) {
             window.defer(cx, move |window, cx| {
                 use gpui_component::WindowExt as _;
@@ -986,7 +993,7 @@ impl Shell {
                 h_flex()
                     .flex_1()
                     .min_h_0()
-                    .child(if self.prefs.sidebar_collapsed {
+                    .child(if self.fit.rail {
                         self.rail(&tokens, cx)
                     } else {
                         self.sidebar(&tokens, cx)
@@ -1010,7 +1017,8 @@ impl Shell {
                                         stage.unwrap_or_else(|| self.conversation(&tokens, cx)),
                                     )
                                 } else {
-                                    row.child(self.chat_list(&tokens, cx))
+                                    row.relative()
+                                        .child(self.chat_list(&tokens, cx))
                                         .child(self.conversation(&tokens, cx))
                                         .when(self.info_open, |row| {
                                             row.child(self.info(&tokens, cx))
@@ -1054,8 +1062,11 @@ impl Shell {
     /// The window's title bar: the sidebar's toggle (left out on the lock
     /// screen, which has no sidebar), then the app's name.
     fn title_bar(&self, tokens: &Tokens, cx: Option<&mut Context<Self>>) -> impl IntoElement {
-        let toggle = cx.map(|cx| {
-            let (icon, label) = if self.prefs.sidebar_collapsed {
+        // In a window too narrow for the whole sidebar there is nothing
+        // for the toggle to do, so it is left out until the window widens.
+        let narrow = self.fit.rail && !self.prefs.sidebar_collapsed;
+        let toggle = cx.filter(|_| !narrow).map(|cx| {
+            let (icon, label) = if self.fit.rail {
                 (
                     IconName::PanelLeftOpen,
                     translated(self.locale, "Expand sidebar"),
@@ -1753,7 +1764,7 @@ impl Shell {
             _ => self.statuses_panel(tokens, cx),
         };
         v_flex()
-            .w(size::chat_list())
+            .w(px(self.fit.list))
             .h_full()
             .flex_shrink_0()
             .bg(tokens.panel)
@@ -1796,7 +1807,7 @@ impl Shell {
         };
         let controls = self.inbox_controls(tokens, cx);
         v_flex()
-            .w(size::chat_list())
+            .w(px(self.fit.list))
             .h_full()
             .flex_shrink_0()
             .bg(tokens.panel)

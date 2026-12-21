@@ -849,10 +849,10 @@ impl Shell {
             .flex_1()
             // Beside the info panel the conversation gives up some room, so
             // the panel keeps its width in a window of the default size.
-            .min_w(if self.info_open {
+            .min_w(if self.info_open && !self.fit.info_over {
                 size::conversation_min() - px(80.)
             } else {
-                size::conversation_min()
+                px(self.fit.conversation)
             })
             .h_full()
             // Files dropped anywhere on the chat wait in the composer.
@@ -1296,8 +1296,19 @@ impl Shell {
     pub(crate) fn info(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         // One width, whatever the window: the panel's picture, names and
         // rows are laid out for it.
+        // In a window too narrow for it beside the chat, it lies over the
+        // chat's right edge instead of squeezing it.
+        let over = self.fit.info_over;
         div()
-            .relative()
+            .when(!over, |panel| panel.relative())
+            .when(over, |panel| {
+                panel
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bg(tokens.panel)
+                    .shadow_lg()
+            })
             .h_full()
             .w(size::info())
             .flex_shrink_0()

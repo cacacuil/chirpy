@@ -165,17 +165,55 @@ pub mod size {
     pub fn rail() -> Pixels {
         px(64.)
     }
-    /// The chat list column.
-    pub fn chat_list() -> Pixels {
-        px(320.)
-    }
     /// The info panel, when open.
     pub fn info() -> Pixels {
         px(INFO_POINTS)
     }
     /// The narrowest the conversation gets: the info panel gives way first.
     pub fn conversation_min() -> Pixels {
-        px(440.)
+        px(CONVERSATION_POINTS)
+    }
+
+    /// The conversation's preferred least width, in points.
+    pub const CONVERSATION_POINTS: f32 = 440.;
+    /// The narrowest the conversation gets beside the info panel.
+    const BESIDE_INFO_POINTS: f32 = 360.;
+    /// The narrowest the chat list gets in a small window.
+    const LIST_LEAST_POINTS: f32 = 260.;
+
+    /// How the window's columns share a width of `width` points.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct Fit {
+        /// The window's width, in points.
+        pub width: f32,
+        /// The sidebar is the rail: asked for, or the window too narrow
+        /// for the whole sidebar beside a chat.
+        pub rail: bool,
+        /// The chat list's width, in points.
+        pub list: f32,
+        /// The conversation's least width, in points.
+        pub conversation: f32,
+        /// The info panel lies over the conversation's edge rather than
+        /// taking a column of its own.
+        pub info_over: bool,
+    }
+
+    /// The columns for a window `width` points wide: the sidebar narrows
+    /// to the rail first, then the chat list gives up some width, and an
+    /// info panel without room beside the chat lies over it.
+    pub fn fit(width: f32, collapsed: bool) -> Fit {
+        let whole = 240. + 320. + CONVERSATION_POINTS;
+        let rail = collapsed || width < whole;
+        let side = if rail { 64. } else { 240. };
+        let list = (width - side - CONVERSATION_POINTS).clamp(LIST_LEAST_POINTS, 320.);
+        let room = width - side - list;
+        Fit {
+            width,
+            rail,
+            list,
+            conversation: room.clamp(0., CONVERSATION_POINTS),
+            info_over: room - INFO_POINTS < BESIDE_INFO_POINTS,
+        }
     }
     /// The widest a message bubble grows.
     pub fn bubble() -> Pixels {
@@ -316,6 +354,25 @@ pub fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_narrow_window_rails_the_sidebar_then_narrows_the_list() {
+        // The default window: everything side by side, info included.
+        let wide = size::fit(1280., false);
+        assert!(!wide.rail && !wide.info_over);
+        assert_eq!((wide.list, wide.conversation), (320., 440.));
+        // Collapsed by choice stays collapsed.
+        assert!(size::fit(1600., true).rail);
+        // Below the whole width the sidebar is the rail.
+        let middle = size::fit(900., false);
+        assert!(middle.rail && middle.info_over);
+        assert_eq!(middle.list, 320.);
+        // At the least window the list gives way, and the conversation
+        // takes what is left, never past the window.
+        let least = size::fit(720., false);
+        assert_eq!(least.list, 260.);
+        assert_eq!(64. + least.list + least.conversation, 720.);
+    }
 
     #[test]
     fn system_follows_the_window_and_explicit_choices_do_not() {

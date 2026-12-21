@@ -212,7 +212,8 @@ impl Shell {
             .collect();
         let empty = profile.is_none() && pages.is_empty();
         v_flex()
-            .w(px(300.))
+            // A small window keeps more of Settings for the page itself.
+            .w(px(if self.fit.width < 1000. { 240. } else { 300. }))
             .h_full()
             .flex_shrink_0()
             .border_r_1()

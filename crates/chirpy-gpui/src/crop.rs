@@ -960,10 +960,12 @@ impl Shell {
                 .cursor_pointer()
                 .bg(color_of(color))
                 .border_2()
+                // A grey ring, not the faint border colour: black on a dark
+                // dialog and white on a light one would vanish without it.
                 .border_color(if chosen {
                     tokens.primary
                 } else {
-                    tokens.border
+                    tokens.muted_foreground.opacity(0.6)
                 })
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     if let Some(editor) = &mut this.picture_editor {
