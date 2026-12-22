@@ -12,7 +12,8 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
+    ObjectFit, ParentElement, SharedString, StatefulInteractiveElement, Styled, StyledImage as _,
+    Window, div, img,
 };
 use gpui_component::menu::{ContextMenuExt, PopupMenuItem};
 use gpui_component::{h_flex, v_flex};
@@ -93,7 +94,12 @@ impl Shell {
             Content::Text {
                 preview: Some(preview),
                 ..
-            } => Some(link_card(&message.id, preview, tokens)),
+            } => Some(link_card(
+                &message.id,
+                preview,
+                self.inline_preview(message),
+                tokens,
+            )),
             _ => None,
         };
         let body = match &message.content {
@@ -838,9 +844,14 @@ impl Shell {
     }
 }
 
-/// The card WhatsApp attached for a link: its title, a line of its
-/// description and its site. Clicking it opens the link.
-fn link_card(id: &str, preview: &LinkPreview, tokens: &Tokens) -> impl IntoElement {
+/// The card WhatsApp attached for a link: the picture sent with it, its
+/// title, a line of its description and its site. Clicking it opens the link.
+fn link_card(
+    id: &str,
+    preview: &LinkPreview,
+    picture: Option<std::sync::Arc<gpui::Image>>,
+    tokens: &Tokens,
+) -> impl IntoElement {
     let url = preview.url.clone();
     let site = url
         .split("://")
@@ -850,17 +861,9 @@ fn link_card(id: &str, preview: &LinkPreview, tokens: &Tokens) -> impl IntoEleme
         .next()
         .unwrap_or_default()
         .to_string();
-    v_flex()
-        .id(SharedString::from(format!("preview-{id}")))
-        .max_w(px(360.))
-        .px(px(8.))
-        .py(px(6.))
-        .rounded(px(6.))
-        .bg(tokens.muted)
-        .reachable(tokens)
-        .cursor_pointer()
-        .text_size(size::meta())
-        .on_click(move |_: &ClickEvent, window, cx| crate::invite::open_url(&url, window, cx))
+    let words = v_flex()
+        .flex_1()
+        .min_w_0()
         .when_some(preview.title.clone(), |card, title| {
             card.child(
                 div()
@@ -877,8 +880,36 @@ fn link_card(id: &str, preview: &LinkPreview, tokens: &Tokens) -> impl IntoEleme
                     .child(description),
             )
         })
-        .child(div().text_color(tokens.muted_foreground).child(site))
+        .child(div().text_color(tokens.muted_foreground).child(site));
+    // The picture is the small one sent inside the message, so it is drawn
+    // small: enlarged to the card's width it would only be a blur.
+    h_flex()
+        .id(SharedString::from(format!("preview-{id}")))
+        .max_w(px(360.))
+        .gap(px(8.))
+        .items_start()
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(6.))
+        .bg(tokens.muted)
+        .reachable(tokens)
+        .cursor_pointer()
+        .text_size(size::meta())
+        .on_click(move |_: &ClickEvent, window, cx| crate::invite::open_url(&url, window, cx))
+        .when_some(picture, |card, picture| {
+            card.child(
+                img(picture)
+                    .size(px(LINK_PICTURE))
+                    .flex_shrink_0()
+                    .rounded(px(4.))
+                    .object_fit(ObjectFit::Cover),
+            )
+        })
+        .child(words)
 }
+
+/// The side of a link card's picture.
+const LINK_PICTURE: f32 = 64.;
 
 /// A centred pill across the message list: a day, or where unread begins.
 fn divider(text: impl Into<SharedString>, tokens: &Tokens) -> impl IntoElement {

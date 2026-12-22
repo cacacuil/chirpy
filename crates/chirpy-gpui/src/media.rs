@@ -577,18 +577,7 @@ impl Shell {
                 )
                 .into_any_element();
         }
-        let preview = self.thread.as_ref().and_then(|thread| {
-            let bytes = message.thumbnail.as_ref()?;
-            let mut previews = thread.media.previews.borrow_mut();
-            Some(
-                previews
-                    .entry(message.id.clone())
-                    .or_insert_with(|| {
-                        Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes.clone()))
-                    })
-                    .clone(),
-            )
-        });
+        let preview = self.inline_preview(message);
         frame
             .when_some(preview, |frame, preview| {
                 frame.child(
@@ -599,6 +588,20 @@ impl Shell {
                 )
             })
             .into_any_element()
+    }
+
+    /// The small JPEG a message carries inside itself: an attachment's
+    /// preview before its download, or a link's picture. Made once per message.
+    pub(crate) fn inline_preview(&self, message: &Message) -> Option<Arc<Image>> {
+        let thread = self.thread.as_ref()?;
+        let bytes = message.thumbnail.as_ref()?;
+        let mut previews = thread.media.previews.borrow_mut();
+        Some(
+            previews
+                .entry(message.id.clone())
+                .or_insert_with(|| Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes.clone())))
+                .clone(),
+        )
     }
 
     /// `child` made clickable: shown, opened or played now, or once here.

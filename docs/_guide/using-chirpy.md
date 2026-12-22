@@ -102,6 +102,11 @@ send the link without a preview. Chirpy makes no preview while editing, with
 files staged, or if your phone has link previews switched off. It never
 contacts addresses on this computer or your local network itself.
 
+A message that arrives with a link's preview shows it as a card under the
+text: the small picture sent inside the message, the page's title, a line of
+its description and its site. The picture comes with the message, so showing
+it contacts nobody. Click the card to open the link.
+
 Right-click a message (or press Shift+F10 on it) to open its menu: **Reply**,
 **Copy text**, **Star** or **Unstar**, **Pin message** or **Unpin message**,
 **Forward…**, **Select**, **Edit** (your own messages), **Message info** (your

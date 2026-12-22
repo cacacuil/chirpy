@@ -2401,6 +2401,8 @@ fn history(chat: &Chat) -> Vec<Message> {
                 description: Some("42 photos from the coast".into()),
             });
         }
+        // The picture WhatsApp sends inside a message with a link.
+        messages[3].thumbnail = Some(crate::showcase::gallery_thumbnail(3));
         messages[3].reactions = vec![
             Reaction {
                 sender: chat.id.clone(),
