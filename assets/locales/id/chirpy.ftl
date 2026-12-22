@@ -2133,3 +2133,9 @@ copy-image-2582a2e9 = Salin gambar
 could-not-copy-the-817afcd2 = Tidak dapat menyalin gambar
 
 image-copied-fbf0f772 = Gambar disalin
+
+choose-a-product-to-dea3b28f = Pilih produk untuk melihatnya di sini.
+
+products-are-added-and-1971b17f = Produk ditambah dan diubah di aplikasi WhatsApp Business.
+
+refresh-0815aad4 = Segarkan

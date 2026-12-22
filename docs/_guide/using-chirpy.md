@@ -681,9 +681,15 @@ If a number you linked is a WhatsApp Business account,
 **Settings > Business tools > Business profile** shows its profile. **Edit**
 changes the description, address, email and up to two websites, and **Save**
 writes them to WhatsApp; the category and hours are changed in the WhatsApp
-Business app. **View catalog** lists the number's own products with their
-pictures, prices and whether a product is hidden or out of stock. Products are
-added and changed in the WhatsApp Business app. When the catalog cannot be
+Business app.
+
+While a linked number is a WhatsApp Business account, the sidebar has a
+**Catalog** page under **Communities** (**View catalog** in Settings opens it
+too). It lists the number's own products with their pictures, prices and
+whether a product is hidden or out of stock; click one to see it whole beside
+the list, with its description and its link. With several business numbers,
+the chips at the top choose whose catalog shows, and **Refresh** reads it
+again. Products are added and changed in the WhatsApp Business app. When the catalog cannot be
 read, Chirpy says what to look at, shows the line the protocol library gave
 for the step that failed (it names no account and no product, and is what a
 bug report needs), and offers **Try again**. Chirpy cannot show other

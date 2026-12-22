@@ -255,6 +255,8 @@ pub enum Overlay {
     /// Every number's calls.
     Calls,
     Communities,
+    /// A business number's own catalog.
+    Catalog,
     /// The Updates page: statuses, a poster's run, the composer.
     Updates,
     /// Asking before a person is blocked or unblocked, from a chat's menu
@@ -971,6 +973,7 @@ impl Shell {
             .map(|overlay| self.overlay(overlay, &tokens, window, cx));
         let stage = match pane {
             Some(Overlay::Updates) => self.status_stage(&tokens, window, cx),
+            Some(Overlay::Catalog) => Some(self.catalog_stage(&tokens)),
             _ => None,
         };
         let call_bar = self.call_bar(&tokens, cx);
@@ -1163,6 +1166,7 @@ impl Shell {
 
     fn sidebar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let store = self.store();
+        let business = !self.business_numbers().is_empty();
         let mut column = v_flex()
             .id("sidebar")
             .w(size::sidebar())
@@ -1220,6 +1224,22 @@ impl Shell {
                 .child(icon_of(IconName::Building2, tokens.muted_foreground))
                 .child(div().flex_1().child(translated(self.locale, "Communities"))),
             )
+            // Only where a linked number is a WhatsApp Business account: for
+            // everyone else the row would lead nowhere.
+            .when(business, |column| {
+                column.child(
+                    row_frame(
+                        "catalog".into(),
+                        self.overlay == Some(Overlay::Catalog),
+                        tokens,
+                    )
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| this.open_catalog(None, cx)),
+                    )
+                    .child(icon_of(IconName::ShoppingBag, tokens.muted_foreground))
+                    .child(div().flex_1().child(translated(self.locale, "Catalog"))),
+                )
+            })
             .child(section(translated(self.locale, "ACCOUNTS"), tokens));
 
         let now = chirpy_core::util::now();
@@ -1588,6 +1608,7 @@ impl Shell {
 
     fn rail(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let store = self.store();
+        let business = !self.business_numbers().is_empty();
         let mut column = v_flex()
             .id("rail")
             .w(size::rail())
@@ -1655,6 +1676,22 @@ impl Shell {
                     .on_click(Self::communities_click(cx))
                     .child(icon_of(IconName::Building2, tokens.foreground)),
             )
+            .when(business, |rail| {
+                rail.child(
+                    div()
+                        .id("rail-catalog")
+                        .p(px(10.))
+                        .rounded(size::radius())
+                        .reachable(tokens)
+                        .labelled(translated(self.locale, "Catalog"))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(tokens.muted))
+                        .on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| this.open_catalog(None, cx)),
+                        )
+                        .child(icon_of(IconName::ShoppingBag, tokens.foreground)),
+                )
+            })
             .child(div().w(px(24.)).h(px(1.)).bg(tokens.border));
         for profile in self.profiles() {
             let id = profile.id.clone();
@@ -1804,13 +1841,14 @@ impl Shell {
         }
     }
 
-    /// Calls, Updates or Communities when one is open: they take the chat
-    /// list's place, as pages of the sidebar, not dialogs over the window.
+    /// Calls, Updates, Communities or Catalog when one is open: they take
+    /// the chat list's place, as pages of the sidebar, not dialogs over the
+    /// window.
     pub(crate) fn pane(&self) -> Option<Overlay> {
         self.overlay.clone().filter(|overlay| {
             matches!(
                 overlay,
-                Overlay::Calls | Overlay::Updates | Overlay::Communities
+                Overlay::Calls | Overlay::Updates | Overlay::Communities | Overlay::Catalog
             )
         })
     }
@@ -1820,6 +1858,7 @@ impl Shell {
         let body = match pane {
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
+            Overlay::Catalog => self.catalog_panel(tokens, cx),
             _ => self.statuses_panel(tokens, cx),
         };
         v_flex()
@@ -2329,6 +2368,7 @@ impl Shell {
             Overlay::Profile(key) => self.profile_panel(key, tokens, cx),
             Overlay::Calls => self.calls_panel(tokens, cx),
             Overlay::Communities => self.communities_panel(tokens, cx),
+            Overlay::Catalog => self.catalog_panel(tokens, cx),
             Overlay::Updates => self.statuses_panel(tokens, cx),
             Overlay::ConfirmBlock {
                 key,
@@ -2365,6 +2405,7 @@ impl Shell {
             | Overlay::MessageInfo(..)
             | Overlay::Calls
             | Overlay::Communities
+            | Overlay::Catalog
             | Overlay::Updates
             | Overlay::ConfirmBlock { .. }
             | Overlay::PollResults(..)

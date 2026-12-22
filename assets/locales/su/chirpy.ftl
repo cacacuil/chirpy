@@ -2133,3 +2133,9 @@ copy-image-2582a2e9 = Salin gambar
 could-not-copy-the-817afcd2 = Teu tiasa nyalin gambar
 
 image-copied-fbf0f772 = Gambar parantos disalin
+
+choose-a-product-to-dea3b28f = Pilih produk supados katingal di dieu.
+
+products-are-added-and-1971b17f = Produk ditambah sareng dirobih dina aplikasi WhatsApp Business.
+
+refresh-0815aad4 = Anyarkeun

@@ -294,6 +294,8 @@ choose-a-notification-sound-c06bcdd5 = Choose a notification sound
 
 choose-a-picture-or-75a7b9f1 = Choose a picture or video for your status
 
+choose-a-product-to-dea3b28f = Choose a product to see it here.
+
 choose-a-profile-picture-3b4b6114 = Choose a profile picture
 
 choose-a-wallpaper-image-1b997914 = Choose a wallpaper image
@@ -1532,6 +1534,8 @@ private-d01f2cac = Private
 
 product-0e4f3f48 = product
 
+products-are-added-and-1971b17f = Products are added and changed in the WhatsApp Business app.
+
 profile-catalog-quick-replies-f9e2436f = Profile, catalog, quick replies, labels
 
 profile-cd17328e = Profile
@@ -1577,6 +1581,8 @@ recording-audio-1dee5eee = recording audio…
 red-a37f187c = Red
 
 red-ffe50fe8 = Red
+
+refresh-0815aad4 = Refresh
 
 release-notes-c52ab62f = Release notes
 

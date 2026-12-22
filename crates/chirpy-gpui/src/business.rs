@@ -23,7 +23,7 @@ use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaSta
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
-use chirpy_core::backend::{Command, Event};
+use chirpy_core::backend::{Command, Event, LinkStatus};
 use chirpy_core::i18n::Locale;
 use chirpy_core::model::{
     AccountId, BusinessDay, BusinessFailure, BusinessProfile, BusinessProfileEdit, CatalogFailure,
@@ -33,7 +33,7 @@ use chirpy_core::store::ChatKey;
 
 use crate::number_settings::limited_input;
 use crate::scale::px;
-use crate::shell::Shell;
+use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, button, icon_of, translated};
 
@@ -56,6 +56,10 @@ pub(crate) struct Business {
     catalogs: HashMap<AccountId, Option<Result<Vec<Product>, CatalogFailure>>>,
     /// The profiles whose whole week of hours is unfolded.
     week_shown: HashSet<ChatKey>,
+    /// The Catalog page: the number whose catalog it shows, and the product
+    /// open beside the list.
+    page: Option<AccountId>,
+    product: Option<String>,
 }
 
 /// The fields of our own profile while it is edited.
@@ -479,20 +483,87 @@ impl Shell {
                 )
             }
         };
+        // The catalog is a page of the sidebar; this is a way to it.
+        let shown = account.clone();
         column
             .child(div().h(px(8.)))
             .child(title(translated(locale, "Catalog")))
-            .child(self.catalog_view(account, tokens, cx))
+            .child(
+                h_flex().child(
+                    button(
+                        "business-catalog",
+                        translated(locale, "View catalog"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(
+                        move |this, _: &ClickEvent, _, cx| {
+                            this.open_catalog(Some(shown.clone()), cx)
+                        },
+                    )),
+                ),
+            )
             .into_any_element()
     }
 
-    /// Our catalog: a button to ask for it, then its products.
-    fn catalog_view(
-        &self,
-        account: &AccountId,
-        tokens: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    /// The linked numbers that are WhatsApp Business accounts, in the
+    /// sidebar's order. Each connected number is asked once a session, the
+    /// question Settings asks.
+    pub(crate) fn business_numbers(&self) -> Vec<AccountId> {
+        self.manager
+            .roster()
+            .shown()
+            .filter(|profile| {
+                let Some(own) = self.own_key(&profile.id) else {
+                    return false;
+                };
+                let connected = self
+                    .store()
+                    .account(&profile.id)
+                    .is_some_and(|state| state.link == LinkStatus::Connected);
+                // A number that is away is not asked: it would answer that it
+                // is away, and that answer would be kept as the last word.
+                let answer = if connected {
+                    self.business_answer(&own)
+                } else {
+                    self.business.profiles.get(&own)
+                };
+                matches!(answer, Some(Ok(Some(_))))
+            })
+            .map(|profile| profile.id.clone())
+            .collect()
+    }
+
+    /// Opens the Catalog page on `account`, else on the number it showed
+    /// last, else on the first business number, and reads that catalog if it
+    /// has not been read this session.
+    pub(crate) fn open_catalog(&mut self, account: Option<AccountId>, cx: &mut Context<Self>) {
+        let numbers = self.business_numbers();
+        let last = self
+            .business
+            .page
+            .take()
+            .filter(|last| numbers.contains(last));
+        let shown = account.or(last).or_else(|| numbers.first().cloned());
+        if let Some(account) = &shown
+            && !self.business.catalogs.contains_key(account)
+        {
+            self.fetch_catalog(account);
+        }
+        self.business.page = shown;
+        self.business.product = None;
+        self.overlay = Some(Overlay::Catalog);
+        cx.notify();
+    }
+
+    fn fetch_catalog(&mut self, account: &AccountId) {
+        self.business.catalogs.insert(account.clone(), None);
+        self.manager.send(account, Command::FetchCatalog);
+    }
+
+    /// The Catalog page's column: the number's products, one of which opens
+    /// beside it.
+    pub(crate) fn catalog_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let locale = self.locale;
         let note = |text: SharedString| {
             div()
@@ -500,50 +571,227 @@ impl Shell {
                 .text_color(tokens.muted_foreground)
                 .child(text)
         };
-        // The button that asks for the catalog, the first time or again.
-        let ask = |label: SharedString, cx: &mut Context<Self>| {
-            let asking = account.clone();
-            h_flex().child(
-                button("business-catalog", label, Look::Plain, tokens).on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, cx| {
-                        this.business.catalogs.insert(asking.clone(), None);
-                        this.manager.send(&asking, Command::FetchCatalog);
-                        cx.notify();
-                    },
-                )),
-            )
+        let account = self.business.page.as_ref();
+        let read = account.and_then(|account| self.business.catalogs.get(account));
+        let loading = matches!(read, Some(None));
+        // Reads the catalog, the first time or again.
+        let ask = |id: &'static str, label: SharedString, cx: &mut Context<Self>| {
+            button(id, label, Look::Plain, tokens).on_click(cx.listener(
+                |this, _: &ClickEvent, _, cx| {
+                    if let Some(account) = this.business.page.clone() {
+                        this.fetch_catalog(&account);
+                        this.business.product = None;
+                    }
+                    cx.notify();
+                },
+            ))
         };
-        let products = match self.business.catalogs.get(account) {
-            None => return ask(translated(locale, "View catalog"), cx).into_any_element(),
-            Some(None) => return note(translated(locale, "Loading…")).into_any_element(),
+        let numbers = self.business_numbers();
+        let head = h_flex()
+            .pb(px(8.))
+            .items_center()
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(size::title())
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(translated(locale, "Catalog")),
+            )
+            .when(matches!(read, Some(Some(Ok(_)))), |row| {
+                row.child(ask("catalog-refresh", translated(locale, "Refresh"), cx))
+            });
+        // Whose catalog, when more than one number has one.
+        let chips = (numbers.len() > 1).then(|| {
+            h_flex()
+                .id("catalog-numbers")
+                .gap(px(4.))
+                .pb(px(8.))
+                .overflow_x_scroll()
+                .children(
+                    self.manager
+                        .roster()
+                        .shown()
+                        .filter(|profile| numbers.contains(&profile.id))
+                        .map(|profile| {
+                            let chosen = profile.id.clone();
+                            div()
+                                .id(SharedString::from(format!("catalog-number-{}", profile.id)))
+                                .flex_shrink_0()
+                                .p(px(2.))
+                                .rounded_full()
+                                .cursor_pointer()
+                                .when(account == Some(&profile.id), |chip| {
+                                    chip.bg(tokens.selected)
+                                })
+                                .hover(|style| style.bg(tokens.muted))
+                                .child(crate::widgets::account_chip(
+                                    self.account_name(profile),
+                                    tokens.tint(profile.tint),
+                                    tokens,
+                                ))
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    this.open_catalog(Some(chosen.clone()), cx)
+                                }))
+                        }),
+                )
+        });
+        let body = match read {
+            _ if account.is_none() => {
+                note(failure_text(locale, BusinessFailure::NotBusiness)).into_any_element()
+            }
+            None => h_flex()
+                .child(ask("catalog-read", translated(locale, "View catalog"), cx))
+                .into_any_element(),
+            Some(None) => note(translated(locale, "Loading…")).into_any_element(),
             // What to do about it, the library's own words for what failed,
             // which a bug report needs, and a way to ask again.
-            Some(Some(Err(failed))) => {
-                return v_flex()
-                    .gap(px(8.))
-                    .child(note(failure_text(locale, failed.failure)))
-                    .when_some(failed.detail.clone(), |column, detail| {
-                        column.child(
-                            div()
-                                .text_size(size::meta())
-                                .text_color(tokens.muted_foreground)
-                                .child(detail),
-                        )
-                    })
-                    .child(ask(translated(locale, "Try again"), cx))
-                    .into_any_element();
+            Some(Some(Err(failed))) => v_flex()
+                .gap(px(8.))
+                .child(note(failure_text(locale, failed.failure)))
+                .when_some(failed.detail.clone(), |column, detail| {
+                    column.child(note(detail.into()))
+                })
+                .child(h_flex().child(ask("catalog-again", translated(locale, "Try again"), cx)))
+                .into_any_element(),
+            Some(Some(Ok(products))) if products.is_empty() => {
+                note(translated(locale, "No products in the catalog yet.")).into_any_element()
             }
-            Some(Some(Ok(products))) => products,
+            Some(Some(Ok(products))) => v_flex()
+                .gap(px(2.))
+                .children(products.iter().enumerate().map(|(index, product)| {
+                    let id = product.id.clone();
+                    let open = self.business.product.as_ref() == Some(&product.id);
+                    div()
+                        .id(("catalog-product", index))
+                        .rounded(size::radius())
+                        .cursor_pointer()
+                        .when(open, |row| row.bg(tokens.selected))
+                        .hover(|style| style.bg(tokens.muted))
+                        .child(self.with_images(product_row(locale, product, tokens)))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.business.product = Some(id.clone());
+                            cx.notify();
+                        }))
+                }))
+                .into_any_element(),
         };
-        if products.is_empty() {
-            return note(translated(locale, "No products in the catalog yet.")).into_any_element();
-        }
         v_flex()
             .gap(px(4.))
-            .children(
-                products
-                    .iter()
-                    .map(|product| product_row(locale, product, tokens)),
+            .child(head)
+            .children(chips)
+            .child(body)
+            .when(!loading && account.is_some(), |column| {
+                column.child(div().pt(px(12.)).child(note(translated(
+                    locale,
+                    "Products are added and changed in the WhatsApp Business app.",
+                ))))
+            })
+            .into_any_element()
+    }
+
+    /// Beside the Catalog page's column: the product picked there, whole.
+    pub(crate) fn catalog_stage(&self, tokens: &Tokens) -> AnyElement {
+        let locale = self.locale;
+        let product = self.business.page.as_ref().and_then(|account| {
+            let products = self
+                .business
+                .catalogs
+                .get(account)?
+                .as_ref()?
+                .as_ref()
+                .ok()?;
+            let open = self.business.product.as_ref()?;
+            products.iter().find(|product| &product.id == open)
+        });
+        let Some(product) = product else {
+            return div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(tokens.muted_foreground)
+                .child(translated(locale, "Choose a product to see it here."))
+                .into_any_element();
+        };
+        let tag = |text: SharedString| {
+            div()
+                .px(px(6.))
+                .rounded(px(4.))
+                .bg(tokens.muted)
+                .text_size(size::meta())
+                .text_color(tokens.muted_foreground)
+                .child(text)
+        };
+        let picture = product.image.clone().map(|path| {
+            self.with_images(
+                img(path)
+                    .size(px(240.))
+                    .rounded(size::radius())
+                    .object_fit(ObjectFit::Cover),
+            )
+        });
+        let site = product.url.clone().map(|url| {
+            let shown: SharedString = url.clone().into();
+            h_flex()
+                .id("catalog-product-site")
+                .gap(px(8.))
+                .cursor_pointer()
+                .child(icon_of(IconName::Globe, tokens.muted_foreground))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(tokens.accent)
+                        .child(shown),
+                )
+                .on_click(move |_: &ClickEvent, window, cx| {
+                    crate::invite::open_url(&url, window, cx)
+                })
+        });
+        div()
+            .id("catalog-stage")
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_y_scroll()
+            .flex()
+            .justify_center()
+            .child(
+                v_flex()
+                    .w_full()
+                    .max_w(px(560.))
+                    .p(px(24.))
+                    .gap(px(8.))
+                    .children(picture.map(|picture| div().w(px(240.)).pb(px(8.)).child(picture)))
+                    .child(
+                        div()
+                            .text_size(size::title())
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(product.name.clone()),
+                    )
+                    .children(product.price.clone())
+                    .when(product.hidden || product.out_of_stock, |column| {
+                        column.child(
+                            h_flex()
+                                .gap(px(4.))
+                                .when(product.hidden, |row| {
+                                    row.child(tag(translated(locale, "Hidden")))
+                                })
+                                .when(product.out_of_stock, |row| {
+                                    row.child(tag(translated(locale, "Out of stock")))
+                                }),
+                        )
+                    })
+                    .children(product.description.clone().map(|about| {
+                        div()
+                            .pt(px(4.))
+                            .text_color(tokens.muted_foreground)
+                            .child(about)
+                    }))
+                    .children(site),
             )
             .into_any_element()
     }

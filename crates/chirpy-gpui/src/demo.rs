@@ -576,15 +576,21 @@ fn demo_business(chat: &str) -> Option<chirpy_core::model::BusinessProfile> {
     }
 }
 
-/// The Corner Shop's made-up catalog, without pictures.
-fn demo_catalog() -> Vec<chirpy_core::model::Product> {
+/// The Corner Shop's made-up catalog, its pictures drawn into `dir`; the
+/// first product links to the shop's site.
+fn demo_catalog(dir: &std::path::Path) -> Vec<chirpy_core::model::Product> {
     let product = |id: &str, name: &str, price: i64, about: &str| chirpy_core::model::Product {
         id: id.into(),
         name: name.into(),
         description: Some(about.into()),
         price: Some(chirpy_core::model::price(price, Some("USD"))),
-        image: None,
-        url: None,
+        image: crate::showcase::gallery_picture(
+            &format!("catalog-{id}"),
+            id.parse().unwrap_or(0),
+            dir,
+        )
+        .ok(),
+        url: (id == "1").then(|| "https://corner-shop.example/sourdough".into()),
         hidden: false,
         out_of_stock: false,
     };
@@ -2062,7 +2068,7 @@ impl WaClient for DemoClient {
                 chat,
             }),
             Command::SaveBusinessProfile(_) => pending.push(Event::BusinessProfileSaved(Ok(()))),
-            Command::FetchCatalog => pending.push(Event::Catalog(Ok(demo_catalog()))),
+            Command::FetchCatalog => pending.push(Event::Catalog(Ok(demo_catalog(&self.media)))),
             Command::PrepareClipboardImage(path) => pending.push(Event::ClipboardImage(
                 chirpy_core::model::DecodedImage::read(&path),
             )),
