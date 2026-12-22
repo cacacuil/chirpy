@@ -73,6 +73,10 @@ pub(crate) struct Media {
     then: HashMap<String, Then>,
     /// The audio sticker whose sound was asked for and is being fetched.
     sound: Option<String>,
+    /// Messages whose link's larger picture was asked for, so it is asked once.
+    links_asked: RefCell<HashSet<String>>,
+    /// The larger picture of each message's link, once fetched.
+    link_pictures: HashMap<String, PathBuf>,
 }
 
 /// Whether `content` downloads on its own once seen: pictures, stickers,
@@ -590,6 +594,31 @@ impl Shell {
             .into_any_element()
     }
 
+    /// The larger picture of `message`'s link, asking for it the first time
+    /// its card is drawn. WhatsApp keeps it on its own servers, so nothing
+    /// else is contacted for it.
+    pub(crate) fn link_picture(&self, message: &Message) -> Option<PathBuf> {
+        let thread = self.thread.as_ref()?;
+        if let Some(path) = thread.media.link_pictures.get(&message.id) {
+            return Some(path.clone());
+        }
+        if thread
+            .media
+            .links_asked
+            .borrow_mut()
+            .insert(message.id.clone())
+        {
+            self.manager.send_in_chat(
+                &thread.key,
+                Command::DownloadLinkPicture {
+                    chat: thread.key.chat.clone(),
+                    message: message.id.clone(),
+                },
+            );
+        }
+        None
+    }
+
     /// The small JPEG a message carries inside itself: an attachment's
     /// preview before its download, or a link's picture. Made once per message.
     pub(crate) fn inline_preview(&self, message: &Message) -> Option<Arc<Image>> {
@@ -805,6 +834,19 @@ impl Shell {
                 {
                     media.state = MediaState::Downloading;
                 }
+            }
+            Event::LinkPicture {
+                chat,
+                message,
+                path: Some(path),
+            } if *chat == thread.key.chat => {
+                thread
+                    .media
+                    .link_pictures
+                    .insert(message.clone(), path.clone());
+                // The card grows by the picture's height.
+                thread.list.remeasure();
+                cx.notify();
             }
             Event::Media {
                 card,

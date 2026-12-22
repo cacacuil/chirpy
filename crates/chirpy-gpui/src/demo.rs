@@ -1277,6 +1277,17 @@ impl WaClient for DemoClient {
                     result,
                 });
             }
+            // Every link in the sample has a larger picture.
+            Command::DownloadLinkPicture { chat, message } => {
+                let path =
+                    crate::showcase::gallery_picture(&format!("link-{message}"), 3, &self.media)
+                        .ok();
+                pending.push(Event::LinkPicture {
+                    chat,
+                    message,
+                    path,
+                });
+            }
             Command::DownloadMotion { chat, message } => {
                 let result = crate::showcase::sticker_sound(&message, &self.media);
                 pending.push(Event::Motion {

@@ -103,9 +103,12 @@ files staged, or if your phone has link previews switched off. It never
 contacts addresses on this computer or your local network itself.
 
 A message that arrives with a link's preview shows it as a card under the
-text: the small picture sent inside the message, the page's title, a line of
-its description and its site. The picture comes with the message, so showing
-it contacts nobody. Click the card to open the link.
+text: the page's picture across the card, its title, a line of its description
+and its site. The picture is fetched from WhatsApp's servers, where the sender's
+app put it, the first time the card is shown, and kept in the media cache;
+Chirpy does not contact the linked site for it. Until it arrives, and for a
+link whose sender attached only a small picture, the small one inside the
+message sits beside the words. Click the card to open the link.
 
 Right-click a message (or press Shift+F10 on it) to open its menu: **Reply**,
 **Copy text**, **Star** or **Unstar**, **Pin message** or **Unpin message**,

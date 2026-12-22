@@ -97,6 +97,7 @@ impl Shell {
             } => Some(link_card(
                 &message.id,
                 preview,
+                self.link_picture(message),
                 self.inline_preview(message),
                 tokens,
             )),
@@ -844,12 +845,16 @@ impl Shell {
     }
 }
 
-/// The card WhatsApp attached for a link: the picture sent with it, its
-/// title, a line of its description and its site. Clicking it opens the link.
+/// The card WhatsApp attached for a link: its picture, its title, a line of
+/// its description and its site. Clicking it opens the link. `large` is the
+/// picture fetched from WhatsApp's servers, drawn across the card; until it
+/// is there, and for a link without one, `small` (the one inside the message)
+/// sits beside the words.
 fn link_card(
     id: &str,
     preview: &LinkPreview,
-    picture: Option<std::sync::Arc<gpui::Image>>,
+    large: Option<std::path::PathBuf>,
+    small: Option<std::sync::Arc<gpui::Image>>,
     tokens: &Tokens,
 ) -> impl IntoElement {
     let url = preview.url.clone();
@@ -881,35 +886,56 @@ fn link_card(
             )
         })
         .child(div().text_color(tokens.muted_foreground).child(site));
-    // The picture is the small one sent inside the message, so it is drawn
-    // small: enlarged to the card's width it would only be a blur.
-    h_flex()
+    let card = div()
         .id(SharedString::from(format!("preview-{id}")))
-        .max_w(px(360.))
-        .gap(px(8.))
-        .items_start()
-        .px(px(8.))
-        .py(px(6.))
+        .max_w(px(LINK_CARD))
         .rounded(px(6.))
+        .overflow_hidden()
         .bg(tokens.muted)
         .reachable(tokens)
         .cursor_pointer()
         .text_size(size::meta())
-        .on_click(move |_: &ClickEvent, window, cx| crate::invite::open_url(&url, window, cx))
-        .when_some(picture, |card, picture| {
-            card.child(
-                img(picture)
-                    .size(px(LINK_PICTURE))
-                    .flex_shrink_0()
-                    .rounded(px(4.))
+        .on_click(move |_: &ClickEvent, window, cx| crate::invite::open_url(&url, window, cx));
+    match large {
+        Some(large) => card
+            .w(px(LINK_CARD))
+            .flex()
+            .flex_col()
+            .child(
+                img(large)
+                    .w_full()
+                    .h(px(LINK_CARD / LINK_SHAPE))
                     .object_fit(ObjectFit::Cover),
             )
-        })
-        .child(words)
+            .child(div().px(px(8.)).py(px(6.)).child(words)),
+        // The picture inside the message is small, so it is drawn small:
+        // enlarged to the card's width it would only be a blur.
+        None => card
+            .flex()
+            .gap(px(8.))
+            .items_start()
+            .px(px(8.))
+            .py(px(6.))
+            .when_some(small, |card, small| {
+                card.child(
+                    img(small)
+                        .size(px(LINK_SMALL))
+                        .flex_shrink_0()
+                        .rounded(px(4.))
+                        .object_fit(ObjectFit::Cover),
+                )
+            })
+            .child(words),
+    }
 }
 
-/// The side of a link card's picture.
-const LINK_PICTURE: f32 = 64.;
+/// The width of a link's card.
+const LINK_CARD: f32 = 360.;
+/// The shape a link's larger picture is cut to, width to height: the shape
+/// pages make their preview pictures in.
+const LINK_SHAPE: f32 = 1.91;
+/// The side of the small picture beside a link card's words.
+const LINK_SMALL: f32 = 64.;
 
 /// A centred pill across the message list: a day, or where unread begins.
 fn divider(text: impl Into<SharedString>, tokens: &Tokens) -> impl IntoElement {

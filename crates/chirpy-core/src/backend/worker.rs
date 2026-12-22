@@ -10281,6 +10281,14 @@ impl Worker {
                 result,
             } => self.downloaded(chat, id, card, result),
             Command::DownloadMotion { chat, message } => self.download_motion(chat, message),
+            Command::DownloadLinkPicture { chat, message } => {
+                self.download_link_picture(chat, message);
+            }
+            Command::LinkPictureDownloaded { chat, id, path } => self.emit(Event::LinkPicture {
+                chat,
+                message: id,
+                path,
+            }),
             Command::MotionDownloaded { chat, id, result } => {
                 let result = result
                     .and_then(|path| {
@@ -12043,6 +12051,49 @@ impl Worker {
             })
             .await;
             let _ = commands.send(Command::MotionDownloaded { chat, id, result });
+        });
+    }
+
+    /// Fetches the larger picture of a link's preview into the cache, or
+    /// answers with the copy already there. A message without one, and a
+    /// failed download, answer with nothing: the card keeps its small picture.
+    fn download_link_picture(&mut self, chat: ChatId, id: String) {
+        let picture = self
+            .archive
+            .raw(&chat, &id)
+            .ok()
+            .flatten()
+            .and_then(|raw| wa::Message::decode_from_slice(&raw).ok())
+            .and_then(|message| link_picture_of(message.base_message()));
+        let Some(picture) = picture else {
+            self.emit(Event::LinkPicture {
+                chat,
+                message: id,
+                path: None,
+            });
+            return;
+        };
+        let client = self.client.clone();
+        let dir = self.dirs.media_cache_dir();
+        let commands = self.commands.clone();
+        tokio::spawn(async move {
+            let path = media_path(&dir, &chat, &format!("{id}-link"), "image/jpeg", None);
+            let path = if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+                Some(path)
+            } else if let Some(client) = client {
+                let fetched = with_attachment_deadline(
+                    attachment_deadline(None),
+                    download_attachment(&client, &picture, &dir, &path, LINK_PICTURE_LIMIT),
+                )
+                .await;
+                if let Err(error) = &fetched {
+                    tracing::debug!("a link's picture was not fetched: {error}");
+                }
+                fetched.ok()
+            } else {
+                None
+            };
+            let _ = commands.send(Command::LinkPictureDownloaded { chat, id, path });
         });
     }
 
@@ -14562,6 +14613,55 @@ fn forwarded_of(base: &wa::Message) -> bool {
     })
 }
 
+/// The most a link's larger picture may weigh. WhatsApp's are a few hundred
+/// kilobytes at most.
+const LINK_PICTURE_LIMIT: u64 = 4 * 1024 * 1024;
+
+/// The larger picture of a link's preview, which WhatsApp keeps on its
+/// servers beside the small one inside the message. The library fetches and
+/// decrypts it as its `LinkThumbnail` media; this only names the fields.
+struct LinkPicture(Box<wa::message::ExtendedTextMessage>);
+
+impl Downloadable for LinkPicture {
+    fn direct_path(&self) -> Option<&str> {
+        self.0.thumbnail_direct_path.as_deref()
+    }
+
+    fn media_key(&self) -> Option<&[u8]> {
+        self.0.media_key.as_deref()
+    }
+
+    fn file_enc_sha256(&self) -> Option<&[u8]> {
+        self.0.thumbnail_enc_sha256.as_deref()
+    }
+
+    fn file_sha256(&self) -> Option<&[u8]> {
+        self.0.thumbnail_sha256.as_deref()
+    }
+
+    fn file_length(&self) -> Option<u64> {
+        None
+    }
+
+    fn app_info(&self) -> MediaType {
+        MediaType::LinkThumbnail
+    }
+}
+
+/// The larger picture `base` names for its link, when it names one whole: a
+/// place on WhatsApp's servers and the key to open it.
+fn link_picture_of(base: &wa::Message) -> Option<LinkPicture> {
+    let text = base.extended_text_message.as_option()?;
+    let named = |bytes: Option<&[u8]>| bytes.is_some_and(|bytes| !bytes.is_empty());
+    let whole = text
+        .thumbnail_direct_path
+        .as_deref()
+        .is_some_and(|path| !path.is_empty())
+        && named(text.media_key.as_deref())
+        && named(text.thumbnail_enc_sha256.as_deref());
+    whole.then(|| LinkPicture(Box::new(text.clone())))
+}
+
 /// Extracts the attachment or link-preview thumbnail.
 fn thumbnail_of(base: &wa::Message) -> Option<Vec<u8>> {
     let bytes = if let Some(image) = base.image_message.as_option() {
@@ -16795,6 +16895,36 @@ fn clear_boundary(read: crate::archive::Result<Vec<Message>>) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_names_a_larger_picture_only_when_it_names_it_whole() {
+        let mut message = wa::Message::default();
+        let text = message.extended_text_message.get_or_insert_default();
+        text.text = Some("https://example.com".into());
+        text.jpeg_thumbnail = Some(vec![0xff, 0xd8]);
+        // The small picture inside the message is not a larger one.
+        assert!(link_picture_of(&message).is_none());
+
+        let text = message.extended_text_message.get_or_insert_default();
+        text.thumbnail_direct_path = Some("/v/t62/thumb".into());
+        text.media_key = Some(vec![7; 32]);
+        // Without the encrypted file's hash the library would refuse it.
+        assert!(link_picture_of(&message).is_none());
+
+        let text = message.extended_text_message.get_or_insert_default();
+        text.thumbnail_enc_sha256 = Some(vec![9; 32]);
+        text.thumbnail_sha256 = Some(vec![5; 32]);
+        let picture = link_picture_of(&message).expect("a whole picture");
+        assert_eq!(picture.direct_path(), Some("/v/t62/thumb"));
+        assert_eq!(picture.media_key(), Some(&[7; 32][..]));
+        assert_eq!(picture.file_enc_sha256(), Some(&[9; 32][..]));
+        assert_eq!(picture.file_sha256(), Some(&[5; 32][..]));
+        assert_eq!(picture.file_length(), None);
+        assert!(matches!(picture.app_info(), MediaType::LinkThumbnail));
+
+        // A picture message has no link.
+        assert!(link_picture_of(&wa::Message::default()).is_none());
+    }
 
     #[test]
     fn a_number_links_as_a_desktop_app_unless_another_kind_is_named() {

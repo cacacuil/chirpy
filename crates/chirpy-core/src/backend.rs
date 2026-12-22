@@ -478,6 +478,15 @@ pub enum Command {
         /// The id of the message concerned.
         message: String,
     },
+    /// Fetches the larger picture of a link's preview, which WhatsApp keeps
+    /// on its servers beside the small one inside the message. Answered by
+    /// [`Event::LinkPicture`], from the cache when it is already there.
+    DownloadLinkPicture {
+        /// The chat concerned.
+        chat: ChatId,
+        /// The id of the message concerned.
+        message: String,
+    },
     /// Requests a profile picture; `full` selects the info-dialog size.
     /// `force` asks WhatsApp even when the cached copy is still fresh.
     FetchAvatar {
@@ -1642,6 +1651,15 @@ pub enum Command {
         /// The outcome: the value, or a description of the failure.
         result: Result<PathBuf, String>,
     },
+    /// Internal link-picture download result.
+    LinkPictureDownloaded {
+        /// The chat concerned.
+        chat: ChatId,
+        /// The message id.
+        id: String,
+        /// The picture's file, when there is one.
+        path: Option<PathBuf>,
+    },
     /// Internal recent-sticker download result.
     StickerFetched {
         /// The sticker's content hash.
@@ -2364,6 +2382,17 @@ pub enum Event {
         message: String,
         /// The outcome: the value, or a description of the failure.
         result: Result<PathBuf, String>,
+    },
+    /// The larger picture of a link's preview, asked for with
+    /// [`Command::DownloadLinkPicture`].
+    LinkPicture {
+        /// The chat concerned.
+        chat: ChatId,
+        /// The id of the message concerned.
+        message: String,
+        /// The picture's file. `None` when the message has no larger picture
+        /// or it could not be fetched; the small one stays.
+        path: Option<PathBuf>,
     },
     /// Link-time history sync state.
     Syncing(bool),
