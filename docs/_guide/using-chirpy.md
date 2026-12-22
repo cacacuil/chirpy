@@ -82,9 +82,11 @@ picker (it also holds stickers and GIFs). The round button after the box sends;
 while there is nothing to send, it is a microphone that records a voice note.
 
 `:` followed by a name completes an emoji in the box. The emoji picker has a
-search field, category tabs, and **Recent**. The hand beside the search field
-chooses the skin tone people are drawn in; Chirpy remembers it, and **Recent**
-keeps each emoji as you picked it. Flags draw only where your system font joins
+search field and one list of every emoji, the ones you used last first and
+then each category under its name; the row of category buttons jumps to one.
+The **X** at its corner closes it, as the composer's button does. The hand
+beside the search field chooses the skin tone people are drawn in; Chirpy
+remembers it, and **Recent** keeps each emoji as you picked it. Flags draw only where your system font joins
 them.
 
 Mentions in a group are written with `@`. A list of the group's members opens
@@ -190,8 +192,9 @@ In a chat, stickers and GIFs play in their bubble and open nothing when
 clicked; a click on one that has not downloaded yet only downloads it. Photos
 and videos open in the viewer.
 
-The sticker tabs hold **Recent**, **Favorites**, **Received**, and each of your
-packs, with a **+** for adding more. Click a sticker to send it. The search
+The sticker tab is one list too: **Recent**, **Favorites**, **Received**, and
+each of your packs, one under the other, with the strip above jumping to one
+and a **+** for adding more. Click a sticker to send it. The search
 field finds stickers by emoji, by a word that names an emoji, or by pack name.
 Sticker tiles move while you point at them.
 

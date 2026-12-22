@@ -1,5 +1,6 @@
 //! The panel above the composer: emoji, stickers and GIFs. The emoji tab is
-//! a search box, a row of categories and a grid, read from
+//! a search box, a row of categories and one grid of every category under
+//! its name, which the row jumps about in, read from
 //! [`chirpy_core::emoji_set`], which stops at the newest version the bundled
 //! font draws, so nothing here shows as an empty box. The other two tabs are
 //! in [`crate::stickers`].
@@ -8,18 +9,20 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FontWeight, InteractiveElement,
     IntoElement, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
-    Subscription, Window, div,
+    Subscription, Window, div, list,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
 
 use chirpy_core::emoji_set;
 
 use crate::conversation::Thread;
 use crate::scale::px;
+use crate::sections::{FIRST_COLUMNS, Row, Sections};
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
-use crate::widgets::{Reachable as _, translated};
+use crate::widgets::{Reachable as _, icon_of, translated};
 
 /// How long after the panel opens its search box takes the focus, once the
 /// click that opened it has been dealt with.
@@ -28,7 +31,11 @@ const FOCUS_AFTER: std::time::Duration = std::time::Duration::from_millis(30);
 /// The grid shows at most this many search results.
 const MOST_FOUND: usize = 240;
 
-/// A part of the emoji list the category row picks.
+/// An emoji's cell, and the space between cells.
+const EMOJI: f32 = 36.;
+const GAP: f32 = 2.;
+
+/// A part of the emoji grid, which the category row jumps to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section {
     /// The emoji used last.
@@ -50,13 +57,17 @@ pub(crate) struct Picker {
     pub(crate) tab: Tab,
     /// The emoji search.
     pub(crate) search: Entity<InputState>,
-    pub(crate) section: Section,
+    /// The emoji used last as the panel opened: the grid does not move
+    /// under the pointer as emoji are picked.
+    pub(crate) recent: Vec<&'static str>,
+    pub(crate) emoji_grid: Sections,
     /// The skin tones show in place of the categories, to choose one.
     pub(crate) toning: bool,
     /// The sticker search, and what the archive listed once asked.
     pub(crate) sticker_search: Entity<InputState>,
     pub(crate) stickers: Option<crate::stickers::Stickers>,
     pub(crate) shelf: crate::stickers::Shelf,
+    pub(crate) sticker_grid: Sections,
     /// The Add page's fields: a pack's name, and a link to import.
     pub(crate) pack_name: Entity<InputState>,
     pub(crate) link: Entity<InputState>,
@@ -117,7 +128,7 @@ impl Shell {
     /// Opens or closes the panel of the chat on screen.
     pub(crate) fn toggle_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let locale = self.locale;
-        let recent = !emoji_set::usable_recent(&self.prefs.recent_emoji).is_empty();
+        let recent = emoji_set::usable_recent(&self.prefs.recent_emoji);
         let Some(thread) = &mut self.thread else {
             return;
         };
@@ -189,15 +200,13 @@ impl Shell {
             thread.picker = Some(Picker {
                 tab: Tab::Emoji,
                 search,
-                section: if recent {
-                    Section::Recent
-                } else {
-                    Section::Group(emoji_set::Group::SmileysAndEmotion)
-                },
+                recent,
+                emoji_grid: Sections::default(),
                 toning: false,
                 sticker_search,
                 stickers: None,
                 shelf: Default::default(),
+                sticker_grid: Sections::default(),
                 pack_name,
                 link,
                 hovered: None,
@@ -292,32 +301,47 @@ impl Shell {
         let searching = !query.trim().is_empty();
         let tone = self.prefs.emoji_tone;
         // Recent keeps each emoji as it was picked; the rest take the tone.
-        let shown: Vec<&'static str> = if searching {
-            emoji_set::search(&query)
-                .into_iter()
-                .take(MOST_FOUND)
-                .map(|emoji| emoji_set::toned(emoji, tone))
-                .collect()
-        } else {
-            match picker.section {
-                Section::Recent => emoji_set::usable_recent(&self.prefs.recent_emoji),
-                Section::Group(group) => emoji_set::group_emoji(group)
+        let mut named = vec![];
+        if !picker.recent.is_empty() {
+            named.push(Section::Recent);
+        }
+        named.extend(emoji_set::groups().map(Section::Group));
+        // One grid: what was found, or every section under its name.
+        let shown: Vec<Vec<&'static str>> = if searching {
+            vec![
+                emoji_set::search(&query)
                     .into_iter()
+                    .take(MOST_FOUND)
                     .map(|emoji| emoji_set::toned(emoji, tone))
                     .collect(),
-            }
+            ]
+        } else {
+            named
+                .iter()
+                .map(|section| match section {
+                    Section::Recent => picker.recent.clone(),
+                    Section::Group(group) => emoji_set::group_emoji(*group)
+                        .into_iter()
+                        .map(|emoji| emoji_set::toned(emoji, tone))
+                        .collect(),
+                })
+                .collect()
         };
-        let mut sections = vec![];
-        if !emoji_set::usable_recent(&self.prefs.recent_emoji).is_empty() {
-            sections.push(Section::Recent);
-        }
-        sections.extend(emoji_set::groups().map(Section::Group));
-        let tabs = sections.into_iter().map(|section| {
-            let name = self.section_name(section);
+        let found = shown.iter().any(|section| !section.is_empty());
+        let names: Vec<SharedString> = named
+            .iter()
+            .map(|section| self.section_name(*section))
+            .collect();
+        let grid = &picker.emoji_grid;
+        let columns = self.grid_columns(grid, EMOJI, GAP, found, cx);
+        let lens: Vec<usize> = shown.iter().map(Vec::len).collect();
+        let rows = grid.lay_out(&lens, columns, !searching);
+        let top = if searching { None } else { grid.top(&rows) };
+        let tabs = named.iter().enumerate().map(|(index, &section)| {
             div()
                 .id(SharedString::from(format!("emoji-section-{section:?}")))
                 .reachable(tokens)
-                .labelled(name)
+                .labelled(names[index].clone())
                 .size(px(32.))
                 .flex()
                 .items_center()
@@ -325,36 +349,14 @@ impl Shell {
                 .rounded(px(6.))
                 .cursor_pointer()
                 .text_size(px(16.))
-                .when(!searching && section == picker.section, |tab| {
-                    tab.bg(tokens.selected)
-                })
+                .when(top == Some(index), |tab| tab.bg(tokens.selected))
                 .hover(|style| style.bg(tokens.muted))
                 .child(glyph(section))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                    if let Some(picker) = this.thread.as_mut().and_then(|t| t.picker.as_mut()) {
-                        picker.section = section;
+                    if let Some(picker) = this.thread.as_ref().and_then(|t| t.picker.as_ref()) {
+                        picker.emoji_grid.show(index);
                     }
                     cx.notify();
-                }))
-        });
-        let cells = shown.iter().enumerate().map(|(index, emoji)| {
-            let emoji: &'static str = emoji;
-            let name = emoji_set::name(emoji).unwrap_or_default();
-            div()
-                .id(("emoji", index))
-                .reachable(tokens)
-                .labelled(name.to_owned().into())
-                .size(px(36.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(6.))
-                .cursor_pointer()
-                .text_size(px(22.))
-                .hover(|style| style.bg(tokens.muted))
-                .child(emoji)
-                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                    this.put_emoji(emoji, window, cx)
                 }))
         });
         let toning = picker.toning;
@@ -408,7 +410,23 @@ impl Shell {
                         .child(tone_button),
                 )
                 .child(row)
-                .child(if shown.is_empty() {
+                .child(if found {
+                    // Only the rows in view are laid out, of some 1,900 emoji.
+                    let tokens = *tokens;
+                    list(
+                        grid.list.clone(),
+                        cx.processor(move |this, at: usize, _, cx| match rows.get(at) {
+                            Some(Row::Header(section)) => section_header(&names[*section], &tokens),
+                            Some(Row::Cells { section, from, to }) => {
+                                this.emoji_row(at, &shown[*section][*from..*to], &tokens, cx)
+                            }
+                            None => div().into_any_element(),
+                        }),
+                    )
+                    .w_full()
+                    .h(px(240.))
+                    .into_any_element()
+                } else {
                     div()
                         .h(px(72.))
                         .flex()
@@ -417,21 +435,76 @@ impl Shell {
                         .text_color(tokens.muted_foreground)
                         .child(translated(self.locale, "Nothing matches"))
                         .into_any_element()
-                } else {
-                    div()
-                        .id("emoji-grid")
-                        .max_h(px(220.))
-                        .overflow_y_scroll()
-                        .flex()
-                        .flex_wrap()
-                        .content_start()
-                        .gap(px(2.))
-                        .children(cells)
-                        .into_any_element()
                 })
                 .into_any_element(),
         )
     }
+
+    /// One row of the emoji grid.
+    fn emoji_row(
+        &self,
+        at: usize,
+        emoji: &[&'static str],
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        h_flex()
+            .id(("emoji-row", at))
+            .gap(px(GAP))
+            .pb(px(GAP))
+            .children(emoji.iter().enumerate().map(|(column, &emoji)| {
+                let name = emoji_set::name(emoji).unwrap_or_default();
+                div()
+                    .id(("emoji", column))
+                    .reachable(tokens)
+                    .labelled(name.to_owned().into())
+                    .size(px(EMOJI))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(6.))
+                    .cursor_pointer()
+                    .text_size(px(22.))
+                    .hover(|style| style.bg(tokens.muted))
+                    .child(emoji)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.put_emoji(emoji, window, cx)
+                    }))
+            }))
+            .into_any_element()
+    }
+
+    /// How many cells of a grid fit a row. A grid about to be `drawn` for
+    /// the first time has no width yet: it is drawn once more as soon as it
+    /// has one.
+    pub(crate) fn grid_columns(
+        &self,
+        grid: &Sections,
+        cell: f32,
+        gap: f32,
+        drawn: bool,
+        cx: &mut Context<Self>,
+    ) -> usize {
+        grid.columns(px(cell), px(gap)).unwrap_or_else(|| {
+            if drawn {
+                let shell = cx.entity();
+                cx.defer(move |cx| shell.update(cx, |_, cx| cx.notify()));
+            }
+            FIRST_COLUMNS
+        })
+    }
+}
+
+/// A section's name above its cells.
+pub(crate) fn section_header(name: &SharedString, tokens: &Tokens) -> AnyElement {
+    div()
+        .px(px(4.))
+        .pt(px(8.))
+        .pb(px(4.))
+        .text_size(size::meta())
+        .text_color(tokens.muted_foreground)
+        .child(name.clone())
+        .into_any_element()
 }
 
 impl Shell {
@@ -483,7 +556,29 @@ impl Shell {
                 .border_1()
                 .border_color(tokens.border)
                 .bg(tokens.panel)
-                .child(h_flex().gap(px(4.)).children(tabs))
+                .child(
+                    h_flex()
+                        .gap(px(4.))
+                        .children(tabs)
+                        .child(div().flex_1())
+                        .child(
+                            div()
+                                .id("picker-close")
+                                .reachable(tokens)
+                                .labelled(translated(self.locale, "Close"))
+                                .size(px(28.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(6.))
+                                .cursor_pointer()
+                                .hover(|style| style.bg(tokens.muted))
+                                .child(icon_of(IconName::X, tokens.muted_foreground))
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.toggle_picker(window, cx)
+                                })),
+                        ),
+                )
                 .child(body)
                 .into_any_element(),
         )

@@ -57,6 +57,7 @@ mod prefs;
 mod probe;
 mod quick_reply_settings;
 mod scale;
+mod sections;
 mod select;
 mod settings;
 mod shared_media;

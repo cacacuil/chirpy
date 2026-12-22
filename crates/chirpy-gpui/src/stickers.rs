@@ -22,7 +22,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, ClickEvent, Context, FontWeight, ImageSource, InteractiveElement, IntoElement,
     ObjectFit, ParentElement, SharedString, StatefulInteractiveElement as _, Styled,
-    StyledImage as _, Window, div, img,
+    StyledImage as _, Window, div, img, list,
 };
 use gpui_component::input::Input;
 use gpui_component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
@@ -37,6 +37,7 @@ use crate::animation::Drawn;
 use crate::conversation::Thread;
 use crate::picker::Tab;
 use crate::scale::px;
+use crate::sections::Row;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
@@ -49,6 +50,8 @@ const BUILT_IN_GIPHY_KEY: Option<&str> = match option_env!("CHIRPY_GIPHY_KEY") {
 
 /// One sticker tile's side.
 const STICKER: f32 = 84.;
+/// The space between tiles.
+const GAP: f32 = 2.;
 
 /// One GIF tile's size.
 const GIF_TILE: (f32, f32) = (128., 96.);
@@ -64,6 +67,36 @@ pub(crate) enum Shelf {
     Pack(PathBuf),
     /// The page behind the strip's plus: import a pack, start one.
     Add,
+}
+
+/// The shelves before the packs: Recent, Favorites and Received.
+const FIXED_SHELVES: usize = 3;
+
+impl Stickers {
+    /// A shelf of the grid, in the order the strip names them, with its
+    /// stickers.
+    fn shelf(&self, section: usize) -> Option<(Shelf, &[PathBuf])> {
+        Some(match section {
+            0 => (Shelf::Recent, &self.recent),
+            1 => (Shelf::Favorites, &self.favorites),
+            2 => (Shelf::Received, &self.received),
+            _ => {
+                let pack = self.packs.get(section - FIXED_SHELVES)?;
+                (Shelf::Pack(pack.dir.clone()), &pack.stickers)
+            }
+        })
+    }
+
+    /// The shelf a sticker's menu is for when a search found it.
+    fn keeping(&self, path: &Path) -> Shelf {
+        if self.favorites.iter().any(|kept| kept == path) {
+            Shelf::Favorites
+        } else if self.recent.iter().any(|kept| kept == path) {
+            Shelf::Recent
+        } else {
+            Shelf::Received
+        }
+    }
 }
 
 /// What `Event::Stickers` listed.
@@ -141,7 +174,12 @@ impl Shell {
                 // A pack made here opens once it is listed (newest first).
                 if let Some(name) = picker.pack_created.take() {
                     match packs.iter().find(|pack| pack.local && pack.name == name) {
-                        Some(pack) => picker.shelf = Shelf::Pack(pack.dir.clone()),
+                        Some(pack) => {
+                            picker.shelf = Shelf::Pack(pack.dir.clone());
+                            if let Some(at) = packs.iter().position(|other| other.dir == pack.dir) {
+                                picker.sticker_grid.show(FIXED_SHELVES + at);
+                            }
+                        }
                         None => picker.pack_created = Some(name),
                     }
                 }
@@ -610,17 +648,8 @@ impl Shell {
                 .map(|pack| (Shelf::Pack(pack.dir.clone()), pack.name.clone().into())),
         )
         .collect();
-        let local: Vec<StickerPack> = held
-            .packs
-            .iter()
-            .filter(|pack| pack.local)
-            .cloned()
-            .collect();
-        let pack = match &picker.shelf {
-            Shelf::Pack(dir) if !searching => held.packs.iter().find(|pack| &pack.dir == dir),
-            _ => None,
-        };
-        let shown: Vec<PathBuf> = if searching {
+        // One grid: what was found, or every shelf under its name.
+        let found: Option<Vec<PathBuf>> = searching.then(|| {
             sticker_search::search(
                 &sticker_search::Library {
                     recent: &held.recent,
@@ -631,39 +660,31 @@ impl Shell {
                 },
                 &query,
             )
-        } else {
-            match &picker.shelf {
-                Shelf::Recent => held.recent.clone(),
-                Shelf::Favorites => held.favorites.clone(),
-                Shelf::Received => held.received.clone(),
-                Shelf::Pack(_) => pack.map(|pack| pack.stickers.clone()).unwrap_or_default(),
-                Shelf::Add => Vec::new(),
-            }
-        };
-        let hint = if library.is_none() {
-            translated(locale, "Loading your stickers…")
-        } else if searching {
-            translated(locale, "No stickers match your search.")
-        } else {
-            match picker.shelf {
-                Shelf::Received => translated(locale, "Stickers people send you appear here."),
-                Shelf::Favorites => translated(
-                    locale,
-                    "Right-click any sticker to add it to your favorites. They stay in sync with your phone.",
-                ),
-                Shelf::Pack(_) => translated(
-                    locale,
-                    "Nothing here yet. Right-click any sticker to add it to this pack.",
-                ),
-                _ => translated(locale, "Stickers you send appear here."),
-            }
-        };
+        });
         let adding = !searching && picker.shelf == Shelf::Add;
+        let lens: Vec<usize> = match &found {
+            Some(found) => vec![found.len()],
+            None => (0..shelves.len())
+                .map(|section| {
+                    held.shelf(section)
+                        .map_or(0, |(_, stickers)| stickers.len())
+                })
+                .collect(),
+        };
+        let listed = !adding && library.is_some() && found.as_ref().is_none_or(|f| !f.is_empty());
+        let grid = &picker.sticker_grid;
+        let columns = self.grid_columns(grid, STICKER, GAP, listed, cx);
+        let rows = grid.lay_out(&lens, columns, !searching);
+        let top = if searching || adding {
+            None
+        } else {
+            grid.top(&rows)
+        };
         let tabs = shelves
-            .into_iter()
+            .iter()
             .enumerate()
             .map(|(index, (shelf, name))| {
-                let active = !searching && shelf == picker.shelf;
+                let shelf = shelf.clone();
                 div()
                     .id(("sticker-shelf", index))
                     .reachable(tokens)
@@ -673,12 +694,13 @@ impl Shell {
                     .cursor_pointer()
                     .text_size(size::meta())
                     .flex_shrink_0()
-                    .when(active, |tab| tab.bg(tokens.selected))
+                    .when(top == Some(index), |tab| tab.bg(tokens.selected))
                     .hover(|style| style.bg(tokens.muted))
-                    .child(name)
+                    .child(name.clone())
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                         if let Some((picker, _)) = this.picker_chat() {
                             picker.shelf = shelf.clone();
+                            picker.sticker_grid.show(index);
                             picker.confirm_remove = None;
                         }
                         cx.notify();
@@ -703,25 +725,9 @@ impl Shell {
                     cx.notify();
                 }))])
             .collect::<Vec<_>>();
-        let hovered = picker.hovered.as_ref();
-        let tiles = shown
-            .iter()
-            .enumerate()
-            .map(|(index, path)| {
-                self.sticker_tile(
-                    index,
-                    path,
-                    &picker.shelf,
-                    &local,
-                    hovered == Some(path),
-                    tokens,
-                    cx,
-                )
-            })
-            .collect::<Vec<_>>();
         let body = if adding {
             self.add_page(picker, tokens, cx)
-        } else if shown.is_empty() {
+        } else if !listed {
             div()
                 .h(px(72.))
                 .flex()
@@ -729,19 +735,29 @@ impl Shell {
                 .justify_center()
                 .text_size(size::meta())
                 .text_color(tokens.muted_foreground)
-                .child(hint)
+                .child(if library.is_none() {
+                    translated(locale, "Loading your stickers…")
+                } else {
+                    translated(locale, "No stickers match your search.")
+                })
                 .into_any_element()
         } else {
-            div()
-                .id("sticker-grid")
-                .max_h(px(260.))
-                .overflow_y_scroll()
-                .flex()
-                .flex_wrap()
-                .content_start()
-                .gap(px(2.))
-                .children(tiles)
-                .into_any_element()
+            // Only the rows in view are laid out, and only their pictures
+            // are read.
+            let tokens = *tokens;
+            let names: Vec<SharedString> = shelves.into_iter().map(|(_, name)| name).collect();
+            list(
+                grid.list.clone(),
+                cx.processor(move |this, at: usize, _, cx| {
+                    let drawn = rows.get(at).and_then(|row| {
+                        this.sticker_row(at, *row, found.as_deref(), &names, &tokens, cx)
+                    });
+                    drawn.unwrap_or_else(|| div().into_any_element())
+                }),
+            )
+            .w_full()
+            .h(px(280.))
+            .into_any_element()
         };
         Some(
             v_flex()
@@ -754,10 +770,105 @@ impl Shell {
                         .overflow_x_scroll()
                         .children(tabs),
                 )
-                .when_some(pack, |column, pack| {
-                    column.child(self.pack_header(picker, pack, tokens, cx))
-                })
                 .child(body)
+                .into_any_element(),
+        )
+    }
+
+    /// One row of the sticker grid: a shelf's name (a pack's with its
+    /// buttons), some of its stickers, or what an empty shelf is for.
+    fn sticker_row(
+        &self,
+        at: usize,
+        row: Row,
+        found: Option<&[PathBuf]>,
+        names: &[SharedString],
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let locale = self.locale;
+        let picker = self.thread.as_ref()?.picker.as_ref()?;
+        let held = picker.stickers.as_ref()?;
+        let (section, from, to) = match row {
+            Row::Header(section) => {
+                let pack = match held.shelf(section)?.0 {
+                    Shelf::Pack(dir) => held.packs.iter().find(|pack| pack.dir == dir),
+                    _ => None,
+                };
+                return Some(match pack {
+                    // An id of its own: several packs' buttons are on screen.
+                    Some(pack) => div()
+                        .id(("sticker-pack", section))
+                        .px(px(4.))
+                        .pt(px(6.))
+                        .child(self.pack_header(picker, pack, tokens, cx))
+                        .into_any_element(),
+                    None => crate::picker::section_header(names.get(section)?, tokens),
+                });
+            }
+            Row::Cells { section, from, to } => (section, from, to),
+        };
+        let (shelf, stickers) = match found {
+            Some(found) => (None, found),
+            None => {
+                let (shelf, stickers) = held.shelf(section)?;
+                (Some(shelf), stickers)
+            }
+        };
+        if from == to {
+            let hint = match shelf? {
+                Shelf::Received => translated(locale, "Stickers people send you appear here."),
+                Shelf::Favorites => translated(
+                    locale,
+                    "Right-click any sticker to add it to your favorites. They stay in sync with your phone.",
+                ),
+                Shelf::Pack(_) => translated(
+                    locale,
+                    "Nothing here yet. Right-click any sticker to add it to this pack.",
+                ),
+                _ => translated(locale, "Stickers you send appear here."),
+            };
+            return Some(
+                div()
+                    .px(px(4.))
+                    .pb(px(6.))
+                    .text_size(size::meta())
+                    .text_color(tokens.muted_foreground)
+                    .child(hint)
+                    .into_any_element(),
+            );
+        }
+        let local: Vec<StickerPack> = held
+            .packs
+            .iter()
+            .filter(|pack| pack.local)
+            .cloned()
+            .collect();
+        let hovered = picker.hovered.as_ref();
+        Some(
+            h_flex()
+                .id(("sticker-row", at))
+                .gap(px(GAP))
+                .pb(px(GAP))
+                .children(
+                    stickers
+                        .get(from..to)?
+                        .iter()
+                        .enumerate()
+                        .map(|(column, path)| {
+                            // A found sticker's menu goes by where it is kept.
+                            let shelf = shelf.clone().unwrap_or_else(|| held.keeping(path));
+                            self.sticker_tile(
+                                column,
+                                path,
+                                &shelf,
+                                &local,
+                                hovered == Some(path),
+                                tokens,
+                                cx,
+                            )
+                        }),
+                )
                 .into_any_element(),
         )
     }
