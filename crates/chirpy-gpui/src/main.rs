@@ -98,6 +98,7 @@ fn main() {
     // adds on relaunch are taken off the command line.
     let launch = chirpy_core::updates::intercept(&chirpy_core::updates::CONFIG);
     let started = Instant::now();
+    chirpy_core::platform::memory::return_freed();
     let cli = match Cli::parse(&launch.arguments) {
         Ok(Parsed::Run(cli)) => cli,
         // The update helper of every release checks this exact answer.

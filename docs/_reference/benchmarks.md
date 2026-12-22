@@ -58,9 +58,28 @@ MB.
 0.1.0-beta.1 they added 496 MB, which stayed after leaving the chat. With
 0.1.0-beta.2 they added 131 MB.
 
-0.1.0-beta.2 decodes a picture no larger than it is shown and lets it go
+0.1.0-beta.2 decodes a picture no larger than 2048 pixels and lets it go
 once out of sight for three seconds past a 64 MB budget, so the cost of
 photos stops growing with the number scrolled past.
+
+**macOS, 22 December 2026.** An installed release from before 0.1.0-beta.5,
+with linked numbers, open for 22 hours. `footprint chirpy`: 263 MB, of which
+82 MB graphics memory, 77 MB small heap allocations, 47 MB large allocations
+and 42 MB window surfaces; the peak was 281 MB. The large allocations were
+eleven decoded photos of 2 to 7 MB, each held a second time as a texture in
+the graphics memory: about 94 MB of the total. A photo from WhatsApp is 1600
+pixels at most, so the 2048-pixel limit never shrank one, and photos no longer
+on screen stayed as long as they fitted the budget.
+
+**After 0.1.0-beta.5.** A chat decodes a picture no larger than 1024 pixels
+(3 MB for such a photo, in place of 7 MB); only the full-window preview and
+a chat's wallpaper use 2048. A picture larger than a thumbnail is let go 30
+seconds after it leaves the screen, whatever the budget, which is now 32 MB.
+On Linux the app also keeps glibc returning large freed blocks to the system.
+In the container (a debug build, the demo with one 1600×1200 photo): opening
+the chat and scrolling through it ended at 251 MB where it had ended at 273
+MB, the photo in the preview added 19 MB, and 41 seconds after leaving the
+chat 15 MB of that was back. Not measured on macOS yet.
 
 ## How we measured
 
