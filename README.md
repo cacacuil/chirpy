@@ -15,41 +15,112 @@ An open-source desktop client written in Rust, for macOS, Windows and Linux.</p>
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/images/chirpy-dark.png">
+    <img src="docs/assets/images/chirpy-light.png" alt="Chirpy with three numbers in one inbox and a group chat open" width="880">
+  </picture>
+  <br><sub>The built-in demo. Every name, number and message in it is made up.</sub>
+</p>
+
 > **Unofficial client.** Chirpy is not affiliated with, endorsed by or
 > connected to WhatsApp or Meta. Using an unofficial client may break
 > WhatsApp's terms of service and can get a number banned. **Test with a
 > burner number**, never your personal or business number.
 
-## Why Chirpy
+## Three numbers, one window
 
-WhatsApp's desktop apps are web pages in a wrapper, one number per window.
-Chirpy has no browser engine. It links to your phone as a companion device,
-keeps an encrypted archive on your computer, and puts every number you use in
-one window.
+You have a personal number, a work number, maybe a shop. Today that means
+three browser profiles, or a phone in each hand. And one day, a reply to a
+customer sent from your private number.
 
-- **Several numbers, one inbox.** Each number has its own colour and name in
-  the sidebar (WhatsApp's name, or one you give it), a unified inbox shows
-  them all, and a number can be hidden for privacy.
-- **Replies never go out from the wrong number.** A chat answers from the
-  number that owns it; switching sender is explicit and visible.
-- **Keyboard first.** `Ctrl+K` (`⌘K` on macOS) finds any chat, contact or
-  message across every number.
-- **Light.** 181 MB idle with linked numbers on a MacBook Air, and photos no
-  longer pile up in memory. See [the measurements](docs/_reference/benchmarks.md).
+Chirpy puts every number in one window. One inbox, newest first, each chat
+marked with the colour of the number it belongs to. A chat always answers from
+the number that owns it, and the composer names that number before you type a
+word.
 
-## Status
+There is no browser inside. It is Rust from the protocol to the pixels, so it
+opens before you finish reaching for the mouse and stays out of the way of
+everything else you run.
 
-**Beta.** The native GPUI window is complete and replaces ZapFast's; the
-latest release is
-[0.1.0-beta.2](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.2).
+## The numbers
+
+| | |
+|---:|---|
+| **181 MB** | of memory, idle, with several numbers linked, on a MacBook Air |
+| **234 ms** | from launch to a drawn window, in a Linux container with no graphics card |
+| **23 MB** | the Windows installer. 59 MB on macOS, for Apple silicon and Intel in one file |
+| **1,600+** | automated tests, run on every change |
+| **16** | languages |
+| **0** | browser engines, telemetry, accounts to create, servers of ours |
+
+We have not measured WhatsApp's own apps, so we claim nothing about them.
+[The measurements](docs/_reference/benchmarks.md) give the machine and the
+method behind each figure, the readings that came out worse (263 MB after 22
+hours, before pictures were bounded in 0.1.0-beta.5), and a script to measure
+both on your own machine.
+
+## What you get
+
+**Every number at once**
+
+- A unified inbox across numbers, a folder for each, and for every number
+  its own colour and a name you can change. Hide a number when someone is
+  looking over your shoulder.
+- `Ctrl+K` (`⌘K` on macOS) jumps to any chat, contact or message in any
+  number. Search reads a local index, never a server.
+- A notification says which number it is for, and a click opens that chat.
+- Replies never go out from the wrong number. Switching sender is a choice
+  you make and can see.
+
+**Everything a chat needs**
+
+- Replies, edits, reactions, forwards, mentions and polls.
+- Photos, videos that play inside the message, GIFs, stickers and voice
+  messages at 1x, 1.5x or 2x.
+- A picture editor before you send: draw, write, add emoji and stickers. A
+  sticker maker for your own packs.
+- Status updates, channels and communities.
+- Voice and video calls with echo cancellation, one to one. Group calls work
+  as an experiment.
+- For business numbers: your business profile, labels and quick replies.
+
+**Yours, on your disk**
+
+- The archive is encrypted with SQLCipher, and its key lives in the system
+  keyring. Each number has its own archive and its own key.
+- Nothing is sent anywhere but WhatsApp's servers, link previews you allow
+  and media you open. Update checks are off until you turn them on.
+- An app lock, locked chats, and chat export to a file you keep.
+- A SOCKS or HTTP proxy, if you need one.
+
+**At home on your system**
+
+- macOS, Windows and Linux, on Intel and Arm.
+- Light, dark or following the system, twelve palettes included, and themes
+  of your own as small JSON files. A wallpaper per number.
+- A tray icon, start at login, zoom from the keyboard.
+
+## What it will never do
+
+No bots. No API. No scripting, no scheduled or bulk messages, no automatic
+replies. Chirpy is for a person reading and writing their own chats by hand.
+WhatsApp bans numbers for automation, and a feature that risks every user's
+number is not a feature.
+
+## Where it stands
+
+**Beta.** The latest release is
+[0.1.0-beta.6](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.6).
 Expect rough edges, and use a burner number.
 
-What works: chats, replies, edits, reactions, forwards, media, stickers,
-GIFs, polls, voice messages, status updates, 1:1 voice and video calls
-(group calls as an experiment), labels, mentions, search, notifications and
-a tray icon, an encrypted local archive (key in the OS keyring), export, app
-lock and locked chats. What does not yet:
-[current limitations](docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet).
+- Builds are not code-signed yet, so macOS and Windows ask before the first
+  launch (see Install).
+- Reading a business number's own catalog is new and does not work on every
+  account.
+- Not there yet: creating call links, screen sharing, creating communities,
+  publishing to channels, sending view-once pictures. The full list is in
+  [current limitations](docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet).
 
 ## Install
 
@@ -107,22 +178,6 @@ cargo run -- --demo
 The code is a workspace: `crates/chirpy-core` holds the link, the archive and
 the domain, with no interface toolkit; `crates/chirpy-gpui` is the window,
 built with GPUI, and its binary is `chirpy`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Roadmap
-
-| Phase | What |
-|---|---|
-| 0 | Fork and rebrand ✅ |
-| 1 · 1b | Extract a UI-free `chirpy-core` crate behind the `Command`/`Event` boundary ✅ |
-| 2 | Multi-account runtime and a protocol seam (`WaClient`) ✅ |
-| 3 · 4 · 5 | GPUI app shell, linking and managing numbers, chats and conversation ✅ |
-| 6 | Unified inbox, mentions, labels, search, ⌘K command palette ✅ |
-| 7 · 8 | Media, notifications, tray, calls; the egui app is removed ✅ |
-| 9 | Polish, accessibility, packages for all three systems (code signing pending) |
-| 10 | Following ZapFast and whatsapp-rust upstream (ongoing) |
-
-Chirpy will never ship bots, a message-sending API, scripting, telemetry or
-a server of its own.
 
 ## Derived from ZapFast
 
