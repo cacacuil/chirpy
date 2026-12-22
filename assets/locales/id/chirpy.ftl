@@ -2139,3 +2139,31 @@ choose-a-product-to-dea3b28f = Pilih produk untuk melihatnya di sini.
 products-are-added-and-1971b17f = Produk ditambah dan diubah di aplikasi WhatsApp Business.
 
 refresh-0815aad4 = Segarkan
+
+a-community-starts-with-5a78a7ff = Komunitas dimulai dengan pengumuman dan obrolan umum. Tambahkan grup dari kartunya.
+
+call-link-copied-71c69ebd = Tautan panggilan disalin
+
+community-created-f749a04e = Komunitas dibuat
+
+community-name-5eefae31 = Nama komunitas
+
+connect-this-number-to-d75d9ba1 = Sambungkan nomor ini untuk membuat komunitas
+
+could-not-create-the-9856a82c = Tidak dapat membuat komunitas. Coba lagi.
+
+create-community-75213d00 = Buat komunitas
+
+new-call-link-b6e37f9d = Tautan panggilan baru
+
+new-community-44aae0b4 = Komunitas baru
+
+new-group-in-this-95f80b42 = Grup baru di komunitas ini
+
+video-call-link-eadbee5c = Tautan panggilan video
+
+view-once-it-can-41ad3c69 = Sekali lihat: hanya bisa dibuka satu kali, di ponsel
+
+voice-call-link-e6f366a5 = Tautan panggilan suara
+
+whatsapp-did-not-make-30d9823f = WhatsApp tidak membuat tautan panggilan. Coba lagi.

@@ -269,8 +269,10 @@ on as a still picture. Text and emoji
 are drawn in your system's fonts, so they can look slightly different on
 another computer's screen than in the editor.
 
-Chirpy cannot send a picture as view-once. A view-once message you receive shows
-as a card with a round **1**, what it was (**View once photo**, **View once
+With one photo staged alone, **View once** under it sends the photo to be
+opened one time, on a phone. It is offered for a photo only, not for one sent
+as a file, a video, or anything in a channel. A view-once message you receive
+shows as a card with a round **1**, what it was (**View once photo**, **View once
 video**, a voice message) and **Open it on your phone**. WhatsApp keeps these for
 the phone alone, so no linked device opens one.
 
@@ -436,6 +438,12 @@ If you click a call link in a message (`/voice/`, `/audio/` or `/video/` on
 `call.whatsapp.com`), Chirpy asks **Join the call?**, then joins with your
 microphone on (and your camera for a `/video/` link). Such a call has no chat
 and appears in **Calls** as **Call link**.
+
+**New call link** on the Calls page asks WhatsApp for a link of your own, for
+a voice or a video call, from the number you choose when several are linked.
+Chirpy copies it to the clipboard and keeps no copy: paste it to the people
+you want in the call. Anyone who has the link can join, so share it as you
+would a key.
 
 ### Group calls
 
@@ -725,7 +733,11 @@ number, each with its **Announcements** group and its groups. **Open
 Announcements** and the groups you are in open their chats; under **Groups you
 can join**, **Join** joins a group and then opens it. The search field filters
 communities and groups by name, and **Refresh** reads them from WhatsApp again.
-Chirpy cannot create communities.
+
+**+** beside Refresh makes a community from the number you choose: a name and,
+if you like, a description. WhatsApp starts it with its announcements and a
+general chat. On the card of a community you run, **+** beside its name makes
+a new group inside it, through the same steps as **New group**.
 
 In a community's group, a line in the chat header names the community, and a
 **Community** button beside the search switches between its groups or chooses

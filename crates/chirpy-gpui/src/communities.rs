@@ -228,6 +228,21 @@ impl Shell {
                         )),
                     )
                 })
+                .child(self.number_action(
+                    "communities-new",
+                    translated(locale, "New community"),
+                    Some(IconName::Plus),
+                    vec![(translated(locale, "New community"), ())],
+                    |shell, account, (), window, cx| {
+                        shell.start_new_channel(
+                            crate::channels::Making::Community,
+                            account,
+                            window,
+                            cx,
+                        );
+                    },
+                    cx,
+                ))
                 .child(
                     button(
                         "communities-refresh",
@@ -356,7 +371,37 @@ impl Shell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(community.name.clone()),
             )
-            .when_some(chip, |row, chip| row.child(chip));
+            .when_some(chip, |row, chip| row.child(chip))
+            // Only an admin of the community may add a group to it.
+            .when(
+                self.store()
+                    .chat(&ChatKey::new(account.clone(), community.id.clone()))
+                    .is_some_and(|chat| chat.can_manage_group()),
+                |row| {
+                    let (from, parent) = (account.clone(), community.id.clone());
+                    let label = translated(locale, "New group in this community");
+                    row.child(
+                        gpui_component::button::Button::new(SharedString::from(format!(
+                            "community-new-group-{}-{}",
+                            account.as_str(),
+                            community.id
+                        )))
+                        .ghost()
+                        .icon(IconName::Plus)
+                        .tooltip(label.clone())
+                        .accessibility_label(label)
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, window, cx| {
+                                let draft = chirpy_core::new_group::Draft {
+                                    community: Some(parent.clone()),
+                                    ..Default::default()
+                                };
+                                this.open_group_form(draft, from.clone(), window, cx);
+                            },
+                        )),
+                    )
+                },
+            );
         // The community's picture beside its name, size and description,
         // then a rule between what it is and the groups in it.
         let head = h_flex()

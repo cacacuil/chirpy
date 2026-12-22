@@ -775,7 +775,12 @@ impl Shell {
                         )
                         .on_click(cx.listener(
                             move |this, _: &ClickEvent, window, cx| {
-                                this.start_new_channel(from.clone(), window, cx)
+                                this.start_new_channel(
+                                    crate::channels::Making::Channel,
+                                    from.clone(),
+                                    window,
+                                    cx,
+                                )
                             },
                         )),
                     ),

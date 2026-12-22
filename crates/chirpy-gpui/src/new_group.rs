@@ -213,6 +213,7 @@ impl Shell {
             subject: draft.subject().to_owned(),
             members: draft.members.clone(),
             picture: draft.picture.clone(),
+            community: draft.community.clone(),
         };
         let from = form.from.clone();
         self.manager.send(&from, command);

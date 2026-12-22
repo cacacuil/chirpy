@@ -43,6 +43,9 @@ pub(super) enum CallRuntimeEvent {
     GroupStarted(Result<whatsapp_rust::voip::CallHandle, calls::GroupRefusal>),
 }
 
+/// How long WhatsApp may take to make a call link.
+const CALL_LINK_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
 impl CallRuntime {
     /// A runtime whose media plane is not watched yet: a call that is still ringing has no handle
     /// to watch, and gets one the moment it is placed or answered.
@@ -390,6 +393,47 @@ impl Worker {
                         .replace("{error}", &error.to_string()),
                 ));
                 self.emit_call(placing.not_placed());
+            }
+        }
+    }
+
+    /// Makes a reusable call link for the person to hand out. The link is a
+    /// secret and is never logged.
+    pub(super) async fn create_call_link(&mut self, video: bool) {
+        let result = self.make_call_link(video).await;
+        self.emit(Event::CallLinkCreated { video, result });
+    }
+
+    async fn make_call_link(&self, video: bool) -> Result<calls::CallLinkUrl, String> {
+        use whatsapp_rust::types::group_call::CallLinkMedia;
+        let refused = || {
+            crate::i18n::gettext(self.locale, "WhatsApp did not make a call link. Try again.")
+                .into_owned()
+        };
+        let Some(client) = self.client.clone() else {
+            return Err(
+                crate::i18n::gettext(self.locale, "Chirpy is not connected to WhatsApp")
+                    .into_owned(),
+            );
+        };
+        let media = if video {
+            CallLinkMedia::Video
+        } else {
+            CallLinkMedia::Audio
+        };
+        let voip = client.voip();
+        match tokio::time::timeout(CALL_LINK_WAIT, voip.create_call_link(media)).await {
+            Ok(Ok(link)) => calls::CallLinkUrl::new(&link.token, video).ok_or_else(|| {
+                tracing::warn!("[CALL] WhatsApp's call link is not one Chirpy would open");
+                refused()
+            }),
+            Ok(Err(error)) => {
+                tracing::warn!("[CALL] a call link was not made: {error}");
+                Err(refused())
+            }
+            Err(_) => {
+                tracing::warn!("[CALL] a call link was not made: no answer");
+                Err(refused())
             }
         }
     }

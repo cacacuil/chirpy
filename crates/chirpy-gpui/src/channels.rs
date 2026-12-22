@@ -65,7 +65,16 @@ pub(crate) struct ChannelLink {
 }
 
 /// The New channel form.
+/// What the New form makes: both ask for a name and a description.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Making {
+    Channel,
+    Community,
+}
+
 pub(crate) struct NewChannel {
+    /// What the form makes.
+    making: Making,
     account: AccountId,
     name: Entity<InputState>,
     description: Entity<InputState>,
@@ -129,6 +138,7 @@ impl Shell {
     /// Opens the New channel form for `from`, the number New chat chose.
     pub(crate) fn start_new_channel(
         &mut self,
+        making: Making,
         from: AccountId,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -136,7 +146,10 @@ impl Shell {
         let (name, by_name) = crate::number_settings::limited_input(
             String::new(),
             NAME_LIMIT,
-            Some(translated(self.locale, "Channel name")),
+            Some(match making {
+                Making::Channel => translated(self.locale, "Channel name"),
+                Making::Community => translated(self.locale, "Community name"),
+            }),
             |this, cx| this.create_channel(cx),
             window,
             cx,
@@ -147,6 +160,7 @@ impl Shell {
         });
         name.update(cx, |field, cx| field.focus(window, cx));
         self.new_channel = Some(NewChannel {
+            making,
             account: from,
             name,
             description,
@@ -173,14 +187,19 @@ impl Shell {
         form.request = Some(request);
         form.problem = None;
         let account = form.account.clone();
-        self.manager.send(
-            &account,
-            Command::CreateChannel {
+        let command = match form.making {
+            Making::Channel => Command::CreateChannel {
                 request,
                 name,
                 description,
             },
-        );
+            Making::Community => Command::CreateCommunity {
+                request,
+                name,
+                description,
+            },
+        };
+        self.manager.send(&account, command);
         cx.notify();
     }
 
@@ -239,6 +258,29 @@ impl Shell {
                             self.overlay = None;
                         }
                         self.group_open = Some(ChatKey::new(account.clone(), chat.clone()));
+                    }
+                    Err(error) => {
+                        form.request = None;
+                        form.problem = Some(error.clone());
+                    }
+                }
+            }
+            Event::CommunityCreated { request, result } => {
+                let Some(form) = self
+                    .new_channel
+                    .as_mut()
+                    .filter(|form| &form.account == account && form.request == Some(*request))
+                else {
+                    return;
+                };
+                match result {
+                    // The worker reads the community's groups; the page lists it.
+                    Ok(_) => {
+                        self.new_channel = None;
+                        if self.overlay == Some(Overlay::NewChannel) {
+                            self.overlay = None;
+                        }
+                        self.toast(translated(self.locale, "Community created"), cx);
                     }
                     Err(error) => {
                         form.request = None;
@@ -387,22 +429,37 @@ impl Shell {
         };
         let locale = self.locale;
         let creating = form.request.is_some();
+        let (title, hint, create) = match form.making {
+            Making::Channel => (
+                translated(locale, "New channel"),
+                translated(
+                    locale,
+                    "Anyone with the channel's link can follow it and read what you post.",
+                ),
+                translated(locale, "Create channel"),
+            ),
+            Making::Community => (
+                translated(locale, "New community"),
+                translated(
+                    locale,
+                    "A community starts with its announcements and a general chat. Add groups from its card.",
+                ),
+                translated(locale, "Create community"),
+            ),
+        };
         v_flex()
             .gap(px(12.))
             .child(
                 div()
                     .text_size(size::title())
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(translated(locale, "New channel")),
+                    .child(title),
             )
             .child(
                 div()
                     .text_size(size::meta())
                     .text_color(tokens.muted_foreground)
-                    .child(translated(
-                        locale,
-                        "Anyone with the channel's link can follow it and read what you post.",
-                    )),
+                    .child(hint),
             )
             .child(Input::new(&form.name))
             .child(Input::new(&form.description))
@@ -437,7 +494,7 @@ impl Shell {
                             if creating {
                                 translated(locale, "Creating…")
                             } else {
-                                translated(locale, "Create channel")
+                                create
                             },
                             Look::Primary,
                             tokens,

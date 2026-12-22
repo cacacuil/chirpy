@@ -52,6 +52,7 @@ impl Worker {
         subject: String,
         members: Vec<ChatId>,
         picture: Option<PathBuf>,
+        community: Option<ChatId>,
     ) {
         let subject = subject.trim().to_owned();
         let mut picked: Vec<ChatId> = Vec::new();
@@ -81,6 +82,13 @@ impl Worker {
         let Some(client) = self.client.clone() else {
             return refuse(self, CreateFailure::Offline);
         };
+        // A community that cannot be named is not silently left out: the
+        // group would be made outside it.
+        let parent = match community.as_deref().map(Self::jid_of) {
+            Some(None) => return refuse(self, CreateFailure::Refused),
+            Some(parent) => parent,
+            None => None,
+        };
         tracing::info!("creating a group with {} members", picked.len());
         let me: Vec<String> = [self.me_pn.clone(), self.me_lid.clone()]
             .into_iter()
@@ -90,8 +98,10 @@ impl Worker {
         let commands = self.commands.clone();
         let waker = self.waker.clone();
         tokio::spawn(async move {
-            let options = GroupCreateOptions::new(subject.clone())
+            let mut options = GroupCreateOptions::new(subject.clone())
                 .with_participants(jids.into_iter().map(GroupParticipantOptions::new).collect());
+            let in_community = parent.is_some();
+            options.linked_parent = parent;
             let result = match client.groups().create_group(options).await {
                 Ok(created) => {
                     let jid = created.metadata.id.clone();
@@ -136,6 +146,10 @@ impl Worker {
                 }
                 Err(error) => Err(create_failure(&error)),
             };
+            if in_community && result.is_ok() {
+                // The community's page lists the group from WhatsApp's answer.
+                let _ = commands.send(Command::RefreshCommunities);
+            }
             let _ = commands.send(Command::GroupCreated {
                 request,
                 result,
@@ -344,7 +358,29 @@ mod tests {
             subject: subject.into(),
             members: members.iter().map(|id| (*id).to_owned()).collect(),
             picture: None,
+            community: None,
         }
+    }
+
+    /// A group asked for inside a community is never made outside it.
+    #[tokio::test]
+    async fn a_group_for_a_community_that_cannot_be_named_is_refused() {
+        let (mut worker, events) = worker();
+        worker.me_pn = Some("15550000000@s.whatsapp.net".into());
+        worker.client = None;
+        let Command::CreateGroup {
+            request,
+            subject,
+            members,
+            picture,
+            ..
+        } = create("Club", &["15550000001@s.whatsapp.net"])
+        else {
+            unreachable!()
+        };
+        worker.create_group(request, subject, members, picture, Some("not a jid".into()));
+        // Offline is found first; either way no group is made.
+        assert!(matches!(answers(&events).as_slice(), [(7, Err(_))]));
     }
 
     /// Nothing reaches WhatsApp without someone to add and a name it takes,

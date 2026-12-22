@@ -1066,6 +1066,8 @@ pub enum Command {
         members: Vec<ChatId>,
         /// A staged JPEG for the group's photo, if any.
         picture: Option<std::path::PathBuf>,
+        /// The community the group is made in, if any. We must be its admin.
+        community: Option<ChatId>,
     },
     /// Internal: WhatsApp answered `CreateGroup`.
     GroupCreated {
@@ -1232,6 +1234,27 @@ pub enum Command {
     PreviewChannel(String),
     /// Follows the channel a link's code leads to.
     FollowChannel(String),
+    /// Creates a community we own; answered by [`Event::CommunityCreated`].
+    CreateCommunity {
+        /// Matches the answer to the request.
+        request: u64,
+        /// The community's name.
+        name: String,
+        /// Its description, if any.
+        description: Option<String>,
+    },
+    /// Internal: a community WhatsApp made, or why it did not.
+    CommunityMade {
+        /// Matches the answer to the request.
+        request: u64,
+        /// The outcome: the community's id, or a description of the failure.
+        result: Result<ChatId, String>,
+    },
+    /// Makes a reusable call link; answered by [`Event::CallLinkCreated`].
+    CreateCallLink {
+        /// Whether the link is for video calls.
+        video: bool,
+    },
     /// Creates a channel we own.
     CreateChannel {
         /// Matches the answer to the request.
@@ -2045,6 +2068,20 @@ pub enum Event {
         request: u64,
         /// The outcome: the channel's id, or a description of the failure.
         result: Result<ChatId, String>,
+    },
+    /// A community created here.
+    CommunityCreated {
+        /// Matches the answer to the request.
+        request: u64,
+        /// The outcome: the community's id, or a description of the failure.
+        result: Result<ChatId, String>,
+    },
+    /// A call link made with [`Command::CreateCallLink`], or why it was not.
+    CallLinkCreated {
+        /// Whether the link is for video calls.
+        video: bool,
+        /// The outcome: the link, or a description of the failure.
+        result: Result<crate::calls::CallLinkUrl, String>,
     },
     /// Participating WhatsApp Communities and their linked subgroups.
     Communities(Vec<crate::model::CommunityInfo>),

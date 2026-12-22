@@ -179,6 +179,16 @@ impl Shell {
             Event::CallLog(messages) => {
                 self.calls.logs.insert(account.clone(), messages.clone());
             }
+            // The link goes to the clipboard and nowhere else: it is a secret.
+            Event::CallLinkCreated { result, .. } => match result {
+                Ok(link) => {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+                        link.as_str().to_owned(),
+                    ));
+                    self.toast(translated(self.locale, "Call link copied"), cx);
+                }
+                Err(error) => self.toast(error.clone(), cx),
+            },
             _ => {}
         }
     }
@@ -1438,6 +1448,27 @@ impl Shell {
 
     /// Every shown number's calls, newest first, each with a way to call
     /// back.
+    /// **New call link**: a voice and a video link for each number. The link
+    /// WhatsApp makes is copied, for the person to send by hand.
+    fn call_link_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        let locale = self.locale;
+        self.number_action(
+            "calls-new-link",
+            translated(locale, "New call link"),
+            None,
+            vec![
+                (translated(locale, "Voice call link"), false),
+                (translated(locale, "Video call link"), true),
+            ],
+            |shell, account, video, _, _| {
+                shell
+                    .manager
+                    .send(&account, Command::CreateCallLink { video });
+            },
+            cx,
+        )
+    }
+
     pub(crate) fn calls_panel(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let store = self.store();
         let mut entries: Vec<(&AccountId, &Message)> = self
@@ -1452,11 +1483,17 @@ impl Shell {
         entries.truncate(CALLS_SHOWN);
         let several = self.manager.roster().shown().count() > 1;
         let mut column = v_flex().gap(px(2.)).child(
-            div()
+            h_flex()
                 .pb(px(8.))
-                .text_size(size::title())
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(translated(self.locale, "Calls")),
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(size::title())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(translated(self.locale, "Calls")),
+                )
+                .child(self.call_link_button(cx)),
         );
         if entries.is_empty() {
             column = column.child(

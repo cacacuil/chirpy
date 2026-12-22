@@ -418,6 +418,15 @@ impl DemoClient {
 
 /// A picked file as the message the worker would send: a picture as an
 /// image unless it goes as a document, anything else as a document.
+/// A photo sent to be seen once: a linked device keeps only that it was one.
+fn seen_once() -> Content {
+    Content::PhoneOnly {
+        view_once: true,
+        live_location: false,
+        once: Some(chirpy_core::model::OnceMedia::Photo),
+    }
+}
+
 fn sent_file(path: &std::path::Path, documents: bool, caption: Option<String>) -> Content {
     let extension = path
         .extension()
@@ -1023,6 +1032,14 @@ impl WaClient for DemoClient {
                 pending.push(Event::ChannelFollowed {
                     code,
                     result: Ok(channel.id),
+                });
+            }
+            // The page lists a community from WhatsApp's answer, which the
+            // sample has none of: the form closes and says it was made.
+            Command::CreateCommunity { request, .. } => {
+                pending.push(Event::CommunityCreated {
+                    request,
+                    result: Ok(format!("12036300000000{request:04}@g.us")),
                 });
             }
             // Ours, so we may post in it.
@@ -1771,6 +1788,7 @@ impl WaClient for DemoClient {
                 chat,
                 paths,
                 documents,
+                view_once,
                 caption,
                 quoting,
                 ..
@@ -1778,7 +1796,11 @@ impl WaClient for DemoClient {
                 let mut caption = caption;
                 let mut quoting = quoting;
                 for path in paths {
-                    let content = sent_file(&path, documents, caption.take());
+                    let content = if view_once {
+                        seen_once()
+                    } else {
+                        sent_file(&path, documents, caption.take())
+                    };
                     let summary = content.summary();
                     self.send_own(
                         chat.clone(),
@@ -1994,17 +2016,23 @@ impl WaClient for DemoClient {
                 width,
                 height,
                 rgba,
+                view_once,
                 caption,
                 quoting,
                 ..
             } => {
                 let number = self.sent.get() + 1;
                 let path = self.media.join(format!("pasted-{number}.png"));
-                let saved = std::fs::create_dir_all(&self.media).is_ok()
-                    && image::RgbaImage::from_raw(width, height, rgba)
-                        .is_some_and(|picture| picture.save(&path).is_ok());
+                let saved = view_once
+                    || (std::fs::create_dir_all(&self.media).is_ok()
+                        && image::RgbaImage::from_raw(width, height, rgba)
+                            .is_some_and(|picture| picture.save(&path).is_ok()));
                 if saved {
-                    let content = sent_file(&path, false, caption);
+                    let content = if view_once {
+                        seen_once()
+                    } else {
+                        sent_file(&path, false, caption)
+                    };
                     let summary = content.summary();
                     self.send_own(chat, content, summary, quoting, false, &mut pending);
                 }
@@ -2680,6 +2708,8 @@ fn script(account: &str, now: i64) -> Vec<Event> {
         let mut shell = Chat::new(COMMUNITY.into(), "Riverside neighbours".into());
         shell.kind = ChatKind::Group;
         shell.is_parent_group = true;
+        // Ours to run, so its card offers a new group inside it.
+        shell.admin = true;
         shell.last_activity = now - 5 * MINUTE;
         chats.push(shell);
     }
@@ -3145,6 +3175,7 @@ mod tests {
                     "15550100903@s.whatsapp.net".into(),
                 ],
                 picture: None,
+                community: None,
             },
         );
         let events = manager.poll();

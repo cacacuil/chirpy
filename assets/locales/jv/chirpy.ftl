@@ -2139,3 +2139,31 @@ choose-a-product-to-dea3b28f = Pilih produk supaya katon ing kene.
 products-are-added-and-1971b17f = Produk ditambah lan diowahi ing aplikasi WhatsApp Business.
 
 refresh-0815aad4 = Anyari
+
+a-community-starts-with-5a78a7ff = Komunitas diwiwiti nganggo pengumuman lan obrolan umum. Tambahna grup saka kertune.
+
+call-link-copied-71c69ebd = Tautan telpon wis disalin
+
+community-created-f749a04e = Komunitas wis digawe
+
+community-name-5eefae31 = Jeneng komunitas
+
+connect-this-number-to-d75d9ba1 = Sambungna nomer iki kanggo nggawe komunitas
+
+could-not-create-the-9856a82c = Ora bisa nggawe komunitas. Coba maneh.
+
+create-community-75213d00 = Gawe komunitas
+
+new-call-link-b6e37f9d = Tautan telpon anyar
+
+new-community-44aae0b4 = Komunitas anyar
+
+new-group-in-this-95f80b42 = Grup anyar ing komunitas iki
+
+video-call-link-eadbee5c = Tautan telpon video
+
+view-once-it-can-41ad3c69 = Sepisan deleng: mung bisa dibukak sepisan, ing HP
+
+voice-call-link-e6f366a5 = Tautan telpon swara
+
+whatsapp-did-not-make-30d9823f = WhatsApp ora nggawe tautan telpon. Coba maneh.

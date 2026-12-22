@@ -2827,6 +2827,68 @@ impl Worker {
         }
     }
 
+    /// Creates a community as WhatsApp Web does: closed to join requests'
+    /// approval, with its announcements and a general chat.
+    fn create_community(&mut self, request: u64, name: String, description: Option<String>) {
+        use whatsapp_rust::{CommunityError, CreateCommunityOptions};
+        let name = name.trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        let Some(client) = self.connected_client() else {
+            let error =
+                crate::i18n::gettext(self.locale, "Connect this number to create a community");
+            self.emit(Event::CommunityCreated {
+                request,
+                result: Err(error.into_owned()),
+            });
+            return;
+        };
+        let description = description
+            .map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty());
+        let commands = self.commands.clone();
+        tokio::spawn(async move {
+            let options = CreateCommunityOptions::new(name).and_then(|options| {
+                match description.map(whatsapp_rust::GroupDescription::new) {
+                    Some(Ok(text)) => Ok(options.with_description(text)),
+                    Some(Err(error)) => Err(CommunityError::InvalidRequest(error.to_string())),
+                    None => Ok(options),
+                }
+            });
+            let result = match options {
+                Ok(options) => match client.community().create(options).await {
+                    Ok(made) => Ok(made.metadata.id.to_string()),
+                    // The community exists; only its description was refused.
+                    Err(CommunityError::ConfigurationFailed { created_jid, .. }) => {
+                        Ok(created_jid.to_string())
+                    }
+                    Err(error) => Err(error.to_string()),
+                },
+                Err(error) => Err(error.to_string()),
+            };
+            let _ = commands.send(Command::CommunityMade { request, result });
+        });
+    }
+
+    fn community_made(&mut self, request: u64, result: Result<ChatId, String>) {
+        let result = match result {
+            Ok(community) => {
+                // Its announcements and general chat are read from WhatsApp.
+                self.refresh_communities();
+                Ok(community)
+            }
+            Err(error) => {
+                tracing::warn!("could not create a community: {error}");
+                Err(
+                    crate::i18n::gettext(self.locale, "Could not create the community. Try again.")
+                        .into_owned(),
+                )
+            }
+        };
+        self.emit(Event::CommunityCreated { request, result });
+    }
+
     /// Fetches participating WhatsApp Communities and their linked subgroups.
     fn refresh_communities(&mut self) {
         let Some(client) = self.client.clone() else {
@@ -9043,7 +9105,8 @@ impl Worker {
                 subject,
                 members,
                 picture,
-            } => self.create_group(request, subject, members, picture),
+                community,
+            } => self.create_group(request, subject, members, picture, community),
             Command::GroupCreated {
                 request,
                 result,
@@ -10330,6 +10393,13 @@ impl Worker {
                 let _ = stored.send(saved);
             }
             Command::RefreshCommunities => self.refresh_communities(),
+            Command::CreateCommunity {
+                request,
+                name,
+                description,
+            } => self.create_community(request, name, description),
+            Command::CommunityMade { request, result } => self.community_made(request, result),
+            Command::CreateCallLink { video } => self.create_call_link(video).await,
             Command::GroupCommunityMeta {
                 chat,
                 request_generation,
@@ -19361,6 +19431,49 @@ mod tests {
             .handle_command(Command::ChannelAdmins(vec![(CHANNEL.into(), false)]))
             .await;
         assert!(!worker.destination_writable(CHANNEL));
+    }
+
+    /// Without a link nothing is asked of WhatsApp, and the window hears so
+    /// at once rather than waiting on a form that never answers.
+    #[tokio::test]
+    async fn a_community_or_a_call_link_is_not_made_without_the_link() {
+        let (mut worker, events, _, _) = receipt_tests::worker();
+        worker
+            .handle_command(Command::CreateCommunity {
+                request: 4,
+                name: "Harbour street".into(),
+                description: None,
+            })
+            .await;
+        assert!(matches!(
+            events.try_recv().unwrap(),
+            Event::CommunityCreated {
+                request: 4,
+                result: Err(_)
+            }
+        ));
+        worker
+            .handle_command(Command::CreateCallLink { video: true })
+            .await;
+        assert!(matches!(
+            events.try_recv().unwrap(),
+            Event::CallLinkCreated {
+                video: true,
+                result: Err(_)
+            }
+        ));
+        // A refusal from WhatsApp reaches the form as words of ours.
+        worker
+            .handle_command(Command::CommunityMade {
+                request: 5,
+                result: Err("not-authorized".into()),
+            })
+            .await;
+        assert!(matches!(
+            events.try_recv().unwrap(),
+            Event::CommunityCreated { request: 5, result: Err(reason) }
+                if reason == "Could not create the community. Try again."
+        ));
     }
 
     #[tokio::test]

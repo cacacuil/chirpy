@@ -899,6 +899,65 @@ impl Focusable for Shell {
 }
 
 impl Shell {
+    /// A button for something a number does from a page: `choices` for each
+    /// shown number, under the number's name when there are several. With one
+    /// number and one choice there is nothing to choose, so the button acts.
+    /// With an `icon` the button is that icon alone, named by `label`.
+    pub(crate) fn number_action<T: Copy + 'static>(
+        &self,
+        id: &'static str,
+        label: SharedString,
+        icon: Option<IconName>,
+        choices: Vec<(SharedString, T)>,
+        act: impl Fn(&mut Shell, AccountId, T, &mut Window, &mut Context<Shell>) + Clone + 'static,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        use gpui_component::button::{Button, ButtonVariants as _};
+        use gpui_component::menu::DropdownMenu as _;
+        let numbers: Vec<(AccountId, String)> = self
+            .manager
+            .roster()
+            .shown()
+            .map(|profile| (profile.id.clone(), self.account_name(profile).to_string()))
+            .collect();
+        let button = Button::new(id).ghost();
+        let button = match icon {
+            Some(icon) => button.icon(icon).tooltip(label.clone()),
+            None => button.label(label.clone()),
+        }
+        .accessibility_label(label);
+        if let ([(account, _)], [(_, choice)]) = (numbers.as_slice(), choices.as_slice()) {
+            let (account, choice) = (account.clone(), *choice);
+            return button
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    act(this, account.clone(), choice, window, cx)
+                }))
+                .into_any_element();
+        }
+        let shell = cx.entity().downgrade();
+        button
+            .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |mut menu, _, _| {
+                let several = numbers.len() > 1;
+                for (account, name) in numbers.clone() {
+                    if several {
+                        menu = menu.label(name);
+                    }
+                    for (text, choice) in choices.clone() {
+                        let (shell, account, act) = (shell.clone(), account.clone(), act.clone());
+                        menu = menu.item(PopupMenuItem::new(text).on_click(
+                            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                                let _ = shell.update(cx, |shell, cx| {
+                                    act(shell, account.clone(), choice, window, cx)
+                                });
+                            },
+                        ));
+                    }
+                }
+                menu
+            })
+            .into_any_element()
+    }
+
     /// Shows `text` briefly at the next frame.
     pub(crate) fn toast(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.toasts.push(text.into());

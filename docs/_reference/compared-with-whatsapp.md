@@ -10,7 +10,7 @@ was last checked in December 2026.
 
 ✅ works · 🟡 partly · ❌ not yet · 🚫 never, by design
 
-Of the 78 WhatsApp features listed here, Chirpy does **64** in full and **9** in part. 3 are not there yet, and 2 it will never do, because they send messages without a person.
+Of the 78 WhatsApp features listed here, Chirpy does **68** in full and **5** in part. 3 are not there yet, and 2 it will never do, because they send messages without a person.
 
 ## What Chirpy adds
 
@@ -73,7 +73,7 @@ Memory figures and their method are in
 | Polls: create, vote, see who voted | ✅ | |
 | Contact cards | ✅ | View and save |
 | Send a location | ✅ | A pin, read from a map link or coordinates |
-| Live location | 🟡 | Shown when received; Chirpy does not share one |
+| Live location | ✅ | Shown with its last position; sharing one starts on a phone, as with WhatsApp's own desktop apps |
 | Select several messages: copy, forward, delete | ✅ | |
 | Drafts | ✅ | Kept per chat |
 
@@ -91,7 +91,7 @@ Memory figures and their method are in
 | Make your own stickers | ✅ | |
 | Voice messages: record, play, speed | ✅ | |
 | Round video messages | 🟡 | Played; recording one is not there yet |
-| View once | 🟡 | Shown as arrived and opened on the phone; Chirpy does not send one |
+| View once | ✅ | Send a photo to be seen once; one you receive opens on the phone |
 | Shared media of a chat | ✅ | |
 
 ## Groups, communities, channels
@@ -103,8 +103,8 @@ Memory figures and their method are in
 | Add, remove, promote and demote members | ✅ | |
 | Invite link: share, reset, join | ✅ | |
 | Leave a group | ✅ | |
-| Communities | 🟡 | Browse them and open their groups; creating one is not there yet |
-| Channels | 🟡 | Follow, read and create; publishing a post is not there yet |
+| Communities | ✅ | Browse, join their groups, create one, and add groups to yours |
+| Channels | 🟡 | Follow, read, create and post text; pictures in a post are not there yet |
 
 ## Calls and status
 
@@ -113,7 +113,7 @@ Memory figures and their method are in
 | Voice and video calls, one to one | ✅ | With echo cancellation |
 | Turn a voice call into video | ✅ | |
 | Group calls | 🟡 | An experiment: audio works, video can stutter |
-| Call links | 🟡 | Join one from a message; creating one is not there yet |
+| Call links | ✅ | Create one for a voice or video call, and join one from a message |
 | Screen sharing | ❌ | |
 | Call history | ✅ | In the chat and on the Calls page |
 | View status updates | ✅ | |

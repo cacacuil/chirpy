@@ -338,7 +338,7 @@ impl Shell {
                             let Some(from) = this.new_chat.take().map(|form| form.from) else {
                                 return;
                             };
-                            this.start_new_channel(from, window, cx)
+                            this.start_new_channel(crate::channels::Making::Channel, from, window, cx)
                         })),
                     )
                     .child(div().flex_1())

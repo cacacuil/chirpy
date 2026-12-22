@@ -2,6 +2,8 @@
 # crates/chirpy-l10n/src/lib.rs, `message_id`); a plural message selects on
 # $form, the gettext plural form of the language.
 
+a-community-starts-with-5a78a7ff = A community starts with its announcements and a general chat. Add groups from its card.
+
 a-group-description-can-620a7587 = A group description can have at most { $arg } characters.
 
 a-group-name-can-555b4c07 = A group name can have at most { $count } characters.
@@ -200,6 +202,8 @@ call-ended-fd0731f9 = Call ended
 
 call-link-8b59a84f = Call link
 
+call-link-copied-71c69ebd = Call link copied
+
 calling-82c2fa41 = Calling…
 
 calls-47a6df8a = Calls
@@ -352,7 +356,11 @@ commands-971550f3 = Commands
 
 communities-f0874356 = Communities
 
+community-created-f749a04e = Community created
+
 community-d559270e = Community
+
+community-name-5eefae31 = Community name
 
 community-name-83ff0999 = Community: { $name }
 
@@ -363,6 +371,8 @@ connect-this-number-to-3fd99706 = Connect this number to follow channels
 connect-this-number-to-4b16fcca = Connect this number to change its quick replies
 
 connect-this-number-to-4ee5abab = Connect this number to look up channels
+
+connect-this-number-to-d75d9ba1 = Connect this number to create a community
 
 connect-to-whatsapp-to-00ff6c11 = Connect to WhatsApp to change your profile picture.
 
@@ -451,6 +461,8 @@ could-not-create-a-9a75d103 = Could not create a unique attachment staging file
 could-not-create-the-0aa7f66e = Could not create the channel. Try again.
 
 could-not-create-the-8581d4db = Could not create the pack: { $error }
+
+could-not-create-the-9856a82c = Could not create the community. Try again.
 
 could-not-create-the-c1caca56 = Could not create the group. Try again.
 
@@ -635,6 +647,8 @@ count-updates-a7cdf1fa = { $count } updates
 create-990de47d = Create
 
 create-channel-fd2226d6 = Create channel
+
+create-community-75213d00 = Create community
 
 create-group-12e0eaee = Create group
 
@@ -1276,11 +1290,17 @@ names-left-the-group-b66313d0 = { $names } left the group recently and cannot be
 
 network-6974ad65 = Network
 
+new-call-link-b6e37f9d = New call link
+
 new-channel-4047710a = New channel
 
 new-chat-ca5e631d = New chat
 
+new-community-44aae0b4 = New community
+
 new-group-b7b3f75a = New group
+
+new-group-in-this-95f80b42 = New group in this community
 
 new-label-eb83e12b = New label
 
@@ -2150,6 +2170,8 @@ video-5b67c80c = Video
 
 video-call-3e6b0ae4 = Video call
 
+video-call-link-eadbee5c = Video call link
+
 video-message-e6460983 = Video message
 
 view-all-more-c9194aeb =
@@ -2166,6 +2188,8 @@ view-once-audio-68f37a87 = View once audio
 
 view-once-is-only-372eb2a8 = View once is only available for photos
 
+view-once-it-can-41ad3c69 = View once: it can be opened one time, on a phone
+
 view-once-message-a38e6e32 = View once message
 
 view-once-photo-c4baac45 = View once photo
@@ -2177,6 +2201,8 @@ view-once-voice-message-e13f17ac = View once voice message
 view-profile-2966916d = View profile
 
 voice-call-ba2214ab = Voice call
+
+voice-call-link-e6f366a5 = Voice call link
 
 voice-message-3e8e0f42 = Voice message
 
@@ -2223,6 +2249,8 @@ whatsapp-did-not-answer-59fe5136 = WhatsApp did not answer. Try again later.
 whatsapp-did-not-answer-6476910f = WhatsApp did not answer in time. If the group does not appear shortly, try again.
 
 whatsapp-did-not-answer-6e6a41fc = WhatsApp did not answer in time. Try again.
+
+whatsapp-did-not-make-30d9823f = WhatsApp did not make a call link. Try again.
 
 whatsapp-does-not-allow-8cf6f670 = WhatsApp does not allow this account to create groups right now.
 

@@ -56,11 +56,11 @@ Feature requests can be discussed within the project's
 [product boundaries](https://github.com/cacacuil/chirpy/blob/main/CONTRIBUTING.md#before-opening-an-issue).
 Chirpy does not currently support:
 
-- Creating call links and screen sharing, creating new communities, and
-  publishing to channels. Group calls work as an experiment (see the guide).
+- Screen sharing in a call, and pictures in a channel post (a channel you run
+  takes text). Group calls work as an experiment (see the guide).
 - Selecting text across several messages with the mouse. Copy one message's
   text from its menu, or select messages and copy them together.
-- Sending a picture as view-once.
+- Sending a video or a voice message as view-once. A photo can be.
 - Playing videos outside the supported H.264 MP4 format in the app; they open
   in your system player. Attachments over 64 MiB download only when you click
   them, never automatically.

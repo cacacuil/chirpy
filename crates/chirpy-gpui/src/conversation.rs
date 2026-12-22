@@ -625,12 +625,14 @@ impl Shell {
                 let mut caption = (!text.is_empty()).then_some(text);
                 let mut mentions = Some(mentions);
                 let mut quoting = quoting;
+                let view_once =
+                    thread.attached.sends_once() && ChatKind::from_id(&chat) != ChatKind::Broadcast;
                 if !files.is_empty() {
                     commands.push(Command::SendFiles {
                         chat: chat.clone(),
                         paths: files,
                         documents: thread.attached.as_files,
-                        view_once: false,
+                        view_once,
                         caption: caption.take(),
                         mentions: mentions.take().unwrap_or_default(),
                         quoting: quoting.take(),
@@ -642,7 +644,7 @@ impl Shell {
                         width: picture.width,
                         height: picture.height,
                         rgba: Arc::unwrap_or_clone(picture.rgba),
-                        view_once: false,
+                        view_once,
                         caption: caption.take(),
                         mentions: mentions.take().unwrap_or_default(),
                         quoting: quoting.take(),

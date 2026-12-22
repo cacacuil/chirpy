@@ -118,9 +118,8 @@ number is not a feature.
 [0.1.0-beta.7](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.7).
 Expect rough edges, and use a burner number.
 
-Still on the way: a business number's own catalog, creating call links and
-communities, screen sharing, publishing to channels and sending view-once
-pictures. The list is in
+Still on the way: a business number's own catalog on every account, screen
+sharing in calls and pictures in channel posts. The list is in
 [current limitations](docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet).
 
 ## Install

@@ -22,7 +22,7 @@ use gpui_kit_assets::IconName;
 
 use chirpy_core::audio::Recorder;
 use chirpy_core::backend::Command;
-use chirpy_core::model::{PollDraft, PollRefusal};
+use chirpy_core::model::{ChatKind, PollDraft, PollRefusal};
 use chirpy_core::store::ChatKey;
 
 use crate::scale::px;
@@ -419,11 +419,31 @@ pub(crate) struct Attached {
     pub(crate) pictures: Vec<Pasted>,
     /// Send every file as a document with its original bytes.
     pub(crate) as_files: bool,
+    /// Send the one staged photo to be seen once. Read through
+    /// [`Attached::sends_once`]: it holds only while the photo is alone.
+    pub(crate) once: bool,
     /// Where each cropped file came from, so cropping it again starts from
     /// the original and its crop.
     pub(crate) origins: HashMap<PathBuf, chirpy_core::model::PictureOrigin>,
     /// What each cropped file shows in the strip.
     pub(crate) thumbnails: HashMap<PathBuf, Pasted>,
+}
+
+impl Attached {
+    /// Whether what is staged may be sent to be seen once: one photo, not
+    /// sent as a file. WhatsApp takes nothing else from a linked device.
+    pub(crate) fn may_send_once(&self) -> bool {
+        match (self.paths.as_slice(), self.pictures.len()) {
+            ([], 1) => true,
+            ([path], 0) => !self.as_files && chirpy_core::model::is_view_once_photo_file(path),
+            _ => false,
+        }
+    }
+
+    /// Whether the staged photo goes out to be seen once.
+    pub(crate) fn sends_once(&self) -> bool {
+        self.once && self.may_send_once()
+    }
 }
 
 /// A picture pasted from the clipboard: straight-alpha RGBA rows.
@@ -785,6 +805,27 @@ impl Shell {
                         })),
                 )
             })
+            // A channel's posts are public, so nothing there is seen once.
+            .when(
+                thread.attached.may_send_once()
+                    && ChatKind::from_id(&thread.key.chat) != ChatKind::Broadcast,
+                |column| {
+                    column.child(
+                        Switch::new("send-once")
+                            .checked(thread.attached.once)
+                            .label(translated(
+                                self.locale,
+                                "View once: it can be opened one time, on a phone",
+                            ))
+                            .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                if let Some(thread) = &mut this.thread {
+                                    thread.attached.once = *checked;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                },
+            )
             .into_any_element()
     }
 }
@@ -792,6 +833,32 @@ impl Shell {
 #[cfg(test)]
 mod attach_tests {
     use super::*;
+
+    /// WhatsApp takes one photo to be seen once from a linked device, and
+    /// nothing else: the switch's choice holds only while that is staged.
+    #[test]
+    fn only_one_photo_alone_is_sent_to_be_seen_once() {
+        let pasted = || Pasted::new(image::RgbaImage::new(2, 2)).unwrap();
+        let staged = |paths: &[&str], pictures: usize, as_files: bool| Attached {
+            paths: paths.iter().map(PathBuf::from).collect(),
+            pictures: (0..pictures).map(|_| pasted()).collect(),
+            as_files,
+            once: true,
+            ..Attached::default()
+        };
+        assert!(staged(&["photo.jpg"], 0, false).sends_once());
+        assert!(staged(&[], 1, false).sends_once());
+        assert!(!staged(&["photo.jpg"], 0, true).sends_once(), "as a file");
+        assert!(!staged(&["photo.jpg", "second.png"], 0, false).sends_once());
+        assert!(!staged(&["photo.jpg"], 1, false).sends_once());
+        assert!(!staged(&["clip.mp4"], 0, false).sends_once());
+        assert!(!staged(&[], 0, false).sends_once());
+        let unasked = Attached {
+            once: false,
+            ..staged(&["photo.jpg"], 0, false)
+        };
+        assert!(!unasked.sends_once());
+    }
 
     #[test]
     fn a_clipboard_picture_decodes_to_straight_rgba() {

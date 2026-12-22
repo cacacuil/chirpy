@@ -1691,6 +1691,31 @@ impl Drop for GroupCallsOverride {
     }
 }
 
+/// A call link, `https://call.whatsapp.com/voice/<token>`. Anyone holding it
+/// can join the call, so it is never written to the log: its `Debug` hides it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CallLinkUrl(String);
+
+impl CallLinkUrl {
+    /// The link for `token`. Only a link Chirpy itself would open is taken.
+    pub fn new(token: &str, video: bool) -> Option<Self> {
+        let kind = if video { "video" } else { "voice" };
+        let link = format!("https://call.whatsapp.com/{kind}/{token}");
+        crate::safety::call_link(&link).map(|_| Self(link))
+    }
+
+    /// The link as a string. Handle with care: it is a secret.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for CallLinkUrl {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("CallLinkUrl(..)")
+    }
+}
+
 /// What the window says when a call link is clicked while group calls are off: the English
 /// catalog key, translated where it is shown.
 pub const CALL_LINKS_OFF: &str = "Chirpy can't join group calls yet: open the link on your phone.";
@@ -3808,6 +3833,25 @@ pub(crate) fn moved_counters(snapshot: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A made link is one Chirpy would itself join, and never shows in a log.
+    #[test]
+    fn a_call_link_is_well_formed_and_hidden_from_debug() {
+        let voice = CallLinkUrl::new("AbCdEf1234567890", false).unwrap();
+        assert_eq!(
+            voice.as_str(),
+            "https://call.whatsapp.com/voice/AbCdEf1234567890"
+        );
+        assert_eq!(
+            crate::safety::call_link(voice.as_str()),
+            Some(("AbCdEf1234567890".to_owned(), false))
+        );
+        let video = CallLinkUrl::new("AbCdEf1234567890", true).unwrap();
+        assert!(video.as_str().contains("/video/"));
+        assert!(!format!("{voice:?}").contains("AbCdEf"));
+        assert!(CallLinkUrl::new("", false).is_none());
+        assert!(CallLinkUrl::new("a/b?c=d", false).is_none());
+    }
 
     #[test]
     fn media_stats_name_only_the_counters_that_moved() {

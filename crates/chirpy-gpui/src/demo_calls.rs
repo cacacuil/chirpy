@@ -78,6 +78,13 @@ impl DemoCalls {
                     events.push(Event::Call(Box::new(call)));
                 }
             }
+            Command::CreateCallLink { video } => {
+                events.push(Event::CallLinkCreated {
+                    video: *video,
+                    result: chirpy_core::calls::CallLinkUrl::new("DemoCallLink2024", *video)
+                        .ok_or_else(|| "The demo's call link is not well formed".to_owned()),
+                });
+            }
             Command::JoinCallLink {
                 video,
                 generation,
