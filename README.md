@@ -114,7 +114,7 @@ number is not a feature.
 ## Where it stands
 
 **Beta.** The latest release is
-[0.1.0-beta.6](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.6).
+[0.1.0-beta.7](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.7).
 Expect rough edges, and use a burner number.
 
 Still on the way: a business number's own catalog, creating call links and
