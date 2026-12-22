@@ -1136,6 +1136,32 @@ fn device_name() -> String {
     }
 }
 
+/// Names another kind of device to link as, for finding out what WhatsApp
+/// serves to which kind: `unknown` (whatsapp-rust's own default) or `chrome`.
+/// Never set by default.
+pub const DEVICE_TYPE_VARIABLE: &str = "CHIRPY_DEVICE_TYPE";
+
+/// The kind of device WhatsApp is told this is, which picks the icon under
+/// Linked devices. It is read at pairing only, so a number linked before the
+/// variable was set keeps the kind it was linked as.
+fn device_type() -> wa::device_props::PlatformType {
+    let named = std::env::var(DEVICE_TYPE_VARIABLE).ok();
+    let kind = device_type_named(named.as_deref());
+    if kind != wa::device_props::PlatformType::DESKTOP {
+        tracing::info!("{DEVICE_TYPE_VARIABLE} is set: a number linked now links as {kind:?}");
+    }
+    kind
+}
+
+fn device_type_named(name: Option<&str>) -> wa::device_props::PlatformType {
+    use wa::device_props::PlatformType;
+    match name.map(|name| name.trim().to_ascii_lowercase()).as_deref() {
+        Some("unknown") => PlatformType::UNKNOWN,
+        Some("chrome") => PlatformType::CHROME,
+        _ => PlatformType::DESKTOP,
+    }
+}
+
 /// App version in WhatsApp device-property format.
 fn app_version() -> wa::device_props::AppVersion {
     let mut parts = env!("CARGO_PKG_VERSION")
@@ -3851,7 +3877,7 @@ impl Worker {
                 DevicePropsOverride::new()
                     .with_os(device_name())
                     .with_version(app_version())
-                    .with_platform_type(wa::device_props::PlatformType::DESKTOP),
+                    .with_platform_type(device_type()),
             )
             .with_event_handler(UiEvents {
                 sender,
@@ -16769,6 +16795,17 @@ fn clear_boundary(read: crate::archive::Result<Vec<Message>>) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_links_as_a_desktop_app_unless_another_kind_is_named() {
+        use wa::device_props::PlatformType;
+        assert_eq!(device_type_named(None), PlatformType::DESKTOP);
+        assert_eq!(device_type_named(Some(" Unknown ")), PlatformType::UNKNOWN);
+        assert_eq!(device_type_named(Some("chrome")), PlatformType::CHROME);
+        // A word it does not know changes nothing.
+        assert_eq!(device_type_named(Some("phone")), PlatformType::DESKTOP);
+        assert_eq!(device_type_named(Some("")), PlatformType::DESKTOP);
+    }
     use std::io::Cursor;
 
     #[test]

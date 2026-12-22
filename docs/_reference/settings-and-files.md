@@ -306,6 +306,17 @@ During a call the log also records the call's numbers every few seconds: the
 video rate, loss and keyframes in each direction, and the audio devices'
 health. They are counts and sizes only.
 
+### Linking as another kind of device
+
+Chirpy links a number as a desktop app, which is the computer icon under
+**Linked devices** on the phone. To find out whether WhatsApp serves something
+(a business catalog, say) only to another kind of device, start Chirpy with
+`CHIRPY_DEVICE_TYPE` set to `unknown` (the protocol library's own default) or
+`chrome`, then link the number. WhatsApp reads the kind only while a number is
+linked, so a number linked earlier has to be unlinked and linked again, and it
+keeps the kind it was linked as after the variable is gone. Without the
+variable nothing changes.
+
 ### Saving a call's video for diagnosis
 
 To work on a video call's picture quality, start Chirpy with
