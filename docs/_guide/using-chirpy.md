@@ -679,7 +679,10 @@ changes the description, address, email and up to two websites, and **Save**
 writes them to WhatsApp; the category and hours are changed in the WhatsApp
 Business app. **View catalog** lists the number's own products with their
 pictures, prices and whether a product is hidden or out of stock. Products are
-added and changed in the WhatsApp Business app. Chirpy cannot show other
+added and changed in the WhatsApp Business app. When the catalog cannot be
+read, Chirpy says what to look at, shows the line the protocol library gave
+for the step that failed (it names no account and no product, and is what a
+bug report needs), and offers **Try again**. Chirpy cannot show other
 businesses' catalogs yet: the protocol library reads those only with an
 application key Chirpy does not have. Chirpy never sends greeting, away or other
 automatic messages.

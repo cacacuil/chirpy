@@ -2216,7 +2216,7 @@ whatsapp-does-not-allow-8cf6f670 = WhatsApp does not allow this account to creat
 
 whatsapp-has-temporarily-blocked-8b213d36 = WhatsApp has temporarily blocked this account ({"{"}:?{"}"})
 
-whatsapp-refused-this-request-158fc438 = WhatsApp refused this request. Chirpy's log names the step that failed.
+whatsapp-refused-this-request-da4f3985 = WhatsApp refused this request. The line below names the step that failed.
 
 whatsapp-rejected-this-version-ff9eeaa2 = WhatsApp rejected this version of Chirpy. Update the app
 

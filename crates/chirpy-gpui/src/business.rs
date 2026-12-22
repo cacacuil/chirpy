@@ -26,8 +26,8 @@ use gpui_kit_assets::IconName;
 use chirpy_core::backend::{Command, Event};
 use chirpy_core::i18n::Locale;
 use chirpy_core::model::{
-    AccountId, BusinessDay, BusinessFailure, BusinessProfile, BusinessProfileEdit, DayHours,
-    OpenNow, Product, clock,
+    AccountId, BusinessDay, BusinessFailure, BusinessProfile, BusinessProfileEdit, CatalogFailure,
+    DayHours, OpenNow, Product, clock,
 };
 use chirpy_core::store::ChatKey;
 
@@ -53,7 +53,7 @@ pub(crate) struct Business {
     /// A save on its way.
     saving: bool,
     /// Our own catalog, once asked for: `None` while it loads.
-    catalogs: HashMap<AccountId, Option<Result<Vec<Product>, BusinessFailure>>>,
+    catalogs: HashMap<AccountId, Option<Result<Vec<Product>, CatalogFailure>>>,
     /// The profiles whose whole week of hours is unfolded.
     week_shown: HashSet<ChatKey>,
 }
@@ -500,30 +500,38 @@ impl Shell {
                 .text_color(tokens.muted_foreground)
                 .child(text)
         };
+        // The button that asks for the catalog, the first time or again.
+        let ask = |label: SharedString, cx: &mut Context<Self>| {
+            let asking = account.clone();
+            h_flex().child(
+                button("business-catalog", label, Look::Plain, tokens).on_click(cx.listener(
+                    move |this, _: &ClickEvent, _, cx| {
+                        this.business.catalogs.insert(asking.clone(), None);
+                        this.manager.send(&asking, Command::FetchCatalog);
+                        cx.notify();
+                    },
+                )),
+            )
+        };
         let products = match self.business.catalogs.get(account) {
-            None => {
-                let asking = account.clone();
-                return h_flex()
-                    .child(
-                        button(
-                            "business-catalog",
-                            translated(locale, "View catalog"),
-                            Look::Plain,
-                            tokens,
-                        )
-                        .on_click(cx.listener(
-                            move |this, _: &ClickEvent, _, cx| {
-                                this.business.catalogs.insert(asking.clone(), None);
-                                this.manager.send(&asking, Command::FetchCatalog);
-                                cx.notify();
-                            },
-                        )),
-                    )
-                    .into_any_element();
-            }
+            None => return ask(translated(locale, "View catalog"), cx).into_any_element(),
             Some(None) => return note(translated(locale, "Loading…")).into_any_element(),
-            Some(Some(Err(failure))) => {
-                return note(failure_text(locale, *failure)).into_any_element();
+            // What to do about it, the library's own words for what failed,
+            // which a bug report needs, and a way to ask again.
+            Some(Some(Err(failed))) => {
+                return v_flex()
+                    .gap(px(8.))
+                    .child(note(failure_text(locale, failed.failure)))
+                    .when_some(failed.detail.clone(), |column, detail| {
+                        column.child(
+                            div()
+                                .text_size(size::meta())
+                                .text_color(tokens.muted_foreground)
+                                .child(detail),
+                        )
+                    })
+                    .child(ask(translated(locale, "Try again"), cx))
+                    .into_any_element();
             }
             Some(Some(Ok(products))) => products,
         };
@@ -732,7 +740,7 @@ fn failure_text(locale: Locale, failure: BusinessFailure) -> SharedString {
         BusinessFailure::Failed => translated(locale, "WhatsApp did not answer. Try again later."),
         BusinessFailure::Refused => translated(
             locale,
-            "WhatsApp refused this request. Chirpy's log names the step that failed.",
+            "WhatsApp refused this request. The line below names the step that failed.",
         ),
         BusinessFailure::Recovery => translated(
             locale,

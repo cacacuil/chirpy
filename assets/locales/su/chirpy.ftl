@@ -2098,7 +2098,7 @@ whatsapp-did-not-answer-59fe5136 = WhatsApp teu ngajawab. Cobian deui engké.
 
 could-not-reach-meta-6cb23546 = Teu tiasa nyambung ka layanan katalog Meta. Pariksa sambungan atanapi proxy, teras cobian deui.
 
-whatsapp-refused-this-request-158fc438 = WhatsApp nolak pamundut ieu. Log Chirpy nyebatkeun léngkah anu gagal.
+whatsapp-refused-this-request-da4f3985 = WhatsApp nolak pamundut ieu. Baris di handap nyebatkeun léngkah anu gagal.
 
 whatsapp-wants-this-account-7d295510 = WhatsApp mundut akun ieu dipulihkeun heula. Buka WhatsApp Business dina HP, tuturkeun pamundutna, teras cobian deui.
 

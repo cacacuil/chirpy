@@ -10,7 +10,9 @@
 
 use super::*;
 use crate::backend::BusinessAnswer;
-use crate::model::{BusinessDay, BusinessFailure, BusinessProfileEdit, DayHours, Product};
+use crate::model::{
+    BusinessDay, BusinessFailure, BusinessProfileEdit, CatalogFailure, DayHours, Product,
+};
 use whatsapp_rust::{BusinessHourMode, CatalogOptions, DayOfWeek, ProductAvailability};
 
 /// The most products shown from a catalog.
@@ -80,7 +82,9 @@ impl Worker {
     pub(super) fn fetch_catalog(&mut self) {
         let own = self.me_pn.as_deref().and_then(Self::jid_of);
         let (Some(client), Some(own)) = (self.client.clone(), own) else {
-            return self.business_answered(BusinessAnswer::Catalog(Err(BusinessFailure::Offline)));
+            return self.business_answered(BusinessAnswer::Catalog(Err(
+                BusinessFailure::Offline.into()
+            )));
         };
         let dir = self.dirs.media_cache_dir().join("catalog");
         let commands = self.commands.clone();
@@ -107,7 +111,7 @@ async fn own_catalog(
     client: &Client,
     own: Jid,
     dir: PathBuf,
-) -> Result<Vec<Product>, BusinessFailure> {
+) -> Result<Vec<Product>, CatalogFailure> {
     let options = CatalogOptions::default()
         .with_limit(CATALOG_LIMIT)
         .with_image_dimensions(PRODUCT_PICTURE, PRODUCT_PICTURE);
@@ -120,8 +124,12 @@ async fn own_catalog(
             let cause = std::error::Error::source(&error)
                 .map(|cause| format!(" ({cause})"))
                 .unwrap_or_default();
-            tracing::warn!("could not read the catalog: {error}{cause}");
-            catalog_failure(&error)
+            let detail = format!("{error}{cause}");
+            tracing::warn!("could not read the catalog: {detail}");
+            CatalogFailure {
+                failure: catalog_failure(&error),
+                detail: Some(detail),
+            }
         })?;
     let products: Vec<(Product, Option<String>)> =
         catalog.products.iter().map(product_of).collect();
@@ -135,7 +143,7 @@ async fn own_catalog(
             .collect()
     })
     .await
-    .map_err(|_| BusinessFailure::Failed)?;
+    .map_err(|_| CatalogFailure::from(BusinessFailure::Failed))?;
     Ok(pictures)
 }
 

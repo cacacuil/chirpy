@@ -2098,7 +2098,7 @@ whatsapp-did-not-answer-59fe5136 = WhatsApp tidak menjawab. Coba lagi nanti.
 
 could-not-reach-meta-6cb23546 = Tidak bisa menghubungi layanan katalog Meta. Periksa koneksi atau proxy, lalu coba lagi.
 
-whatsapp-refused-this-request-158fc438 = WhatsApp menolak permintaan ini. Log Chirpy menyebut langkah yang gagal.
+whatsapp-refused-this-request-da4f3985 = WhatsApp menolak permintaan ini. Baris di bawah menyebut langkah yang gagal.
 
 whatsapp-wants-this-account-7d295510 = WhatsApp meminta akun ini dipulihkan dulu. Buka WhatsApp Business di ponsel, ikuti permintaannya, lalu coba lagi.
 

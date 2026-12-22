@@ -3370,6 +3370,26 @@ pub fn price(amount_1000: i64, currency: Option<&str>) -> String {
     }
 }
 
+/// A catalog read that failed: what to tell the person, and the library's
+/// own words for it. Those name the step that failed or a code, never the
+/// account or its catalog, so the window shows them as they are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CatalogFailure {
+    /// What it means for the person.
+    pub failure: BusinessFailure,
+    /// The library's wording, when the library answered.
+    pub detail: Option<String>,
+}
+
+impl From<BusinessFailure> for CatalogFailure {
+    fn from(failure: BusinessFailure) -> Self {
+        Self {
+            failure,
+            detail: None,
+        }
+    }
+}
+
 /// Why a business request came back without an answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BusinessFailure {

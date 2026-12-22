@@ -2006,7 +2006,7 @@ pub enum Event {
     /// Our own business profile was written, or why not.
     BusinessProfileSaved(Result<(), crate::model::BusinessFailure>),
     /// Our own catalog, or why it could not be read.
-    Catalog(Result<Vec<crate::model::Product>, crate::model::BusinessFailure>),
+    Catalog(Result<Vec<crate::model::Product>, crate::model::CatalogFailure>),
     /// What a channel link leads to.
     ChannelPreview {
         /// The link's code.
@@ -2620,7 +2620,7 @@ pub enum BusinessAnswer {
     /// Our own profile was written.
     Saved(Result<(), crate::model::BusinessFailure>),
     /// Our own catalog was read.
-    Catalog(Result<Vec<crate::model::Product>, crate::model::BusinessFailure>),
+    Catalog(Result<Vec<crate::model::Product>, crate::model::CatalogFailure>),
 }
 
 /// WhatsApp's answer to a group management command, read on the runtime and

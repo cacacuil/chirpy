@@ -2098,7 +2098,7 @@ whatsapp-did-not-answer-59fe5136 = WhatsApp ora mangsuli. Jajal maneh mengko.
 
 could-not-reach-meta-6cb23546 = Ora bisa nyambung menyang layanan katalog Meta. Priksa sambungan utawa proxy, banjur jajal maneh.
 
-whatsapp-refused-this-request-158fc438 = WhatsApp nolak panjaluk iki. Log Chirpy nyebutake langkah sing gagal.
+whatsapp-refused-this-request-da4f3985 = WhatsApp nolak panjaluk iki. Larik ing ngisor nyebutake langkah sing gagal.
 
 whatsapp-wants-this-account-7d295510 = WhatsApp njaluk akun iki dipulihake dhisik. Bukak WhatsApp Business ing HP, tindakake panjaluke, banjur jajal maneh.
 
