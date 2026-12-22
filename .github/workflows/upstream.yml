@@ -1,0 +1,50 @@
+name: Upstream
+
+# Lists what ZapFast and whatsapp-rust changed since docs/UPSTREAM.md was
+# last brought up to date, in one issue labelled `upstream`. It only reads
+# and reports: commits are still read, picked and recorded by hand.
+on:
+  schedule:
+    # Mondays, 02:17 UTC.
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream
+  cancel-in-progress: true
+
+jobs:
+  upstream:
+    name: upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The fork point's history, to list ZapFast's commits after it.
+          fetch-depth: 0
+      - name: Read both upstreams
+        id: read
+        run: |
+          python3 scripts/upstream.py > "$RUNNER_TEMP/report.md"
+          head -c 60000 "$RUNNER_TEMP/report.md" | tee -a "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/issue.md"
+      - name: Keep one issue with the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.read.outputs.new }}
+        run: |
+          gh label create upstream --description "Upstream changes to read" --color 5319e7 --force
+          issue=$(gh issue list --label upstream --state open --json number --jq '.[0].number // empty')
+          if [ "$NEW" -gt 0 ]; then
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --body-file "$RUNNER_TEMP/issue.md"
+            else
+              gh issue create --title "Upstream changes to read" --label upstream --body-file "$RUNNER_TEMP/issue.md"
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Nothing left to read: docs/UPSTREAM.md is up to date."
+          fi

@@ -13,12 +13,22 @@ Chirpy is a one-time hard fork of ZapFast.
 Issue and pull request numbers in code comments written before the fork
 (`#1087`, `crmne/zapfast#144`, …) refer to ZapFast's tracker, not this one.
 
-## Tracking (monthly)
+## Tracking
 
 ```sh
-git fetch upstream
-git log --oneline 88786e7..upstream/main -- src/backend* src/archive* src/model.rs src/calls.rs src/call_audio Cargo.toml
+python3 scripts/upstream.py
 ```
+
+It fetches ZapFast and whatsapp-rust and lists the commits after the two
+"Last ... commit read" lines on this page, first the ZapFast commits that
+touch a file `chirpy-core` still has and the whatsapp-rust commits about the
+client version, LID, history, app state, pairing or calls. It changes
+nothing. The `Upstream` workflow runs it every Monday and keeps one issue
+labelled `upstream` with the list, which it closes once nothing is left to
+read.
+
+After reading, record each decision below and move the "Last ... commit
+read" line, or the same commits are listed again.
 
 Cherry-pick bug fixes by hand (backend, archive, protocol, calls). Never
 merge upstream wholesale: the interface is being replaced, and names,
@@ -95,6 +105,9 @@ Move it on purpose, one move per commit, never as part of other work.
 It was not committed because step 4 could not run here (no burner numbers
 or devices). The move is the one-line change above plus `cargo update -p
 whatsapp-rust` in both workspaces.
+
+Last whatsapp-rust commit read: `b05534fd` (2026-12-19), `main` as the trial
+read it. Next review: from there.
 
 | Date | From | To | Burner suite | Chirpy commit |
 |---|---|---|---|---|
