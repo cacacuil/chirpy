@@ -12,6 +12,7 @@ An open-source desktop client written in Rust, for macOS, Windows and Linux.</p>
   <a href="docs/_guide/getting-started.md">Getting started</a> ·
   <a href="docs/_guide/using-chirpy.md">User guide</a> ·
   <a href="docs/_reference/benchmarks.md">Benchmarks</a> ·
+  <a href="docs/_reference/compared-with-whatsapp.md">Compared with WhatsApp</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -100,6 +101,9 @@ or servers of ours.
 - Light, dark or following the system, twelve palettes included, and themes
   of your own as small JSON files. A wallpaper per number.
 - A tray icon, start at login, zoom from the keyboard.
+
+Every WhatsApp feature beside what Chirpy does with it:
+[Chirpy and WhatsApp, feature by feature](docs/_reference/compared-with-whatsapp.md).
 
 ## What it will never do
 
