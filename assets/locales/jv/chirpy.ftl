@@ -2096,6 +2096,12 @@ websites-c703ea5b = Situs web
 
 whatsapp-did-not-answer-59fe5136 = WhatsApp ora mangsuli. Jajal maneh mengko.
 
+could-not-reach-meta-6cb23546 = Ora bisa nyambung menyang layanan katalog Meta. Priksa sambungan utawa proxy, banjur jajal maneh.
+
+whatsapp-refused-this-request-158fc438 = WhatsApp nolak panjaluk iki. Log Chirpy nyebutake langkah sing gagal.
+
+whatsapp-wants-this-account-7d295510 = WhatsApp njaluk akun iki dipulihake dhisik. Bukak WhatsApp Business ing HP, tindakake panjaluke, banjur jajal maneh.
+
 labels-sync-with-your-28cacb76 = Label nyinkron karo HP-mu: label WhatsApp Business, utawa dhaptar ing akun pribadi. Wong sing kok ajak chat ora weruh.
 
 closed-now-opens-time-cb8140d8 = Saiki tutup · bukak { $time }

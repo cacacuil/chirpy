@@ -116,11 +116,12 @@ async fn own_catalog(
         .get_catalog(&own, &options)
         .await
         .map_err(|error| {
-            tracing::warn!("could not read the catalog: {error}");
-            match error {
-                whatsapp_rust::BusinessError::OwnCatalogUnsupported => BusinessFailure::NotBusiness,
-                _ => BusinessFailure::Failed,
-            }
+            // The cause too: "IQ request failed" alone names no reason.
+            let cause = std::error::Error::source(&error)
+                .map(|cause| format!(" ({cause})"))
+                .unwrap_or_default();
+            tracing::warn!("could not read the catalog: {error}{cause}");
+            catalog_failure(&error)
         })?;
     let products: Vec<(Product, Option<String>)> =
         catalog.products.iter().map(product_of).collect();
@@ -136,6 +137,24 @@ async fn own_catalog(
     .await
     .map_err(|_| BusinessFailure::Failed)?;
     Ok(pictures)
+}
+
+/// What a failed catalog read tells the person: whether to wait, to look at
+/// the phone, or to look at the network.
+fn catalog_failure(error: &whatsapp_rust::BusinessError) -> BusinessFailure {
+    use whatsapp_rust::BusinessError as E;
+    use whatsapp_rust::request::IqError;
+    match error {
+        E::OwnCatalogUnsupported => BusinessFailure::NotBusiness,
+        E::CatalogOwnerRecoveryRequired => BusinessFailure::Recovery,
+        E::CatalogTransport | E::CatalogHttp(_) => BusinessFailure::Unreachable,
+        E::Request(IqError::Timeout | IqError::NotConnected) => BusinessFailure::Failed,
+        // The nonce WhatsApp sends after the request never came.
+        E::CatalogOwnerAuthentication {
+            stage: "nonce notification",
+        } => BusinessFailure::Failed,
+        _ => BusinessFailure::Refused,
+    }
 }
 
 /// Downloads a product picture once into `dir`, named by its address.
@@ -285,6 +304,30 @@ fn filled(text: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_catalog_read_says_what_to_look_at() {
+        use whatsapp_rust::BusinessError as E;
+        use whatsapp_rust::request::IqError;
+        let authentication = |stage| E::CatalogOwnerAuthentication { stage };
+        for (error, failure) in [
+            (E::OwnCatalogUnsupported, BusinessFailure::NotBusiness),
+            (E::CatalogOwnerRecoveryRequired, BusinessFailure::Recovery),
+            (E::CatalogTransport, BusinessFailure::Unreachable),
+            (E::Request(IqError::Timeout), BusinessFailure::Failed),
+            (
+                authentication("nonce notification"),
+                BusinessFailure::Failed,
+            ),
+            (authentication("nonce request"), BusinessFailure::Refused),
+            (
+                E::CatalogGraphQl { code: Some(190) },
+                BusinessFailure::Refused,
+            ),
+        ] {
+            assert_eq!(catalog_failure(&error), failure, "{error}");
+        }
+    }
 
     #[test]
     fn a_profile_keeps_its_open_days_in_order_and_drops_blanks() {

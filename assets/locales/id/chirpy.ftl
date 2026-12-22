@@ -2096,6 +2096,12 @@ websites-c703ea5b = Situs web
 
 whatsapp-did-not-answer-59fe5136 = WhatsApp tidak menjawab. Coba lagi nanti.
 
+could-not-reach-meta-6cb23546 = Tidak bisa menghubungi layanan katalog Meta. Periksa koneksi atau proxy, lalu coba lagi.
+
+whatsapp-refused-this-request-158fc438 = WhatsApp menolak permintaan ini. Log Chirpy menyebut langkah yang gagal.
+
+whatsapp-wants-this-account-7d295510 = WhatsApp meminta akun ini dipulihkan dulu. Buka WhatsApp Business di ponsel, ikuti permintaannya, lalu coba lagi.
+
 labels-sync-with-your-28cacb76 = Label tersinkron dengan HP kamu: label WhatsApp Business, atau daftar di akun pribadi. Orang yang kamu ajak chat tidak melihatnya.
 
 closed-now-opens-time-cb8140d8 = Tutup sekarang · buka { $time }

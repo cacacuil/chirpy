@@ -3377,8 +3377,14 @@ pub enum BusinessFailure {
     Offline,
     /// The number is not a WhatsApp Business account.
     NotBusiness,
-    /// WhatsApp refused or did not answer.
+    /// WhatsApp did not answer.
     Failed,
+    /// WhatsApp answered and refused.
+    Refused,
+    /// WhatsApp wants the account recovered on the phone first.
+    Recovery,
+    /// Meta's catalog service could not be reached.
+    Unreachable,
 }
 
 impl StickerPack {

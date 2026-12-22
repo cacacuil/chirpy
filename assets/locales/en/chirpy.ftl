@@ -510,6 +510,8 @@ could-not-open-the-a3367ca5 = Could not open the device store
 
 could-not-prepare-the-4ddcd1f8 = Could not prepare the message edit
 
+could-not-reach-meta-6cb23546 = Could not reach Meta's catalog service. Check the connection or the proxy, then try again.
+
 could-not-read-part-c4e4148c = Could not read part of the chat history: { $error }
 
 could-not-read-the-2fed4aa5 = Could not read the Signal certificate: { $error }
@@ -2214,7 +2216,11 @@ whatsapp-does-not-allow-8cf6f670 = WhatsApp does not allow this account to creat
 
 whatsapp-has-temporarily-blocked-8b213d36 = WhatsApp has temporarily blocked this account ({"{"}:?{"}"})
 
+whatsapp-refused-this-request-158fc438 = WhatsApp refused this request. Chirpy's log names the step that failed.
+
 whatsapp-rejected-this-version-ff9eeaa2 = WhatsApp rejected this version of Chirpy. Update the app
+
+whatsapp-wants-this-account-7d295510 = WhatsApp wants this account recovered first. Open WhatsApp Business on the phone, follow what it asks, then try again.
 
 when-a-group-mentions-54b6db78 = When a group mentions you or replies to you.
 

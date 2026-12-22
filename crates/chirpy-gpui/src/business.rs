@@ -730,6 +730,18 @@ fn failure_text(locale: Locale, failure: BusinessFailure) -> SharedString {
             "This number is not a WhatsApp Business account. A business profile and catalog are set up in the WhatsApp Business app.",
         ),
         BusinessFailure::Failed => translated(locale, "WhatsApp did not answer. Try again later."),
+        BusinessFailure::Refused => translated(
+            locale,
+            "WhatsApp refused this request. Chirpy's log names the step that failed.",
+        ),
+        BusinessFailure::Recovery => translated(
+            locale,
+            "WhatsApp wants this account recovered first. Open WhatsApp Business on the phone, follow what it asks, then try again.",
+        ),
+        BusinessFailure::Unreachable => translated(
+            locale,
+            "Could not reach Meta's catalog service. Check the connection or the proxy, then try again.",
+        ),
     }
 }
 

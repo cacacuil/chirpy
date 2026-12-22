@@ -2096,6 +2096,12 @@ websites-c703ea5b = Situs wéb
 
 whatsapp-did-not-answer-59fe5136 = WhatsApp teu ngajawab. Cobian deui engké.
 
+could-not-reach-meta-6cb23546 = Teu tiasa nyambung ka layanan katalog Meta. Pariksa sambungan atanapi proxy, teras cobian deui.
+
+whatsapp-refused-this-request-158fc438 = WhatsApp nolak pamundut ieu. Log Chirpy nyebatkeun léngkah anu gagal.
+
+whatsapp-wants-this-account-7d295510 = WhatsApp mundut akun ieu dipulihkeun heula. Buka WhatsApp Business dina HP, tuturkeun pamundutna, teras cobian deui.
+
 labels-sync-with-your-28cacb76 = Label disinkronkeun jeung HP anjeun: label WhatsApp Business, atawa daptar dina akun pribadi. Jalma anu diajak chat teu ningali.
 
 closed-now-opens-time-cb8140d8 = Ayeuna tutup · buka { $time }
