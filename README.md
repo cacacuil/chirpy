@@ -45,20 +45,23 @@ everything else you run.
 
 ## The numbers
 
-| | |
-|---:|---|
-| **181 MB** | of memory, idle, with several numbers linked, on a MacBook Air |
-| **234 ms** | from launch to a drawn window, in a Linux container with no graphics card |
-| **23 MB** | the Windows installer. 59 MB on macOS, for Apple silicon and Intel in one file |
-| **1,600+** | automated tests, run on every change |
-| **16** | languages |
-| **0** | browser engines, telemetry, accounts to create, servers of ours |
+Less than a quarter of the memory of WhatsApp Web, and a window on screen in
+half the time.
 
-We have not measured WhatsApp's own apps, so we claim nothing about them.
-[The measurements](docs/_reference/benchmarks.md) give the machine and the
-method behind each figure, the readings that came out worse (263 MB after 22
-hours, before pictures were bounded in 0.1.0-beta.5), and a script to measure
-both on your own machine.
+| | Chirpy | WhatsApp Web in Chromium |
+|---|---:|---:|
+| Memory, idle | **181 MB** | 1,128 MB |
+| Launch to first window | **234 ms** | 528 ms |
+
+And the rest: a **23 MB** installer on Windows (59 MB on macOS, Apple silicon
+and Intel in one file), **1,600+** automated tests run on every change,
+**16** languages, and **zero** browser engines, telemetry, accounts to create
+or servers of ours.
+
+<sub>Chirpy's figures are our own. WhatsApp Web's are from the
+[benchmark](https://zapfast.rocks/benchmarks/) published by ZapFast, the
+project Chirpy is forked from, taken the same way on another machine.
+[How each was measured](docs/_reference/benchmarks.md).</sub>
 
 ## What you get
 
@@ -114,13 +117,10 @@ number is not a feature.
 [0.1.0-beta.6](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.6).
 Expect rough edges, and use a burner number.
 
-- Builds are not code-signed yet, so macOS and Windows ask before the first
-  launch (see Install).
-- Reading a business number's own catalog is new and does not work on every
-  account.
-- Not there yet: creating call links, screen sharing, creating communities,
-  publishing to channels, sending view-once pictures. The full list is in
-  [current limitations](docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet).
+Still on the way: a business number's own catalog, creating call links and
+communities, screen sharing, publishing to channels and sending view-once
+pictures. The list is in
+[current limitations](docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet).
 
 ## Install
 

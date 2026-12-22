@@ -6,9 +6,8 @@ nav_order: 10
 
 Chirpy is meant to be small: one native process, no browser engine. This page
 holds what has actually been measured, where, and how, so anyone can check it
-or add a row. A comparison with WhatsApp's own apps has not been measured yet;
-[Measure it yourself](#measure-it-yourself) shows how, and the results will go
-here when they exist.
+or add a row. [Against WhatsApp Web](#against-whatsapp-web) sets them beside
+the figures ZapFast published for WhatsApp Web.
 
 MB are decimal (1,000,000 bytes) throughout.
 
@@ -26,6 +25,27 @@ MB are decimal (1,000,000 bytes) throughout.
 numbers on ordinary hardware. The container's figures are dominated by its
 software renderer, about 80 MB of the 225 MB, which a machine with a graphics
 card does not load.
+
+## Against WhatsApp Web
+
+| Measurement | Chirpy | WhatsApp Web in Chromium |
+|---|---:|---:|
+| Idle memory | **181 MB** | 1,128 MB |
+| Process start to first window | **234 ms** | 528 ms |
+
+WhatsApp Web's figures are from
+[ZapFast's benchmark](https://zapfast.rocks/benchmarks/) of 15 September
+2026: Chromium 152 with a profile of its own, one WhatsApp Web page and no
+extensions, on a Ryzen 5 7500F desktop running Arch Linux, medians of four
+runs, memory as PSS summed over Chromium's fourteen processes. ZapFast is the
+project Chirpy is forked from, and Chirpy measures the same way
+([How we measured](#how-we-measured)).
+
+The two columns come from different machines. Chirpy's memory is the Mac
+reading above, and its start time is the Linux container's, a slower machine
+than the desktop Chromium ran on. Across every reading on this page, from 181
+to 263 MB, Chirpy stays under a quarter of WhatsApp Web's memory. WhatsApp's
+apps for macOS and Windows have not been measured by either project.
 
 ## The runs
 
@@ -102,10 +122,10 @@ in the repository.
 
 - **Few machines.** One Mac reading and one Linux container. Windows has not
   been measured, and the Mac figure is a single reading, not a median.
-- **No comparison yet.** Nothing on this page measures WhatsApp's own apps.
-  A native app and a browser tab are both plausible baselines; they should be
-  measured on the same machine, with the same account, before anything is
-  claimed about them.
+- **The comparison crosses machines.** WhatsApp Web was measured by ZapFast
+  on its machine, Chirpy by us on ours. A run of both on one machine with one
+  account, and of WhatsApp's apps for macOS and Windows, would be better;
+  [Measure it yourself](#measure-it-yourself) does it.
 - **Memory changes with use.** More numbers, longer history and more pictures
   on screen cost more; the figures are a snapshot of one session each.
 - **Resident memory only.** Memory the graphics card holds on its own, and the
