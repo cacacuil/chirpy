@@ -52,6 +52,9 @@ pub struct DemoCalls {
     last_frame: Option<Instant>,
     /// The calls filed so far, oldest first.
     log: Vec<Message>,
+    /// The call's end of a shared screen, held as a real call holds it, with
+    /// whether the camera was on before.
+    screen: Option<(chirpy_core::screen::Feed, bool)>,
 }
 
 impl DemoCalls {
@@ -129,8 +132,11 @@ impl DemoCalls {
             }
             Command::SetCallMuted(muted) => self.change(&mut events, |call| call.muted = *muted),
             Command::SetCallCamera(on) => {
+                // Either way the picture stops being the screen.
+                self.screen = None;
                 // Turning the camera on in a voice call makes it a video call.
                 self.change(&mut events, |call| {
+                    call.sharing_screen = false;
                     call.camera_on = *on;
                     if *on {
                         call.video = true;
@@ -149,6 +155,21 @@ impl DemoCalls {
             }
             Command::SetCallCameraDevice(id) => {
                 self.change(&mut events, |call| call.camera.clone_from(id));
+            }
+            // The window really captures the screen; the sample sends it nowhere.
+            Command::ShareCallScreen(feed) => {
+                let camera_before = match self.screen.take() {
+                    Some((_, before)) => before,
+                    None => self.call.as_ref().is_some_and(|call| call.camera_on),
+                };
+                let sharing = feed.is_some() && self.call.as_ref().is_some_and(|call| call.video);
+                if let (true, Some(feed)) = (sharing, feed) {
+                    self.screen = Some((feed.clone(), camera_before));
+                }
+                self.change(&mut events, |call| {
+                    call.sharing_screen = sharing;
+                    call.camera_on = !sharing && camera_before;
+                });
             }
             Command::RefreshCallDevices => events.push(Event::CallDevices(Box::new(devices()))),
             Command::LoadCallLog => {
@@ -326,6 +347,7 @@ impl DemoCalls {
         }
         self.steps.clear();
         self.last_frame = None;
+        self.screen = None;
         let Some(mut call) = self.call.take() else {
             return Vec::new();
         };
@@ -574,6 +596,40 @@ mod tests {
         assert!(matches!(&ended[1], Event::CallLog(log)
             if log.len() == 1 && log[0].chat == chirpy_core::model::CALL_LINK_CHAT));
         assert_eq!(ended.len(), 2, "no message is filed in any chat");
+    }
+
+    #[test]
+    fn a_shared_screen_takes_the_cameras_place_and_gives_it_back() {
+        let sharing = |events: &[Event]| match &events[0] {
+            Event::Call(call) => (call.sharing_screen, call.camera_on),
+            other => panic!("expected a call, got {other:?}"),
+        };
+        let mut calls = DemoCalls::default();
+        start(&mut calls, true);
+        make_due(&mut calls);
+        let (screen, feed) = chirpy_core::screen::share();
+        let on = calls
+            .command(&Command::ShareCallScreen(Some(feed)), &Waker::default())
+            .unwrap();
+        assert_eq!(sharing(&on), (true, false));
+        assert!(screen.wanted(), "the call holds the screen while it shares");
+        let off = calls
+            .command(&Command::ShareCallScreen(None), &Waker::default())
+            .unwrap();
+        assert_eq!(sharing(&off), (false, true), "the camera is back as it was");
+        assert!(!screen.wanted());
+        calls.command(&Command::HangupCall, &Waker::default());
+
+        // A voice call has no video to carry a screen, so it lets the screen go.
+        start(&mut calls, false);
+        make_due(&mut calls);
+        let (screen, feed) = chirpy_core::screen::share();
+        let refused = calls
+            .command(&Command::ShareCallScreen(Some(feed)), &Waker::default())
+            .unwrap();
+        assert_eq!(sharing(&refused), (false, false));
+        assert!(!screen.wanted());
+        calls.command(&Command::HangupCall, &Waker::default());
     }
 
     #[test]

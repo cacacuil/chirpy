@@ -304,7 +304,19 @@ protocol. These notes are for coding agents and new contributors.
   updates are withheld during privacy recovery like other private content,
   and a locked chat's call shows only "Locked chat" until its folder opens.
   Calls open the system default devices; the call screen's pickers apply to
-  the running call only and are not saved. Video: `src/camera.rs` reads
+  the running call only and are not saved. A video call can send the screen
+  in the camera's place: the window (`screen_share.rs`) asks first, then
+  captures the main screen through GPUI's `screen-capture` feature
+  (ScreenCaptureKit, the desktop portal or X11 through `zed-scap`, Windows
+  Graphics Capture) and shows each picture to a `chirpy_core::screen::Screen`,
+  which keeps only the newest; the call's capture thread reads the other end
+  (`Feed`, in `Command::ShareCallScreen`) as a `camera::Source` paced at 15
+  pictures a second, so the encoder, the rate control and the keyframes are
+  the camera's own. The library says "this is a screen" only in a group video
+  call (`start_screen_share`); a 1:1 call carries it as its video. The window
+  stops capturing when the call lets go of the feed (`Screen::wanted`), and
+  the camera button or the call's end ends the share. On Linux the feature
+  links `libX11-xcb` (`libx11-xcb-dev` on Debian, `libx11` on Arch). Video: `src/camera.rs` reads
   cameras through linuxvideo on Linux (pure Rust, no build-time bindings) and
   nokhwa on macOS and Windows, converts every layout to YUV 4:2:0, and the
   call's capture thread encodes it with openh264 (Constrained Baseline, 720p

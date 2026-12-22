@@ -41,13 +41,13 @@ output's bindings are generated at build time). libopus and the H.264 decoder
 build from source. On Arch Linux:
 
 ```sh
-sudo pacman -S --needed alsa-lib pipewire clang libxkbcommon wayland cmake perl
+sudo pacman -S --needed alsa-lib pipewire clang libxkbcommon libx11 wayland cmake perl
 ```
 
 On Debian 13, Ubuntu 24.04 or newer:
 
 ```sh
-sudo apt install build-essential cmake perl clang libclang-dev libasound2-dev libpipewire-0.3-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev
+sudo apt install build-essential cmake perl clang libclang-dev libasound2-dev libpipewire-0.3-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libvulkan-dev
 ```
 
 With Nix, `nix develop` provides the toolchain and every native dependency,

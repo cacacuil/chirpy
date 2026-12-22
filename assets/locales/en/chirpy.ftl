@@ -596,6 +596,8 @@ could-not-send-your-97467393 = Could not send your vote. Please try again.
 
 could-not-set-the-7fa93eb3 = Could not set the old archive aside: { $error }
 
+could-not-share-your-069f41e9 = Could not share your screen.
+
 could-not-start-whatsapp-36a5a35b = Could not start WhatsApp: { $error }
 
 could-not-update-privacy-1c98eec5 = Could not update privacy settings.
@@ -793,6 +795,8 @@ event-1cadbed3 = event
 every-number-b8a770dd = Every number
 
 everyone-82825b2c = Everyone
+
+everyone-in-the-call-137ebc72 = Everyone in the call sees your whole screen in place of your camera, with anything that appears on it.
 
 everyone-in-this-chat-a9a8fa12 =
     { $form ->
@@ -1774,6 +1778,10 @@ set-a-password-c52cc3b1 = Set a password
 
 settings-4b058728 = Settings
 
+share-screen-3de5b67c = Share screen
+
+share-your-screen-a8ec8ca6 = Share your screen?
+
 sharing-ended-c7a872ef = Sharing ended
 
 shortcut-97dcc893 = Shortcut
@@ -1839,6 +1847,8 @@ stickers-people-send-you-eebbe326 = Stickers people send you appear here.
 stickers-you-send-appear-9dc16429 = Stickers you send appear here.
 
 still-fetching-from-your-5736ffa7 = Still fetching from your phone. Try again in a moment
+
+stop-sharing-your-screen-8f6ef254 = Stop sharing your screen
 
 storage-34eddf06 = Storage
 
@@ -2289,6 +2299,8 @@ yesterday-93ae68c7 = Yesterday
 yesterday-at-time-0f75d3d7 = Yesterday at { $time }
 
 you-are-already-in-ead46d7e = You are already in this group.
+
+you-are-sharing-your-816148b7 = You are sharing your screen
 
 you-b5bdd13c = You
 

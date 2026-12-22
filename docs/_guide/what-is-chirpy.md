@@ -56,8 +56,10 @@ Feature requests can be discussed within the project's
 [product boundaries](https://github.com/cacacuil/chirpy/blob/main/CONTRIBUTING.md#before-opening-an-issue).
 Chirpy does not currently support:
 
-- Screen sharing in a call, and pictures in a channel post (a channel you run
-  takes text). Group calls work as an experiment (see the guide).
+- Pictures in a channel post (a channel you run takes text). Group calls work
+  as an experiment (see the guide).
+- Sharing one window, or a second monitor, in a call. The main screen can be
+  shared whole.
 - Selecting text across several messages with the mouse. Copy one message's
   text from its menu, or select messages and copy them together.
 - Sending a video or a voice message as view-once. A photo can be.

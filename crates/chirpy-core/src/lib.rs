@@ -27,6 +27,7 @@ pub mod dialogs;
 pub mod emoji_set;
 pub mod geo;
 pub mod group_admin;
+pub mod screen;
 pub use chirpy_l10n as i18n;
 pub mod image;
 pub mod label_edit;

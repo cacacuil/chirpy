@@ -55,6 +55,8 @@ overrides:
       - libegl1
       - libxcb1
       - libxcb-xkb1
+      - libx11-6
+      - libx11-xcb1
       - libxkbcommon0
       - libxkbcommon-x11-0
       - libwayland-client0
@@ -71,6 +73,8 @@ overrides:
       - libEGL.so.1()(64bit)
       - libxcb.so.1()(64bit)
       - libxcb-xkb.so.1()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
       - libxkbcommon.so.0()(64bit)
       - libxkbcommon-x11.so.0()(64bit)
       - libwayland-client.so.0()(64bit)

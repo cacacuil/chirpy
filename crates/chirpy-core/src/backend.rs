@@ -802,6 +802,9 @@ pub enum Command {
     SetCallSpeaker(Option<String>),
     /// Switches the current call's camera node.
     SetCallCameraDevice(Option<String>),
+    /// Sends the screen the window captures in the camera's place in the
+    /// current video call, or (`None`) goes back to how the camera was.
+    ShareCallScreen(Option<crate::screen::Feed>),
     /// Lists the microphones, speakers and cameras the call screen offers.
     RefreshCallDevices,
     /// Reads the account's call entries for the Calls page.

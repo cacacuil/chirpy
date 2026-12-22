@@ -2167,3 +2167,15 @@ view-once-it-can-41ad3c69 = Sepisan deleng: mung bisa dibukak sepisan, ing HP
 voice-call-link-e6f366a5 = Tautan telpon swara
 
 whatsapp-did-not-make-30d9823f = WhatsApp ora nggawe tautan telpon. Coba maneh.
+
+could-not-share-your-069f41e9 = Layarmu ora bisa dibagekake.
+
+everyone-in-the-call-137ebc72 = Kabeh wong ing telpon weruh kabeh layarmu minangka gantine kamera, kalebu apa wae sing katon ing kono.
+
+share-screen-3de5b67c = Bagekake layar
+
+share-your-screen-a8ec8ca6 = Bagekake layarmu?
+
+stop-sharing-your-screen-8f6ef254 = Mandheg mbagekake layar
+
+you-are-sharing-your-816148b7 = Kowe lagi mbagekake layar

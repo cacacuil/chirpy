@@ -70,11 +70,59 @@ pub fn cameras() -> Vec<(String, String)> {
     cameras
 }
 
-/// One open camera, delivering YUV 4:2:0 frames of [`Source::size`].
+/// One open camera, or a shared screen read as one, delivering YUV 4:2:0
+/// frames of [`Source::size`].
 pub struct Source {
-    camera: backend::Camera,
+    input: Input,
     /// The size frames are delivered at, both sides even.
     size: (usize, usize),
+}
+
+enum Input {
+    Camera(backend::Camera),
+    Screen(ScreenInput),
+}
+
+/// A shared screen paced like a camera: one frame every [`SCREEN_INTERVAL`],
+/// the newest picture the window showed, or the last one again when the
+/// screen stood still.
+struct ScreenInput {
+    feed: crate::screen::Feed,
+    /// When the next frame is due.
+    due: std::time::Instant,
+    /// The newest picture read, kept to be written again at another size.
+    held: Option<crate::screen::Frame>,
+    /// The size the caller's buffer last received `held` at, if it did.
+    written: Option<(usize, usize)>,
+}
+
+/// The time between two frames of a shared screen.
+const SCREEN_INTERVAL: std::time::Duration =
+    std::time::Duration::from_micros(1_000_000 / crate::screen::FPS as u64);
+/// How long a screen share waits for its first picture: the system may ask
+/// the person which screen to share, or for permission, before any arrives.
+const SCREEN_STARTUP: std::time::Duration = std::time::Duration::from_secs(15);
+
+impl ScreenInput {
+    /// Waits for the frame's turn, then takes what the window showed since.
+    /// `false` when the window stopped capturing.
+    fn next(&mut self) -> bool {
+        let now = std::time::Instant::now();
+        if self.due > now {
+            std::thread::sleep(self.due - now);
+        }
+        // A reader that fell behind does not send a burst to catch up.
+        self.due = (self.due + SCREEN_INTERVAL).max(std::time::Instant::now());
+        match self.feed.take() {
+            crate::screen::Taken::New(frame) => {
+                self.held = Some(frame);
+                self.written = None;
+                true
+            }
+            crate::screen::Taken::Same => true,
+            crate::screen::Taken::Closed => false,
+        }
+    }
 }
 
 impl Source {
@@ -103,7 +151,47 @@ impl Source {
             size.0,
             size.1
         );
-        Ok(Self { camera, size })
+        Ok(Self {
+            input: Input::Camera(camera),
+            size,
+        })
+    }
+
+    /// Reads a shared screen as a camera would be read. Waits for the
+    /// window's first picture, which gives the screen's shape.
+    pub fn screen(feed: crate::screen::Feed, budget: (usize, usize)) -> Result<Self, String> {
+        let waited = std::time::Instant::now();
+        let first = loop {
+            match feed.take() {
+                crate::screen::Taken::New(frame) => break frame,
+                crate::screen::Taken::Closed => {
+                    return Err("the screen share was stopped before it began".to_owned());
+                }
+                crate::screen::Taken::Same if waited.elapsed() > SCREEN_STARTUP => {
+                    return Err("the screen delivered no picture".to_owned());
+                }
+                crate::screen::Taken::Same => {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            }
+        };
+        let size = fit_even(first.size(), budget);
+        tracing::info!(
+            "[CALL] screen share opened {}x{}, delivering {}x{}",
+            first.size().0,
+            first.size().1,
+            size.0,
+            size.1
+        );
+        Ok(Self {
+            input: Input::Screen(ScreenInput {
+                feed,
+                due: std::time::Instant::now(),
+                held: Some(first),
+                written: None,
+            }),
+            size,
+        })
     }
 
     /// The largest size frames are delivered at, both sides even: the camera's own shape within
@@ -115,15 +203,34 @@ impl Source {
     /// The rate a call plans for, from what the driver granted: a camera that reports under 5
     /// frames a second, or would not say, is taken to deliver 30 (see `granted_fps`).
     pub fn fps(&self) -> u32 {
-        granted_fps(self.camera.mode().fps)
+        match &self.input {
+            Input::Camera(camera) => granted_fps(camera.mode().fps),
+            Input::Screen(_) => crate::screen::FPS,
+        }
     }
 
     /// Waits for the next frame and writes it into `out` as YUV 4:2:0 of `size`: the Y plane,
     /// then U, then V. `size` is [`Source::size`] or a smaller size of the same shape, which is how
     /// a call sends a smaller picture when its path carries less.
     pub fn read(&mut self, out: &mut [u8], size: (usize, usize)) -> Read {
+        let camera = match &mut self.input {
+            Input::Camera(camera) => camera,
+            Input::Screen(screen) => {
+                if !screen.next() {
+                    return Read::Ended;
+                }
+                // A still screen is already in the buffer from the last read.
+                if screen.written != Some(size)
+                    && let Some(frame) = &screen.held
+                {
+                    frame.write_i420(size, out);
+                    screen.written = Some(size);
+                }
+                return Read::Frame(std::time::Instant::now());
+            }
+        };
         let mut taken = None;
-        let converted = self.camera.read(|pixel, data, width, height, stride| {
+        let converted = camera.read(|pixel, data, width, height, stride| {
             taken = Some(std::time::Instant::now());
             let picture = match pixel {
                 Pixel::I420 => planar_to_i420(data, width, height, stride),
@@ -149,11 +256,18 @@ impl Source {
     /// Waits for the next frame and lets it go without converting it: the frames a call does not
     /// send cost a dequeue, not a conversion and a scale of the camera's full picture.
     pub fn skip(&mut self) -> Read {
+        let camera = match &mut self.input {
+            Input::Camera(camera) => camera,
+            Input::Screen(screen) => {
+                return if screen.next() {
+                    Read::Frame(std::time::Instant::now())
+                } else {
+                    Read::Ended
+                };
+            }
+        };
         let mut taken = None;
-        match self
-            .camera
-            .read(|_, _, _, _, _| taken = Some(std::time::Instant::now()))
-        {
+        match camera.read(|_, _, _, _, _| taken = Some(std::time::Instant::now())) {
             Ok(()) => Read::Frame(taken.unwrap_or_else(std::time::Instant::now)),
             Err(error) => {
                 tracing::warn!("[CALL] the camera stopped delivering: {error}");
@@ -164,7 +278,9 @@ impl Source {
 
     /// Stops the stream; the device is released when the source is dropped.
     pub fn stop(&mut self) {
-        self.camera.stop();
+        if let Input::Camera(camera) = &mut self.input {
+            camera.stop();
+        }
     }
 }
 
@@ -1184,11 +1300,10 @@ mod tests {
     fn hardware_yu12_capture_encodes_and_decodes() {
         use openh264::formats::YUVSource as _;
         let mut source = Source::open(None, (1280, 720), 25).expect("camera opens");
-        assert_eq!(
-            source.camera.mode().pixel,
-            Pixel::I420,
-            "select a YU12 camera"
-        );
+        let Input::Camera(camera) = &source.input else {
+            panic!("a camera was opened");
+        };
+        assert_eq!(camera.mode().pixel, Pixel::I420, "select a YU12 camera");
         let (width, height) = source.size();
         let mut frame = vec![0; width * height * 3 / 2];
         let mut encoder = openh264::encoder::Encoder::new().unwrap();

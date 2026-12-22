@@ -405,6 +405,10 @@ pub fn notes(locale: Locale, call: &CallUpdate) -> Vec<String> {
         })
         .collect();
     notes.extend(call.peer_audio.map(|audio| peer_audio_text(locale, audio)));
+    // Never left unsaid: the screen is leaving this computer.
+    if call.sharing_screen {
+        notes.push(gettext(locale, "You are sharing your screen").into_owned());
+    }
     notes
 }
 

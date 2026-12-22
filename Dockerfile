@@ -15,7 +15,7 @@ RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         ca-certificates git build-essential pkg-config cmake perl \
         clang libclang-dev \
-        libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev \
+        libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev \
         libfontconfig-dev libvulkan-dev \
         libasound2-dev libpipewire-0.3-dev \
         fonts-dejavu-core \

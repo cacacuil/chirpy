@@ -193,7 +193,7 @@ jobs:
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ca-certificates curl git build-essential pkg-config file \
-            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libvulkan-dev \
             libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

@@ -652,12 +652,13 @@ each section.
    went. Channels are listed among the chats and can be left, but the egui
    window's Channels filter was not carried over (PARITY.md, "Remaining
    gaps"). Wanted back?
-10. **Screen sharing in calls.** whatsapp-rust signals screen-share state
-    both ways (`voip().set_screen_share`, and the peer's state is
-    delivered), but whether its media path takes a screen track Chirpy could
-    feed is still to check. Chirpy would also need a capture per platform
-    (PipeWire's portal, ScreenCaptureKit, Windows Graphics Capture) and a
-    picker. Wanted?
+10. **Screen sharing in calls.** Done for the whole main screen
+    (PARITY.md): GPUI's capture on each platform feeds the call's video in
+    the camera's place. whatsapp-rust says "this is a screen" only in a
+    group video call (`CallHandle::start_screen_share`), so a 1:1 call
+    carries the screen as its video unannounced, and the peer's own notice
+    (`CallEvent::ScreenShareChanged`) is not drawn yet. Still open: a
+    picker for one window or another monitor. Wanted?
 11. **Multi-window chats** (a chat torn off into its own window). GPUI
     supports several windows; the shell assumes one (the call screen, the
     lock and the palette are per window). Wanted, and with which limits

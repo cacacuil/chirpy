@@ -41,7 +41,7 @@ Every package carries the one `chirpy` executable, built from
 xkbcommon, and opens Vulkan (or EGL where there is no Vulkan) and Wayland's
 client libraries when it runs; `packaging/linux/nfpm.yaml` names them for the
 `.deb` and the `.rpm`. The build needs their headers and fontconfig's
-(`libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev
+(`libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev
 libvulkan-dev` beside the sound and clang packages, as release.yml installs
 them). Since the move to GPUI only the Linux build has been run, in a
 container; the Windows, macOS, AppImage, Flatpak and Nix recipes were edited

@@ -415,6 +415,18 @@ to video: turn on your camera to answer". A computer without a camera, or with
 one another program is using, still takes part in a video call: you see the
 other side and your camera stays off.
 
+**Share screen** in a video call sends your screen in place of your camera.
+Chirpy asks first, since everyone in the call then sees your whole main screen
+with anything that appears on it, and the call says "You are sharing your
+screen" for as long as it does. **Stop sharing your screen** puts your camera
+back as it was, and so does the camera button; hanging up ends the share too.
+The screen is sent as the call's video, at up to 720p, so small text reads
+best in a large window. A group call is told that your picture is a screen; a
+call with one person shows it where your camera was. The first time, macOS
+asks you to allow Chirpy under **Screen Recording** in System Settings, and a
+Wayland desktop asks which screen to share. A voice call has no Share screen
+button: start video first.
+
 Your picture follows the connection. A call starts at a moderate quality and
 rises to 720p at 25 frames a second while the other side reports a clean
 connection, and Chirpy sends a smaller picture rather than one that freezes

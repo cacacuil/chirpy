@@ -118,8 +118,8 @@ number is not a feature.
 [0.1.0-beta.7](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.7).
 Expect rough edges, and use a burner number.
 
-Still on the way: a business number's own catalog on every account, screen
-sharing in calls and pictures in channel posts. The list is in
+Still on the way: a business number's own catalog on every account and
+pictures in channel posts. The list is in
 [current limitations](docs/_guide/what-is-chirpy.md#what-it-does-not-do-yet).
 
 ## Install
@@ -160,7 +160,7 @@ WhatsApp unlinks companion devices when the phone has been offline for about
 Rust 1.100.1 (pinned in `rust-toolchain.toml`). On Debian or Ubuntu first install:
 
 ```sh
-sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
+sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libfontconfig-dev libvulkan-dev libasound2-dev libpipewire-0.3-dev clang libclang-dev cmake perl
 ```
 
 Then:

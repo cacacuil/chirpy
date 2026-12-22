@@ -73,6 +73,8 @@ pub(crate) struct Calls {
     logs: HashMap<AccountId, Vec<Message>>,
     /// The call screen is being redrawn on a timer.
     ticking: bool,
+    /// Our screen, while it is shared in the call or about to be.
+    pub(crate) share: crate::screen_share::Share,
 }
 
 impl Calls {
@@ -88,6 +90,7 @@ impl Calls {
             members: HashMap::new(),
             logs: HashMap::new(),
             ticking: false,
+            share: Default::default(),
         }
     }
 }
@@ -159,7 +162,11 @@ impl Shell {
                 remote,
                 from,
             } => {
-                if let Some(frame) = local {
+                // While the screen is shared our own picture is the screen,
+                // which the call screen does not draw back at us.
+                if let Some(frame) = local
+                    && !self.calls.share.wanted()
+                {
                     let old = self.calls.local.take();
                     self.calls.local = render_image_as(frame, true);
                     drop_image(old, cx);
@@ -219,6 +226,7 @@ impl Shell {
         if let Some((account, chat)) = applied.stop_announcing {
             crate::system_notify::dismiss(&call_tag(&account, &chat), cx);
         }
+        self.settle_screen_share();
         if !phase.is_live() {
             self.forget_pictures(cx);
             // The call was filed: the Calls view shows it.
@@ -234,6 +242,7 @@ impl Shell {
         self.calls.tones.set(self.calls.screen.tone());
         if self.calls.screen.call().is_none() {
             self.calls.picking = false;
+            self.settle_screen_share();
         }
         self.tick_call(cx);
         cx.notify();
@@ -255,6 +264,7 @@ impl Shell {
                         if shell.calls.screen.call().is_none() {
                             shell.forget_pictures(cx);
                         }
+                        shell.settle_screen_share();
                     }
                     cx.notify();
                     let going = shell.calls.screen.call().is_some();
@@ -613,7 +623,7 @@ impl Shell {
     }
 
     /// Sends a change of the live call to its number.
-    fn call_command(&mut self, command: Command, cx: &mut Context<Self>) {
+    pub(crate) fn call_command(&mut self, command: Command, cx: &mut Context<Self>) {
         if let Some(account) = self.call_account() {
             self.manager.send(&account, command);
         }
@@ -1050,6 +1060,10 @@ impl Shell {
             .when(live && self.calls.picking, |column| {
                 column.child(self.device_picker(call, tokens, cx))
             })
+            .when(
+                live && matches!(self.calls.share, crate::screen_share::Share::Asked),
+                |column| column.child(self.screen_share_question(tokens, cx)),
+            )
             .when(live, |column| {
                 column.child(self.call_controls(call, tokens, cx))
             })
@@ -1069,6 +1083,10 @@ impl Shell {
         // A group call takes video only when it began as one: the library
         // refuses to turn a group's voice call into video.
         let camera = call.group.is_none() || call.video;
+        // A screen travels as the call's video, so a voice call has no way
+        // to carry one.
+        let screen = call.video && connected && cx.is_screen_capture_supported();
+        let sharing = self.calls.share.wanted();
         let control = |id: &'static str, icon: IconName, tip: SharedString, on: bool| {
             round(
                 id,
@@ -1134,6 +1152,27 @@ impl Shell {
                             }
                         },
                     )),
+                )
+            })
+            .when(screen, |row| {
+                row.child(
+                    control(
+                        "call-screen-share",
+                        if sharing {
+                            IconName::ScreenShareOff
+                        } else {
+                            IconName::ScreenShare
+                        },
+                        if sharing {
+                            translated(locale, "Stop sharing your screen")
+                        } else {
+                            translated(locale, "Share screen")
+                        },
+                        !sharing,
+                    )
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| this.toggle_screen_share(cx)),
+                    ),
                 )
             })
             .child(

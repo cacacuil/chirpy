@@ -8398,6 +8398,7 @@ impl Worker {
             Command::SetCallMicrophone(device) => self.set_call_microphone(device),
             Command::SetCallSpeaker(device) => self.set_call_speaker(device),
             Command::SetCallCameraDevice(device) => self.set_call_camera_device(device).await,
+            Command::ShareCallScreen(feed) => self.share_call_screen(feed).await,
             Command::RefreshCallDevices => {
                 self.emit_call_devices().await;
             }
@@ -19435,6 +19436,20 @@ mod tests {
 
     /// Without a link nothing is asked of WhatsApp, and the window hears so
     /// at once rather than waiting on a form that never answers.
+    #[tokio::test]
+    async fn a_screen_offered_with_no_call_up_is_let_go() {
+        let (mut worker, events, _, _) = receipt_tests::worker();
+        let (screen, feed) = crate::screen::share();
+        assert!(screen.wanted());
+        worker
+            .handle_command(Command::ShareCallScreen(Some(feed)))
+            .await;
+        // The window reads this and stops capturing; nothing is said, since
+        // the call's own end already was.
+        assert!(!screen.wanted());
+        assert!(events.try_recv().is_err());
+    }
+
     #[tokio::test]
     async fn a_community_or_a_call_link_is_not_made_without_the_link() {
         let (mut worker, events, _, _) = receipt_tests::worker();

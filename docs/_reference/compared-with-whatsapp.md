@@ -10,7 +10,7 @@ was last checked in December 2026.
 
 ✅ works · 🟡 partly · ❌ not yet · 🚫 never, by design
 
-Of the 78 WhatsApp features listed here, Chirpy does **68** in full and **5** in part. 3 are not there yet, and 2 it will never do, because they send messages without a person.
+Of the 78 WhatsApp features listed here, Chirpy does **69** in full and **5** in part. 2 are not there yet, and 2 it will never do, because they send messages without a person.
 
 ## What Chirpy adds
 
@@ -114,7 +114,7 @@ Memory figures and their method are in
 | Turn a voice call into video | ✅ | |
 | Group calls | 🟡 | An experiment: audio works, video can stutter |
 | Call links | ✅ | Create one for a voice or video call, and join one from a message |
-| Screen sharing | ❌ | |
+| Screen sharing | ✅ | Your whole screen, in a video call |
 | Call history | ✅ | In the chat and on the Calls page |
 | View status updates | ✅ | |
 | Post a status | ✅ | To the audience your phone's privacy names |

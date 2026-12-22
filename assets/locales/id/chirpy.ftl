@@ -2167,3 +2167,15 @@ view-once-it-can-41ad3c69 = Sekali lihat: hanya bisa dibuka satu kali, di ponsel
 voice-call-link-e6f366a5 = Tautan panggilan suara
 
 whatsapp-did-not-make-30d9823f = WhatsApp tidak membuat tautan panggilan. Coba lagi.
+
+could-not-share-your-069f41e9 = Layar Anda tidak dapat dibagikan.
+
+everyone-in-the-call-137ebc72 = Semua orang dalam panggilan melihat seluruh layar Anda sebagai pengganti kamera, beserta apa pun yang muncul di sana.
+
+share-screen-3de5b67c = Bagikan layar
+
+share-your-screen-a8ec8ca6 = Bagikan layar Anda?
+
+stop-sharing-your-screen-8f6ef254 = Berhenti membagikan layar
+
+you-are-sharing-your-816148b7 = Anda sedang membagikan layar

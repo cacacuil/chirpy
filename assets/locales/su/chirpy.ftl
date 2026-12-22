@@ -2167,3 +2167,15 @@ view-once-it-can-41ad3c69 = Sakali tingali: ngan bisa dibuka sakali, dina HP
 voice-call-link-e6f366a5 = Tautan telepon sora
 
 whatsapp-did-not-make-30d9823f = WhatsApp henteu nyieun tautan telepon. Cobaan deui.
+
+could-not-share-your-069f41e9 = Layar anjeun teu bisa dibagikeun.
+
+everyone-in-the-call-137ebc72 = Sadaya jalma dina telepon ningali sakabéh layar anjeun minangka gaganti kaméra, kaasup naon waé anu némbongan di dinya.
+
+share-screen-3de5b67c = Bagikeun layar
+
+share-your-screen-a8ec8ca6 = Bagikeun layar anjeun?
+
+stop-sharing-your-screen-8f6ef254 = Eureun ngabagikeun layar
+
+you-are-sharing-your-816148b7 = Anjeun keur ngabagikeun layar

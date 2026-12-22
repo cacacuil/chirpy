@@ -665,6 +665,35 @@ impl Worker {
         }
     }
 
+    /// Starts or stops sending the screen in the current call's video. A
+    /// refusal is answered with the call as it stands, so the window lets go
+    /// of the screen it was capturing.
+    pub(super) async fn share_call_screen(&mut self, feed: Option<crate::screen::Feed>) {
+        let Some(runtime) = self.call.as_mut() else {
+            return;
+        };
+        let outcome = if feed.is_some() && !runtime.call.is_video() {
+            Err(anyhow::anyhow!(
+                "a voice call has no video to carry a screen"
+            ))
+        } else {
+            runtime.call.share_screen(feed).await
+        };
+        match outcome {
+            Ok(update) => self.emit_call(update),
+            Err(error) => {
+                tracing::error!("[CALL] the screen could not be shared: {error}");
+                let update = self.call.as_ref().map(|runtime| runtime.call.update());
+                if let Some(update) = update {
+                    self.emit_call(update);
+                }
+                self.emit(Event::Error(
+                    crate::i18n::gettext(self.locale, "Could not share your screen.").into_owned(),
+                ));
+            }
+        }
+    }
+
     pub(super) async fn set_call_camera_device(&mut self, device: Option<String>) {
         // `None` is the picker's "First camera": a camera has no system default, so it is read as
         // the first camera the machine reports, the same reading a call's startup applies.
