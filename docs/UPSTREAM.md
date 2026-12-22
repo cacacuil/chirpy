@@ -49,14 +49,13 @@ Last upstream commit read: `1926cd8` (2026-12-14). Next review: from there.
 
 ## whatsapp-rust
 
-The protocol is whatsapp-rust's (AGENTS.md). Chirpy pins it in
-`crates/chirpy-core/Cargo.toml`; both workspaces' lockfiles follow.
+The protocol is whatsapp-rust's (AGENTS.md). Chirpy names its
+version in `crates/chirpy-core/Cargo.toml`; the lockfile follows.
 
 | | |
 |---|---|
-| Pin | git `oxidezap/whatsapp-rust` rev `8d17998a49e08ffbc3d7ff24ba0df88819928572` (2026-12-09, between 0.8.0 and 0.9.0) |
-| Latest release | 0.9.0 on crates.io (2026-12-18, tag commit `8574c261`) |
-| Pin's reason | Fixes Chirpy needed after 0.8.0 (listed in the comment above the dependency), now all in 0.9.0 |
+| Version | 0.9.0 from crates.io (2026-12-18, tag commit `8574c261`), since 2026-12-22 |
+| Before | git `oxidezap/whatsapp-rust` rev `8d17998a49e08ffbc3d7ff24ba0df88819928572` (2026-12-09, between 0.8.0 and 0.9.0), for fixes Chirpy needed after 0.8.0, all of them in 0.9.0 |
 
 ### Moving the pin
 
@@ -78,7 +77,7 @@ Move it on purpose, one move per commit, never as part of other work.
    stay outside the repository.
 5. Record the move below.
 
-### Trial: 0.9.0 (2026-12-20, not merged)
+### Trial: 0.9.0 (2026-12-20), merged 2026-12-22
 
 0.9.0 is 152 commits past the pin, and `main` 17 more. Moving to
 `whatsapp-rust = "0.9.0"` from crates.io was tried in the root workspace:
@@ -102,16 +101,18 @@ Move it on purpose, one move per commit, never as part of other work.
   voip hardening (#2437, #2439, #2440, #2443, #2445). Wait for 0.9.1 or
   pin a rev past them if a burner run shows these.
 
-It was not committed because step 4 could not run here (no burner numbers
-or devices). The move is the one-line change above plus `cargo update -p
-whatsapp-rust` in both workspaces.
+It was not committed then because step 4 could not run here (no burner
+numbers or devices). It was merged on 2026-12-22 at the maintainer's request,
+still without step 4: see the table below. `src/features/business.rs` is the
+same in 0.9.0 as at the old pin, so the move changes nothing about reading a
+catalog.
 
 Last whatsapp-rust commit read: `b05534fd` (2026-12-19), `main` as the trial
 read it. Next review: from there.
 
 | Date | From | To | Burner suite | Chirpy commit |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-22 | git rev `8d17998a` | 0.9.0 (crates.io) | **Not run**: no burner numbers or devices here. Built, linted and tested on Linux only. Run `docs/LIVE-TESTS.md` on a build with it before the next release | "Move whatsapp-rust to 0.9.0" |
 
 ## Protocol independence
 

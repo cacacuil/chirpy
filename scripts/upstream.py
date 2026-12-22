@@ -93,7 +93,9 @@ def zapfast():
 def whatsapp_rust():
     """whatsapp-rust: commits whose subject names what a pin move must check come first."""
     since = last_read("whatsapp-rust")
-    pin = re.search(r'whatsapp-rust = \{[^}]*rev = "([0-9a-f]{40})"', (CORE / "Cargo.toml").read_text())
+    # A crates.io version, whose tag is `v<version>`, or a pinned git revision.
+    manifest = (CORE / "Cargo.toml").read_text()
+    pin = re.search(r'whatsapp-rust = \{[^}]*\b(?:rev|version) = "([^"]+)"', manifest)
     if not LIBRARY.exists():
         LIBRARY.mkdir(parents=True)
         git("init", "--quiet", "--bare", ".", cwd=LIBRARY)
@@ -103,11 +105,13 @@ def whatsapp_rust():
     for commit, date, subject, _ in commits(since, "main", LIBRARY):
         (first if FIRST.search(subject) else rest).append((commit, date, subject, ""))
     lines = [f"## whatsapp-rust: {len(first) + len(rest)} new since `{since}`", ""]
-    pinned = "Chirpy no longer pins a git revision; compare with its crates.io version."
+    pinned = "Chirpy's whatsapp-rust version is not in crates/chirpy-core/Cargo.toml."
     if pin:
-        behind = git("rev-list", "--count", f"{pin.group(1)}..main", cwd=LIBRARY).strip()
+        used = pin.group(1)
+        at = used if re.fullmatch(r"[0-9a-f]{40}", used) else f"v{used}"
+        behind = git("rev-list", "--count", f"{at}..main", cwd=LIBRARY).strip()
         release = git("describe", "--tags", "--abbrev=0", "main", cwd=LIBRARY).strip()
-        pinned = f"Chirpy's pin `{pin.group(1)[:8]}` is {behind} commits behind `main`; the latest release is `{release}`."
+        pinned = f"Chirpy uses `{used[:12]}`, {behind} commits behind `main`; the latest release is `{release}`."
     lines += [pinned]
     if first:
         lines += ["", "Client version, LID, history, app state, pairing or calls (read these):", ""]
