@@ -45,12 +45,12 @@ everything else you run.
 
 ## The numbers
 
-Less than a quarter of the memory of WhatsApp Web, and a window on screen in
-half the time.
+About an eighth of the memory of WhatsApp Web, and a window on screen in half
+the time.
 
 | | Chirpy | WhatsApp Web in Chromium |
 |---|---:|---:|
-| Memory, idle | **181 MB** | 1,128 MB |
+| Memory, idle | **132 MB** | 1,128 MB |
 | Launch to first window | **234 ms** | 528 ms |
 
 And the rest: a **23 MB** installer on Windows (59 MB on macOS, Apple silicon

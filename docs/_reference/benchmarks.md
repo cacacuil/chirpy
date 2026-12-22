@@ -15,7 +15,7 @@ MB are decimal (1,000,000 bytes) throughout.
 
 | Measurement | Chirpy | Where |
 |---|---|---|
-| Idle memory, several linked numbers | **181 MB** | A MacBook Air (Apple silicon), 0.1.0-beta.1, `phys_footprint` |
+| Idle memory, linked numbers | **132 MB** | A MacBook Air (Apple silicon), an installed release with the picture fix of 0.1.0-beta.5, `phys_footprint` (181 MB in beta.1) |
 | Idle memory, demo with one number | **225 MB** | Linux container without a GPU, PSS, median of three, before 0.1.0-beta.5 (220 MB in beta.2) |
 | The same after using the new pages | **237 MB** | Same container, the picture editor, business tools and a chat full of media opened, then idle |
 | Memory added by sixteen 3000×2000 photos | **131 MB**, bounded | Same container, 0.1.0-beta.2 (496 MB, never returned, in beta.1) |
@@ -30,7 +30,7 @@ card does not load.
 
 | Measurement | Chirpy | WhatsApp Web in Chromium |
 |---|---:|---:|
-| Idle memory | **181 MB** | 1,128 MB |
+| Idle memory | **132 MB** | 1,128 MB |
 | Process start to first window | **234 ms** | 528 ms |
 
 WhatsApp Web's figures are from
@@ -43,8 +43,9 @@ project Chirpy is forked from, and Chirpy measures the same way
 
 The two columns come from different machines. Chirpy's memory is the Mac
 reading above, and its start time is the Linux container's, a slower machine
-than the desktop Chromium ran on. Across every reading on this page, from 181
-to 263 MB, Chirpy stays under a quarter of WhatsApp Web's memory. WhatsApp's
+than the desktop Chromium ran on. The current reading is about an eighth of
+WhatsApp Web's memory, and every earlier one on this page, up to 263 MB
+before pictures were bounded, stays under a quarter. WhatsApp's
 apps for macOS and Windows have not been measured by either project.
 
 ## The runs
@@ -101,6 +102,15 @@ the chat and scrolling through it ended at 251 MB where it had ended at 273
 MB, the photo in the preview added 19 MB, and 41 seconds after leaving the
 chat 15 MB of that was back. Not measured on macOS yet.
 
+**macOS, 22 December 2026, after the picture fix.** The same Mac, an
+installed release with the fix (0.1.0-beta.5 or beta.6), with linked numbers.
+`footprint chirpy`: 132 MB, of which 79 MB small heap allocations, 27 MB
+graphics memory, 10 MB window surfaces and 2 MB large allocations; the peak
+was 300 MB. Against the reading before the fix, the large allocations fell
+from 47 MB to 2 MB and the graphics memory from 82 MB to 27 MB: the decoded
+photos and their textures are no longer held. One reading, and how long the
+app had been open is not recorded.
+
 ## How we measured
 
 - **Memory** is resident memory of every process the app runs, summed. On
@@ -120,7 +130,7 @@ in the repository.
 
 ## What the numbers cover
 
-- **Few machines.** One Mac reading and one Linux container. Windows has not
+- **Few machines.** One Mac and one Linux container. Windows has not
   been measured, and the Mac figure is a single reading, not a median.
 - **The comparison crosses machines.** WhatsApp Web was measured by ZapFast
   on its machine, Chirpy by us on ours. A run of both on one machine with one
