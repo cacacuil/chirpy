@@ -217,11 +217,7 @@ impl Shell {
         }
         let sender = self.thread.as_ref().map(|thread| thread.sender.clone());
         if !sender.is_some_and(|sender| self.connected(&sender)) {
-            let offline = translated(
-                self.locale,
-                "This number is not connected right now. Try again once it is online.",
-            );
-            self.toast(offline, cx);
+            self.say_offline(cx);
             return;
         }
         let Some(note) = self.video_note.take() else {

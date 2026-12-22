@@ -71,12 +71,12 @@ unlinked from the phone (**Link again**).
 ## Writing
 
 Type in the message box at the foot of the chat. Enter sends and Shift+Enter
-adds a line. Text that could not be sent while offline goes back to its chat's
-composer. Chirpy reconnects by itself after a lost connection. Unsent text is
+adds a line. While a number is offline, Send keeps what you wrote in the
+message box and says so. Chirpy reconnects by itself after a lost connection. Unsent text is
 kept as a draft for each chat, and the chat list shows it.
 
 The message box is one row. The **+** before it holds **Attach files**,
-**Poll** and **Send location**. Inside the box, **Reply as** names the number
+**Video message**, **Poll** and **Send location**. Inside the box, **Reply as** names the number
 the message goes out from, and the **Emoji** button at its end opens the
 picker (it also holds stickers and GIFs). The round button after the box sends;
 while there is nothing to send, it is a microphone that records a voice note.

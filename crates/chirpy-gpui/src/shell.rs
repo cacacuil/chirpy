@@ -662,6 +662,7 @@ impl Shell {
                 if let chirpy_core::backend::Event::DownloadFolderPicked(path) = &event {
                     self.set_download_folder(Some(path.clone()), cx);
                 }
+                self.follow_refusals(&event, cx);
                 self.follow_wallpaper(&account, &event, cx);
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);

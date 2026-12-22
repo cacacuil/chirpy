@@ -21,7 +21,7 @@ use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
 use chirpy_core::audio::Recorder;
-use chirpy_core::backend::Command;
+use chirpy_core::backend::{Command, Event, Refusal};
 use chirpy_core::model::{ChatKind, PollDraft, PollRefusal};
 use chirpy_core::store::ChatKey;
 
@@ -135,8 +135,45 @@ impl Shell {
         cx.notify();
     }
 
+    /// Says that the number writing is offline, where a send would be refused.
+    pub(crate) fn say_offline(&mut self, cx: &mut Context<Self>) {
+        let offline = translated(
+            self.locale,
+            "This number is not connected right now. Try again once it is online.",
+        );
+        self.toast(offline, cx);
+    }
+
+    /// Says why the worker refused a send, so nothing is dropped in silence.
+    pub(crate) fn follow_refusals(&mut self, event: &Event, cx: &mut Context<Self>) {
+        let Event::SendRefused { reason, .. } = event else {
+            return;
+        };
+        let why = match reason {
+            Refusal::Offline => return self.say_offline(cx),
+            Refusal::Blocked => translated(self.locale, "Unblock this contact to send messages."),
+            Refusal::QuoteUnavailable => translated(
+                self.locale,
+                "Not sent: the message you replied to can no longer be quoted.",
+            ),
+            Refusal::UnsupportedViewOnce => {
+                translated(self.locale, "View once is only available for photos")
+            }
+        };
+        self.toast(why, cx);
+    }
+
     /// Sends the take as a voice note, quoting the message being replied to.
+    /// While its number is offline the take keeps recording.
     pub(crate) fn send_recording(&mut self, cx: &mut Context<Self>) {
+        let offline = self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| !self.connected(&thread.sender));
+        if offline && self.recording.is_some() {
+            self.say_offline(cx);
+            return;
+        }
         let Some(recording) = self.recording.take() else {
             return;
         };

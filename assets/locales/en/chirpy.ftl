@@ -1384,6 +1384,8 @@ not-connected-to-whatsapp-54003ab4 = Not connected to WhatsApp
 
 not-connected-to-whatsapp-d864c0dd = Not connected to WhatsApp: the rest of the forwarded messages were not sent
 
+not-sent-the-message-6c50973a = Not sent: the message you replied to can no longer be quoted.
+
 not-yet-458dd27c = Not yet
 
 nothing-found-4a09827a = Nothing found

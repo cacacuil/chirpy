@@ -611,6 +611,12 @@ impl Shell {
         if text.is_empty() && files.is_empty() && pictures.is_empty() {
             return;
         }
+        // The worker refuses a send while its number is offline, so what was
+        // written stays in the composer for when it is back.
+        if !self.connected(&thread.sender) {
+            self.say_offline(cx);
+            return;
+        }
         let chat = thread.key.chat.clone();
         let quoting = thread.reply.as_ref().map(|reply| reply.id.clone().into());
         // Only a preview ready for this very text goes with it; one still

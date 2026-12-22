@@ -2199,3 +2199,5 @@ the-camera-could-not-aa0ecaeb = Kamera tidak dapat dibuka. Periksa apakah kamera
 the-video-message-could-0f971b78 = Pesan video tidak dapat direkam. Coba lagi.
 
 recorded-without-sound-the-e9853614 = Direkam tanpa suara: mikrofon tidak tersedia.
+
+not-sent-the-message-6c50973a = Tidak terkirim: pesan yang Anda balas tidak bisa dikutip lagi.
