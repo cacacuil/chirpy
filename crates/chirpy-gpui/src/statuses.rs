@@ -14,14 +14,17 @@
 //! to the audience the phone's status privacy names; the worker refuses a
 //! post it cannot address and says why, which shows as a toast.
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, FocusHandle, FontWeight, Hsla,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement, SharedString,
-    StatefulInteractiveElement as _, Styled, Subscription, Window, div, img,
+    InteractiveElement as _, IntoElement, KeyDownEvent, ObjectFit, ParentElement, Pixels,
+    SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, Subscription, Window,
+    canvas, div, img,
 };
 use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_component::{h_flex, v_flex};
@@ -39,7 +42,7 @@ use crate::scale::px;
 use crate::shell::{Overlay, Shell};
 use crate::theme::{Tokens, size};
 
-/// The most a status video is drawn at in the viewer.
+/// A status video's size before its card has been measured.
 const STATUS_VIDEO_WIDTH: f32 = 360.;
 const STATUS_VIDEO_HEIGHT: f32 = 480.;
 use crate::widgets::{Look, Reachable as _, avatar_with, button, icon_of, translated};
@@ -92,6 +95,8 @@ pub(crate) struct Statuses {
     auto: Option<String>,
     /// Takes the arrow keys while a run is open.
     focus: Option<FocusHandle>,
+    /// The viewer's card as last drawn, which a video is fitted to.
+    room: Rc<Cell<gpui::Size<Pixels>>>,
 }
 
 impl Statuses {
@@ -145,9 +150,15 @@ impl Statuses {
     }
 }
 
-/// The room a post's picture has across its card: the dialog's width less
-/// its padding and the card's.
+/// The room a draft's picture has across the composer's card.
 const CARD_INNER_WIDTH: f32 = 440.;
+
+/// How far above the card's foot a video's caption sits, clear of the
+/// player's controls.
+const VIDEO_CONTROLS: f32 = 44.;
+
+/// The room under a clip that takes its caption whole.
+const CAPTION_ROOM: f32 = 56.;
 
 /// The size a picture of `width` by `height` (when known) takes inside
 /// `room`, kept in proportion; a picture of unknown size fills the room.
@@ -508,7 +519,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let body = match &self.statuses.view {
+        // A post fills the pane's height; the composer is a form that
+        // scrolls.
+        let (body, fills) = match &self.statuses.view {
             View::List => return None,
             View::Viewing { .. } => {
                 if let Some(focus) = &self.statuses.focus
@@ -516,9 +529,9 @@ impl Shell {
                 {
                     window.focus(focus, cx);
                 }
-                self.status_viewer(tokens, cx)
+                (self.status_viewer(tokens, cx), true)
             }
-            View::Composing => self.status_composer(tokens, cx),
+            View::Composing => (self.status_composer(tokens, cx), false),
         };
         Some(
             div()
@@ -526,10 +539,17 @@ impl Shell {
                 .flex_1()
                 .min_w_0()
                 .h_full()
-                .overflow_y_scroll()
+                .when(!fills, |stage| stage.overflow_y_scroll())
                 .flex()
                 .justify_center()
-                .child(div().w_full().max_w(px(560.)).p(px(24.)).child(body))
+                .child(
+                    div()
+                        .w_full()
+                        .max_w(px(if fills { 880. } else { 560. }))
+                        .p(px(24.))
+                        .when(fills, |column| column.h_full())
+                        .child(body),
+                )
                 .into_any_element(),
         )
     }
@@ -846,15 +866,35 @@ impl Shell {
         let card = div()
             .id("status-card")
             .relative()
-            .h(px(360.))
+            .flex_1()
+            .min_h_0()
             .w_full()
             .rounded(px(10.))
             .overflow_hidden()
             .flex()
             .flex_col()
             .items_center()
-            .justify_center()
-            .p(px(20.));
+            .justify_center();
+        // A caption lies over the foot of its picture, on a shade that keeps
+        // it readable on any picture, `lift` above the card's foot.
+        let captioned = |card: Div, caption: Option<String>, lift: f32| {
+            card.when_some(caption, |card, caption| {
+                card.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom(px(lift))
+                        .px(px(56.))
+                        .py(px(12.))
+                        .when(lift == 0., |shade| shade.rounded_b(px(10.)))
+                        .bg(gpui::black().opacity(0.55))
+                        .text_color(gpui::white())
+                        .text_center()
+                        .child(caption),
+                )
+            })
+        };
         let id = status.id.clone();
         let missing = |failed: bool, downloading: SharedString, could_not: SharedString| {
             let message = if failed { could_not } else { downloading };
@@ -883,6 +923,7 @@ impl Shell {
         match &status.content {
             Content::Text { text, .. } => card
                 .bg(tint(status.background.unwrap_or(BACKGROUNDS[0])))
+                .p(px(56.))
                 .child(
                     div()
                         .id("status-text")
@@ -896,85 +937,78 @@ impl Shell {
                 ),
             Content::Image { caption, media, .. } => {
                 let path = media.path.clone().filter(|path| path.is_file());
-                card.bg(tokens.muted)
-                    .gap(px(8.))
-                    .child(match path {
-                        Some(path) => {
-                            let room = (
-                                CARD_INNER_WIDTH,
-                                if caption.is_some() { 280. } else { 320. },
-                            );
-                            // A picture that came without its size is measured.
-                            let measured = (media.width.is_none() || media.height.is_none())
-                                .then(|| image::image_dimensions(&path).ok())
-                                .flatten();
-                            let (width, height) = fitted(
-                                measured.map_or(media.width, |size| Some(size.0)),
-                                measured.map_or(media.height, |size| Some(size.1)),
-                                room,
-                            );
-                            div()
-                                .child(img(path).w(px(width)).h(px(height)))
-                                .into_any_element()
-                        }
-                        None => missing(
-                            media.path.is_some() || status.download_failed,
-                            translated(locale, "Downloading the picture…"),
-                            translated(locale, "Could not download the picture"),
-                        )
-                        .into_any_element(),
-                    })
-                    .when_some(caption.clone(), |card, caption| {
-                        card.child(div().text_center().child(caption))
-                    })
+                let card = card.bg(tokens.muted).child(match path {
+                    // The whole picture, as large as the card allows.
+                    Some(path) => {
+                        self.with_full_images(img(path).size_full().object_fit(ObjectFit::Contain))
+                    }
+                    None => missing(
+                        media.path.is_some() || status.download_failed,
+                        translated(locale, "Downloading the picture…"),
+                        translated(locale, "Could not download the picture"),
+                    )
+                    .into_any_element(),
+                });
+                captioned(card, caption.clone(), 0.)
             }
             Content::Video { caption, media, .. } => {
                 let path = media.path.clone().filter(|path| path.is_file());
-                card.bg(tokens.muted)
-                    .gap(px(8.))
-                    .child(match path {
-                        Some(path) => {
-                            let (width, height) = crate::media::fitted(
-                                media.width,
-                                media.height,
-                                (STATUS_VIDEO_WIDTH, STATUS_VIDEO_HEIGHT),
-                            );
-                            let id = status.id.clone();
-                            let toggle = cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                this.play_video(&id, &path, cx)
-                            });
-                            let poster = div()
-                                .size_full()
-                                .bg(tokens.background)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(icon_of(IconName::Film, tokens.muted_foreground))
-                                .into_any_element();
-                            self.video_stage(
-                                &status.id,
-                                poster,
-                                crate::video::Stage {
-                                    seconds: None,
-                                    note: false,
-                                    size: (width, height),
-                                    fetch: None,
-                                },
-                                toggle,
-                                tokens,
-                                cx,
-                            )
-                        }
-                        None => missing(
-                            media.path.is_some() || status.download_failed,
-                            translated(locale, "Downloading the video…"),
-                            translated(locale, "Could not download the video"),
+                let room = self.statuses.room.get();
+                let room = if room.width > gpui::px(0.) && room.height > gpui::px(0.) {
+                    (
+                        crate::scale::points(room.width),
+                        crate::scale::points(room.height),
+                    )
+                } else {
+                    (STATUS_VIDEO_WIDTH, STATUS_VIDEO_HEIGHT)
+                };
+                let card = card.bg(tokens.muted).child(match path {
+                    Some(path) => {
+                        // As large as the card allows, a small clip
+                        // enlarged: the player draws at a set size.
+                        let (width, height) = fitted(media.width, media.height, room);
+                        let id = status.id.clone();
+                        let toggle = cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            this.play_video(&id, &path, cx)
+                        });
+                        let poster = div()
+                            .size_full()
+                            .bg(tokens.background)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon_of(IconName::Film, tokens.muted_foreground))
+                            .into_any_element();
+                        self.video_stage(
+                            &status.id,
+                            poster,
+                            crate::video::Stage {
+                                seconds: None,
+                                note: false,
+                                size: (width, height),
+                                fetch: None,
+                            },
+                            toggle,
+                            tokens,
+                            cx,
                         )
-                        .into_any_element(),
-                    })
-                    .when_some(caption.clone(), |card, caption| {
-                        card.child(div().text_center().child(caption))
-                    })
+                    }
+                    None => missing(
+                        media.path.is_some() || status.download_failed,
+                        translated(locale, "Downloading the video…"),
+                        translated(locale, "Could not download the video"),
+                    )
+                    .into_any_element(),
+                });
+                // Under a clip with room below it; over one that reaches the
+                // card's foot, above the player's controls.
+                let below = (room.1 - fitted(media.width, media.height, room).1) / 2.;
+                let lift = if below >= CAPTION_ROOM {
+                    0.
+                } else {
+                    below + VIDEO_CONTROLS
+                };
+                captioned(card, caption.clone(), lift)
             }
             other => card.bg(tokens.muted).child(
                 div()
@@ -997,38 +1031,52 @@ impl Shell {
             .account
             .as_ref()
             .and_then(|account| self.profile_picture(account, &group.sender, false));
-        let arrows = h_flex()
-            .justify_center()
-            .gap(px(12.))
-            .child(
-                round(
-                    "status-previous",
-                    IconName::ChevronLeft,
-                    if index > 0 {
-                        tokens.foreground
-                    } else {
-                        tokens.muted_foreground
-                    },
-                    tokens,
-                )
-                .labelled(translated(locale, "Previous"))
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.step_status(false, cx))),
+        // The arrows lie over the post's sides, each only while there is a
+        // post that way, and take their own clicks from a video under them.
+        let arrow = |id: &'static str, icon: IconName, label: SharedString| {
+            round(id, icon, gpui::white(), tokens)
+                .labelled(label)
+                .absolute()
+                .top_1_2()
+                .mt(px(-16.))
+                .bg(gpui::black().opacity(0.45))
+                .occlude()
+        };
+        let previous = (index > 0).then(|| {
+            arrow(
+                "status-previous",
+                IconName::ChevronLeft,
+                translated(locale, "Previous"),
             )
-            .child(
-                round(
-                    "status-next",
-                    IconName::ChevronRight,
-                    if index + 1 < count {
-                        tokens.foreground
-                    } else {
-                        tokens.muted_foreground
-                    },
-                    tokens,
-                )
-                .labelled(translated(locale, "Next"))
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.step_status(true, cx))),
-            );
+            .left(px(12.))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.step_status(false, cx)))
+        });
+        let next = (index + 1 < count).then(|| {
+            arrow(
+                "status-next",
+                IconName::ChevronRight,
+                translated(locale, "Next"),
+            )
+            .right(px(12.))
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.step_status(true, cx)))
+        });
+        // The card's size, for the next frame's video.
+        let room = self.statuses.room.clone();
+        let measure = canvas(
+            move |bounds, window, _| {
+                if room.get() != bounds.size {
+                    room.set(bounds.size);
+                    window.request_animation_frame();
+                }
+            },
+            |_, (), _, _| (),
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full();
         v_flex()
+            .size_full()
             .key_context("Status")
             .when_some(self.statuses.focus.clone(), |column, focus| {
                 column.track_focus(&focus)
@@ -1093,8 +1141,12 @@ impl Shell {
                         tokens.border
                     })
             })))
-            .child(self.status_card(&status, tokens, cx))
-            .child(arrows)
+            .child(
+                self.status_card(&status, tokens, cx)
+                    .child(measure)
+                    .when_some(previous, |card, arrow| card.child(arrow))
+                    .when_some(next, |card, arrow| card.child(arrow)),
+            )
             .into_any_element()
     }
 
