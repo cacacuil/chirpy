@@ -15,7 +15,7 @@ MB are decimal (1,000,000 bytes) throughout.
 
 | Measurement | Chirpy | Where |
 |---|---|---|
-| Idle memory, linked numbers | **132 MB** | A MacBook Air (Apple silicon), an installed release with the picture fix of 0.1.0-beta.5, `phys_footprint` (181 MB in beta.1) |
+| Idle memory, linked numbers | **132 MB** | A MacBook Air (Apple silicon), 0.1.0-beta.6, open for about an hour, `phys_footprint` (181 MB in beta.1) |
 | Idle memory, demo with one number | **225 MB** | Linux container without a GPU, PSS, median of three, before 0.1.0-beta.5 (220 MB in beta.2) |
 | The same after using the new pages | **237 MB** | Same container, the picture editor, business tools and a chat full of media opened, then idle |
 | Memory added by sixteen 3000×2000 photos | **131 MB**, bounded | Same container, 0.1.0-beta.2 (496 MB, never returned, in beta.1) |
@@ -102,14 +102,13 @@ the chat and scrolling through it ended at 251 MB where it had ended at 273
 MB, the photo in the preview added 19 MB, and 41 seconds after leaving the
 chat 15 MB of that was back. Not measured on macOS yet.
 
-**macOS, 22 December 2026, after the picture fix.** The same Mac, an
-installed release with the fix (0.1.0-beta.5 or beta.6), with linked numbers.
+**macOS, 22 December 2026, 0.1.0-beta.6.** The same Mac, the installed
+release, with linked numbers, open and in use for about an hour.
 `footprint chirpy`: 132 MB, of which 79 MB small heap allocations, 27 MB
 graphics memory, 10 MB window surfaces and 2 MB large allocations; the peak
 was 300 MB. Against the reading before the fix, the large allocations fell
 from 47 MB to 2 MB and the graphics memory from 82 MB to 27 MB: the decoded
-photos and their textures are no longer held. One reading, and how long the
-app had been open is not recorded.
+photos and their textures are no longer held. One reading.
 
 ## How we measured
 
