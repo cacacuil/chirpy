@@ -1658,7 +1658,7 @@ impl Shell {
         for profile in self.profiles() {
             let id = profile.id.clone();
             let active = matches!(&self.selection, Selection::Account { id: shown, .. } if shown == &profile.id);
-            let unread = store.unread_chats(&profile.id) > 0;
+            let unread = store.unread_chats(&profile.id);
             let status = store.account(&profile.id).map(|state| &state.link);
             column = column.child(
                 div()
@@ -1693,7 +1693,17 @@ impl Shell {
                         status,
                         tokens,
                     ))
-                    .when(unread, |slot| slot.child(dot(tokens.accent))),
+                    // The count, as the sidebar shows it: a dot here read as
+                    // a second connection dot beside the avatar's own.
+                    .when(unread > 0, |slot| {
+                        slot.child(
+                            div()
+                                .absolute()
+                                .top(px(-4.))
+                                .right(px(-6.))
+                                .child(badge(unread, tokens)),
+                        )
+                    }),
             );
         }
         column
