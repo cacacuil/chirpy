@@ -659,6 +659,7 @@ impl Shell {
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);
                 self.follow_blocklist(&account, &event, cx);
+                self.follow_clipboard(&event, cx);
                 self.follow_activity(&account, &event);
                 self.follow_link_previews(&account, &event, cx);
                 self.follow_picker(&account, &event, cx);

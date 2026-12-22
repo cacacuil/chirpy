@@ -9203,17 +9203,7 @@ impl Worker {
                 let events = self.events.clone();
                 let waker = self.waker.clone();
                 tokio::task::spawn_blocking(move || {
-                    let result = image::open(&path)
-                        .map_err(|error| error.to_string())
-                        .map(|img| {
-                            let rgba = img.to_rgba8();
-                            let (width, height) = rgba.dimensions();
-                            crate::model::DecodedImage {
-                                width: width as usize,
-                                height: height as usize,
-                                bytes: rgba.into_raw(),
-                            }
-                        });
+                    let result = crate::model::DecodedImage::read(&path);
                     let _ = events.send(Event::ClipboardImage(result));
                     waker.wake();
                 });

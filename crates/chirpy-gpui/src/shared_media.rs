@@ -20,12 +20,13 @@ use gpui::{
     InteractiveElement as _, IntoElement, KeyDownEvent, ObjectFit, ParentElement, SharedString,
     StatefulInteractiveElement as _, Styled, StyledImage as _, Window, div, img,
 };
+use gpui_component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_component::{h_flex, v_flex};
 use gpui_kit_assets::IconName;
 
 use chirpy_core::archive::GALLERY_PAGE;
 use chirpy_core::backend::{Command, Event};
-use chirpy_core::model::{AccountId, ChatMedia, MediaItem};
+use chirpy_core::model::{AccountId, ChatMedia, DecodedImage, MediaItem};
 use chirpy_core::store::ChatKey;
 
 use crate::scale::px;
@@ -243,6 +244,47 @@ impl Shell {
                 self.stop_video(cx);
             }
             _ => self.close_shared_media(cx),
+        }
+    }
+
+    /// A picture the worker decoded for the clipboard goes on it.
+    pub(crate) fn follow_clipboard(&mut self, event: &Event, cx: &mut Context<Self>) {
+        let Event::ClipboardImage(result) = event else {
+            return;
+        };
+        let copied = result.as_ref().map_err(String::clone).and_then(copy_image);
+        if let Err(error) = &copied {
+            log::warn!("could not copy the image: {error}");
+        }
+        let said = match copied {
+            Ok(()) => translated(self.locale, "Image copied"),
+            Err(_) => translated(self.locale, "Could not copy the image"),
+        };
+        self.toast(said, cx);
+    }
+
+    /// The right-click menu of the viewer's picture.
+    fn picture_menu(
+        &self,
+        account: &AccountId,
+        path: std::path::PathBuf,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+        let shell = cx.entity().downgrade();
+        let (locale, account) = (self.locale, account.clone());
+        move |menu, _, _| {
+            let (shell, account, path) = (shell.clone(), account.clone(), path.clone());
+            menu.item(
+                PopupMenuItem::new(translated(locale, "Copy image")).on_click(
+                    move |_: &ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+                        let _ = shell.update(cx, |shell, _| {
+                            shell
+                                .manager
+                                .send(&account, Command::PrepareClipboardImage(path.clone()))
+                        });
+                    },
+                ),
+            )
         }
     }
 
@@ -868,14 +910,21 @@ impl Shell {
                 .items_center()
                 .justify_center()
                 .when_some(picture, |frame, picture| {
-                    frame.child(
-                        self.with_full_images(
-                            picture
-                                .max_w(px(room.0))
-                                .max_h(px(room.1))
-                                .object_fit(ObjectFit::Contain),
-                        ),
-                    )
+                    let picture = self.with_full_images(
+                        picture
+                            .max_w(px(room.0))
+                            .max_h(px(room.1))
+                            .object_fit(ObjectFit::Contain),
+                    );
+                    // Only a picture that has arrived can be copied.
+                    match &item.path {
+                        Some(path) => {
+                            frame.child(div().id("viewer-picture").child(picture).context_menu(
+                                self.picture_menu(&shared.key.account, path.clone(), cx),
+                            ))
+                        }
+                        None => frame.child(picture),
+                    }
                 })
                 .when(item.path.is_none(), |frame| {
                     frame.child(
@@ -1374,4 +1423,28 @@ impl Shell {
             })
             .into_any_element()
     }
+}
+
+/// Puts a decoded picture on the system clipboard, through arboard rather
+/// than GPUI, whose Linux backends put only text there. The handle stays
+/// open: on X11 the copying program serves the data, and without the handle
+/// the picture is left to a clipboard manager, if there is one.
+fn copy_image(image: &DecodedImage) -> Result<(), String> {
+    thread_local! {
+        static CLIPBOARD: std::cell::RefCell<Option<arboard::Clipboard>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    CLIPBOARD.with_borrow_mut(|slot| {
+        let clipboard = match slot {
+            Some(clipboard) => clipboard,
+            None => slot.insert(arboard::Clipboard::new().map_err(|error| error.to_string())?),
+        };
+        clipboard
+            .set_image(arboard::ImageData {
+                width: image.width,
+                height: image.height,
+                bytes: std::borrow::Cow::Borrowed(&image.bytes),
+            })
+            .map_err(|error| error.to_string())
+    })
 }

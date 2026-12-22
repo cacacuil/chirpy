@@ -2127,3 +2127,9 @@ save-all-6dd82845 = Simpen sadayana…
 this-chat-has-no-1098ff5e = Obrolan ieu teu gaduh lampiran
 
 skin-tone-f8d186a8 = Warna kulit
+
+copy-image-2582a2e9 = Salin gambar
+
+could-not-copy-the-817afcd2 = Teu tiasa nyalin gambar
+
+image-copied-fbf0f772 = Gambar parantos disalin

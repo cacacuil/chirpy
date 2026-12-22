@@ -2541,6 +2541,21 @@ pub struct DecodedImage {
     pub bytes: Vec<u8>,
 }
 
+impl DecodedImage {
+    /// Reads and decodes a picture file. Slow: never on the interface thread.
+    pub fn read(path: &std::path::Path) -> Result<Self, String> {
+        let picture = image::open(path)
+            .map_err(|error| error.to_string())?
+            .to_rgba8();
+        let (width, height) = picture.dimensions();
+        Ok(Self {
+            width: width as usize,
+            height: height as usize,
+            bytes: picture.into_raw(),
+        })
+    }
+}
+
 /// Contact names from app-state sync and message push names.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contact {

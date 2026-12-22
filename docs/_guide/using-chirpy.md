@@ -341,7 +341,8 @@ click them.
 
 Click a downloaded photo to open it in the viewer, which fills the window.
 Its top names who sent it and when, with **Save as…**, **Star**, **Forward…**
-and **Delete for me**. The arrow keys, or the arrows at its sides, step
+and **Delete for me**. Right-click the photo for **Copy image**, which puts
+the picture itself on the clipboard to paste into another app. The arrow keys, or the arrows at its sides, step
 through the chat's other photos and videos, which also line its foot as
 thumbnails to click. **All media** shows the chat's media grid, the face
 button reacts, **Reply** quotes the photo in the composer, and **Done** or

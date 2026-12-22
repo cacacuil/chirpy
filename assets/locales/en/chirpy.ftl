@@ -402,6 +402,8 @@ contacts-c8ae1110 = Contacts
 
 copied-8dc21305 = Copied
 
+copy-image-2582a2e9 = Copy image
+
 copy-link-23f990dc = Copy link
 
 copy-text-6426ce4b = Copy text
@@ -439,6 +441,8 @@ could-not-clear-the-7dacfde4 = Could not clear the pending deletion
 could-not-confirm-the-4d81a010 = Could not confirm the deletion. It will be retried after reconnecting
 
 could-not-connect-8e7bf819 = Could not connect
+
+could-not-copy-the-817afcd2 = Could not copy the image
 
 could-not-create-a-9a75d103 = Could not create a unique attachment staging file
 
@@ -927,6 +931,8 @@ hide-number-9f8199d6 = Hide number
 hours-h-8b8e1b5c = { $hours } h
 
 hours-h-minutes-min-31c95005 = { $hours } h { $minutes } min
+
+image-copied-fbf0f772 = Image copied
 
 images-17ec53cb = Images
 

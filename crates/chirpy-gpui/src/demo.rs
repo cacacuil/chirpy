@@ -2063,6 +2063,9 @@ impl WaClient for DemoClient {
             }),
             Command::SaveBusinessProfile(_) => pending.push(Event::BusinessProfileSaved(Ok(()))),
             Command::FetchCatalog => pending.push(Event::Catalog(Ok(demo_catalog()))),
+            Command::PrepareClipboardImage(path) => pending.push(Event::ClipboardImage(
+                chirpy_core::model::DecodedImage::read(&path),
+            )),
             // As the worker does: only the cache, never the chats.
             Command::ClearMediaCache { token } => {
                 let _ = std::fs::remove_dir_all(&self.media);

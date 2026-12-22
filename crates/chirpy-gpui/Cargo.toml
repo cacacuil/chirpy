@@ -36,6 +36,8 @@ qrcode = { version = "0.14", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 # Wakes the window when an account has events.
 async-channel = "2.5"
+# A picture on the clipboard: GPUI's Linux backends put only text there.
+arboard = { version = "3", default-features = false, features = ["image-data", "wayland-data-control"] }
 # The tray item with its menu (StatusNotifierItem, notification area, menu
 # bar) and the unread count on the Dock, the launcher or the taskbar. Both
 # are toolkit-free. Vendored like the rest of fastframe (vendor/README.md).
