@@ -58,10 +58,7 @@ and Intel in one file), **1,600+** automated tests run on every change,
 **16** languages, and **zero** browser engines, telemetry, accounts to create
 or servers of ours.
 
-<sub>Chirpy's figures are our own. WhatsApp Web's are from the
-[benchmark](https://zapfast.rocks/benchmarks/) published by ZapFast, the
-project Chirpy is forked from, taken the same way on another machine.
-[How each was measured](docs/_reference/benchmarks.md).</sub>
+<sub>[How these were measured](docs/_reference/benchmarks.md).</sub>
 
 ## What you get
 
