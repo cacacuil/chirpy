@@ -565,9 +565,12 @@ impl Shell {
                 ) => image.into(),
                 _ => PathBuf::from(path).into(),
             };
+            // GPUI steps through an animation's frames only for a picture
+            // with an id, which is where it keeps the frame it is on.
             return frame
                 .child(
                     img(source)
+                        .id(SharedString::from(format!("picture-{}", message.id)))
                         .size_full()
                         .object_fit(ObjectFit::Cover)
                         .when(round, |picture| picture.rounded_full()),

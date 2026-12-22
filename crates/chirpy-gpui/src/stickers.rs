@@ -558,7 +558,13 @@ impl Shell {
             .rounded(px(6.))
             .cursor_pointer()
             .hover(|style| style.bg(tokens.muted))
-            .child(img(source).size_full().object_fit(ObjectFit::Contain))
+            // An id, or GPUI keeps the picture on its first frame.
+            .child(
+                img(source)
+                    .id("sticker-picture")
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            )
             .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                 if let Some((picker, _)) = this.picker_chat() {
                     let now = over.then(|| entered.clone());
@@ -1061,7 +1067,12 @@ impl Shell {
                     .when_some(
                         moving.or_else(|| gif.still.clone().map(ImageSource::from)),
                         |tile, source| {
-                            tile.child(img(source).size_full().object_fit(ObjectFit::Cover))
+                            tile.child(
+                                img(source)
+                                    .id("gif-picture")
+                                    .size_full()
+                                    .object_fit(ObjectFit::Cover),
+                            )
                         },
                     )
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
