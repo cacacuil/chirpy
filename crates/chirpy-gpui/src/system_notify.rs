@@ -46,12 +46,13 @@ mod legacy {
     #![allow(deprecated)] // NSUserNotification: the only way left unsigned.
 
     use std::cell::RefCell;
+    use std::collections::HashMap;
     use std::sync::OnceLock;
 
     use gpui::{App, SharedString, SystemNotification, SystemNotificationResponse};
     use objc2::rc::Retained;
     use objc2::runtime::ProtocolObject;
-    use objc2::{AnyThread as _, DefinedClass as _, define_class, msg_send};
+    use objc2::{AnyThread as _, ClassType as _, DefinedClass as _, define_class, msg_send};
     use objc2_foundation::{
         NSBundle, NSObject, NSObjectProtocol, NSString, NSUserNotification,
         NSUserNotificationCenter, NSUserNotificationCenterDelegate,
@@ -83,24 +84,53 @@ mod legacy {
             .is_ok()
     }
 
+    /// The center, if macOS still has one. Asked for by hand, as every
+    /// object of this deprecated API is: the generated bindings promise an
+    /// object and stop the app when macOS answers nil, as macOS 26 does for
+    /// `deliveredNotifications`.
+    fn center() -> Option<Retained<NSUserNotificationCenter>> {
+        // SAFETY: a class method without arguments that returns the shared
+        // center or nil.
+        unsafe {
+            msg_send![
+                NSUserNotificationCenter::class(),
+                defaultUserNotificationCenter
+            ]
+        }
+    }
+
     pub(super) fn show(notification: &SystemNotification) {
-        let note = NSUserNotification::new();
+        // SAFETY: `new` on an NSObject subclass returns an object or nil.
+        let note: Option<Retained<NSUserNotification>> =
+            unsafe { msg_send![NSUserNotification::class(), new] };
+        let (Some(center), Some(note)) = (center(), note) else {
+            return;
+        };
         note.setIdentifier(Some(&NSString::from_str(&notification.tag)));
         note.setTitle(Some(&NSString::from_str(&notification.title)));
         note.setInformativeText(Some(&NSString::from_str(&notification.body)));
-        NSUserNotificationCenter::defaultUserNotificationCenter().deliverNotification(&note);
+        center.deliverNotification(&note);
+        DELIVERED.with(|delivered| {
+            delivered
+                .borrow_mut()
+                .insert(notification.tag.to_string(), note)
+        });
     }
 
     pub(super) fn dismiss(tag: &str) {
-        let center = NSUserNotificationCenter::defaultUserNotificationCenter();
-        for note in center.deliveredNotifications().iter() {
-            if note.identifier().is_some_and(|id| id.to_string() == tag) {
-                center.removeDeliveredNotification(&note);
-            }
+        let Some(note) = DELIVERED.with(|delivered| delivered.borrow_mut().remove(tag)) else {
+            return;
+        };
+        if let Some(center) = center() {
+            center.removeDeliveredNotification(&note);
         }
     }
 
     thread_local! {
+        /// What this run delivered, by tag, to take it back with: the
+        /// center's own list of them is the answer macOS 26 leaves nil.
+        static DELIVERED: RefCell<HashMap<String, Retained<NSUserNotification>>> =
+            RefCell::default();
         /// The center holds its delegate weakly; this keeps ours alive.
         static DELEGATE: RefCell<Option<Retained<Delegate>>> = const { RefCell::new(None) };
     }
@@ -109,13 +139,16 @@ mod legacy {
         cx: &mut App,
         mut respond: impl FnMut(SystemNotificationResponse, &mut App) + 'static,
     ) {
+        let Some(center) = center() else {
+            log::warn!("macOS has no NSUserNotificationCenter: no notifications");
+            return;
+        };
         let (sender, receiver) = async_channel::unbounded::<String>();
         let delegate = Delegate::new(sender);
         // SAFETY: the center holds its delegate weakly, and DELEGATE keeps
         // ours alive for as long as the app runs.
         unsafe {
-            NSUserNotificationCenter::defaultUserNotificationCenter()
-                .setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+            center.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         }
         DELEGATE.with(|slot| *slot.borrow_mut() = Some(delegate));
         cx.spawn(async move |cx| {
