@@ -869,10 +869,12 @@ impl Shell {
                 .justify_center()
                 .when_some(picture, |frame, picture| {
                     frame.child(
-                        picture
-                            .max_w(px(room.0))
-                            .max_h(px(room.1))
-                            .object_fit(ObjectFit::Contain),
+                        self.with_full_images(
+                            picture
+                                .max_w(px(room.0))
+                                .max_h(px(room.1))
+                                .object_fit(ObjectFit::Contain),
+                        ),
                     )
                 })
                 .when(item.path.is_none(), |frame| {

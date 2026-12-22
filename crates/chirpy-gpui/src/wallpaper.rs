@@ -104,7 +104,11 @@ impl Shell {
             .bg(fill);
         if let Some(path) = self.prefs.wallpaper_images.get(account.as_str()) {
             return layer
-                .child(img(path.clone()).size_full().object_fit(ObjectFit::Cover))
+                .child(
+                    self.with_full_images(
+                        img(path.clone()).size_full().object_fit(ObjectFit::Cover),
+                    ),
+                )
                 .into_any_element();
         }
         let tile = self

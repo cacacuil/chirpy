@@ -437,6 +437,10 @@ pub struct Shell {
     pub(crate) renaming: Option<crate::account_menu::Renaming>,
     /// Every picture drawn from a file, bounded (`images.rs`).
     images: Entity<crate::images::Images>,
+    /// The few drawn across the window, decoded larger.
+    full_images: Entity<crate::images::Images>,
+    /// When the newest frame began, which tells the caches what is on screen.
+    frame: crate::images::FrameStart,
     /// The number the per-number settings show, once one was picked.
     pub(crate) settings_number: Option<AccountId>,
     /// The settings page on screen.
@@ -531,6 +535,7 @@ impl Shell {
             }
             async {}
         });
+        let frame = crate::images::FrameStart::new(std::time::Instant::now().into());
         Self {
             manager,
             prefs,
@@ -618,7 +623,13 @@ impl Shell {
             linking: None,
             label_fields: Vec::new(),
             renaming: None,
-            images: crate::images::Images::new(cx),
+            images: crate::images::Images::new(crate::images::LARGEST_SIDE, frame.clone(), cx),
+            full_images: crate::images::Images::new(
+                crate::images::LARGEST_SIDE_FULL,
+                frame.clone(),
+                cx,
+            ),
+            frame,
             settings_number: None,
             settings_page: crate::settings::Page::default(),
             settings_search: None,
@@ -1049,12 +1060,25 @@ impl Shell {
             .child(row)
             .into_any_element()
     }
+
+    /// `picture`, one drawn across the window, through the cache that
+    /// decodes it large enough for that.
+    pub(crate) fn with_full_images(&self, picture: impl IntoElement) -> AnyElement {
+        gpui::image_cache(self.full_images.clone())
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(picture)
+            .into_any_element()
+    }
 }
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Pictures from files go through the window's bounded cache, not
         // GPUI's, which keeps every one at full size for good.
+        self.frame.set(std::time::Instant::now());
         gpui::image_cache(self.images.clone())
             .size_full()
             .child(self.draw(window, cx))
