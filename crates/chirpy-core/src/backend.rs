@@ -759,6 +759,15 @@ pub enum Command {
         /// The message being replied to, if any.
         quoting: Option<crate::model::ReplyTarget>,
     },
+    /// Sends a recorded round video message (`video_note::Clip`).
+    SendVideoNote {
+        /// The chat concerned.
+        chat: ChatId,
+        /// The MP4 file.
+        clip: Vec<u8>,
+        /// The message being replied to, if any.
+        quoting: Option<crate::model::ReplyTarget>,
+    },
     /// Places a 1:1 call, or starts a call in a group for a group chat, offering video from the
     /// first frame when asked.
     ///
@@ -2841,6 +2850,8 @@ pub enum Unsent {
     Sticker,
     /// A GIF.
     Gif,
+    /// The MP4 of a recorded video message.
+    VideoNote(Vec<u8>),
 }
 
 /// Workers without a link, for the interface's tests.

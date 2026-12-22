@@ -214,6 +214,8 @@ pub enum Overlay {
     Poll,
     /// Writing a location.
     Location,
+    /// Recording a round video message.
+    VideoNote,
     /// Cropping a staged picture.
     Crop,
     /// Asking before the selected messages are deleted.
@@ -397,6 +399,8 @@ pub struct Shell {
     pub(crate) next_attachment: u64,
     /// The location being written.
     pub(crate) location_form: Option<crate::location::LocationForm>,
+    /// The video message being recorded, with its camera.
+    pub(crate) video_note: Option<crate::video_note::VideoNote>,
     /// The chat that asked for a picture to make a sticker from.
     pub(crate) sticker_asked: Option<ChatKey>,
     /// The picture read for it, until the window opens the dialog.
@@ -564,6 +568,7 @@ impl Shell {
             recording: None,
             poll_form: None,
             location_form: None,
+            video_note: None,
             sticker_asked: None,
             sticker_picked: None,
             sticker_maker: None,
@@ -854,6 +859,10 @@ impl Shell {
             }
             Some(Overlay::StickerMaker) => {
                 self.sticker_maker = None;
+                self.overlay = None;
+            }
+            Some(Overlay::VideoNote) => {
+                self.close_video_note(cx);
                 self.overlay = None;
             }
             Some(Overlay::ChannelLink) => {
@@ -2398,6 +2407,7 @@ impl Shell {
             Overlay::Unlink(account) => self.unlink_panel(account, tokens, cx),
             Overlay::Poll => self.poll_panel(tokens, cx),
             Overlay::Location => self.location_panel(tokens, cx),
+            Overlay::VideoNote => self.video_note_panel(tokens, cx),
             Overlay::StickerMaker => self.sticker_maker_panel(tokens, cx),
             Overlay::ChannelLink => self.channel_link_panel(tokens, cx),
             Overlay::NewChannel => self.new_channel_panel(tokens, cx),
@@ -2469,7 +2479,9 @@ impl Shell {
             | Overlay::ConfirmBlock { .. }
             | Overlay::PollResults(..)
             | Overlay::Choose { .. } => px(520.),
-            Overlay::ChatCode | Overlay::About | Overlay::Profile(_) => px(420.),
+            Overlay::ChatCode | Overlay::About | Overlay::Profile(_) | Overlay::VideoNote => {
+                px(420.)
+            }
         };
         // The palette drops from the top, where the eye is when it is
         // summoned by key; every other dialog sits in the middle of the

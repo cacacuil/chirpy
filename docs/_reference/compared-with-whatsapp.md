@@ -10,7 +10,7 @@ was last checked in December 2026.
 
 ✅ works · 🟡 partly · ❌ not yet · 🚫 never, by design
 
-Of the 78 WhatsApp features listed here, Chirpy does **69** in full and **5** in part. 2 are not there yet, and 2 it will never do, because they send messages without a person.
+Of the 78 WhatsApp features listed here, Chirpy does **70** in full and **4** in part. 2 are not there yet, and 2 it will never do, because they send messages without a person.
 
 ## What Chirpy adds
 
@@ -90,7 +90,7 @@ Memory figures and their method are in
 | Stickers: send, packs, favourites | ✅ | Favourites synced with the phone |
 | Make your own stickers | ✅ | |
 | Voice messages: record, play, speed | ✅ | |
-| Round video messages | 🟡 | Played; recording one is not there yet |
+| Round video messages | ✅ | Played in their circle, and recorded from your camera |
 | View once | ✅ | Send a photo to be seen once; one you receive opens on the phone |
 | Shared media of a chat | ✅ | |
 

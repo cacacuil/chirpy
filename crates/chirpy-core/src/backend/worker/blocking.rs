@@ -193,6 +193,11 @@ impl Worker {
                 ..
             } => (chat, quoting, Unsent::Sticker),
             Command::SendGif { chat, quoting, .. } => (chat, quoting, Unsent::Gif),
+            Command::SendVideoNote {
+                chat,
+                clip,
+                quoting,
+            } => (chat, quoting, Unsent::VideoNote(clip)),
             Command::VotePoll { chat, message, .. } => {
                 self.emit(Event::PollVoted {
                     chat,

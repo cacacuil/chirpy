@@ -99,6 +99,10 @@ openh264 = "0.9"
 # The encoder option a call's camera uses to change its bitrate mid-stream,
 # which openh264 does not wrap. Already included through openh264.
 openh264-sys2 = { version = "0.9", default-features = false }
+# The AAC-LC encoder for the sound of a recorded video message
+# (video_note.rs): pure Rust, no dependencies of its own. Decoding stays
+# with symphonia.
+ruaac = "0.2.0"
 # crmne/mp4-rust is upstream's master, which reads a sample entry whose
 # avcC follows another box (pasp first, as some encoders write it); 0.14.0,
 # the last release, refuses such a video. Back to crates.io once a release

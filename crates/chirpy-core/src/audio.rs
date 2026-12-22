@@ -802,6 +802,12 @@ impl Recorder {
             .map_or(Duration::ZERO, Instant::elapsed)
     }
 
+    /// When the microphone delivered its first sound, which is where the
+    /// take's samples start.
+    pub fn began(&self) -> Option<Instant> {
+        self.live.began.get().copied()
+    }
+
     /// Whether sound has started to arrive, so what is said now is recorded.
     pub fn listening(&self) -> bool {
         self.live.began.get().is_some()

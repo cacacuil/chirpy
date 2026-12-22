@@ -8283,6 +8283,7 @@ impl Worker {
             Command::SendText { chat, .. }
             | Command::ReplyInteractive { chat, .. }
             | Command::SendVoice { chat, .. }
+            | Command::SendVideoNote { chat, .. }
             | Command::SendFiles { chat, .. }
             | Command::SendImage { chat, .. }
             | Command::SendSticker { chat, .. }
@@ -9616,6 +9617,11 @@ impl Worker {
                 samples,
                 quoting,
             } => self.send_voice(chat, samples, quoting),
+            Command::SendVideoNote {
+                chat,
+                clip,
+                quoting,
+            } => self.send_video_note(chat, clip, quoting),
             Command::MarkPlayed {
                 chat,
                 message,
@@ -13726,6 +13732,64 @@ impl Worker {
         });
     }
 
+    /// Uploads a recorded video message and sends it round, with its explicit
+    /// quote; a refusal hands the recording back.
+    fn send_video_note(
+        &mut self,
+        chat: ChatId,
+        clip: Vec<u8>,
+        quoting: Option<crate::model::ReplyTarget>,
+    ) {
+        let quote = match self.quote_target(&chat, quoting.as_ref()) {
+            Ok(quote) => quote,
+            Err(reason) => {
+                self.refuse(chat, quoting, Unsent::VideoNote(clip), reason);
+                return;
+            }
+        };
+        let Some(client) = self.connected_client() else {
+            self.refuse(chat, quoting, Unsent::VideoNote(clip), Refusal::Offline);
+            return;
+        };
+        let commands = self.commands.clone();
+        let dir = self.dirs.media_cache_dir();
+        let me = self.me();
+        let locale = self.locale;
+
+        tokio::spawn(async move {
+            let outcome = async {
+                let mut prepared =
+                    prepare_media(&client, clip, "video/mp4", None, false, None).await?;
+                make_round(&mut prepared)?;
+                quoted_outbound(&client, &chat, &me, &dir, prepared, None, Vec::new(), quote).await
+            }
+            .await;
+            match outcome {
+                Ok((row, raw)) => {
+                    let _ = commands.send(Command::Outbound {
+                        chat,
+                        row: Box::new(row),
+                        raw,
+                        turn: None,
+                    });
+                }
+                Err(error) => {
+                    let _ = commands.send(Command::Sent {
+                        chat,
+                        id: String::new(),
+                        error: Some(
+                            crate::i18n::gettext(
+                                locale,
+                                "Could not send the video message: {error}",
+                            )
+                            .replace("{error}", &failure_text(locale, &error.to_string())),
+                        ),
+                    });
+                }
+            }
+        });
+    }
+
     /// Archives and sends an uploaded attachment message, then resolves its turn.
     fn outbound(&mut self, chat: ChatId, row: Message, raw: Vec<u8>, turn: Option<SendTurn>) {
         let done = match turn {
@@ -16189,6 +16253,20 @@ fn add_mentions(message: &mut wa::Message, mentions: &[String]) {
         context.non_jid_mentions = Some(crate::mentions::with_flag(context.non_jid_mentions));
     }
     message.set_context_info(context);
+}
+
+/// Turns a prepared video into a round video message: the same upload,
+/// carried in the field phones draw as a circle.
+fn make_round(prepared: &mut Prepared) -> Result<(), String> {
+    let Content::Video { note, .. } = &mut prepared.content else {
+        return Err("A video message must be a video".to_owned());
+    };
+    let Some(video) = prepared.message.video_message.take() else {
+        return Err("A video message must be a video".to_owned());
+    };
+    prepared.message.ptv_message = MessageField::some(video);
+    *note = true;
+    Ok(())
 }
 
 /// Marks a prepared photo for WhatsApp's view-once send path. The protocol
@@ -20848,6 +20926,61 @@ mod tests {
             !matches!(classify(&buttons), Some(Content::PhoneOnly { .. })),
             "interactive messages share the wrapper and stay interactive"
         );
+    }
+
+    /// A recorded video message goes out in the field phones draw as a
+    /// circle, and reads back here as a round video too.
+    #[test]
+    fn a_recorded_video_message_is_sent_round() {
+        let video = |note| Content::Video {
+            caption: None,
+            media: media(Some(&"video/mp4".to_owned()), Some(4), Some(480), Some(480)),
+            seconds: Some(2),
+            gif: false,
+            note,
+        };
+        let mut prepared = Prepared {
+            message: {
+                let mut message = wa::Message::default();
+                message.video_message = MessageField::some({
+                    let mut video = wa::message::VideoMessage::default();
+                    video.mimetype = Some("video/mp4".into());
+                    video.seconds = Some(2);
+                    video
+                });
+                message
+            },
+            content: video(false),
+            thumbnail: None,
+            bytes: vec![1, 2, 3, 4],
+            mime: "video/mp4".into(),
+            file_name: None,
+        };
+        make_round(&mut prepared).unwrap();
+        assert!(prepared.message.video_message.as_option().is_none());
+        assert_eq!(prepared.message.ptv_message.seconds, Some(2));
+        assert!(matches!(
+            prepared.content,
+            Content::Video { note: true, .. }
+        ));
+        assert!(matches!(
+            classify(&prepared.message),
+            Some(Content::Video { note: true, .. })
+        ));
+
+        // Anything but a video is refused rather than sent as something else.
+        let mut text = Prepared {
+            message: wa::Message::text("Fixture"),
+            content: Content::Text {
+                text: "Fixture".into(),
+                preview: None,
+            },
+            thumbnail: None,
+            bytes: Vec::new(),
+            mime: "text/plain".into(),
+            file_name: None,
+        };
+        assert!(make_round(&mut text).is_err());
     }
 
     #[tokio::test]
@@ -27811,9 +27944,17 @@ mod receipt_tests {
                 Command::SendGif {
                     chat: PEER.into(),
                     gif,
-                    quoting,
+                    quoting: quoting.clone(),
                 },
                 Unsent::Gif,
+            ),
+            (
+                Command::SendVideoNote {
+                    chat: PEER.into(),
+                    clip: vec![7; 8],
+                    quoting,
+                },
+                Unsent::VideoNote(vec![7; 8]),
             ),
         ]
     }

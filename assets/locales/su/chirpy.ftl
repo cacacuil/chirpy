@@ -2179,3 +2179,23 @@ share-your-screen-a8ec8ca6 = Bagikeun layar anjeun?
 stop-sharing-your-screen-8f6ef254 = Eureun ngabagikeun layar
 
 you-are-sharing-your-816148b7 = Anjeun keur ngabagikeun layar
+
+could-not-send-the-4d8e84a6 = Teu bisa ngirim pesen video: { $error }
+
+nothing-is-recorded-until-b1d7c673 = Teu aya anu direkam nepi ka anjeun mencet Rekam. Panglilana samenit.
+
+preparing-your-video-message-1c33981e = Nyiapkeun pesen video anjeun…
+
+record-9f4565ec = Rekam
+
+record-again-2c01e718 = Rekam deui
+
+starting-the-camera-acf1655f = Ngahurungkeun kamera…
+
+stop-4b7f7705 = Eureun
+
+the-camera-could-not-aa0ecaeb = Kamera teu bisa dibuka. Pariksa naha kamera geus nyambung sarta teu keur dipaké ku aplikasi séjén.
+
+the-video-message-could-0f971b78 = Pesen video teu bisa direkam. Cobian deui.
+
+recorded-without-sound-the-e9853614 = Direkam tanpa sora: mikropon teu sadia.

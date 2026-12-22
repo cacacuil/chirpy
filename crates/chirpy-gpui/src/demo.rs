@@ -1736,6 +1736,33 @@ impl WaClient for DemoClient {
                 let summary = content.summary();
                 self.send_own(chat, content, summary, quoting, false, &mut pending);
             }
+            // The worker uploads the clip; the demo keeps it, so it plays.
+            Command::SendVideoNote {
+                chat,
+                clip,
+                quoting,
+            } => {
+                let poster = chirpy_core::mp4_video::poster(&clip);
+                let side = poster.as_ref().map(|poster| poster.width);
+                let mut media = crate::showcase::media("video/mp4", clip.len() as u64, side, side);
+                let number = self.sent.get() + 1;
+                let path = self.media.join(format!("demo-video-message-{number}.mp4"));
+                if std::fs::create_dir_all(&self.media)
+                    .and_then(|()| std::fs::write(&path, &clip))
+                    .is_ok()
+                {
+                    media.path = Some(path);
+                }
+                let content = Content::Video {
+                    caption: None,
+                    media,
+                    seconds: poster.map(|poster| poster.seconds),
+                    gif: false,
+                    note: true,
+                };
+                let summary = content.summary();
+                self.send_own(chat, content, summary, quoting, false, &mut pending);
+            }
             // The worker sends the button's or the option's title as a reply.
             Command::ReplyInteractive {
                 chat,
@@ -2941,6 +2968,54 @@ mod tests {
         manager.send(&account, Command::DeleteLabel(friends.id.clone()));
         let kept = labels(manager.poll()).unwrap();
         assert_eq!(kept.len(), made.len() - 1);
+    }
+
+    /// A video message recorded on the demo's drawn camera is kept as a
+    /// round video with its file, so it plays in the chat.
+    #[test]
+    fn the_demo_keeps_a_sent_video_message_round() {
+        use std::time::{Duration, Instant};
+        let within = |what: &dyn Fn() -> bool| {
+            let began = Instant::now();
+            while !what() && began.elapsed() < Duration::from_secs(10) {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            what()
+        };
+        let mut camcorder = chirpy_core::video_note::Camcorder::simulated(Waker::default());
+        assert!(within(&|| camcorder.preview().is_some()));
+        camcorder.roll();
+        assert!(within(&|| camcorder.elapsed() >= Duration::from_millis(400)));
+        let clip = camcorder.cut().clip().expect("the take is written");
+
+        let (mut manager, account) = started("video-message");
+        manager.send(
+            &account,
+            Command::SendVideoNote {
+                chat: "15550100012@s.whatsapp.net".into(),
+                clip: clip.mp4,
+                quoting: None,
+            },
+        );
+        let sent = manager
+            .poll()
+            .into_iter()
+            .find_map(|(_, event)| match event {
+                Event::Messages { mut messages, .. } => messages.pop(),
+                _ => None,
+            })
+            .expect("the message is filed");
+        let Content::Video {
+            note: true,
+            media,
+            seconds: Some(_),
+            ..
+        } = sent.content
+        else {
+            panic!("a round video, not {:?}", sent.content);
+        };
+        assert_eq!((media.width, media.height), (Some(480), Some(480)));
+        assert!(media.path.is_some_and(|path| path.is_file()));
     }
 
     #[test]

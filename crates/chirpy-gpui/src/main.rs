@@ -78,6 +78,7 @@ mod themes;
 mod tray;
 mod updates;
 mod video;
+mod video_note;
 mod wallpaper;
 mod widgets;
 

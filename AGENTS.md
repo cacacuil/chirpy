@@ -450,6 +450,20 @@ protocol. These notes are for coding agents and new contributors.
   searches on the channels' average and copies every channel, so stereo stays
   stereo. A second heard covers `factor` seconds of video (`sound_position`),
   so the sound keeps steering the clock at any speed.
+- `src/video_note.rs` records a round video message. A `Camcorder` opens
+  the default camera on a thread of its own (`camera::Source`, read with its
+  short side at 480 and cut to the centred square) and shows it; nothing is
+  kept before `roll`, which also starts the microphone (`audio::Recorder`).
+  Each picture is encoded as it arrives (openh264, Constrained Baseline,
+  25 fps at most, a take of `LONGEST`, 60 s) and held in memory. `Take::clip`
+  encodes the sound as AAC-LC mono with `ruaac`, lined up with the first
+  picture by the two streams' first arrival times, and writes both tracks
+  with the `mp4` crate, then moves the index before the samples
+  (`index_first`). `Command::SendVideoNote` uploads it as any video
+  (`prepare_media`) and `make_round` moves it into `ptv_message`. The window
+  (`video_note.rs`, **+** then **Video message**) owns the camcorder only
+  while its dialog is the overlay, and the demo films a drawn picture
+  (`Camcorder::simulated`).
 - Copying several messages goes through the selection bar: its Copy builds
   `[time, date] Name:` lines (the phone's sharing format) with
   `chirpy_core::transcript`. Text is not swept across bubbles.

@@ -578,6 +578,8 @@ could-not-search-error-21e1f631 = Could not search: { $error }
 
 could-not-send-the-188a6d77 = Could not send the sticker: { $error }
 
+could-not-send-the-4d8e84a6 = Could not send the video message: { $error }
+
 could-not-send-the-6452e57c = Could not send the picture: { $error }
 
 could-not-send-the-8c579a3a = Could not send the edit: { $error }
@@ -1388,6 +1390,8 @@ nothing-found-4a09827a = Nothing found
 
 nothing-here-yet-right-555adfb3 = Nothing here yet. Right-click any sticker to add it to this pack.
 
+nothing-is-recorded-until-b1d7c673 = Nothing is recorded until you press Record. Up to one minute.
+
 nothing-matches-da76133f = Nothing matches
 
 notification-sound-d6922c19 = Notification sound
@@ -1548,6 +1552,8 @@ post-f0c79167 = Post
 
 preparing-to-restart-db68b959 = Preparing to restart…
 
+preparing-your-video-message-1c33981e = Preparing your video message…
+
 previews-and-sounds-85c7f0ef = Previews and sounds
 
 previous-ead1fb48 = Previous
@@ -1598,7 +1604,13 @@ recent-50e888fe = Recent
 
 reconnecting-cbdbf3ca = Reconnecting…
 
+record-9f4565ec = Record
+
 record-a-voice-note-d9aa7d83 = Record a voice note
+
+record-again-2c01e718 = Record again
+
+recorded-without-sound-the-e9853614 = Recorded without sound: the microphone was not available.
 
 recording-audio-1dee5eee = recording audio…
 
@@ -1832,6 +1844,8 @@ start-from-24b6f59d = Start from
 
 start-video-04b420c4 = Start video
 
+starting-the-camera-acf1655f = Starting the camera…
+
 status-updates-from-your-863814e2 = Status updates from your contacts, and the ones you post, appear here for 24 hours.
 
 sticker-f7eb0fbc = Sticker
@@ -1847,6 +1861,8 @@ stickers-people-send-you-eebbe326 = Stickers people send you appear here.
 stickers-you-send-appear-9dc16429 = Stickers you send appear here.
 
 still-fetching-from-your-5736ffa7 = Still fetching from your phone. Try again in a moment
+
+stop-4b7f7705 = Stop
 
 stop-sharing-your-screen-8f6ef254 = Stop sharing your screen
 
@@ -1912,6 +1928,8 @@ the-call-could-not-cdff7db6 = The call could not be started: { $error }
 
 the-call-link-could-fc7ea78c = The call link could not be joined: { $error }
 
+the-camera-could-not-aa0ecaeb = The camera could not be opened. Check that it is connected and not in use by another app.
+
 the-chirpy-contributors-on-28d27760 = The Chirpy contributors, on GitHub as cacacuil
 
 the-clip-has-not-5d6e85f6 = The clip has not arrived
@@ -1975,6 +1993,8 @@ the-sticker-manifest-is-62219554 = The sticker manifest is incomplete
 the-themes-folder-could-e8d48250 = The themes folder could not be read. See the log for details.
 
 the-themes-folder-has-94ce05aa = The themes folder has more than 512 entries. Keep fewer files there to list the custom palettes.
+
+the-video-message-could-0f971b78 = The video message could not be recorded. Try again.
 
 their-camera-is-off-34188fb7 = Their camera is off
 

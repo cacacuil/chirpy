@@ -2179,3 +2179,23 @@ share-your-screen-a8ec8ca6 = Bagikan layar Anda?
 stop-sharing-your-screen-8f6ef254 = Berhenti membagikan layar
 
 you-are-sharing-your-816148b7 = Anda sedang membagikan layar
+
+could-not-send-the-4d8e84a6 = Tidak dapat mengirim pesan video: { $error }
+
+nothing-is-recorded-until-b1d7c673 = Tidak ada yang direkam sampai Anda menekan Rekam. Maksimal satu menit.
+
+preparing-your-video-message-1c33981e = Menyiapkan pesan video Anda…
+
+record-9f4565ec = Rekam
+
+record-again-2c01e718 = Rekam ulang
+
+starting-the-camera-acf1655f = Menyalakan kamera…
+
+stop-4b7f7705 = Berhenti
+
+the-camera-could-not-aa0ecaeb = Kamera tidak dapat dibuka. Periksa apakah kamera terhubung dan tidak sedang dipakai aplikasi lain.
+
+the-video-message-could-0f971b78 = Pesan video tidak dapat direkam. Coba lagi.
+
+recorded-without-sound-the-e9853614 = Direkam tanpa suara: mikrofon tidak tersedia.

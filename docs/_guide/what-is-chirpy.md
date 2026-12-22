@@ -23,8 +23,9 @@ numbers and folders, a chat list, and the open chat with an optional info panel.
   messages in an encrypted SQLite file per number. History remains after
   restart, and older messages are fetched from your phone as you scroll.
 - **Sends common message types.** Send text, replies, edits, reactions,
-  forwards, pictures, files, stickers, GIFs, polls, locations, and recorded
-  voice messages. You can add a caption to a picture or file.
+  forwards, pictures, files, stickers, GIFs, polls, locations, recorded
+  voice messages, and round video messages from your camera. You can add a
+  caption to a picture or file.
 - **Makes calls.** Place and answer one-to-one voice and video calls, with
   mute, camera and a choice of microphone, speaker and camera, and see every
   call in its chat and on the Calls page. Group calls are an experiment and

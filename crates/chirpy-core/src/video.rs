@@ -341,6 +341,16 @@ fn sound_position(base: Duration, played: Duration, factor: f32) -> Duration {
     base + played.mul_f32(factor)
 }
 
+/// The whole sound of the MP4 at `path` as this player decodes it:
+/// interleaved samples, their rate and the channel count.
+#[cfg(test)]
+pub(crate) fn sound_of(path: &Path) -> Option<(Vec<f32>, u32, u16)> {
+    let track = sound_decoder(path, Duration::ZERO)?;
+    let rate = rodio::Source::sample_rate(&track).get();
+    let channels = rodio::Source::channels(&track).get();
+    Some((track.collect(), rate, channels))
+}
+
 fn sound_decoder(path: &Path, from: Duration) -> Option<AacTrack> {
     // A video without a sound track stays quiet without a word. A sound
     // track that does not open, such as HE-AAC, is worth naming when a

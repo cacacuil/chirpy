@@ -2179,3 +2179,23 @@ share-your-screen-a8ec8ca6 = Bagekake layarmu?
 stop-sharing-your-screen-8f6ef254 = Mandheg mbagekake layar
 
 you-are-sharing-your-816148b7 = Kowe lagi mbagekake layar
+
+could-not-send-the-4d8e84a6 = Ora bisa ngirim pesen video: { $error }
+
+nothing-is-recorded-until-b1d7c673 = Ora ana sing direkam nganti sampeyan mencet Rekam. Paling suwe semenit.
+
+preparing-your-video-message-1c33981e = Nyiapake pesen video sampeyan…
+
+record-9f4565ec = Rekam
+
+record-again-2c01e718 = Rekam maneh
+
+starting-the-camera-acf1655f = Nguripake kamera…
+
+stop-4b7f7705 = Mandheg
+
+the-camera-could-not-aa0ecaeb = Kamera ora bisa dibukak. Priksa apa kamera wis nyambung lan ora lagi dienggo aplikasi liya.
+
+the-video-message-could-0f971b78 = Pesen video ora bisa direkam. Coba maneh.
+
+recorded-without-sound-the-e9853614 = Direkam tanpa swara: mikrofon ora kasedhiya.

@@ -250,6 +250,11 @@ impl Shell {
                         .on_click(act(|shell, _, cx| shell.pick_files(cx))),
                 )
                 .item(
+                    PopupMenuItem::new(translated(locale, "Video message"))
+                        .icon(IconName::Video)
+                        .on_click(act(Shell::open_video_note)),
+                )
+                .item(
                     PopupMenuItem::new(translated(locale, "Poll"))
                         .icon(IconName::ChartPie)
                         .on_click(act(Shell::open_poll_form)),

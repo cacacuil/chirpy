@@ -388,6 +388,16 @@ message**. Chirpy raises the volume of quiet recordings. Starting a reply before
 recording includes the quoted message. While someone else records one, the
 chat header says so.
 
+## Video messages
+
+**+**, then **Video message**, opens your camera in a circle so you can frame
+the picture first. Nothing is recorded until you press **Record**; the take
+runs for up to one minute, with your microphone, and **Stop** ends it.
+**Send** posts it as a round video message, **Record again** starts over, and
+closing the dialog discards the take and lets the camera go. A reply started
+before recording includes the quoted message. Chirpy uses your system's
+default camera and microphone.
+
 ## Calls
 
 The phone and camera buttons in a person's chat header start a voice or a video
