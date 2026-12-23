@@ -325,19 +325,13 @@ impl Shell {
         match pick {
             Pick::Open(key) => self.show_chat(key, None, window, cx),
             Pick::Message(key, id) => self.show_chat(key, Some(id), window, cx),
-            Pick::Number(id) => {
-                // A hidden number opens under its row in the sidebar.
-                if self.store().is_hidden(&id) {
-                    self.hidden_open = true;
-                }
-                self.select(
-                    Selection::Account {
-                        id,
-                        folder: chirpy_core::store::Folder::Chats,
-                    },
-                    cx,
-                )
-            }
+            Pick::Number(id) => self.select(
+                Selection::Account {
+                    id,
+                    folder: chirpy_core::store::Folder::Chats,
+                },
+                cx,
+            ),
             Pick::Run(act) => self.run(act, window, cx),
         }
         cx.notify();
@@ -652,20 +646,15 @@ impl Shell {
         }
 
         if scope.shows(Scope::Numbers) {
-            // A hidden number is found by typing its name, never listed.
             let rows = self
                 .manager
                 .roster()
-                .accounts
-                .iter()
-                .filter(|profile| !profile.hidden || !query.is_empty())
+                .shown()
                 .filter_map(|profile| {
                     let name = self.account_name(profile);
                     rank(&query, &name)?;
                     let unread = store.unread_chats(&profile.id);
-                    let detail = if profile.hidden {
-                        translated(self.locale, "Hidden").to_string()
-                    } else if unread > 0 {
+                    let detail = if unread > 0 {
                         chirpy_core::i18n::fill(
                             &chirpy_core::i18n::ngettext(
                                 self.locale,

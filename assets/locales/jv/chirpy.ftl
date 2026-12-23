@@ -2201,9 +2201,3 @@ the-video-message-could-0f971b78 = Pesen video ora bisa direkam. Coba maneh.
 recorded-without-sound-the-e9853614 = Direkam tanpa swara: mikrofon ora kasedhiya.
 
 not-sent-the-message-6c50973a = Ora kekirim: pesen sing sampeyan bales wis ora bisa dikutip maneh.
-
-hidden-numbers-438b65cb = Nomer sing didhelikake
-
-number-hidden-hidden-numbers-dfdd1868 = Nomer didhelikake. Bukak saka Nomer sing didhelikake ing bilah sisih.
-
-show-number-4207f8a5 = Tampilake nomer

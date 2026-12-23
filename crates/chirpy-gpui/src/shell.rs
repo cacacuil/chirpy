@@ -441,9 +441,6 @@ pub struct Shell {
     pub(crate) label_fields: Vec<LabelField>,
     /// The number being renamed in the sidebar.
     pub(crate) renaming: Option<crate::account_menu::Renaming>,
-    /// Whether the sidebar lists the hidden numbers under its own row. Not
-    /// kept: every start has them folded away again.
-    pub(crate) hidden_open: bool,
     /// Every picture drawn from a file, bounded (`images.rs`).
     images: Entity<crate::images::Images>,
     /// The few drawn across the window, decoded larger.
@@ -633,7 +630,6 @@ impl Shell {
             linking: None,
             label_fields: Vec::new(),
             renaming: None,
-            hidden_open: false,
             images: crate::images::Images::new(crate::images::LARGEST_SIDE, frame.clone(), cx),
             full_images: crate::images::Images::new(
                 crate::images::LARGEST_SIDE_FULL,
@@ -1237,22 +1233,6 @@ impl Shell {
         self.manager.roster().shown().collect()
     }
 
-    /// The sidebar's number rows: the listed numbers under the place that
-    /// names their shortcut, then `None` for the Hidden numbers row while
-    /// any number is hidden, then the hidden ones while that row is open.
-    fn number_rows(&self) -> Vec<Option<(usize, &Profile)>> {
-        let roster = self.manager.roster();
-        let mut rows: Vec<_> = roster.shown().enumerate().map(Some).collect();
-        let mut hidden = roster.accounts.iter().filter(|profile| profile.hidden);
-        if hidden.clone().next().is_some() {
-            rows.push(None);
-        }
-        if self.hidden_open {
-            rows.extend(hidden.by_ref().map(|profile| Some((usize::MAX, profile))));
-        }
-        rows
-    }
-
     fn sidebar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let store = self.store();
         let business = !self.business_numbers().is_empty();
@@ -1332,33 +1312,7 @@ impl Shell {
             .child(section(translated(self.locale, "ACCOUNTS"), tokens));
 
         let now = chirpy_core::util::now();
-        for row in self.number_rows() {
-            let Some((index, profile)) = row else {
-                let open = self.hidden_open;
-                column =
-                    column.child(
-                        row_frame("hidden-numbers".into(), false, tokens)
-                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                this.toggle_hidden_numbers(cx)
-                            }))
-                            .child(icon_of(IconName::EyeOff, tokens.muted_foreground))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .text_color(tokens.muted_foreground)
-                                    .child(translated(self.locale, "Hidden numbers")),
-                            )
-                            .child(icon_of(
-                                if open {
-                                    IconName::ChevronDown
-                                } else {
-                                    IconName::ChevronRight
-                                },
-                                tokens.muted_foreground,
-                            )),
-                    );
-                continue;
-            };
+        for (index, profile) in self.profiles().into_iter().enumerate() {
             let Some(state) = store.account(&profile.id) else {
                 continue;
             };
@@ -1582,9 +1536,6 @@ impl Shell {
         )
         .group("account-row")
         .h(px(44.))
-        // Taller than a plain row, so a full sidebar scrolls instead of
-        // pressing the numbers together.
-        .flex_shrink_0()
         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             if event.click_count() >= 2 {
                 this.start_renaming(&id, window, cx);
@@ -1811,26 +1762,7 @@ impl Shell {
                 )
             })
             .child(div().w(px(24.)).h(px(1.)).bg(tokens.border));
-        for row in self.number_rows() {
-            let Some((_, profile)) = row else {
-                column =
-                    column.child(
-                        div()
-                            .id("rail-hidden-numbers")
-                            .p(px(8.))
-                            .rounded(size::radius())
-                            .reachable(tokens)
-                            .labelled(translated(self.locale, "Hidden numbers"))
-                            .cursor_pointer()
-                            .hover(|style| style.bg(tokens.muted))
-                            .when(self.hidden_open, |slot| slot.bg(tokens.muted))
-                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                this.toggle_hidden_numbers(cx)
-                            }))
-                            .child(icon_of(IconName::EyeOff, tokens.muted_foreground)),
-                    );
-                continue;
-            };
+        for profile in self.profiles() {
             let id = profile.id.clone();
             let active = matches!(&self.selection, Selection::Account { id: shown, .. } if shown == &profile.id);
             let unread = store.unread_chats(&profile.id);

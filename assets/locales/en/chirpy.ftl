@@ -948,8 +948,6 @@ help-and-about-d258d64e = Help and about
 
 hidden-3c2dfe59 = Hidden
 
-hidden-numbers-438b65cb = Hidden numbers
-
 hide-number-9f8199d6 = Hide number
 
 hours-h-8b8e1b5c = { $hours } h
@@ -1410,7 +1408,7 @@ november-3ea53a3f = November
 
 november-ed7199e5 = November
 
-number-hidden-hidden-numbers-dfdd1868 = Number hidden. Hidden numbers in the sidebar opens it.
+number-hidden-settings-shows-49749840 = Number hidden. Settings shows it again.
 
 number-settings-f1e2dd4d = Number settings
 
@@ -1805,8 +1803,6 @@ shortcut-97dcc893 = Shortcut
 show-chirpy-48f1ebc3 = Show Chirpy
 
 show-in-folder-63890d31 = Show in folder
-
-show-number-4207f8a5 = Show number
 
 show-older-3554b182 = Show older
 
