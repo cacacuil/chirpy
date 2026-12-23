@@ -157,7 +157,7 @@ impl Shell {
     }
 
     /// Escape folds the day picker, then the day filter, then the search.
-    fn escape_chat_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn escape_chat_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let search = self
             .thread
             .as_mut()

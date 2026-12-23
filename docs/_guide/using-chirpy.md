@@ -567,7 +567,13 @@ three dots: **Pin** or **Unpin**; **Mute for 8 hours**, **Mute always** or
 favorites**; the chat's **Labels** (a check shows those it wears); its
 **Notification sound**; **Disappearing messages**; **Media**; **Export chat…**;
 **Clear chat…**; **Delete chat…**; **Block contact** or **Unblock contact** for a
-person; and **Leave group…** or **Leave channel…**. Pinning, muting, archiving,
+person; and **Leave group…** or **Leave channel…**. The header's three dots
+begin with **Close chat**, which leaves the chat and shows the empty pane
+again; Escape does the same, one step at a time: it first closes what is open
+in the chat (ticked messages, the emoji panel, the search, a quote or an
+edit, the info panel), then the chat. What you had typed stays as the chat's
+draft, and Escape never closes a chat over a recording or files waiting to
+be sent. Pinning, muting, archiving,
 favourites and locking apply on your phone too. **Clear chat** and **Delete
 chat** need a connection and ask first; the chat leaves this computer only once
 your phone has agreed.
@@ -821,7 +827,7 @@ music in other apps while you record or play sound, where the platform allows.
 | `Ctrl+Shift+H` | List the hidden numbers in the sidebar, or take them out again |
 | `Ctrl+1` to `Ctrl+9` | Show the chats of the first nine numbers |
 | `Alt+Down`, `Alt+Up` | Open the next or the previous unread chat |
-| `Escape` | Close the open dialog or page, drop a quote or an edit |
+| `Escape` | Close the open dialog or page, drop a quote or an edit, then close the open chat |
 | `Ctrl+Q` | Quit |
 | `Ctrl+Plus`, `Ctrl+Minus`, `Ctrl+0` | Zoom in, zoom out, reset the zoom |
 | `Enter`, `Shift+Enter` | Send; add a line |

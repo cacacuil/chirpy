@@ -2203,3 +2203,5 @@ recorded-without-sound-the-e9853614 = Direkam tanpa suara: mikrofon tidak tersed
 not-sent-the-message-6c50973a = Tidak terkirim: pesan yang Anda balas tidak bisa dikutip lagi.
 
 show-number-4207f8a5 = Tampilkan nomor
+
+close-chat-91e91987 = Tutup chat

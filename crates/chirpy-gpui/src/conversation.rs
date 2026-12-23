@@ -226,6 +226,39 @@ impl Shell {
         cx.notify();
     }
 
+    /// Escape with a chat open and nothing over it: one step back per press.
+    /// What is open in the chat closes first (ticked messages, a list, the
+    /// emoji panel, the search, a quote or an edit, the info panel), then
+    /// the chat itself. It never closes over a recording or files waiting
+    /// to be sent, which closing would throw away.
+    pub(crate) fn step_out_of_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cancel_selection() || self.close_suggestions(cx) || self.close_picker(cx) {
+            return;
+        }
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        if thread.search.is_some() {
+            return self.escape_chat_search(window, cx);
+        }
+        if self.cancel_compose_mode(window, cx) {
+            return;
+        }
+        if self.info_open {
+            self.info_open = false;
+            self.forget_group_panel();
+            return;
+        }
+        let held = self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| !thread.attached.is_empty());
+        if held || self.recording_here() {
+            return;
+        }
+        self.close_chat(cx);
+    }
+
     /// Closes the chat on screen, if any, keeping what its composer held
     /// as the chat's draft.
     pub(crate) fn close_chat(&mut self, cx: &mut Context<Self>) {

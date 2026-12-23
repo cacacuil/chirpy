@@ -2203,3 +2203,5 @@ recorded-without-sound-the-e9853614 = Direkam tanpa sora: mikropon teu sadia.
 not-sent-the-message-6c50973a = Teu kakirim: pesen anu dibales ku anjeun geus teu bisa dicutat deui.
 
 show-number-4207f8a5 = Témbongkeun nomer
+
+close-chat-91e91987 = Tutup chat

@@ -334,6 +334,8 @@ clipboard-image-data-is-0bd3e843 = Clipboard image data is invalid
 
 close-cd86acc3 = Close
 
+close-chat-91e91987 = Close chat
+
 close-other-programs-using-6ece0241 = Close other programs using the archive before migrating it
 
 close-search-7a930a65 = Close search

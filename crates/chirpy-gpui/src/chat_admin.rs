@@ -324,6 +324,19 @@ impl Shell {
             // The header's own click opens the info panel.
             .on_click(|_, _, cx| cx.stop_propagation())
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, window, cx| {
+                let close = shell.clone();
+                let menu = menu
+                    .item(
+                        PopupMenuItem::new(translated(locale, "Close chat")).on_click(
+                            move |_: &ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+                                let _ = close.update(cx, |shell, cx| {
+                                    shell.close_chat(cx);
+                                    cx.notify();
+                                });
+                            },
+                        ),
+                    )
+                    .separator();
                 let menu = match timer {
                     Some(timer) => {
                         timer_items(menu, window, cx, &shell, &key, timer, locale).separator()

@@ -837,8 +837,9 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
-        if self.overlay.is_none() && self.cancel_selection() {
+    pub(crate) fn dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay.is_none() && self.thread.is_some() {
+            self.step_out_of_chat(window, cx);
             cx.notify();
             return;
         }

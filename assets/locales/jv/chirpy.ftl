@@ -2203,3 +2203,5 @@ recorded-without-sound-the-e9853614 = Direkam tanpa swara: mikrofon ora kasedhiy
 not-sent-the-message-6c50973a = Ora kekirim: pesen sing sampeyan bales wis ora bisa dikutip maneh.
 
 show-number-4207f8a5 = Tampilake nomer
+
+close-chat-91e91987 = Tutup chat
