@@ -81,6 +81,7 @@ impl Worker {
     /// Asks for our own catalog, with each product's first picture.
     pub(super) fn fetch_catalog(&mut self) {
         let own = self.me_pn.as_deref().and_then(Self::jid_of);
+        let lid = self.me_lid.as_deref().and_then(Self::jid_of);
         let (Some(client), Some(own)) = (self.client.clone(), own) else {
             return self.business_answered(BusinessAnswer::Catalog(Err(
                 BusinessFailure::Offline.into()
@@ -90,7 +91,7 @@ impl Worker {
         let commands = self.commands.clone();
         let waker = self.waker.clone();
         tokio::spawn(async move {
-            let result = own_catalog(&client, own, dir).await;
+            let result = own_catalog(&client, own, lid, dir).await;
             let _ = commands.send(Command::BusinessAnswered(BusinessAnswer::Catalog(result)));
             waker.wake();
         });
@@ -107,32 +108,49 @@ impl Worker {
 }
 
 /// Our own catalog's first page, its pictures downloaded into `dir`.
+///
+/// WhatsApp's "no catalog" answer is believed only after the catalog was
+/// asked for in each way other clients ask for it: under the privacy id as
+/// well as the number, and for the number's own products alone.
 async fn own_catalog(
     client: &Client,
     own: Jid,
+    lid: Option<Jid>,
     dir: PathBuf,
 ) -> Result<Vec<Product>, CatalogFailure> {
     let options = CatalogOptions::default()
         .with_limit(CATALOG_LIMIT)
         .with_image_dimensions(PRODUCT_PICTURE, PRODUCT_PICTURE);
-    let catalog = client
-        .business()
-        .get_catalog(&own, &options)
-        .await
-        .map_err(|error| {
+    let own_only = options.clone().with_allow_shop_source(false);
+    let business = client.business();
+    let mut read = business.get_catalog(&own, &options).await;
+    let others = lid
+        .iter()
+        .map(|lid| (lid, &options))
+        .chain([(&own, &own_only)]);
+    for (jid, options) in others {
+        if !read.as_ref().is_err_and(no_catalog) {
+            break;
+        }
+        read = business.get_catalog(jid, options).await;
+    }
+    let listed = match read {
+        Ok(catalog) => catalog.products,
+        Err(error) if no_catalog(&error) => Vec::new(),
+        Err(error) => {
             // The cause too: "IQ request failed" alone names no reason.
             let cause = std::error::Error::source(&error)
                 .map(|cause| format!(" ({cause})"))
                 .unwrap_or_default();
             let detail = format!("{error}{cause}");
             tracing::warn!("could not read the catalog: {detail}");
-            CatalogFailure {
+            return Err(CatalogFailure {
                 failure: catalog_failure(&error),
                 detail: Some(detail),
-            }
-        })?;
-    let products: Vec<(Product, Option<String>)> =
-        catalog.products.iter().map(product_of).collect();
+            });
+        }
+    };
+    let products: Vec<(Product, Option<String>)> = listed.iter().map(product_of).collect();
     let pictures = tokio::task::spawn_blocking(move || {
         products
             .into_iter()
@@ -145,6 +163,20 @@ async fn own_catalog(
     .await
     .map_err(|_| CatalogFailure::from(BusinessFailure::Failed))?;
     Ok(pictures)
+}
+
+/// The code WhatsApp's catalog service answers for a number that has no
+/// catalog yet. It is an answer, not a failure: an empty catalog.
+const NO_CATALOG: i64 = 2_498_052;
+
+/// Whether a refused catalog read only says the number has no catalog.
+fn no_catalog(error: &whatsapp_rust::BusinessError) -> bool {
+    matches!(
+        error,
+        whatsapp_rust::BusinessError::CatalogGraphQl {
+            code: Some(NO_CATALOG)
+        }
+    )
 }
 
 /// What a failed catalog read tells the person: whether to wait, to look at
@@ -334,6 +366,23 @@ mod tests {
             ),
         ] {
             assert_eq!(catalog_failure(&error), failure, "{error}");
+        }
+    }
+
+    /// WhatsApp's "no catalog" answer is an empty catalog; any other
+    /// refusal, an expired token included, stays a failure.
+    #[test]
+    fn a_number_without_a_catalog_is_not_a_failure() {
+        use whatsapp_rust::BusinessError as E;
+        assert!(no_catalog(&E::CatalogGraphQl {
+            code: Some(2_498_052)
+        }));
+        for other in [
+            E::CatalogGraphQl { code: Some(190) },
+            E::CatalogGraphQl { code: None },
+            E::CatalogTransport,
+        ] {
+            assert!(!no_catalog(&other), "{other}");
         }
     }
 

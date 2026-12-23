@@ -107,8 +107,16 @@ still without step 4: see the table below. `src/features/business.rs` is the
 same in 0.9.0 as at the old pin, so the move changes nothing about reading a
 catalog.
 
-Last whatsapp-rust commit read: `b05534fd` (2026-12-19), `main` as the trial
-read it. Next review: from there.
+To send upstream: the catalog service answers GraphQL code 2498052 for a
+number that has no catalog, which the library reports as a rejected request
+(`BusinessError::CatalogGraphQl`). Chirpy reads that code as an empty catalog
+(`backend/worker/business.rs`) until the library does. At `69741f2`
+(2026-12-23) `main` still has no upload for a channel post's picture and
+sends video repair packets in 1:1 calls only.
+
+Last whatsapp-rust commit read: `69741f2` (2026-12-23), for the catalog,
+channels and group video only; the full review is still owed from
+`b05534fd` (2026-12-19). Next review: from there.
 
 | Date | From | To | Burner suite | Chirpy commit |
 |---|---|---|---|---|

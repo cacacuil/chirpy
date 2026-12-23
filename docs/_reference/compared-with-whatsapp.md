@@ -10,7 +10,7 @@ was last checked in December 2026.
 
 ✅ works · 🟡 partly · ❌ not yet · 🚫 never, by design
 
-Of the 78 WhatsApp features listed here, Chirpy does **70** in full and **4** in part. 2 are not there yet, and 2 it will never do, because they send messages without a person.
+Of the 78 WhatsApp features listed here, Chirpy does **71** in full and **3** in part. 2 are not there yet, and 2 it will never do, because they send messages without a person.
 
 ## What Chirpy adds
 
@@ -127,7 +127,7 @@ Memory figures and their method are in
 | Labels | ✅ | Create, assign, filter; synced with the phone |
 | Quick replies | ✅ | |
 | Reply buttons and lists in a message | ✅ | |
-| Catalog | 🟡 | Your own, to read; it does not load on every account yet |
+| Catalog | ✅ | Your own, to read |
 | Forms, shopping flows, carts, payments | ❌ | |
 | Greeting and away messages | 🚫 | Automatic replies are out, for the safety of your number |
 | Meta AI | ❌ | Not planned |
