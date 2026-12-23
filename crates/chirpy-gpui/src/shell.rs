@@ -99,6 +99,8 @@ actions!(
         PreviousUnread,
         /// Locks the window behind the app lock's password.
         LockApp,
+        /// Lists the hidden numbers in the sidebar, or takes them out again.
+        ToggleHiddenNumbers,
         /// Moves keyboard focus to the next control.
         FocusNext,
         /// Moves keyboard focus to the previous control.
@@ -141,6 +143,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-down", NextUnread, None),
         KeyBinding::new("alt-up", PreviousUnread, None),
         KeyBinding::new(primary!("l"), LockApp, None),
+        KeyBinding::new(primary!("shift-h"), ToggleHiddenNumbers, None),
         // Without a context, so a text field or the palette that binds Tab
         // itself keeps it.
         KeyBinding::new("tab", FocusNext, None),
@@ -441,6 +444,9 @@ pub struct Shell {
     pub(crate) label_fields: Vec<LabelField>,
     /// The number being renamed in the sidebar.
     pub(crate) renaming: Option<crate::account_menu::Renaming>,
+    /// Whether the sidebar lists the hidden numbers too, by the shortcut.
+    /// Not kept: every start has them out of sight again.
+    pub(crate) hidden_shown: bool,
     /// Every picture drawn from a file, bounded (`images.rs`).
     images: Entity<crate::images::Images>,
     /// The few drawn across the window, decoded larger.
@@ -630,6 +636,7 @@ impl Shell {
             linking: None,
             label_fields: Vec::new(),
             renaming: None,
+            hidden_shown: false,
             images: crate::images::Images::new(crate::images::LARGEST_SIDE, frame.clone(), cx),
             full_images: crate::images::Images::new(
                 crate::images::LARGEST_SIDE_FULL,
@@ -1055,6 +1062,9 @@ impl Shell {
             .on_action(cx.listener(Self::zoom_out))
             .on_action(cx.listener(Self::reset_zoom))
             .on_action(cx.listener(Self::toggle_sidebar))
+            .on_action(
+                cx.listener(|this, _: &ToggleHiddenNumbers, _, cx| this.toggle_hidden_numbers(cx)),
+            )
             .on_action(cx.listener(Self::switch_account))
             .on_action(cx.listener(Self::open_palette))
             .on_action(cx.listener(Self::open_settings))
@@ -1228,9 +1238,17 @@ impl Shell {
         self.manager.store()
     }
 
-    /// The numbers the window lists: every one not hidden, in order.
+    /// The numbers the sidebar lists, in order: every one not hidden, and
+    /// the hidden ones too while the shortcut has them listed.
     fn profiles(&self) -> Vec<&Profile> {
-        self.manager.roster().shown().collect()
+        let all = self.hidden_shown;
+        let listed = |profile: &&Profile| all || !profile.hidden;
+        self.manager
+            .roster()
+            .accounts
+            .iter()
+            .filter(listed)
+            .collect()
     }
 
     fn sidebar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -1573,6 +1591,10 @@ impl Shell {
                 }),
         )
         .when(unread > 0, |row| row.child(badge(unread, tokens)))
+        // Listed by the shortcut only: the mark says which rows leave again.
+        .when(profile.hidden, |row| {
+            row.child(icon_of(IconName::EyeOff, tokens.muted_foreground))
+        })
         // The key that opens the number shows under the pointer only: on
         // every row at once it was more ink than help.
         .when(index < 9, |row| {

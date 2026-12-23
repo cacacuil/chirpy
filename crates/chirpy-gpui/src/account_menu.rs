@@ -93,8 +93,8 @@ impl Shell {
         cx.notify();
     }
 
-    /// Hides `account` or shows it again. Hiding leaves whatever showed it:
-    /// its folder, its labels, its chat, the inbox's choice of it.
+    /// Hides `account` or shows it again. Hiding leaves whatever showed it,
+    /// and takes the hidden numbers out of the sidebar again.
     pub(crate) fn set_account_hidden(
         &mut self,
         account: &AccountId,
@@ -106,6 +106,44 @@ impl Shell {
             cx.notify();
             return;
         }
+        self.hidden_shown = false;
+        for account in self.hidden_numbers() {
+            self.leave_number(&account, cx);
+        }
+        self.toast(
+            translated(self.locale, "Number hidden. Settings shows it again."),
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// The numbers marked hidden.
+    fn hidden_numbers(&self) -> Vec<AccountId> {
+        let roster = self.manager.roster();
+        let hidden = roster.accounts.iter().filter(|profile| profile.hidden);
+        hidden.map(|profile| profile.id.clone()).collect()
+    }
+
+    /// The shortcut: lists the hidden numbers in the sidebar, where they
+    /// open as any number does while staying hidden, or takes them out
+    /// again and leaves whatever showed one. Nothing without hidden numbers.
+    pub(crate) fn toggle_hidden_numbers(&mut self, cx: &mut Context<Self>) {
+        let hidden = self.hidden_numbers();
+        if hidden.is_empty() {
+            return;
+        }
+        self.hidden_shown = !self.hidden_shown;
+        if !self.hidden_shown {
+            for account in &hidden {
+                self.leave_number(account, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Leaves whatever showed `account`: its folder, its labels, its chat,
+    /// its rename field, the inbox's choice of it.
+    fn leave_number(&mut self, account: &AccountId, cx: &mut Context<Self>) {
         if self
             .renaming
             .as_ref()
@@ -132,11 +170,6 @@ impl Shell {
         {
             self.close_chat(cx);
         }
-        self.toast(
-            translated(self.locale, "Number hidden. Settings shows it again."),
-            cx,
-        );
-        cx.notify();
     }
 
     /// A number row's right-click menu.
@@ -148,7 +181,13 @@ impl Shell {
         let shell = cx.entity().downgrade();
         let account = profile.id.clone();
         let rename = translated(self.locale, "Rename");
-        let hide = translated(self.locale, "Hide number");
+        // A hidden number, listed by the shortcut, offers the way back.
+        let hidden = profile.hidden;
+        let hide = if hidden {
+            translated(self.locale, "Show number")
+        } else {
+            translated(self.locale, "Hide number")
+        };
         let settings = translated(self.locale, "Number settings");
         move |menu, _, _| {
             menu.item(PopupMenuItem::new(rename.clone()).on_click(on(
@@ -170,7 +209,7 @@ impl Shell {
             .item(PopupMenuItem::new(hide.clone()).on_click(on(
                 &shell,
                 &account,
-                |shell, account, _, cx| shell.set_account_hidden(account, true, cx),
+                move |shell, account, _, cx| shell.set_account_hidden(account, !hidden, cx),
             )))
         }
     }

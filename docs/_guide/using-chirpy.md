@@ -24,7 +24,11 @@ The sidebar lists:
   (your favourite chats), and **Locked** while you have locked chats.
   Double-click a number to rename it there (Enter keeps the name, Escape
   leaves it, an empty name goes back to the WhatsApp name), or right-click it
-  for **Rename**, **Number settings** and **Hide number**.
+  for **Rename**, **Number settings** and **Hide number**. `Ctrl+Shift+H`
+  (Command+Shift+H on macOS) lists the hidden numbers here too, marked with a
+  crossed eye, and takes them out again: one opens as any number does and
+  stays hidden meanwhile (no notifications, not in the Inbox). Right-click
+  one for **Show number**.
   **Link a number** adds another.
 - **LABELS**, once you have made labels: choosing one lists the chats that wear
   it.
@@ -814,6 +818,7 @@ music in other apps while you record or play sound, where the platform allows.
 | `Ctrl+,` | Open Settings |
 | `Ctrl+I` | Show or hide the chat's info panel |
 | `Ctrl+L` | Lock Chirpy (when an app lock is set) |
+| `Ctrl+Shift+H` | List the hidden numbers in the sidebar, or take them out again |
 | `Ctrl+1` to `Ctrl+9` | Show the chats of the first nine numbers |
 | `Alt+Down`, `Alt+Up` | Open the next or the previous unread chat |
 | `Escape` | Close the open dialog or page, drop a quote or an edit |

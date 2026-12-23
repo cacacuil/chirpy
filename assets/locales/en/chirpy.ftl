@@ -1804,6 +1804,8 @@ show-chirpy-48f1ebc3 = Show Chirpy
 
 show-in-folder-63890d31 = Show in folder
 
+show-number-4207f8a5 = Show number
+
 show-older-3554b182 = Show older
 
 show-votes-03d7ea91 = Show votes

@@ -2201,3 +2201,5 @@ the-video-message-could-0f971b78 = Pesen video teu bisa direkam. Cobian deui.
 recorded-without-sound-the-e9853614 = Direkam tanpa sora: mikropon teu sadia.
 
 not-sent-the-message-6c50973a = Teu kakirim: pesen anu dibales ku anjeun geus teu bisa dicutat deui.
+
+show-number-4207f8a5 = Témbongkeun nomer

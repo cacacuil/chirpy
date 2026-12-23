@@ -150,9 +150,11 @@ data. An empty label shows the number's WhatsApp profile name.
 A hidden number stays linked and keeps syncing, but leaves the sidebar, the
 Inbox and Mentions, the unread counts on the Dock, launcher and tray, search,
 the Calls and Updates pages, and its notifications and ringing stop (a call
-to it still opens the call screen, silently). Turn
-**Hidden** off here to bring it back. It hides the number from view, not its
-data: anyone who can open Settings can show it again, so lock the app too
+to it still opens the call screen, silently). `Ctrl+Shift+H` (Command+Shift+H
+on macOS) lists hidden numbers in the sidebar to open one without showing it
+again, and takes them out again. Turn **Hidden** off here to bring a number
+back. It hides the number from view, not its data: anyone at the window can
+open it, so lock the app too
 (**App lock**) if that matters. **Link a
 number** adds another. Drag a row to change the number's place in the sidebar.
 
