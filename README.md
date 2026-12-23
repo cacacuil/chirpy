@@ -115,7 +115,7 @@ number is not a feature.
 ## Where it stands
 
 **Beta.** The latest release is
-[0.1.0-beta.8](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.8).
+[0.1.0-beta.9](https://github.com/cacacuil/chirpy/releases/tag/v0.1.0-beta.9).
 Expect rough edges, and use a burner number.
 
 Still on the way: a business number's own catalog on every account and
