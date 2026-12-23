@@ -560,6 +560,11 @@ impl Shell {
             let name = chirpy_core::messages::attachment_name(&message.content, &path);
             Some((path, name))
         });
+        // A downloaded photo goes on the clipboard as a picture.
+        let picture = match &message.content {
+            Content::Image { media, .. } => media.path.clone(),
+            _ => None,
+        };
         // Asks the phone again for what came before this message, to fill a
         // gap in the history; a message not on WhatsApp yet anchors nothing.
         let reloadable = !matches!(
@@ -591,6 +596,23 @@ impl Shell {
                     PopupMenuItem::new(translated(locale, "Copy text")).on_click(
                         move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))
+                        },
+                    ),
+                );
+            }
+            if let Some(path) = picture.clone() {
+                let copy = shell.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(translated(locale, "Copy image")).on_click(
+                        move |_, _, cx| {
+                            let _ = copy.update(cx, |shell, _| {
+                                if let Some(thread) = &shell.thread {
+                                    shell.manager.send_in_chat(
+                                        &thread.key,
+                                        Command::PrepareClipboardImage(path.clone()),
+                                    );
+                                }
+                            });
                         },
                     ),
                 );

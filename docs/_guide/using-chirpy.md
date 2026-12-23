@@ -114,8 +114,8 @@ Right-click a message (or press Shift+F10 on it) to open its menu: **Reply**,
 **Copy text**, **Star** or **Unstar**, **Pin message** or **Unpin message**,
 **Forward…**, **Select**, **Edit** (your own messages), **Message info** (your
 own messages), **Reload earlier messages** (asks your phone again for what came
-before the message, to fill a gap), **Save as…** and **Show in folder**
-(downloaded files), **Delete for everyone** (your own recent messages) and
+before the message, to fill a gap), **Copy image** (downloaded photos),
+**Save as…** and **Show in folder** (downloaded files), **Delete for everyone** (your own recent messages) and
 **Delete for me**. Hover a
 message to see two round buttons beside it: **React** opens a bar of quick
 reactions (👍 ❤️ 😂 😮 😢 🙏) and a **+** that opens the emoji picker to react
@@ -352,7 +352,8 @@ click them.
 Click a downloaded photo to open it in the viewer, which fills the window.
 Its top names who sent it and when, with **Save as…**, **Star**, **Forward…**
 and **Delete for me**. Right-click the photo for **Copy image**, which puts
-the picture itself on the clipboard to paste into another app. The arrow keys, or the arrows at its sides, step
+the picture itself on the clipboard to paste into another app; a downloaded
+photo's menu in the chat has it too. The arrow keys, or the arrows at its sides, step
 through the chat's other photos and videos, which also line its foot as
 thumbnails to click. **All media** shows the chat's media grid, the face
 button reacts, **Reply** quotes the photo in the composer, and **Done** or
