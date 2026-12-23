@@ -277,7 +277,8 @@ opens the other.
 ## Updates
 
 With **Check for updates** on, Chirpy asks GitHub once a day for a newer
-release and shows a banner at the top of the chat list. **Download update**
+release and shows a banner at the top of the chat list (a beta is offered
+the next beta, a stable version only stable ones). **Download update**
 downloads and verifies it, and **Restart to update** installs it when
 convenient. **Release notes** opens the release page. Downloads are checked
 against the release's SHA-256 checksums, whose manifest must carry a valid

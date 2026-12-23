@@ -14,7 +14,7 @@ pub use ff_update::{
     CHECK_INTERVAL, DownloadState, Installation, Kind, Prepared, Release, Source, Unsupported,
     Updater, intercept,
 };
-use ff_update::{MacConfig, ReqwestTransport, UpdateConfig};
+use ff_update::{MacConfig, Prereleases, ReqwestTransport, UpdateConfig};
 
 /// Chirpy's releases.
 pub const CONFIG: UpdateConfig = UpdateConfig {
@@ -28,6 +28,9 @@ pub const CONFIG: UpdateConfig = UpdateConfig {
     // The next release key, backed up outside GitHub. Releases stay signed
     // with the current key until installs trust this one too.
     additional_publisher_keys: &[include_str!("../../../assets/update-public-key-next.hex")],
+    // A beta hears of the next beta: GitHub's latest release, all a stable
+    // build reads, is never a prerelease, so a beta would wait for 0.1.0.
+    prereleases: Prereleases::WhenRunningPrerelease,
     ..UpdateConfig::new(
         "cacacuil/chirpy",
         "Chirpy",
@@ -199,6 +202,13 @@ mod tests {
             assert_ne!(key, upstream);
         }
         assert_ne!(current, next);
+    }
+
+    /// A beta is offered the next beta; a stable build never a prerelease
+    /// (ff-update decides that from the running version).
+    #[test]
+    fn a_beta_is_offered_the_next_beta() {
+        assert_eq!(CONFIG.prereleases, Prereleases::WhenRunningPrerelease);
     }
 
     #[test]
