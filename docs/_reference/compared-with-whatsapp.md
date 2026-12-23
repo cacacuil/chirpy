@@ -145,7 +145,7 @@ Memory figures and their method are in
 | Languages | ✅ | Sixteen |
 | Keyboard shortcuts | ✅ | |
 | Start at login | ✅ | |
-| Automatic updates | 🟡 | A check you turn on; installing from inside the app waits for Chirpy's signing key |
+| Automatic updates | 🟡 | A check you turn on. Releases are signed from 0.1.0-beta.9, and a copy from then on installs the next one from inside the app |
 
 What is missing in more words:
 [current limitations](../_guide/what-is-chirpy.md#what-it-does-not-do-yet).

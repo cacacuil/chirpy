@@ -284,9 +284,11 @@ against the release's SHA-256 checksums, whose manifest must carry a valid
 Ed25519 publisher signature; a missing or invalid signature stops the update.
 The updater keeps a backup and restores it if the new version cannot start.
 Release builds also carry GitHub provenance attestations
-(`gh attestation verify FILE -R cacacuil/chirpy`). Until Chirpy's releases are
-signed with its own key, download new versions from the
-[Releases page](https://github.com/cacacuil/chirpy/releases) by hand.
+(`gh attestation verify FILE -R cacacuil/chirpy`). Releases are signed with
+Chirpy's own key from 0.1.0-beta.9 on. A copy older than that cannot verify
+them: install beta.9 or later once from the
+[Releases page](https://github.com/cacacuil/chirpy/releases), and it updates
+itself from then on.
 
 The in-app updater handles portable downloads (keep `chirpy-portable.txt`
 beside the executable), the Windows installer, and the macOS app in

@@ -1,19 +1,21 @@
 # Update signatures
 
-> **Status:** the signing step exists, Chirpy's key does not.
-> `release.yml` signs `checksums.txt` with `packaging/sign-checksums.sh` when
-> the `release-signing` environment holds `CHIRPY_UPDATE_SIGNING_KEY`, and
-> checks the signature against `assets/update-public-key.hex` before it
-> publishes. That file is still ZapFast's public key, so until the
-> maintainer makes Chirpy's own (below) the step would fail, and without the
-> secret releases publish unsigned: the opt-in updater refuses them and
-> installs nothing.
+> **Status:** Chirpy has its own key since 2026-12-23. `release.yml` signs
+> `checksums.txt` with `packaging/sign-checksums.sh` from the
+> `release-signing` environment's `CHIRPY_UPDATE_SIGNING_KEY`, and checks the
+> signature against `assets/update-public-key.hex` before it publishes.
+> 0.1.0-beta.9 is the first release built with that key and the first one
+> signed. Copies up to 0.1.0-beta.8 carry ZapFast's key, verify no Chirpy
+> release, and are replaced by hand once; from beta.9 on a copy updates
+> itself. The first install from inside the app (beta.9 to the release after
+> it) has not been seen yet.
 
 ## Making Chirpy's key
 
-The maintainer does this once, on a machine they trust, never in CI and
-never through an agent: the private key must not pass through anything that
-logs.
+The maintainer did this once (and does it again for a rotation), on a
+machine they trust, never in CI and never through an agent: the private key
+must not pass through anything that logs. Only the public halves, the two
+`.hex` files, are handed over to be committed.
 
 ```sh
 openssl genpkey -algorithm ed25519 -out chirpy-update-key.pem

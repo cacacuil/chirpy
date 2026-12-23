@@ -4,9 +4,9 @@
 //! downloads and verifies the update against the publisher signature, and
 //! hands it to a helper that installs it and rolls back if it does not start.
 //! Update checks are opt-in (off by default). The publisher keys in
-//! `assets/update-public-key*.hex` are still upstream's: until Chirpy has its
-//! own signing key, no Chirpy release verifies, so nothing is ever installed.
-//! See docs/DECISIONS.md.
+//! `assets/update-public-key*.hex` are Chirpy's own since 0.1.0-beta.9
+//! (packaging/UPDATE_SIGNING.md): a copy older than that carries upstream's
+//! key, verifies no Chirpy release, and is replaced by hand once.
 
 use std::sync::mpsc;
 
@@ -182,6 +182,23 @@ mod tests {
         CONFIG.validate().unwrap();
         assert_eq!(CONFIG.current_version, env!("CARGO_PKG_VERSION"));
         assert_eq!(CONFIG.slug, "chirpy");
+    }
+
+    /// The keys built in are Chirpy's own: 32 bytes each, the current one
+    /// and the next one apart, and neither the key of the app Chirpy was
+    /// forked from, whose releases must never install here.
+    #[test]
+    fn the_publisher_keys_are_chirpys_own() {
+        let upstream =
+            include_str!("../../../vendor/ff-update/tests/fixtures/zapfast-public-key.hex").trim();
+        let current = CONFIG.publisher_key.expect("a publisher key").trim();
+        let next = CONFIG.additional_publisher_keys[0].trim();
+        for key in [current, next] {
+            assert_eq!(key.len(), 64);
+            assert!(key.bytes().all(|byte| byte.is_ascii_hexdigit()));
+            assert_ne!(key, upstream);
+        }
+        assert_ne!(current, next);
     }
 
     #[test]

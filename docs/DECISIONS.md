@@ -613,11 +613,13 @@ each section.
 
 ## Open questions
 
-1. **Update signing key.** The signing step is in `release.yml` (Phase 9);
-   the key is still to make: an Ed25519 key on the maintainer's machine, its
-   private half in the `release-signing` environment, its public half in
-   `assets/update-public-key.hex` (`packaging/UPDATE_SIGNING.md`). Until
-   then the updater is inert.
+1. **Update signing key.** Done (2026-12-23): the maintainer made an Ed25519
+   key and a next one on their own machine, the private half is in the
+   `release-signing` environment (tags `v*` only), and the public halves are
+   `assets/update-public-key.hex` and `-next.hex`
+   (`packaging/UPDATE_SIGNING.md`). 0.1.0-beta.9 is the first signed release.
+   Still open: an install from inside the app has not been seen end to end,
+   which needs the release after beta.9.
 2. **Code signing.** Deferred (2026-12-19): no Apple Developer ID or Windows
    signing certificate yet; both are paid and will be bought later. Until
    then releases ship unsigned: the macOS bundle is ad-hoc signed (Gatekeeper
