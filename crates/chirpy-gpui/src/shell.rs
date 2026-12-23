@@ -1554,6 +1554,9 @@ impl Shell {
         )
         .group("account-row")
         .h(px(44.))
+        // Taller than a plain row, so a full sidebar scrolls instead of
+        // pressing the numbers together.
+        .flex_shrink_0()
         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
             if event.click_count() >= 2 {
                 this.start_renaming(&id, window, cx);
