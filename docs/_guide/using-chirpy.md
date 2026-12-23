@@ -24,7 +24,12 @@ The sidebar lists:
   (your favourite chats), and **Locked** while you have locked chats.
   Double-click a number to rename it there (Enter keeps the name, Escape
   leaves it, an empty name goes back to the WhatsApp name), or right-click it
-  for **Rename**, **Number settings** and **Hide number**.
+  for **Rename**, **Number settings** and **Hide number**. While a number is
+  hidden, a **Hidden numbers** row sits under the others: click it to list
+  the hidden ones and open one as usual, and click it again to fold them
+  away. A hidden number opened this way stays hidden (no notifications, not
+  in the Inbox); right-click it for **Show number**. In the command palette,
+  typing a hidden number's name finds it too.
   **Link a number** adds another.
 - **LABELS**, once you have made labels: choosing one lists the chats that wear
   it.

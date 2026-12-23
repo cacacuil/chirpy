@@ -93,8 +93,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// Hides `account` or shows it again. Hiding leaves whatever showed it:
-    /// its folder, its labels, its chat, the inbox's choice of it.
+    /// Hides `account` or shows it again. Hiding leaves whatever showed it.
     pub(crate) fn set_account_hidden(
         &mut self,
         account: &AccountId,
@@ -106,6 +105,40 @@ impl Shell {
             cx.notify();
             return;
         }
+        self.leave_number(account, cx);
+        self.toast(
+            translated(
+                self.locale,
+                "Number hidden. Hidden numbers in the sidebar opens it.",
+            ),
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// Opens or folds the sidebar's Hidden numbers. Folding leaves whatever
+    /// showed a hidden number, so none stays on screen behind a closed row.
+    pub(crate) fn toggle_hidden_numbers(&mut self, cx: &mut Context<Self>) {
+        self.hidden_open = !self.hidden_open;
+        if !self.hidden_open {
+            let hidden: Vec<AccountId> = self
+                .manager
+                .roster()
+                .accounts
+                .iter()
+                .filter(|profile| profile.hidden)
+                .map(|profile| profile.id.clone())
+                .collect();
+            for account in &hidden {
+                self.leave_number(account, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Leaves whatever showed `account`: its folder, its labels, its chat,
+    /// its rename field, the inbox's choice of it.
+    fn leave_number(&mut self, account: &AccountId, cx: &mut Context<Self>) {
         if self
             .renaming
             .as_ref()
@@ -132,11 +165,6 @@ impl Shell {
         {
             self.close_chat(cx);
         }
-        self.toast(
-            translated(self.locale, "Number hidden. Settings shows it again."),
-            cx,
-        );
-        cx.notify();
     }
 
     /// A number row's right-click menu.
@@ -148,7 +176,13 @@ impl Shell {
         let shell = cx.entity().downgrade();
         let account = profile.id.clone();
         let rename = translated(self.locale, "Rename");
-        let hide = translated(self.locale, "Hide number");
+        // A hidden number's row, under Hidden numbers, offers the way back.
+        let hidden = profile.hidden;
+        let hide = if hidden {
+            translated(self.locale, "Show number")
+        } else {
+            translated(self.locale, "Hide number")
+        };
         let settings = translated(self.locale, "Number settings");
         move |menu, _, _| {
             menu.item(PopupMenuItem::new(rename.clone()).on_click(on(
@@ -170,7 +204,7 @@ impl Shell {
             .item(PopupMenuItem::new(hide.clone()).on_click(on(
                 &shell,
                 &account,
-                |shell, account, _, cx| shell.set_account_hidden(account, true, cx),
+                move |shell, account, _, cx| shell.set_account_hidden(account, !hidden, cx),
             )))
         }
     }

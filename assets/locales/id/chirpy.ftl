@@ -2201,3 +2201,9 @@ the-video-message-could-0f971b78 = Pesan video tidak dapat direkam. Coba lagi.
 recorded-without-sound-the-e9853614 = Direkam tanpa suara: mikrofon tidak tersedia.
 
 not-sent-the-message-6c50973a = Tidak terkirim: pesan yang Anda balas tidak bisa dikutip lagi.
+
+hidden-numbers-438b65cb = Nomor tersembunyi
+
+number-hidden-hidden-numbers-dfdd1868 = Nomor disembunyikan. Buka lewat Nomor tersembunyi di bilah samping.
+
+show-number-4207f8a5 = Tampilkan nomor
