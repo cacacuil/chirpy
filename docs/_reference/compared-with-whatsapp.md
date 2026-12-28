@@ -114,7 +114,7 @@ Memory figures and their method are in
 | Turn a voice call into video | ✅ | |
 | Group calls | 🟡 | An experiment: audio works, video can stutter |
 | Call links | ✅ | Create one for a voice or video call, and join one from a message |
-| Screen sharing | ✅ | Your whole screen, in a video call |
+| Screen sharing | ✅ | The screen you choose, in a video call (on Linux, in an X11 session) |
 | Call history | ✅ | In the chat and on the Calls page |
 | View status updates | ✅ | |
 | Post a status | ✅ | To the audience your phone's privacy names |

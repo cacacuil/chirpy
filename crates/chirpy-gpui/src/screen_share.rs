@@ -1,8 +1,8 @@
 //! Sharing the screen in a video call.
 //!
 //! GPUI captures the screen through each system's own mechanism
-//! (ScreenCaptureKit on macOS, the desktop portal or X11 on Linux, Windows
-//! Graphics Capture on Windows). Each picture is handed to the core's
+//! (ScreenCaptureKit on macOS, X11 on Linux, Windows Graphics Capture on
+//! Windows; GPUI has no capture on Wayland yet, see [`supported`]). Each picture is handed to the core's
 //! [`chirpy_core::screen::Screen`], and the call sends it in the camera's
 //! place. Nothing is captured before the person confirms, and the capture
 //! stops with the share, the call, or the call letting go of it. A computer
@@ -36,6 +36,13 @@ pub(crate) struct Sharing {
     /// The picture's way to the call; the capture's callback holds it too.
     screen: Arc<Screen>,
     _stream: Box<dyn gpui::ScreenCaptureStream>,
+}
+
+/// Whether this system can hand over a screen. GPUI says it can on Wayland
+/// and then lists no screen there (its capture through the desktop portal is
+/// not written yet), so a share could only fail: no button is offered.
+pub(crate) fn supported(cx: &gpui::App) -> bool {
+    cx.is_screen_capture_supported() && cx.compositor_name() != "Wayland"
 }
 
 /// The screens the system lists, for the question to offer when there is

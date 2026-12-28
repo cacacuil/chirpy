@@ -308,8 +308,9 @@ protocol. These notes are for coding agents and new contributors.
   in the camera's place: the window (`screen_share.rs`) asks first, then
   captures a screen (the main one, or the one chosen in the question where
   there are several) through GPUI's `screen-capture` feature
-  (ScreenCaptureKit, the desktop portal or X11 through `zed-scap`, Windows
-  Graphics Capture) and shows each picture to a `chirpy_core::screen::Screen`,
+  (ScreenCaptureKit, X11 through `zed-scap`, Windows Graphics Capture; GPUI
+  0.3.0 captures nothing on Wayland, so `screen_share::supported` offers no
+  button there) and shows each picture to a `chirpy_core::screen::Screen`,
   which keeps only the newest; the call's capture thread reads the other end
   (`Feed`, in `Command::ShareCallScreen`) as a `camera::Source` paced at 15
   pictures a second, so the encoder, the rate control and the keyframes are

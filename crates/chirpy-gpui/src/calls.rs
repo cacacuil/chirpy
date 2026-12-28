@@ -1103,7 +1103,7 @@ impl Shell {
         let camera = call.group.is_none() || call.video;
         // A screen travels as the call's video, so a voice call has no way
         // to carry one.
-        let screen = call.video && connected && cx.is_screen_capture_supported();
+        let screen = call.video && connected && crate::screen_share::supported(cx);
         let sharing = self.calls.share.wanted();
         let control = |id: &'static str, icon: IconName, tip: SharedString, on: bool| {
             round(

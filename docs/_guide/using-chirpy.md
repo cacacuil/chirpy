@@ -440,9 +440,10 @@ back as it was, and so does the camera button; hanging up ends the share too.
 The screen is sent as the call's video, at up to 720p, so small text reads
 best in a large window. A group call is told that your picture is a screen; a
 call with one person shows it where your camera was. The first time, macOS
-asks you to allow Chirpy under **Screen Recording** in System Settings, and a
-Wayland desktop asks which screen to share. A voice call has no Share screen
-button: start video first.
+asks you to allow Chirpy under **Screen Recording** in System Settings. A
+voice call has no Share screen button: start video first. On Linux the button
+appears in an X11 session; under Wayland Chirpy cannot capture the screen
+yet, so it is not offered there.
 
 When the other side shares their screen, it arrives as their video and the
 call says **Sharing their screen** beside their name. In a group call the
