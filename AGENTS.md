@@ -315,7 +315,11 @@ protocol. These notes are for coding agents and new contributors.
   the camera's own. The library says "this is a screen" only in a group video
   call (`start_screen_share`); a 1:1 call carries it as its video. The window
   stops capturing when the call lets go of the feed (`Screen::wanted`), and
-  the camera button or the call's end ends the share. On Linux the feature
+  the camera button or the call's end ends the share. Someone else's share
+  arrives as their video; `CallEvent::ScreenShareChanged` only says so
+  (`CallUpdate::peer_sharing_screen`, or `Participant::sharing_screen` on a
+  group's tile, which then shows the picture whole), until they say it
+  stopped, their video stops, or they leave. On Linux the feature
   links `libX11-xcb` (`libx11-xcb-dev` on Debian, `libx11` on Arch). Video: `src/camera.rs` reads
   cameras through linuxvideo on Linux (pure Rust, no build-time bindings) and
   nokhwa on macOS and Windows, converts every layout to YUV 4:2:0, and the

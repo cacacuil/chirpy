@@ -857,6 +857,18 @@ impl Shell {
             .into_any_element()
     }
 
+    /// Says the picture the peer sends is their screen: it looks like any
+    /// video otherwise.
+    fn peer_screen_note(&self, tokens: &Tokens) -> gpui::Div {
+        h_flex()
+            .flex_shrink_0()
+            .gap(px(4.))
+            .text_size(size::meta())
+            .text_color(tokens.muted_foreground)
+            .child(icon_of(IconName::ScreenShare, tokens.muted_foreground))
+            .child(translated(self.locale, "Sharing their screen"))
+    }
+
     fn call_screen(
         &self,
         call: &CallUpdate,
@@ -915,6 +927,9 @@ impl Shell {
                         .child(name.clone()),
                 )
                 .child(div().text_color(status_color).child(status.clone()))
+                .when(call.peer_sharing_screen, |title| {
+                    title.child(self.peer_screen_note(tokens))
+                })
         });
         // Who rang a group call here: the group alone does not say.
         let caller = call
@@ -962,6 +977,9 @@ impl Shell {
                                 "Wants to switch to video: turn on your camera to answer",
                             )),
                     )
+                })
+                .when(call.peer_sharing_screen, |face| {
+                    face.child(self.peer_screen_note(tokens))
                 })
                 .when(
                     call.video && call.phase == CallPhase::Active && !call.remote_video,
@@ -1284,16 +1302,21 @@ impl Shell {
                 .border_1()
                 .border_color(tokens.border)
         };
-        let label = |name: SharedString| {
-            div()
+        // A name on a picture; a screen being shared says so with its sign.
+        let label = |name: SharedString, screen: bool| {
+            h_flex()
                 .absolute()
                 .left(px(10.))
                 .bottom(px(10.))
                 .px(px(8.))
                 .py(px(2.))
+                .gap(px(4.))
                 .rounded(px(6.))
                 .bg(tokens.background.opacity(0.7))
                 .text_size(size::meta())
+                .when(screen, |label| {
+                    label.child(icon_of(IconName::ScreenShare, tokens.foreground))
+                })
                 .child(name)
         };
         let photo = |picture: Option<std::path::PathBuf>, name: &str| {
@@ -1321,21 +1344,22 @@ impl Shell {
             let element = match tile {
                 Tile::Person { id, joined } => {
                     let name = self.person(account, &id);
-                    let video = group
-                        .participants
-                        .iter()
-                        .any(|person| person.id == id && person.video)
-                        .then(|| self.calls.members.get(&id).cloned())
-                        .flatten();
+                    let person = group.participants.iter().find(|person| person.id == id);
+                    let video = person
+                        .filter(|person| person.video)
+                        .and_then(|_| self.calls.members.get(&id).cloned());
+                    // A screen is shown whole; a face fills its tile.
+                    let screen = person.is_some_and(|person| person.sharing_screen);
+                    let fit = if screen {
+                        ObjectFit::Contain
+                    } else {
+                        ObjectFit::Cover
+                    };
                     let frame = tile_frame(rect).id(SharedString::from(format!("tile-{id}")));
                     match video {
                         Some(image) => frame
-                            .child(
-                                img(ImageSource::Render(image))
-                                    .size_full()
-                                    .object_fit(ObjectFit::Cover),
-                            )
-                            .child(label(name.into())),
+                            .child(img(ImageSource::Render(image)).size_full().object_fit(fit))
+                            .child(label(name.into(), screen)),
                         None => frame
                             .child(photo(self.profile_picture(account, &id, false), &name))
                             .when(!joined, |tile| tile.opacity(0.5)),
@@ -1350,7 +1374,7 @@ impl Shell {
                                     .size_full()
                                     .object_fit(ObjectFit::Cover),
                             )
-                            .child(label(you.clone())),
+                            .child(label(you.clone(), false)),
                         None => frame.child(photo(
                             own.as_deref()
                                 .and_then(|me| self.profile_picture(account, me, false)),

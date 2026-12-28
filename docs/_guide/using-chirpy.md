@@ -442,6 +442,11 @@ asks you to allow Chirpy under **Screen Recording** in System Settings, and a
 Wayland desktop asks which screen to share. A voice call has no Share screen
 button: start video first.
 
+When the other side shares their screen, it arrives as their video and the
+call says **Sharing their screen** beside their name. In a group call the
+person's tile carries a screen sign and shows their screen whole instead of
+filling the tile.
+
 Your picture follows the connection. A call starts at a moderate quality and
 rises to 720p at 25 frames a second while the other side reports a clean
 connection, and Chirpy sends a smaller picture rather than one that freezes

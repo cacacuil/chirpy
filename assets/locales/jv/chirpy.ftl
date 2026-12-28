@@ -2205,3 +2205,5 @@ not-sent-the-message-6c50973a = Ora kekirim: pesen sing sampeyan bales wis ora b
 show-number-4207f8a5 = Tampilake nomer
 
 close-chat-91e91987 = Tutup chat
+
+sharing-their-screen-b68bd40d = Lagi mbagi layar

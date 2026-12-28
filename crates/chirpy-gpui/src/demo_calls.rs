@@ -24,6 +24,9 @@ const TO_RING: Duration = Duration::from_secs(1);
 const TO_ANSWER: Duration = Duration::from_secs(4);
 /// How long after "call me" the call comes.
 const TO_CALL_US: Duration = Duration::from_secs(3);
+/// How long after "share your screen" the peer does: after a call asked for
+/// in the same message has come.
+const TO_SHARE: Duration = Duration::from_secs(8);
 /// The test picture's frame interval.
 const FRAME_GAP: Duration = Duration::from_millis(100);
 /// The test picture's size.
@@ -39,6 +42,8 @@ enum Step {
     },
     /// The peer asks to turn the voice call into video.
     AskVideo,
+    /// The peer of a video call starts sharing their screen, or stops.
+    ShareScreen,
 }
 
 /// One demo number's call.
@@ -186,6 +191,9 @@ impl DemoCalls {
         if text.contains("add video") || text.contains("switch to video") {
             self.schedule(TO_CALL_US, Step::AskVideo, chat.clone(), waker);
         }
+        if text.contains("share your screen") {
+            self.schedule(TO_SHARE, Step::ShareScreen, chat.clone(), waker);
+        }
         if text.contains("call me") {
             let video = text.contains("video");
             self.schedule(TO_CALL_US, Step::CallUs { video }, chat.clone(), waker);
@@ -238,6 +246,20 @@ impl DemoCalls {
                 return None;
             }
             call.video_requested = true;
+            return Some(Event::Call(Box::new(call.clone())));
+        }
+        if step == Step::ShareScreen {
+            if !call.video {
+                return None;
+            }
+            // The first member's in a group, the peer's otherwise.
+            match call.group.as_mut() {
+                Some(group) => {
+                    let person = group.participants.first_mut()?;
+                    person.sharing_screen = !person.sharing_screen;
+                }
+                None => call.peer_sharing_screen = !call.peer_sharing_screen,
+            }
             return Some(Event::Call(Box::new(call.clone())));
         }
         if step == Step::Ring {
@@ -453,6 +475,7 @@ fn join_roster(call: &mut CallUpdate) {
                 id: (*id).to_owned(),
                 joined: index < 2,
                 video: call.video && index == 0,
+                sharing_screen: false,
             })
             .collect();
     }

@@ -1800,6 +1800,8 @@ share-your-screen-a8ec8ca6 = Share your screen?
 
 sharing-ended-c7a872ef = Sharing ended
 
+sharing-their-screen-b68bd40d = Sharing their screen
+
 shortcut-97dcc893 = Shortcut
 
 show-chirpy-48f1ebc3 = Show Chirpy

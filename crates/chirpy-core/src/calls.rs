@@ -24,7 +24,7 @@ use crate::model::CallDirection;
 use crate::video_rate::{Cadence, Change as RateChange, FrameClock, RateControl, RateShare};
 use whatsapp_rust::prelude::{Client, Jid};
 use whatsapp_rust::types::call::{CallAction, IncomingCall};
-use whatsapp_rust::types::group_call::{GroupCallParticipant, GroupCallUpdate};
+use whatsapp_rust::types::group_call::{GroupCallParticipant, GroupCallUpdate, ScreenShareState};
 use whatsapp_rust::voip::{
     CallEvent, CallHandle, TimedVideoFrame, VideoFrame, VideoSink, VideoSource,
 };
@@ -179,6 +179,8 @@ pub struct CallUpdate {
     pub sharing_screen: bool,
     /// Whether the peer's picture has started arriving.
     pub remote_video: bool,
+    /// Whether the peer of a one-to-one call says the picture it sends is its screen.
+    pub peer_sharing_screen: bool,
     /// Whether the peer asked to turn a voice call into a video call and waits for an answer.
     pub video_requested: bool,
     /// How the call ended, once it has. Worded by the call screen, stored by the call history.
@@ -224,6 +226,8 @@ pub struct Participant {
     /// Whether their camera's picture is arriving: set by their first frame, cleared when they
     /// say their video stopped or leave the call.
     pub video: bool,
+    /// Whether they say the picture they send is their screen.
+    pub sharing_screen: bool,
 }
 
 impl GroupCall {
@@ -248,6 +252,7 @@ impl CallUpdate {
             camera_on: false,
             sharing_screen: false,
             remote_video: false,
+            peer_sharing_screen: false,
             video_requested: false,
             outcome: None,
             peer_audio: None,
@@ -1833,6 +1838,9 @@ pub struct Call {
     /// The peer's request to turn this voice call into a video call, which turning the camera on
     /// answers.
     peer_video_request: Option<whatsapp_rust::voip::VideoUpgradeToken>,
+    /// Whether the peer of a one-to-one call announced that its video is its screen. A group
+    /// keeps this per member, in its roster.
+    peer_screen: bool,
     /// When the call was placed or began to ring, Unix seconds: the time its
     /// entry in the chat carries.
     began: i64,
@@ -1859,6 +1867,8 @@ struct GroupRoster {
     participants: Vec<GroupCallParticipant>,
     /// The members whose pictures are arriving, by their roster JID.
     video: Vec<Jid>,
+    /// The members who say the picture they send is their screen, by their roster JID.
+    screens: Vec<Jid>,
     /// Whether we joined through a call link.
     link: bool,
     /// Us (our privacy id and phone number), on a call we started: the roster lists our own entry
@@ -1950,11 +1960,13 @@ impl GroupRoster {
         self.participants = update.participants.clone();
         // A member who left sends no picture; one who comes back says so with a new first frame.
         let participants = &self.participants;
-        self.video.retain(|jid| {
+        let on_call = |jid: &Jid| {
             participants
                 .iter()
                 .any(|person| &person.jid.to_non_ad() == jid && person.is_connected())
-        });
+        };
+        self.video.retain(on_call);
+        self.screens.retain(on_call);
         true
     }
 
@@ -1984,9 +1996,26 @@ impl GroupRoster {
         let Some(jid) = self.member(source).map(|person| person.jid.to_non_ad()) else {
             return false;
         };
-        let before = self.video.len();
+        let before = self.video.len() + self.screens.len();
         self.video.retain(|known| known != &jid);
-        self.video.len() != before
+        // A screen is sent as their video, so it stops with it.
+        self.screens.retain(|known| known != &jid);
+        self.video.len() + self.screens.len() != before
+    }
+
+    /// Notes that `source` began or stopped sending its screen as its video. Returns whether
+    /// that changed anything; a sender the roster does not name has no tile to mark.
+    fn screen_changed(&mut self, source: &Jid, sharing: bool) -> bool {
+        let Some(jid) = self.member(source).map(|person| person.jid.to_non_ad()) else {
+            return false;
+        };
+        let was = self.screens.contains(&jid);
+        if sharing && !was {
+            self.screens.push(jid);
+        } else if !sharing && was {
+            self.screens.retain(|known| known != &jid);
+        }
+        sharing != was
     }
 
     fn view(&self) -> GroupCall {
@@ -2000,6 +2029,7 @@ impl GroupRoster {
                     id: participant_id(person),
                     joined: person.is_connected(),
                     video: self.video.contains(&person.jid.to_non_ad()),
+                    sharing_screen: self.screens.contains(&person.jid.to_non_ad()),
                 })
                 .collect(),
         }
@@ -2138,6 +2168,7 @@ impl Call {
                     .as_ref()
                     .is_some_and(VideoPipeline::camera_running),
                 peer_video_request: None,
+                peer_screen: false,
                 screen: None,
                 began: crate::util::now(),
                 rang: std::time::Instant::now(),
@@ -2188,6 +2219,7 @@ impl Call {
             camera_wanted: false,
             screen: None,
             peer_video_request: None,
+            peer_screen: false,
             began: crate::util::now(),
             rang: std::time::Instant::now(),
             group,
@@ -2271,6 +2303,7 @@ impl Call {
                     .as_ref()
                     .is_some_and(VideoPipeline::camera_running),
                 peer_video_request: None,
+                peer_screen: false,
                 screen: None,
                 began: crate::util::now(),
                 rang: std::time::Instant::now(),
@@ -2386,6 +2419,7 @@ impl Call {
                     .as_ref()
                     .is_some_and(VideoPipeline::camera_running),
                 peer_video_request: None,
+                peer_screen: false,
                 screen: None,
                 began: crate::util::now(),
                 rang: std::time::Instant::now(),
@@ -2514,6 +2548,7 @@ impl Call {
             camera_wanted: false,
             screen: None,
             peer_video_request: None,
+            peer_screen: false,
             began: crate::util::now(),
             rang: std::time::Instant::now(),
             group: None,
@@ -2580,6 +2615,7 @@ impl Call {
                     .is_some_and(VideoPipeline::camera_running),
             sharing_screen: self.sharing_screen(),
             remote_video: self.remote_video,
+            peer_sharing_screen: self.peer_screen,
             video_requested: self.peer_video_request.is_some(),
             outcome: self.outcome,
             peer_audio: self.peer_audio,
@@ -3127,11 +3163,26 @@ impl Call {
                 }
                 if state.is_inactive_for_call_mode() {
                     let withdrawn = self.peer_video_request.take().is_some();
-                    if self.remote_video_stopped() || withdrawn {
+                    // A screen is sent as the peer's video, so it stops with it.
+                    let shared = std::mem::take(&mut self.peer_screen);
+                    if self.remote_video_stopped() || withdrawn || shared {
                         return Some(self.update());
                     }
                 }
                 None
+            }
+            // Someone says the picture they send is their screen, or no longer is. The picture
+            // itself arrives as their video either way; this only lets the screen say so.
+            CallEvent::ScreenShareChanged {
+                participant,
+                screen_share,
+            } => {
+                let sharing = screen_share.state == ScreenShareState::Started;
+                let changed = match self.group.as_mut() {
+                    Some(roster) => roster.screen_changed(participant, sharing),
+                    None => std::mem::replace(&mut self.peer_screen, sharing) != sharing,
+                };
+                changed.then(|| self.update())
             }
             // The peer's reports on what it received, which is what the camera's rate follows.
             CallEvent::RtcpReceived {
@@ -4539,6 +4590,7 @@ mod tests {
             camera_on,
             sharing_screen: false,
             remote_video: false,
+            peer_sharing_screen: false,
             video_requested: false,
             outcome: None,
             peer_audio: None,
@@ -5265,6 +5317,7 @@ mod tests {
             camera_wanted: false,
             screen: None,
             peer_video_request: None,
+            peer_screen: false,
             began: crate::util::now(),
             rang: std::time::Instant::now(),
             group: None,
@@ -5330,11 +5383,13 @@ mod tests {
                     id: "200000000000001@lid".to_owned(),
                     joined: true,
                     video: false,
+                    sharing_screen: false,
                 },
                 Participant {
                     id: "200000000000002@lid".to_owned(),
                     joined: false,
                     video: false,
+                    sharing_screen: false,
                 },
             ]
         );
@@ -5404,6 +5459,96 @@ mod tests {
             sending(&call),
             [false, false],
             "someone who left and came back has not sent a picture yet"
+        );
+    }
+
+    /// A peer who says its video is its screen is reported as sharing it, until it says the
+    /// share stopped or its video does.
+    #[test]
+    fn a_peer_sharing_its_screen_is_reported_until_it_stops() {
+        use whatsapp_rust::types::group_call::ScreenShare;
+        use whatsapp_rust::voip::VideoState;
+        let share = |state| CallEvent::ScreenShareChanged {
+            participant: creator(),
+            screen_share: ScreenShare::new(state, None),
+        };
+        let mut call = dialing();
+        call.video = true;
+        call.saw_remote_video();
+        assert!(!call.update().peer_sharing_screen);
+
+        let update = call.media(&share(ScreenShareState::Started));
+        assert!(update.is_some_and(|update| update.peer_sharing_screen));
+        assert!(
+            call.media(&share(ScreenShareState::Started)).is_none(),
+            "said twice, told once"
+        );
+        let update = call.media(&share(ScreenShareState::Stopped));
+        assert!(update.is_some_and(|update| !update.peer_sharing_screen));
+
+        // A screen is the peer's video: when that stops, so has the share.
+        call.media(&share(ScreenShareState::Started));
+        let stopped = CallEvent::PeerVideoStateChanged {
+            source: creator(),
+            call_creator: creator(),
+            state: VideoState::Stopped,
+            orientation: None,
+            upgrade_token: None,
+        };
+        let update = call.media(&stopped);
+        assert!(update.is_some_and(|update| !update.peer_sharing_screen));
+    }
+
+    /// In a group the share belongs to the member who announced it, from any of their devices,
+    /// and leaves with them; someone the roster does not name marks no tile.
+    #[test]
+    fn a_members_screen_share_marks_their_tile_only() {
+        use whatsapp_rust::types::group_call::ScreenShare;
+        let incoming = group_offer(vec![
+            member("200000000000001", true),
+            member("200000000000002", true),
+        ]);
+        let mut call = Call::ringing(GROUP.to_owned(), Box::new(incoming), true);
+        call.phase = CallPhase::Active;
+        let share = |who: &str, state| CallEvent::ScreenShareChanged {
+            participant: who.parse().unwrap(),
+            screen_share: ScreenShare::new(state, Some(1)),
+        };
+        let sharing = |call: &Call| -> Vec<bool> {
+            call.update()
+                .group
+                .unwrap()
+                .participants
+                .iter()
+                .map(|person| person.sharing_screen)
+                .collect()
+        };
+
+        let started = share("200000000000002:4@lid", ScreenShareState::Started);
+        assert!(call.media(&started).is_some());
+        assert_eq!(sharing(&call), [false, true]);
+        assert!(
+            !call.update().peer_sharing_screen,
+            "a group has no one peer"
+        );
+        assert!(call.media(&started).is_none(), "only once");
+        let stranger = share("200000000000077@lid", ScreenShareState::Started);
+        assert!(call.media(&stranger).is_none(), "a stranger has no tile");
+
+        let left = roster(2, vec![member("200000000000001", true)]);
+        call.media(&CallEvent::GroupUpdated(Box::new(left)));
+        let back = roster(
+            3,
+            vec![
+                member("200000000000001", true),
+                member("200000000000002", true),
+            ],
+        );
+        call.media(&CallEvent::GroupUpdated(Box::new(back)));
+        assert_eq!(
+            sharing(&call),
+            [false, false],
+            "someone who left and came back is not sharing"
         );
     }
 
