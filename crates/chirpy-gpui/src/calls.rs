@@ -1079,7 +1079,7 @@ impl Shell {
                 column.child(self.device_picker(call, tokens, cx))
             })
             .when(
-                live && matches!(self.calls.share, crate::screen_share::Share::Asked),
+                live && matches!(self.calls.share, crate::screen_share::Share::Asked(_)),
                 |column| column.child(self.screen_share_question(tokens, cx)),
             )
             .when(live, |column| {

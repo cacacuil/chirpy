@@ -2207,3 +2207,5 @@ show-number-4207f8a5 = Témbongkeun nomer
 close-chat-91e91987 = Tutup chat
 
 sharing-their-screen-b68bd40d = Keur ngabagi layar
+
+screen-number-ed1cc06c = Layar { $number }

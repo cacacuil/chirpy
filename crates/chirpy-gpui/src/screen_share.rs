@@ -5,24 +5,31 @@
 //! Graphics Capture on Windows). Each picture is handed to the core's
 //! [`chirpy_core::screen::Screen`], and the call sends it in the camera's
 //! place. Nothing is captured before the person confirms, and the capture
-//! stops with the share, the call, or the call letting go of it.
+//! stops with the share, the call, or the call letting go of it. A computer
+//! with several screens is asked which one; GPUI lists screens only, so one
+//! window cannot be picked.
 
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, ClickEvent, Context, FontWeight, IntoElement as _, ParentElement as _,
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, ScreenCaptureSource, SharedString, SourceMetadata,
     StatefulInteractiveElement as _, Styled as _, div,
 };
 use gpui_component::{h_flex, v_flex};
+use gpui_kit_assets::IconName;
 
 use chirpy_core::backend::Command;
+use chirpy_core::i18n::{self, Locale};
 use chirpy_core::screen::{Frame, Screen};
 
 use crate::scale::px;
 use crate::shell::Shell;
 use crate::theme::{Tokens, size};
-use crate::widgets::{Look, button, translated};
+use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
 /// A screen being captured for the call. Dropping it stops the capture.
 pub(crate) struct Sharing {
@@ -31,13 +38,47 @@ pub(crate) struct Sharing {
     _stream: Box<dyn gpui::ScreenCaptureStream>,
 }
 
+/// The screens the system lists, for the question to offer when there is
+/// more than one. Empty until the system has answered, and when it lists
+/// none it can describe.
+#[derive(Default)]
+pub(crate) struct Screens {
+    list: Vec<(Rc<dyn ScreenCaptureSource>, SourceMetadata)>,
+    chosen: usize,
+}
+
+/// The screen offered first: the main one when the system names it, else
+/// the first listed.
+fn main_screen(screens: &[SourceMetadata]) -> usize {
+    screens
+        .iter()
+        .position(|screen| screen.is_main == Some(true))
+        .unwrap_or(0)
+}
+
+/// How a screen reads in the list: the system's name for it, else its place
+/// in the list, with its size.
+fn screen_name(locale: Locale, index: usize, screen: &SourceMetadata) -> String {
+    let name = match &screen.label {
+        Some(label) if !label.is_empty() => label.to_string(),
+        _ => i18n::fill(
+            &translated(locale, "Screen {number}"),
+            &[("number", &(index + 1).to_string())],
+        ),
+    };
+    format!(
+        "{name} · {} × {}",
+        screen.resolution.width.0, screen.resolution.height.0
+    )
+}
+
 /// Where the Share screen button stands.
 #[derive(Default)]
 pub(crate) enum Share {
     #[default]
     Off,
     /// The person was asked whether to share and has not answered.
-    Asked,
+    Asked(Screens),
     /// The system is being asked for the screen.
     Starting,
     On(Sharing),
@@ -124,10 +165,36 @@ impl Shell {
     pub(crate) fn toggle_screen_share(&mut self, cx: &mut Context<Self>) {
         if self.calls.share.wanted() {
             self.stop_screen_share(cx);
-        } else {
-            self.calls.share = Share::Asked;
-            cx.notify();
+            return;
         }
+        self.calls.share = Share::Asked(Screens::default());
+        cx.notify();
+        // Which screens there are, for the question to offer. Listing them
+        // captures nothing.
+        let sources = cx.screen_capture_sources();
+        cx.spawn(async move |this, cx| {
+            let Some(sources) = sources.await.ok().and_then(Result::ok) else {
+                return;
+            };
+            let list: Vec<_> = sources
+                .into_iter()
+                .filter_map(|source| {
+                    let screen = source.metadata().ok()?;
+                    Some((source, screen))
+                })
+                .collect();
+            let _ = this.update(cx, |this, cx| {
+                // Answered, or the call ended, before the system did.
+                let Share::Asked(screens) = &mut this.calls.share else {
+                    return;
+                };
+                let known: Vec<_> = list.iter().map(|(_, screen)| screen.clone()).collect();
+                screens.chosen = main_screen(&known);
+                screens.list = list;
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Lets go of the screen and tells the call, which goes back to how the
@@ -151,7 +218,7 @@ impl Shell {
             .is_some_and(|call| call.phase.is_live());
         let dropped = match &self.calls.share {
             Share::On(sharing) => !live || !sharing.screen.wanted(),
-            Share::Asked | Share::Starting => !live,
+            Share::Asked(_) | Share::Starting => !live,
             Share::Off => false,
         };
         if dropped {
@@ -159,25 +226,37 @@ impl Shell {
         }
     }
 
-    /// The person confirmed: asks the system for the main screen and hands
-    /// its pictures to the call.
+    /// The person confirmed: takes the screen they chose, or asks the system
+    /// for the main one when it had not listed any yet, and hands its
+    /// pictures to the call.
     fn start_screen_share(&mut self, cx: &mut Context<Self>) {
-        self.calls.share = Share::Starting;
+        let chosen = match std::mem::replace(&mut self.calls.share, Share::Starting) {
+            Share::Asked(mut screens) if screens.chosen < screens.list.len() => {
+                Some(screens.list.swap_remove(screens.chosen).0)
+            }
+            _ => None,
+        };
         cx.notify();
-        let sources = cx.screen_capture_sources();
+        let sources = chosen.is_none().then(|| cx.screen_capture_sources());
         cx.spawn(async move |this, cx| {
             let stream = async {
-                let sources = sources.await.ok()?.ok()?;
-                // The main screen when the system names one, else the first.
-                let source = sources
-                    .iter()
-                    .find(|source| {
-                        source
-                            .metadata()
-                            .is_ok_and(|metadata| metadata.is_main == Some(true))
-                    })
-                    .or(sources.first())?
-                    .clone();
+                let source = match (chosen, sources) {
+                    (Some(source), _) => source,
+                    (None, Some(sources)) => {
+                        let sources = sources.await.ok()?.ok()?;
+                        // The main screen when the system names one, else the first.
+                        sources
+                            .iter()
+                            .find(|source| {
+                                source
+                                    .metadata()
+                                    .is_ok_and(|metadata| metadata.is_main == Some(true))
+                            })
+                            .or(sources.first())?
+                            .clone()
+                    }
+                    (None, None) => return None,
+                };
                 let (screen, feed) = chirpy_core::screen::share();
                 let screen = Arc::new(screen);
                 let shown = Arc::clone(&screen);
@@ -243,6 +322,41 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let locale = self.locale;
+        // One screen needs no choosing.
+        let screens = match &self.calls.share {
+            Share::Asked(screens) if screens.list.len() > 1 => Some(screens),
+            _ => None,
+        };
+        let choices = screens.map(|screens| {
+            v_flex()
+                .gap(px(2.))
+                .children(screens.list.iter().enumerate().map(|(index, (_, screen))| {
+                    h_flex()
+                        .id(SharedString::from(format!("screen-{index}")))
+                        .reachable(tokens)
+                        .gap(px(6.))
+                        .px(px(8.))
+                        .py(px(4.))
+                        .rounded(size::radius())
+                        .cursor_pointer()
+                        .hover(|style| style.bg(tokens.muted))
+                        .child(div().w(px(16.)).when(index == screens.chosen, |mark| {
+                            mark.child(icon_of(IconName::Check, tokens.accent))
+                        }))
+                        .child(
+                            div()
+                                .flex_1()
+                                .truncate()
+                                .child(screen_name(locale, index, screen)),
+                        )
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                            if let Share::Asked(screens) = &mut this.calls.share {
+                                screens.chosen = index;
+                                cx.notify();
+                            }
+                        }))
+                }))
+        });
         v_flex()
             .flex_shrink_0()
             .mx_auto()
@@ -268,6 +382,7 @@ impl Shell {
                         "Everyone in the call sees your whole screen in place of your camera, with anything that appears on it.",
                     )),
             )
+            .children(choices)
             .child(
                 h_flex()
                     .gap(px(8.))
@@ -297,5 +412,50 @@ impl Shell {
                     ),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{DevicePixels, size};
+
+    fn screen(label: Option<&str>, main: Option<bool>) -> SourceMetadata {
+        SourceMetadata {
+            id: 0,
+            label: label.map(|label| SharedString::from(label.to_owned())),
+            is_main: main,
+            resolution: size(DevicePixels(2560), DevicePixels(1440)),
+        }
+    }
+
+    /// The main screen is offered first where the system names one; where it
+    /// names none (X11, Windows), the first listed is.
+    #[test]
+    fn the_main_screen_is_offered_first() {
+        let named = [screen(None, Some(false)), screen(None, Some(true))];
+        assert_eq!(main_screen(&named), 1);
+        let unnamed = [screen(None, None), screen(None, None)];
+        assert_eq!(main_screen(&unnamed), 0);
+        assert_eq!(main_screen(&[]), 0);
+    }
+
+    /// A screen reads by the system's name and its size, or by its place in
+    /// the list when the system gives no name.
+    #[test]
+    fn a_screen_reads_by_name_and_size() {
+        let locale = Locale::default();
+        assert_eq!(
+            screen_name(locale, 0, &screen(Some("Studio Display"), Some(true))),
+            "Studio Display · 2560 × 1440"
+        );
+        assert_eq!(
+            screen_name(locale, 1, &screen(None, None)),
+            "Screen 2 · 2560 × 1440"
+        );
+        assert_eq!(
+            screen_name(locale, 0, &screen(Some(""), None)),
+            "Screen 1 · 2560 × 1440"
+        );
     }
 }

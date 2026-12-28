@@ -431,8 +431,10 @@ one another program is using, still takes part in a video call: you see the
 other side and your camera stays off.
 
 **Share screen** in a video call sends your screen in place of your camera.
-Chirpy asks first, since everyone in the call then sees your whole main screen
-with anything that appears on it, and the call says "You are sharing your
+Chirpy asks first, since everyone in the call then sees your whole screen
+with anything that appears on it; with more than one screen connected, the
+question lists them and you choose which to share (the main one is chosen
+to begin with). The call says "You are sharing your
 screen" for as long as it does. **Stop sharing your screen** puts your camera
 back as it was, and so does the camera button; hanging up ends the share too.
 The screen is sent as the call's video, at up to 720p, so small text reads

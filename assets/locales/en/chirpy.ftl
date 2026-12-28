@@ -1724,6 +1724,8 @@ saved-saved-failed-could-b992c511 = { $saved } saved; { $failed } could not be s
 
 saving-bd79b37d = Saving…
 
+screen-number-ed1cc06c = Screen { $number }
+
 search-by-emoji-word-16710e2e = Search by emoji, word, or pack
 
 search-c646a2c9 = Search
