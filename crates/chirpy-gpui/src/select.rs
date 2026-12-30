@@ -155,6 +155,22 @@ impl Shell {
         self.toast(translated(self.locale, "Copied"), cx);
     }
 
+    /// Saves the ticked messages' downloaded files into one folder, asked
+    /// for once.
+    fn save_selection(&mut self, cx: &mut Context<Self>) {
+        let Some(thread) = &self.thread else {
+            return;
+        };
+        let files = selection_files(&thread.messages, &self.selected_ids());
+        if files.is_empty() {
+            return;
+        }
+        self.manager
+            .send_in_chat(&thread.key, Command::SaveAttachments { files });
+        self.cancel_selection();
+        cx.notify();
+    }
+
     fn forward_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids = self.selected_ids();
         self.start_forward_many(ids, window, cx);
@@ -201,6 +217,7 @@ impl Shell {
             .unwrap_or_default();
         let any = !ids.is_empty();
         let revocable = selection_can_revoke(&thread.messages, &ids, chirpy_core::util::now());
+        let savable = !selection_files(&thread.messages, &ids).is_empty();
         let count = i18n::fill(
             &i18n::ngettext(
                 self.locale,
@@ -217,6 +234,9 @@ impl Shell {
         h_flex()
             .id("selection-bar")
             .flex_shrink_0()
+            // A narrow window puts the buttons it has no room for on a
+            // second line instead of cutting the delete buttons off.
+            .flex_wrap()
             .px(px(16.))
             .py(px(10.))
             .gap(px(8.))
@@ -246,6 +266,19 @@ impl Shell {
                     one.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.copy_selection(cx)))
                 }),
             )
+            // Offered only while a ticked message holds a file that is on
+            // this computer; one not downloaded has nothing to save yet.
+            .when(savable, |bar| {
+                bar.child(
+                    button(
+                        "selection-save",
+                        translated(self.locale, "Save…"),
+                        Look::Plain,
+                        tokens,
+                    )
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.save_selection(cx))),
+                )
+            })
             .child(
                 action("selection-forward", "Forward…", Look::Primary, any).when(any, |one| {
                     one.on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -401,12 +434,80 @@ fn transcript_text(
     chirpy_core::transcript::selected_text(messages, ids, &names_or, &mention_names)
 }
 
+/// The downloaded files of the messages `ids` names, in the chat's order,
+/// each with the name it is saved under.
+fn selection_files(
+    messages: &[chirpy_core::model::Message],
+    ids: &[String],
+) -> Vec<(std::path::PathBuf, String)> {
+    messages
+        .iter()
+        .filter(|message| ids.contains(&message.id))
+        .filter_map(|message| {
+            let path = message.content.media()?.path.as_ref()?;
+            Some((
+                path.clone(),
+                chirpy_core::messages::attachment_name(&message.content, path),
+            ))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use chirpy_core::backend::Event;
     use chirpy_core::model::{AccountId, Content, Message};
     use chirpy_core::store::Store;
+
+    fn held(id: &str, content: Content) -> Message {
+        Message {
+            id: id.into(),
+            chat: "chat".into(),
+            sender: "15550100002@s.whatsapp.net".into(),
+            sender_name: None,
+            from_me: false,
+            timestamp: 1_700_000_000,
+            history_order: None,
+            content,
+            status: chirpy_core::model::Delivery::None,
+            delivered_at: None,
+            read_at: None,
+            quoted: None,
+            reactions: Vec::new(),
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail: None,
+        }
+    }
+
+    #[test]
+    fn only_ticked_messages_with_a_file_here_are_saved() {
+        let document = |path: Option<&str>| {
+            let mut media = crate::showcase::media("application/pdf", 10, None, None);
+            media.path = path.map(Into::into);
+            Content::Document {
+                media,
+                file_name: "Trail map.pdf".into(),
+                caption: None,
+                pages: None,
+            }
+        };
+        let messages = [
+            held("a", Content::text("hi")),
+            held("b", document(Some("/cache/1f2e.pdf"))),
+            held("c", document(None)),
+            held("d", document(Some("/cache/9a8b.pdf"))),
+        ];
+        let ticked = ["a".to_owned(), "b".to_owned(), "c".to_owned()];
+        // The text has no file, "c" is not downloaded and "d" is not ticked.
+        assert_eq!(
+            selection_files(&messages, &ticked),
+            vec![("/cache/1f2e.pdf".into(), "Trail map.pdf".to_owned())]
+        );
+        assert!(selection_files(&messages, &["a".to_owned()]).is_empty());
+    }
 
     #[test]
     fn our_lines_are_headed_by_our_profile_name_not_you() {

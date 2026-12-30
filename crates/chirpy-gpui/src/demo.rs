@@ -905,6 +905,16 @@ impl WaClient for DemoClient {
                     ],
                 )));
             }
+            // No folder is asked for in the demo: the files are "saved".
+            Command::SaveAttachments { files } => {
+                pending.push(Event::Info(chirpy_core::i18n::fill(
+                    &chirpy_core::i18n::gettext(
+                        chirpy_core::i18n::Locale::English,
+                        "Saved {saved} attachments",
+                    ),
+                    &[("saved", &files.len().to_string())],
+                )));
+            }
             // The demo has no file manager to open.
             Command::ShowFileInFolder { .. } => {}
             Command::FetchBlocklist => {

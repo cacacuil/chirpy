@@ -71,7 +71,7 @@ macOS, or on Windows: see that section and docs/reports/phase-7.md.
 | React | ✅ | |
 | Star | ✅ | |
 | Forward | ✅ | Within the message's own number, up to the worker's limit |
-| Select several messages | ✅ | "Select" in a message's menu starts it: each row gets a check box, a click ticks it and Shift-click ticks the run since the last one, and Escape or the X ends it. A bar replaces the composer with the count, Forward… (one picker for all, in the chat's order), Delete for everyone (only when every message is ours and within the window) and Delete for me, each behind a confirmation. Not selectable, as in egui: deleted messages, notices, calls, polls and anything only the phone shows. Dragging across rows to sweep is not supported |
+| Select several messages | ✅ | "Select" in a message's menu starts it: each row gets a check box, a click ticks it and Shift-click ticks the run since the last one, and Escape or the X ends it. A bar replaces the composer with the count, Copy, Save… (only while a ticked message holds a downloaded file: one folder is asked for and `SaveAttachments` copies them there), Forward… (one picker for all, in the chat's order), Delete for everyone (only when every message is ours and within the window) and Delete for me, each behind a confirmation. Not selectable, as in egui: deleted messages, notices, calls, polls and anything only the phone shows. Dragging across rows to sweep is not supported |
 | Pin a message | ✅ | "Pin message" in a message's menu (three at a time, refused here when full) and a bar under the header: one pin at a time, newest first, a click goes to it and on to the next (`archive::{live_pins, shown_pin, next_pin}`, now shared with the egui window); a pin mark on the bubble; the pin is written only once WhatsApp accepted it |
 | Message info (who read it) | ✅ | "Message info" in the menu of our own sent messages: a direct chat shows when it was delivered and read (or played), a group follows each person's receipts while the panel is open and stops when it closes |
 | Drafts kept per chat | ✅ | |
@@ -247,7 +247,6 @@ all, and the deletion goes ahead knowing it.
 | Emoji | Flags draw only where the system font joins them; `:` completions are not toned |
 | Settings egui had and GPUI does not | The interface font, Enter sends, typing indicators on or off, automatic downloads on or off, keep chats archived, history prefetch, download updates automatically, keep running in the background, the custom title bar. The egui defaults are what GPUI does |
 | Recovery and repair tools | A poll in view whose earlier votes are not all here asks the phone for them once (`RefreshPoll`, `media.rs`), and the line under it says where they stand. Retry on an offline number's line and Try again on one that could not start send `Reconnect`; Start over… (only when the archive's key is lost, `backend::archive_key_lost`) asks first, then sends `StartOverArchive` (`states.rs`) |
-| Saving several attachments at once | One at a time, from each message's menu |
 
 The interface language and zoom, the two a person was most likely to miss,
 came back (see "The app"). docs/reports/phase-7.md, written before they did,

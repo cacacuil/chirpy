@@ -1726,6 +1726,8 @@ saturday-0e68b936 = Saturday
 
 save-4d2d5d68 = Save
 
+save-6dec18f4 = Save…
+
 save-all-6dd82845 = Save all…
 
 save-all-messages-stored-1c52c406 = Save all messages stored on this computer. Missing history and attachments will not be downloaded.

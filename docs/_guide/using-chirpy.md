@@ -163,6 +163,8 @@ A bar replaces the message box and shows how many messages you chose, with:
   you pick;
 - **Copy**, which puts them on the clipboard in WhatsApp's sharing format,
   with the time, date and sender in front of each message (below);
+- **Save…**, shown when a selected message has a file that is already
+  downloaded, which asks for one folder and saves those files into it;
 - **Delete**, which offers **Delete for me** and, only when every selected
   message is yours and can still be revoked, **Delete for everyone**. Each
   asks first.
