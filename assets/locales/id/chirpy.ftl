@@ -2255,3 +2255,15 @@ loading-earlier-votes-from-1e7cce7b = Memuat suara sebelumnya dari ponsel Anda�
 waiting-for-your-phone-82b87da2 = Menunggu ponsel Anda · suara sebelumnya mungkin belum lengkap
 
 save-6dec18f4 = Simpan…
+
+add-to-my-stickers-e0660a8b = Tambahkan ke stiker saya
+
+downloading-the-pack-471fab6b = Mengunduh paket…
+
+view-stickers-2bc2c374 = Lihat stiker
+
+n-sticker-503b0d58 =
+    { $form ->
+        [0] { $n } stiker
+       *[1] { $n } stiker
+    }

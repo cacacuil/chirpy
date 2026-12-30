@@ -2255,3 +2255,15 @@ loading-earlier-votes-from-1e7cce7b = Ngamuat sora saméméhna tina ponsel anjeu
 waiting-for-your-phone-82b87da2 = Ngantosan ponsel anjeun · sora saméméhna panginten teu acan lengkep
 
 save-6dec18f4 = Simpen…
+
+add-to-my-stickers-e0660a8b = Tambahkeun kana stiker abdi
+
+downloading-the-pack-471fab6b = Ngundeur pakét…
+
+view-stickers-2bc2c374 = Tingali stiker
+
+n-sticker-503b0d58 =
+    { $form ->
+        [0] { $n } stiker
+       *[1] { $n } stiker
+    }

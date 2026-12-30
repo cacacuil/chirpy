@@ -68,6 +68,7 @@ mod sounds;
 mod states;
 mod statuses;
 mod sticker_maker;
+mod sticker_pack;
 mod stickers;
 mod storage;
 mod suggest;

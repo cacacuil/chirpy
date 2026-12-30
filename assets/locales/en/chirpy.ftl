@@ -72,6 +72,8 @@ add-to-contacts-7b67433e = Add to contacts
 
 add-to-favorites-09c13814 = Add to favorites
 
+add-to-my-stickers-e0660a8b = Add to my stickers
+
 added-name-to-contacts-38734e28 = Added { $name } to contacts
 
 added-sticker-pack-name-773b9d9a = Added sticker pack "{ $name }"
@@ -752,6 +754,8 @@ download-update-9046b11a = Download update
 
 downloading-percent-643205a5 = Downloading { $percent }%
 
+downloading-the-pack-471fab6b = Downloading the pack…
+
 downloading-the-picture-97f8a0a6 = Downloading the picture…
 
 downloading-the-video-17d25e89 = Downloading the video…
@@ -1278,6 +1282,12 @@ n-reconnecting-2e21051e =
     { $form ->
         [0] { $n } reconnecting
        *[1] { $n } reconnecting
+    }
+
+n-sticker-503b0d58 =
+    { $form ->
+        [0] { $n } sticker
+       *[1] { $n } stickers
     }
 
 n-unread-chat-9c8187ac =
@@ -2277,6 +2287,8 @@ view-once-video-97e2b896 = View once video
 view-once-voice-message-e13f17ac = View once voice message
 
 view-profile-2966916d = View profile
+
+view-stickers-2bc2c374 = View stickers
 
 voice-call-ba2214ab = Voice call
 

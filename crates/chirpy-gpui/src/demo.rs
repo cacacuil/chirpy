@@ -2043,6 +2043,47 @@ impl WaClient for DemoClient {
                     pending.push(Event::Info("Added sticker pack \"Imported pack\"".into()));
                 })
             }
+            // The demo's one pack stands in for whichever was shared.
+            Command::ViewStickerPack { chat, message } => {
+                let publisher = self
+                    .history
+                    .borrow()
+                    .get(&chat)
+                    .and_then(|messages| messages.iter().find(|m| m.id == message))
+                    .and_then(|found| match &found.content {
+                        Content::StickerPack { publisher, .. } => Some(publisher.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                let mut held = self.stickers.borrow_mut();
+                if held.is_none() {
+                    *held = DemoStickers::new(&self.media.join("stickers"));
+                }
+                pending.push(Event::StickerPackPreview(
+                    held.as_ref()
+                        .and_then(|library| library.packs.first().cloned())
+                        .map(|pack| (pack, publisher))
+                        .ok_or_else(|| "This sticker pack is no longer available".to_owned()),
+                ));
+            }
+            Command::AddStickerPack { dir, name } => {
+                self.sticker_edit(&mut pending, |library, pending| {
+                    let stickers = library
+                        .packs
+                        .iter()
+                        .find(|pack| pack.dir == dir)
+                        .map(|pack| pack.stickers.clone())
+                        .unwrap_or_default();
+                    let name = format!("{name} (added)");
+                    pending.push(Event::Info(format!("Added sticker pack \"{name}\"")));
+                    library.packs.push(chirpy_core::model::StickerPack {
+                        dir: dir.with_file_name(&name),
+                        name,
+                        stickers,
+                        local: false,
+                    });
+                })
+            }
             // A made-up picture, wider than tall so the square has room to move.
             Command::PickStickerPicture => {
                 let path = self.media.join("sticker-source.png");

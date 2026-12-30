@@ -408,6 +408,20 @@ impl Shell {
                 tokens,
             ),
             Content::Call { .. } => self.call_entry(message, tokens, cx),
+            Content::StickerPack {
+                name,
+                publisher,
+                count,
+                caption,
+            } => {
+                let card = self.pack_card(message, name, publisher, *count, tokens, cx);
+                let caption = self.caption_text(message, caption.as_deref(), tokens, cx);
+                v_flex()
+                    .gap(px(6.))
+                    .child(card)
+                    .children(caption)
+                    .into_any_element()
+            }
             other => div()
                 .italic()
                 .text_color(tokens.muted_foreground)

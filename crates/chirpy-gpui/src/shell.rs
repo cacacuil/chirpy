@@ -279,6 +279,8 @@ pub enum Overlay {
     PollResults(ChatKey, String),
     /// Turning a picture into a sticker.
     StickerMaker,
+    /// A sticker pack shared in a chat, with its stickers.
+    StickerPack,
     /// A channel a clicked link leads to, with its Follow button.
     ChannelLink,
     /// Naming a channel of our own.
@@ -416,6 +418,8 @@ pub struct Shell {
     /// The picture read for it, until the window opens the dialog.
     pub(crate) sticker_picked: Option<crate::sticker_maker::Picked>,
     pub(crate) sticker_maker: Option<crate::sticker_maker::StickerMaker>,
+    /// The shared sticker pack the dialog shows.
+    pub(crate) pack_preview: Option<crate::sticker_pack::Preview>,
     pub(crate) quick_reply_form: Option<crate::quick_reply_settings::QuickReplyForm>,
     /// Business profiles and our own catalog.
     pub(crate) business: crate::business::Business,
@@ -596,6 +600,7 @@ impl Shell {
             sticker_asked: None,
             sticker_picked: None,
             sticker_maker: None,
+            pack_preview: None,
             quick_reply_form: None,
             business: Default::default(),
             channel_link: None,
@@ -697,6 +702,7 @@ impl Shell {
                 self.follow_outcomes(&account, &event, cx);
                 self.follow_uploads(&account, &event);
                 self.follow_sync(&account, &event, cx);
+                self.follow_pack(&account, &event, cx);
                 self.follow_wallpaper(&account, &event, cx);
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);
@@ -897,6 +903,7 @@ impl Shell {
                 self.sticker_maker = None;
                 self.overlay = None;
             }
+            Some(Overlay::StickerPack) => self.close_pack(),
             Some(Overlay::VideoNote) => {
                 self.close_video_note(cx);
                 self.overlay = None;
@@ -2476,6 +2483,7 @@ impl Shell {
             Overlay::Location => self.location_panel(tokens, cx),
             Overlay::VideoNote => self.video_note_panel(tokens, cx),
             Overlay::StickerMaker => self.sticker_maker_panel(tokens, cx),
+            Overlay::StickerPack => self.pack_panel(tokens, cx),
             Overlay::ChannelLink => self.channel_link_panel(tokens, cx),
             Overlay::NewChannel => self.new_channel_panel(tokens, cx),
             Overlay::Crop => self.crop_panel(tokens, window, cx),
@@ -2526,6 +2534,7 @@ impl Shell {
             | Overlay::Poll
             | Overlay::Location
             | Overlay::StickerMaker
+            | Overlay::StickerPack
             | Overlay::ChannelLink
             | Overlay::NewChannel
             | Overlay::ConfirmSelection { .. }

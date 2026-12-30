@@ -227,6 +227,10 @@ open a `.wastickers` file, to **Import a pack**. Type a name under **Make your
 own** and choose **Create pack** to start a pack of your own. A pack's header
 sends it to the open chat and removes it after asking.
 
+A pack someone sends you shows as a card with its name, its publisher and how
+many stickers it holds. **View stickers** downloads the pack and shows them,
+and **Add to my stickers** keeps it among your packs.
+
 To turn a picture or a short video into a sticker, choose **Make a sticker
 from a picture or video…** under **+** and pick a PNG, JPEG, WebP, GIF or MP4.
 Drag the square to the part you want and size it with the slider; a picture

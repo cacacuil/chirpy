@@ -88,6 +88,15 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
             },
         ),
         (
+            false,
+            Content::StickerPack {
+                name: "Round faces".into(),
+                publisher: "Studio Lume".into(),
+                count: 6,
+                caption: Some("Made these for the group".into()),
+            },
+        ),
+        (
             true,
             Content::Poll {
                 question: "Dinner on Friday?".into(),
@@ -456,7 +465,7 @@ mod tests {
     fn the_showcase_holds_one_message_of_each_kind_in_order() {
         let chat = Chat::new("15550100013@s.whatsapp.net".into(), CHAT_NAME.into());
         let shown = messages(&chat, 10_000);
-        assert_eq!(shown.len(), 13);
+        assert_eq!(shown.len(), 14);
         assert!(
             shown
                 .windows(2)
