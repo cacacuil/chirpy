@@ -2279,3 +2279,5 @@ keep-chats-archived-bbca55a3 = Biarkan chat tetap diarsipkan
 when-off-a-new-c3d73709 = Jika mati, pesan baru mengembalikan chat yang diarsipkan ke daftar. Pengaturan di ponsel Anda yang berlaku setelah tersinkron.
 
 theme-wallpaper-and-archive-d84b7073 = Tema, wallpaper dan arsip
+
+latest-messages-59694ebe = Pesan terbaru

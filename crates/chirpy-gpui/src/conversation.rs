@@ -91,6 +91,11 @@ pub struct Thread {
     unread_at_open: u32,
     /// Where the unread messages begin, and how many there were.
     pub(crate) first_unread: Option<(usize, u32)>,
+    /// The reader left the newest message: scrolled up, or was taken to an
+    /// earlier one.
+    pub(crate) away: bool,
+    /// How many messages from others arrived while the reader was away.
+    arrived: usize,
     /// When "typing…" last went out.
     composing_at: Option<Instant>,
     /// The chat's attachments: what was asked for and what waits.
@@ -170,9 +175,13 @@ impl Shell {
         let list = ListState::new(0, ListAlignment::Bottom, px(OVERDRAW));
         let shell = cx.entity().downgrade();
         list.set_scroll_handler(move |event, _, cx| {
-            if event.visible_range.start == 0 {
-                let _ = shell.update(cx, |shell, cx| shell.reached_top(cx));
-            }
+            let (top, away) = (event.visible_range.start == 0, event.is_scrolled);
+            let _ = shell.update(cx, |shell, cx| {
+                if top {
+                    shell.reached_top(cx);
+                }
+                shell.scrolled(away, cx);
+            });
         });
         self.manager.send_in_chat(
             &key,
@@ -218,6 +227,8 @@ impl Shell {
             stars: HashSet::new(),
             unread_at_open,
             first_unread: None,
+            away: false,
+            arrived: 0,
             composing_at: None,
             media: Default::default(),
             pins: Vec::new(),
@@ -489,7 +500,8 @@ impl Shell {
                 complete,
             } if chat == thread.key.chat => {
                 let before = thread.messages.len();
-                let incoming = messages.iter().any(|message| !message.from_me);
+                let from_others = messages.iter().filter(|message| !message.from_me).count();
+                let incoming = from_others > 0;
                 chirpy_core::messages::merge(&mut thread.messages, messages, older);
                 let added = thread.messages.len() - before;
                 if older {
@@ -508,10 +520,14 @@ impl Shell {
                             let at = thread.messages.len() - unread;
                             thread.first_unread = Some((at, thread.unread_at_open));
                             thread.list.scroll_to_reveal_item(at);
+                            thread.away = at + 1 < thread.messages.len();
                         }
                     } else {
                         thread.list.splice(before..before, added);
                         thread.list.remeasure();
+                        if thread.away {
+                            thread.arrived += from_others.min(added);
+                        }
                     }
                     // Read only while someone can see it.
                     if incoming && added > 0 && self.focused && self.lock.is_none() {
@@ -603,6 +619,88 @@ impl Shell {
     /// The reader reached the top: the archive's next page, then the phone.
     /// The phone is asked again only a while after its last answer, so a
     /// phone that says it has more and sends nothing is not asked in a loop.
+    /// Follows the reader's scrolling: whether it left the newest message.
+    fn scrolled(&mut self, away: bool, cx: &mut Context<Self>) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        if thread.away == away {
+            return;
+        }
+        thread.away = away;
+        if !away {
+            thread.arrived = 0;
+        }
+        cx.notify();
+    }
+
+    /// Returns to the newest message.
+    fn jump_to_latest(&mut self, cx: &mut Context<Self>) {
+        let Some(thread) = &mut self.thread else {
+            return;
+        };
+        thread.list.scroll_to_end();
+        thread.away = false;
+        thread.arrived = 0;
+        cx.notify();
+    }
+
+    /// The round button over the messages' corner that returns to the
+    /// newest one, with how many arrived meanwhile. Drawn only while the
+    /// reader is away from it.
+    fn latest_button(
+        &self,
+        thread: &Thread,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let last = thread.messages.len().checked_sub(1)?;
+        let end = thread
+            .list
+            .bounds_for_item(last)
+            .map(|bounds| (bounds.bottom(), thread.list.viewport_bounds().bottom()));
+        if !away_from_latest(thread.away, end) {
+            return None;
+        }
+        Some(
+            div()
+                .absolute()
+                .right(px(16.))
+                .bottom(px(12.))
+                .child(
+                    div()
+                        .id("jump-to-latest")
+                        .reachable(tokens)
+                        .labelled(translated(self.locale, "Latest messages"))
+                        .size(px(36.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(tokens.panel)
+                        .border_1()
+                        .border_color(tokens.border)
+                        .shadow_md()
+                        .cursor_pointer()
+                        .hover(|style| style.bg(tokens.muted))
+                        .child(icon_of(IconName::ChevronDown, tokens.muted_foreground))
+                        .on_click(
+                            cx.listener(|this, _: &ClickEvent, _, cx| this.jump_to_latest(cx)),
+                        ),
+                )
+                .when(thread.arrived > 0, |button| {
+                    button.child(
+                        div()
+                            .absolute()
+                            .top(px(-7.))
+                            .right(px(-4.))
+                            .child(crate::widgets::badge(thread.arrived, tokens)),
+                    )
+                })
+                .into_any_element(),
+        )
+    }
+
     fn reached_top(&mut self, cx: &mut Context<Self>) {
         let Some(thread) = &mut self.thread else {
             return;
@@ -906,6 +1004,7 @@ impl Shell {
             .min_h_0()
             .child(wallpaper)
             .child(body)
+            .children(self.latest_button(thread, tokens, cx))
             .into_any_element();
         v_flex()
             .id("conversation")
@@ -1637,9 +1736,30 @@ fn notice_of(chat: &Chat, blocked: bool, ours: Vec<String>) -> Notice {
     }
 }
 
+/// Whether the reader is away from the newest message. `away` is what the
+/// scrolling said; `end` is the newest message's bottom and the list's, once
+/// both were laid out, and overrules it when the message is in view whole:
+/// a chat taken to an earlier message that fits on screen is not away.
+fn away_from_latest(away: bool, end: Option<(gpui::Pixels, gpui::Pixels)>) -> bool {
+    away && end.is_none_or(|(message, list)| message > list + gpui::px(1.))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_jump_button_shows_only_while_the_newest_message_is_out_of_view() {
+        let px = gpui::px;
+        // At the newest message nothing is offered, whatever was laid out.
+        assert!(!away_from_latest(false, None));
+        assert!(!away_from_latest(false, Some((px(900.), px(600.)))));
+        // Scrolled up: the newest message is not laid out, or ends below.
+        assert!(away_from_latest(true, None));
+        assert!(away_from_latest(true, Some((px(900.), px(600.)))));
+        // Taken to an earlier message of a chat that fits on screen.
+        assert!(!away_from_latest(true, Some((px(600.), px(600.)))));
+    }
 
     fn group(participants: &[&str]) -> Chat {
         let mut chat = Chat::new("g@g.us".into(), "Group".into());

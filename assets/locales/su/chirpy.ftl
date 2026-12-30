@@ -2279,3 +2279,5 @@ keep-chats-archived-bbca55a3 = Chat tetep diarsipkeun
 when-off-a-new-c3d73709 = Lamun pareum, pesen anyar mulangkeun chat anu diarsipkeun kana daptar. Setélan dina HP anjeun anu dipaké sanggeus singkron.
 
 theme-wallpaper-and-archive-d84b7073 = Tema, wallpaper jeung arsip
+
+latest-messages-59694ebe = Pesen panganyarna

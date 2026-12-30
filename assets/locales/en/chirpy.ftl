@@ -1070,6 +1070,8 @@ last-seen-when-a3577b28 = last seen { $when }
 
 last-seen-yesterday-at-28c8276c = last seen yesterday at { $time }
 
+latest-messages-59694ebe = Latest messages
+
 leave-channel-1548a8b5 = Leave channel…
 
 leave-channel-86b1d2eb = Leave channel

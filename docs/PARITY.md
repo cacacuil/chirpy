@@ -69,6 +69,7 @@ macOS, or on Windows: see that section and docs/reports/phase-7.md.
 | Text markup, links, mentions shown | ✅ | |
 | Reply, edit, delete for me, delete for everyone | ✅ | |
 | React | ✅ | |
+| Jump to the newest message | ✅ | New in GPUI: a round button over the messages' corner while the reader is away from the newest message (scrolled up, or taken to an earlier message), with a count of the messages that arrived from others meanwhile (`Thread::away`, `latest_button`). Seen in the demo |
 | Star | ✅ | Starred messages (`starred.rs`): a row in the chat's info panel lists that chat's and the palette command lists every shown number's, from each worker's `LoadStarred`, newest star first; a click opens the message in its chat and the star at the end of a row unstars. Seen in the demo |
 | Forward | ✅ | Within the message's own number, up to the worker's limit |
 | Select several messages | ✅ | "Select" in a message's menu starts it: each row gets a check box, a click ticks it and Shift-click ticks the run since the last one, and Escape or the X ends it. A bar replaces the composer with the count, Copy, Save… (only while a ticked message holds a downloaded file: one folder is asked for and `SaveAttachments` copies them there), Forward… (one picker for all, in the chat's order), Delete for everyone (only when every message is ours and within the window) and Delete for me, each behind a confirmation. Not selectable, as in egui: deleted messages, notices, calls, polls and anything only the phone shows. Dragging across rows to sweep is not supported |

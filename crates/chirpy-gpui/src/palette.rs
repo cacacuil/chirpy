@@ -888,6 +888,7 @@ impl Shell {
         };
         if let Some(at) = thread.messages.iter().position(|message| message.id == id) {
             thread.list.scroll_to_reveal_item(at);
+            thread.away = at + 1 < thread.messages.len();
             self.pending_reveal = None;
             cx.notify();
             return;

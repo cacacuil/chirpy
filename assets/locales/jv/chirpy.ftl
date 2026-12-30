@@ -2279,3 +2279,5 @@ keep-chats-archived-bbca55a3 = Chat tetep diarsip
 when-off-a-new-c3d73709 = Yen mati, pesen anyar mbalekake chat sing diarsip menyang dhaptar. Setelan ing HP sampeyan sing dienggo sawise sinkron.
 
 theme-wallpaper-and-archive-d84b7073 = Tema, wallpaper lan arsip
+
+latest-messages-59694ebe = Pesen paling anyar

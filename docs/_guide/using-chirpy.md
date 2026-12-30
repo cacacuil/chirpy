@@ -595,6 +595,11 @@ through the archive first and asks your phone only once the archive has nothing
 older. A line marks where the unread messages begin. Chirpy sends read receipts
 only while the window is in front, and never while it is locked.
 
+While you are away from the newest message, a round button with a down arrow
+sits over the bottom right corner of the messages. Click it to return to the
+newest message. A number on it counts the messages that arrived from others
+while you were away.
+
 A chat's menu has the same choices in the row's right-click menu and the header's
 three dots: **Pin** or **Unpin**; **Mute for 8 hours**, **Mute always** or
 **Unmute**; **Archive** or **Unarchive**; **Lock chat** or **Unlock chat**;
