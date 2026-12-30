@@ -232,9 +232,10 @@ each section.
   The window still quits when closed; staying in the tray needs
   fastframe-shell's resident loop around GPUI's own, which is Phase 9's.
 - **Files go through GPUI's picker and drop.** `prompt_for_paths` and
-  `ExternalPaths` instead of the worker's `PickFiles`, so the picker is the
+  `ExternalPaths` instead of a picker run by the worker, so the picker is the
   platform's (a portal on Linux). They become one `SendFiles` with the
-  composer's text as the caption.
+  composer's text as the caption. The worker's own `PickFiles`, which nothing
+  sent after that, is gone.
 - **Forwarding stays within the message's number.** A message lives in one
   number's archive, so the picker lists that number's writable chats
   (`Chat::can_send`, not locked). The limit comes from the worker

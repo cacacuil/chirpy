@@ -1658,8 +1658,6 @@ send-as-files-in-50604a09 = Kirim salaku berkas, dina kualitas aslina
 
 send-as-name-2e3a592e = Kirim salaku { $name }
 
-send-to-whatsapp-8f423f1a = Kirim ka WhatsApp
-
 sender-summary-f7c5ceda = { $sender }: { $summary }
 
 sending-from-sender-not-c0797517 = Ngirim ti { $sender }, lain { $owner }, nomer nu gaduh obrolan ieu.

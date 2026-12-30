@@ -1279,8 +1279,6 @@ this-conversation-is-read-f565fe4f = Ta rozmowa jest w Chirpy tylko do odczytu
 
 could-not-confirm-the-4d81a010 = Nie udało się potwierdzić usunięcia. Nowa próba po ponownym połączeniu
 
-send-to-whatsapp-8f423f1a = Wyślij do WhatsApp
-
 choose-a-notification-sound-c06bcdd5 = Wybierz dźwięk powiadomień
 
 choose-a-folder-for-aa0eeaeb = Wybierz folder pobierania

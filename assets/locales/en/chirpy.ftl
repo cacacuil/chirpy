@@ -1814,8 +1814,6 @@ send-poll-87559c80 = Send poll
 
 send-this-pack-to-946c2132 = Send this pack to the chat
 
-send-to-whatsapp-8f423f1a = Send to WhatsApp
-
 sender-summary-f7c5ceda = { $sender }: { $summary }
 
 sending-from-sender-not-c0797517 = Sending from { $sender }, not { $owner }, the number this chat belongs to.

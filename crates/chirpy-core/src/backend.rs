@@ -676,14 +676,6 @@ pub enum Command {
         /// How WhatsApp answered the deletion.
         outcome: MessageRemovalOutcome,
     },
-    /// Selects files with the desktop picker for the composer. `documents`
-    /// stages them to go as documents, pictures included.
-    PickFiles {
-        /// The chat concerned.
-        chat: ChatId,
-        /// Whether the files go as documents.
-        documents: bool,
-    },
     /// Sends files with the caption on the first.
     SendFiles {
         /// The chat concerned.
@@ -1181,9 +1173,6 @@ pub enum Command {
         /// The file's path.
         path: PathBuf,
     },
-    /// Opens the log, or shows it in its folder, off the interface thread;
-    /// only a failure reports back.
-    OpenLog(PathBuf),
     /// Shows a downloaded attachment in its folder off the interface thread.
     ShowFileInFolder {
         /// The chat concerned.
@@ -1355,38 +1344,6 @@ pub enum Command {
         chat: Option<ChatId>,
         /// The message being replied to, if any.
         quoting: Option<crate::model::ReplyTarget>,
-    },
-    /// Builds a bounded pasted-picture preview away from the UI thread.
-    PreparePicturePreview {
-        /// The staged attachment this concerns.
-        target: crate::model::AttachmentId,
-        /// The width in pixels.
-        width: usize,
-        /// The height in pixels.
-        height: usize,
-        /// Straight-alpha RGBA pixels.
-        rgba: Arc<Vec<u8>>,
-    },
-    /// Internal: the bounded preview produced by a blocking worker.
-    PicturePreviewReady {
-        /// The staged attachment this concerns.
-        target: crate::model::AttachmentId,
-        /// The image, or `None` when it could not be made.
-        image: Option<crate::image::Rgba>,
-    },
-    /// Reads a staged picture's size, so the cropper can open on it.
-    InspectPicture {
-        /// The staged attachment this concerns.
-        target: crate::model::AttachmentId,
-        /// The file's path.
-        path: PathBuf,
-    },
-    /// Internal: the inspected picture's size, or why it could not be read.
-    PictureInspected {
-        /// The staged attachment this concerns.
-        target: crate::model::AttachmentId,
-        /// The outcome: the value, or a description of the failure.
-        result: Result<(u32, u32), String>,
     },
     /// Turns and crops a staged picture, writing the result beside the media
     /// cache so it can be sent in place of the original.
@@ -1767,15 +1724,6 @@ pub enum Command {
         token: u64,
         /// Whether the cache was just emptied.
         cleared: bool,
-    },
-    /// Internal file-picker result.
-    Picked {
-        /// The chat concerned.
-        chat: ChatId,
-        /// The files' paths.
-        paths: Vec<PathBuf>,
-        /// Whether the files go as documents.
-        documents: bool,
     },
     /// Internal uploaded attachment ready for archiving and sending.
     Outbound {
@@ -2237,15 +2185,6 @@ pub enum Event {
         /// Whether the cache was just emptied.
         cleared: bool,
     },
-    /// Files selected for the composer, to go as documents when `documents`.
-    Picked {
-        /// The chat concerned.
-        chat: ChatId,
-        /// The files' paths.
-        paths: Vec<PathBuf>,
-        /// Whether the files go as documents.
-        documents: bool,
-    },
     /// Live incoming message, for desktop notification when `notify` and
     /// for ending its sender's typing state either way.
     Incoming {
@@ -2343,20 +2282,6 @@ pub enum Event {
         height: u32,
         /// Whether the picture has see-through pixels.
         transparent: bool,
-    },
-    /// Bounded preview pixels; only the UI uploads the texture.
-    PicturePreviewReady {
-        /// The staged attachment this concerns.
-        target: crate::model::AttachmentId,
-        /// The image, or `None` when it could not be made.
-        image: Option<crate::image::Rgba>,
-    },
-    /// A staged picture's size, so the cropper can open on it.
-    PictureInspected {
-        /// The staged attachment this concerns.
-        target: crate::model::AttachmentId,
-        /// The outcome: the value, or a description of the failure.
-        result: Result<(u32, u32), String>,
     },
     /// An edited picture, ready to replace the staged attachment, or why it
     /// could not be written.
@@ -3003,29 +2928,6 @@ impl Backend {
     /// Queue runtime work, or handle local preview work in an offline demo.
     pub fn send(&self, command: Command) {
         if self.offline && !matches!(command, Command::Shutdown) {
-            #[cfg(any(test, feature = "demo"))]
-            if let Command::PreparePicturePreview {
-                target,
-                width,
-                height,
-                rgba,
-            } = &command
-                && let Some(events) = &self.demo_events
-            {
-                let (target, width, height, rgba) = (*target, *width, *height, Arc::clone(rgba));
-                let events = events.clone();
-                let waker = self.demo_waker();
-                // Offline demos use the same command/event boundary, without a WhatsApp runtime.
-                std::thread::Builder::new()
-                    .name("demo-picture-preview".into())
-                    .spawn(move || {
-                        let image = picture_edit::preview(width, height, &rgba);
-                        let _ = events.send(Event::PicturePreviewReady { target, image });
-                        waker.wake();
-                    })
-                    .ok();
-                return;
-            }
             #[cfg(any(test, feature = "demo"))]
             if let Some(commands) = &self.demo_commands {
                 commands

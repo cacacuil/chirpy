@@ -8811,23 +8811,6 @@ impl Worker {
                     )),
                 }
             }
-            Command::PickFiles { chat, documents } => {
-                let commands = self.commands.clone();
-                let locale = self.locale;
-
-                let dialogs = self.dialogs.clone();
-                tokio::task::spawn_blocking(move || {
-                    let paths = dialogs
-                        .request(crate::dialogs::Pick::Files)
-                        .title(crate::i18n::gettext(locale, "Send to WhatsApp"))
-                        .paths();
-                    let _ = commands.send(Command::Picked {
-                        chat,
-                        paths,
-                        documents,
-                    });
-                });
-            }
             Command::LoadStorageStats { token } => self.measure_storage(token, false),
             Command::ClearMediaCache { token } => self.measure_storage(token, true),
             Command::StorageMeasured {
@@ -8846,15 +8829,6 @@ impl Worker {
                     cleared,
                 });
             }
-            Command::Picked {
-                chat,
-                paths,
-                documents,
-            } => self.emit(Event::Picked {
-                chat,
-                paths,
-                documents,
-            }),
             Command::SendFiles {
                 chat,
                 paths,
@@ -9309,17 +9283,6 @@ impl Worker {
                     }
                 });
             }
-            Command::OpenLog(path) => {
-                let events = self.events.clone();
-                let waker = self.waker.clone();
-                let locale = self.locale;
-                tokio::task::spawn_blocking(move || {
-                    if let Err(error) = crate::opener::open_or_reveal(locale, &path) {
-                        let _ = events.send(Event::Error(error));
-                        waker.wake();
-                    }
-                });
-            }
             Command::SaveAttachments { files } => self.save_attachments(files, 0),
             Command::SaveChatAttachments { chat } => {
                 match self.archive.chat_attachment_files(chat.as_str()) {
@@ -9440,34 +9403,6 @@ impl Worker {
                         .replace("{error}", &sticker_failure(self.locale, &error)),
                 )),
             },
-            Command::PreparePicturePreview {
-                target,
-                width,
-                height,
-                rgba,
-            } => {
-                let commands = self.commands.clone();
-                tokio::task::spawn_blocking(move || {
-                    let image = super::picture_edit::preview(width, height, &rgba);
-                    let _ = commands.send(Command::PicturePreviewReady { target, image });
-                });
-            }
-            Command::PicturePreviewReady { target, image } => {
-                self.emit(Event::PicturePreviewReady { target, image });
-            }
-            Command::InspectPicture { target, path } => {
-                let commands = self.commands.clone();
-                tokio::task::spawn_blocking(move || {
-                    let result = std::fs::read(&path)
-                        .map_err(|error| error.to_string())
-                        .and_then(|bytes| super::picture_edit::inspect(&bytes));
-                    let _ = commands.send(Command::PictureInspected { target, result });
-                });
-            }
-            Command::PictureInspected { target, result } => {
-                let result = result.map_err(|error| sticker_failure(self.locale, &error));
-                self.emit(Event::PictureInspected { target, result });
-            }
             Command::ApplyPictureEdit {
                 target,
                 source,
@@ -20229,7 +20164,7 @@ mod tests {
         );
     }
 
-    /// What the picture editor reports of a picture, read or written, is
+    /// What the picture editor reports of a picture it could not write is
     /// said in the worker's language before it reaches the window, where it
     /// is shown as it comes: through the words a sticker's failure goes
     /// through, and anything else passed on as it was.
@@ -20237,20 +20172,16 @@ mod tests {
     fn a_picture_edit_s_failure_is_said_in_the_workers_language() {
         // A checkout may hold the file's lines ended with CRLF.
         let source = include_str!("worker.rs").replace("\r\n", "\n");
-        for arm in [
-            "Command::PictureInspected { target, result } => {",
-            "Command::PictureEdited { target, result } => {",
-        ] {
-            let said = source
-                .split(arm)
-                .nth(1)
-                .and_then(|rest| rest.split("\n            }\n").next())
-                .unwrap_or_default();
-            assert!(
-                said.contains("sticker_failure(self.locale, &error)"),
-                "{arm} does not say the failure in the worker's language: {said}"
-            );
-        }
+        let arm = "Command::PictureEdited { target, result } => {";
+        let said = source
+            .split(arm)
+            .nth(1)
+            .and_then(|rest| rest.split("\n            }\n").next())
+            .unwrap_or_default();
+        assert!(
+            said.contains("sticker_failure(self.locale, &error)"),
+            "{arm} does not say the failure in the worker's language: {said}"
+        );
         let locale = crate::i18n::Locale::Dutch;
         let written = "This picture could not be read: not an image";
         assert_eq!(

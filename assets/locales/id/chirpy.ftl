@@ -1658,8 +1658,6 @@ send-as-files-in-50604a09 = Kirim sebagai file, dalam kualitas asli
 
 send-as-name-2e3a592e = Kirim sebagai { $name }
 
-send-to-whatsapp-8f423f1a = Kirim ke WhatsApp
-
 sender-summary-f7c5ceda = { $sender }: { $summary }
 
 sending-from-sender-not-c0797517 = Mengirim dari { $sender }, bukan { $owner }, nomor pemilik chat ini.
