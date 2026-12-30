@@ -322,6 +322,9 @@ pub struct Shell {
     pub(crate) palette: Option<Palette>,
     /// Plays voice notes, one at a time.
     pub(crate) player: chirpy_core::audio::Player,
+    /// The speed last chosen on a voice note, which a chat without a speed
+    /// of its own plays at.
+    pub(crate) voice_speed: f32,
     /// The video playing in its bubble.
     pub(crate) video: crate::video::Video,
     /// Whether a playing voice note's progress is being redrawn.
@@ -603,6 +606,7 @@ impl Shell {
             next_attachment: 0,
             demo: false,
             player: chirpy_core::audio::Player::new(waker.clone()),
+            voice_speed: chirpy_core::audio::SPEEDS[0],
             video: crate::video::Video::new(waker.clone()),
             waker,
             ticking: false,

@@ -829,6 +829,8 @@ impl Shell {
 
     fn play_sticker_sound(&mut self, id: &str, path: &Path, cx: &mut Context<Self>) {
         self.video.player.pause();
+        // A sticker's sound plays as recorded, whatever voice notes play at.
+        self.player.set_speed(chirpy_core::audio::SPEEDS[0]);
         if let Err(error) = self.player.seek(id, path, 0.0) {
             self.toast(error, cx);
             return;
@@ -1137,8 +1139,7 @@ impl Shell {
                                         let next = chirpy_core::audio::next_cycled_speed(
                                             this.player.speed(),
                                         );
-                                        this.player.set_speed(next);
-                                        cx.notify();
+                                        this.choose_voice_speed(next, cx);
                                     }))
                                     .child(speed),
                             )
@@ -1155,6 +1156,12 @@ impl Shell {
     /// receipt the first time an incoming one plays.
     fn play(&mut self, id: &str, path: &Path, cx: &mut Context<Self>) {
         self.video.player.pause();
+        let own = self
+            .thread
+            .as_ref()
+            .and_then(|thread| self.manager.store().chat(&thread.key))
+            .and_then(|chat| chat.voice_speed);
+        self.player.set_speed(voice_speed_in(own, self.voice_speed));
         if let Err(error) = self.player.toggle(id, path) {
             self.toast(error, cx);
             return;
@@ -1179,6 +1186,24 @@ impl Shell {
             );
         }
         self.tick_playback(cx);
+    }
+
+    /// Plays voice notes at `speed` from now on, and has the open chat
+    /// remember it as its own, so a slow talker stays at 1.5x after a
+    /// restart whatever is chosen elsewhere.
+    fn choose_voice_speed(&mut self, speed: f32, cx: &mut Context<Self>) {
+        let speed = self.player.set_speed(speed);
+        self.voice_speed = speed;
+        if let Some(thread) = &self.thread {
+            self.manager.send_in_chat(
+                &thread.key,
+                Command::SetChatVoiceSpeed {
+                    chat: thread.key.chat.clone(),
+                    speed: Some(speed),
+                },
+            );
+        }
+        cx.notify();
     }
 
     fn seek(&mut self, id: &str, fraction: f32, cx: &mut Context<Self>) {
@@ -1399,6 +1424,12 @@ impl Shell {
             ))
             .into_any_element()
     }
+}
+
+/// The speed a chat's voice notes play at: its `own` when one was chosen in
+/// it, else the one `last` chosen anywhere.
+fn voice_speed_in(own: Option<f32>, last: f32) -> f32 {
+    chirpy_core::audio::supported_speed(own.unwrap_or(last))
 }
 
 /// The line under a poll's options: how many votes, or where its earlier
@@ -1783,6 +1814,15 @@ mod tests {
             poll_note(locale, &state).as_ref(),
             "Waiting for your phone · earlier votes may be missing"
         );
+    }
+
+    #[test]
+    fn a_chat_plays_voice_notes_at_its_own_speed_when_it_has_one() {
+        assert_eq!(voice_speed_in(None, 1.5), 1.5);
+        assert_eq!(voice_speed_in(Some(1.0), 1.5), 1.0);
+        assert_eq!(voice_speed_in(Some(2.0), 1.0), 2.0);
+        // A stored speed nothing plays at falls back to a real one.
+        assert_eq!(voice_speed_in(Some(f32::NAN), 2.0), 1.0);
     }
 
     #[test]

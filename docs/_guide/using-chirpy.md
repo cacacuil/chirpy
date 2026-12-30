@@ -396,7 +396,9 @@ dialog says earlier votes may be missing.
 ## Voice messages
 
 Voice messages play in the chat with a seekable waveform and a speed chip for
-1x, 1.5x and 2x; the pitch stays the same at every speed. Audio files show a
+1x, 1.5x and 2x; the pitch stays the same at every speed. A chat remembers the
+speed you chose in it, and a chat where you never chose one plays at the speed
+you used last. A sticker's sound always plays as recorded. Audio files show a
 seek bar instead. Only one plays at a time: starting a voice message or a video
 stops the one before. The first play sends a played receipt, so your phone marks
 the voice message as heard.

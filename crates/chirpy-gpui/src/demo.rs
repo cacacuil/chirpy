@@ -1027,6 +1027,9 @@ impl WaClient for DemoClient {
                     found.notification_sound = sound
                 });
             }
+            Command::SetChatVoiceSpeed { chat, speed } => {
+                self.change_chat(&chat, &mut pending, |found| found.voice_speed = speed);
+            }
             Command::SetGroupDescription { chat, description } => {
                 self.edit_group(&chat, &mut pending, |group| {
                     group.group_description = Some(description);
