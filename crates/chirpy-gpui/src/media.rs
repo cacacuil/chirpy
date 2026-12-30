@@ -115,6 +115,26 @@ fn clock(duration: Duration) -> String {
 
 impl Shell {
     /// The body of a message that is not plain text.
+    /// A caption with WhatsApp's markup and links, its words sweepable as a
+    /// text message's are.
+    fn caption_text(
+        &self,
+        message: &Message,
+        caption: Option<&str>,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let caption = caption.filter(|caption| !caption.trim().is_empty())?;
+        Some(
+            crate::markup::Body::new(caption, &[], tokens).into_swept_element(
+                SharedString::from(format!("caption-{}", message.id)),
+                self.swept.as_ref(),
+                tokens,
+                cx.entity().downgrade(),
+            ),
+        )
+    }
+
     pub(crate) fn content_body(
         &self,
         message: &Message,
@@ -137,7 +157,11 @@ impl Shell {
                 } else {
                     self.clickable(message, Then::View, picture, cx)
                 };
-                captioned(picture, caption.as_deref(), width)
+                captioned(
+                    picture,
+                    self.caption_text(message, caption.as_deref(), tokens, cx),
+                    width,
+                )
             }
             Content::Video {
                 caption,
@@ -181,7 +205,7 @@ impl Shell {
                             .child(card)
                             .when_some(state, |column, state| column.child(state))
                             .into_any_element(),
-                        caption.as_deref(),
+                        self.caption_text(message, caption.as_deref(), tokens, cx),
                         width,
                     );
                 }
@@ -243,7 +267,7 @@ impl Shell {
                         .child(picture)
                         .when_some(state, |column, state| column.child(state))
                         .into_any_element(),
-                    caption.as_deref(),
+                    self.caption_text(message, caption.as_deref(), tokens, cx),
                     width,
                 )
             }
@@ -314,7 +338,7 @@ impl Shell {
                         tokens,
                         cx,
                     ),
-                    caption.as_deref(),
+                    self.caption_text(message, caption.as_deref(), tokens, cx),
                     PICTURE_WIDTH,
                 )
             }
@@ -1576,12 +1600,12 @@ impl Shell {
 /// `body` with its caption under it, when it has one.
 /// `body` with its caption under it, wrapped at `width`: the width of the
 /// picture or card above, so a caption never widens the bubble past it.
-fn captioned(body: AnyElement, caption: Option<&str>, width: f32) -> AnyElement {
-    match caption.filter(|caption| !caption.trim().is_empty()) {
+fn captioned(body: AnyElement, caption: Option<AnyElement>, width: f32) -> AnyElement {
+    match caption {
         Some(caption) => v_flex()
             .gap(px(6.))
             .child(body)
-            .child(div().max_w(px(width)).child(caption.to_owned()))
+            .child(div().max_w(px(width)).child(caption))
             .into_any_element(),
         None => body,
     }

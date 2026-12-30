@@ -104,8 +104,12 @@ impl Shell {
             _ => None,
         };
         let body = match &message.content {
-            Content::Text { text, .. } => Body::new(text, &mentions, tokens)
-                .into_element(SharedString::from(format!("body-{}", message.id))),
+            Content::Text { text, .. } => Body::new(text, &mentions, tokens).into_swept_element(
+                SharedString::from(format!("body-{}", message.id)),
+                self.swept.as_ref(),
+                tokens,
+                cx.entity().downgrade(),
+            ),
             _ => self.content_body(message, tokens, cx),
         };
         let hue = chirpy_core::util::hue(&message.sender) / 360.;
@@ -554,6 +558,13 @@ impl Shell {
             Content::Text { text, .. } => Some(text.clone()),
             _ => None,
         };
+        // Copy text copies the words swept in this message, when some are.
+        let text = self
+            .swept
+            .as_ref()
+            .and_then(|swept| swept.words_in(&format!("body-{}", message.id)))
+            .map(str::to_owned)
+            .or(text);
         // The downloaded file, with the name to offer when it is saved.
         let file = message.content.media().and_then(|media| {
             let path = media.path.clone()?;

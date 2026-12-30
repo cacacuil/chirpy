@@ -472,7 +472,11 @@ protocol. These notes are for coding agents and new contributors.
   (`Camcorder::simulated`).
 - Copying several messages goes through the selection bar: its Copy builds
   `[time, date] Name:` lines (the phone's sharing format) with
-  `chirpy_core::transcript`. Text is not swept across bubbles.
+  `chirpy_core::transcript`. Words are swept with the mouse inside one
+  message's text or caption (`markup.rs`, `Swept`: GPUI's text is not
+  selectable, so the window follows the mouse over the text's layout and
+  draws the run as a highlight) and copied by the copy keys, which reach a
+  field only when nothing is swept. Text is not swept across bubbles.
 - Group names and members come from `groups().get_metadata`, asked one
   turn at a time (two per 5 s tick, `pump_group_info`): dozens of unnamed
   groups arrive with history sync and a burst of queries hits the

@@ -140,6 +140,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(primary!("i"), ToggleInfo, None),
         KeyBinding::new(primary!("q"), Quit, None),
         KeyBinding::new("escape", Dismiss, None),
+        // Outside a field too, for words swept in a message.
+        KeyBinding::new(primary!("c"), gpui_component::input::Copy, None),
         KeyBinding::new("alt-down", NextUnread, None),
         KeyBinding::new("alt-up", PreviousUnread, None),
         KeyBinding::new(primary!("l"), LockApp, None),
@@ -470,6 +472,8 @@ pub struct Shell {
     /// Sleep and wake, the login item, other apps' media and the window's
     /// place (`system.rs`).
     pub(crate) system: crate::system::System,
+    /// The words swept with the mouse in one message's text (`markup.rs`).
+    pub(crate) swept: Option<crate::markup::Swept>,
     /// The files going out, each with the number sending it (`uploads.rs`).
     pub(crate) uploads: Vec<(AccountId, chirpy_core::model::Upload)>,
     /// How many chats each number may pin, where WhatsApp said so.
@@ -659,6 +663,7 @@ impl Shell {
             proxy_field: None,
             focus,
             system: Default::default(),
+            swept: None,
             uploads: Vec::new(),
             pin_limits: HashMap::new(),
             interactive_sending: HashSet::new(),
@@ -1082,6 +1087,12 @@ impl Shell {
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::open_about))
             .on_action(cx.listener(Self::dismiss))
+            .capture_action(cx.listener(Self::copy_swept))
+            .capture_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                if event.button == gpui::MouseButton::Left {
+                    this.forget_swept(cx);
+                }
+            }))
             .on_action(cx.listener(Self::open_invite))
             .on_action(cx.listener(Self::open_channel_link))
             .on_action(cx.listener(Self::open_call_link))

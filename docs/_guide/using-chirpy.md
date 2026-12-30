@@ -169,7 +169,9 @@ cannot be selected, so they have no box.
 
 ## Copying
 
-You can select a message's text with the mouse and copy it, but a selection
+Drag over the words of a message or a caption to select them, then press
+Ctrl+C (Command+C on macOS). Two clicks take a word and three the whole text;
+**Copy text** in the message's menu copies the selected words too. A selection
 does not reach across several messages. To copy a stretch of a chat, select the
 messages as above and choose **Copy**. The clipboard then holds one line per
 message, in chat order:
