@@ -2247,3 +2247,9 @@ start-over-24299867 = Miwiti saka awal
 start-over-457ad288 = Miwiti saka awal?
 
 start-over-8a90db31 = Miwiti saka awal…
+
+earlier-votes-have-not-262e3198 = Swara sadurunge durung dimuat
+
+loading-earlier-votes-from-1e7cce7b = Ngemot swara sadurunge saka ponsel sampeyan…
+
+waiting-for-your-phone-82b87da2 = Ngenteni ponsel sampeyan · swara sadurunge bisa uga durung jangkep

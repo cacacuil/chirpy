@@ -2247,3 +2247,9 @@ start-over-24299867 = Mimitian ti awal
 start-over-457ad288 = Mimitian ti awal?
 
 start-over-8a90db31 = Mimitian ti awal…
+
+earlier-votes-have-not-262e3198 = Sora saméméhna can dimuat
+
+loading-earlier-votes-from-1e7cce7b = Ngamuat sora saméméhna tina ponsel anjeun…
+
+waiting-for-your-phone-82b87da2 = Ngantosan ponsel anjeun · sora saméméhna panginten teu acan lengkep

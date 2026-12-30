@@ -388,8 +388,10 @@ that is not in front shows only their first frame.
 Choose **Poll** beside the message box to open **New poll**: a **Question**, two
 or more answers (**Add an answer** for more), and **Allow more than one
 answer**. **Send poll** sends it. Click an answer in a poll to vote. **Show votes** under a poll opens **Poll results**, with
-each option's voters and the time of their votes. If phone history is still
-arriving, the dialog says earlier votes may be missing.
+each option's voters and the time of their votes. A poll that arrived with
+your history asks the phone for its earlier votes when you scroll to it; until
+they are in, the line under the poll says so in place of a count, and the
+dialog says earlier votes may be missing.
 
 ## Voice messages
 

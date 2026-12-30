@@ -772,6 +772,8 @@ each-answer-must-be-10cdb519 = Each answer must be different.
 
 earlier-c50cd8bb = Earlier
 
+earlier-votes-have-not-262e3198 = Earlier votes have not been loaded yet
+
 earlier-votes-may-still-63f77322 = Earlier votes may still be missing. Results update as they arrive.
 
 edit-c2c76cb1 = Edit
@@ -1103,6 +1105,8 @@ load-more-2b7b053e = Load more
 loading-c4e2f181 = Loading…
 
 loading-chat-history-450933bd = Loading chat history…
+
+loading-earlier-votes-from-1e7cce7b = Loading earlier votes from your phone…
 
 loading-local-themes-6213a3ca = Loading local themes…
 
@@ -2289,6 +2293,8 @@ waiting-for-a-code-0aaa1b77 = Waiting for a code…
 waiting-for-the-microphone-a0b82ca0 = Waiting for the microphone…
 
 waiting-for-this-message-7ff08cc6 = Waiting for this message. Open WhatsApp on your phone
+
+waiting-for-your-phone-82b87da2 = Waiting for your phone · earlier votes may be missing
 
 waiting-to-be-linked-742ea87f = Waiting to be linked
 

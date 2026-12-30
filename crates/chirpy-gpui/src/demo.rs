@@ -1459,6 +1459,19 @@ impl WaClient for DemoClient {
                     });
                 }
             }
+            // The demo's phone answers at once with every vote.
+            Command::RefreshPoll { chat, message } => {
+                let mut history = self.history.borrow_mut();
+                if let Some(found) = history
+                    .get_mut(&chat)
+                    .and_then(|messages| messages.iter_mut().find(|m| m.id == message))
+                    && let Content::Poll { state, .. } = &mut found.content
+                {
+                    state.history_complete = true;
+                    state.refresh_needed = false;
+                    pending.push(Event::MessageUpdated(Box::new(found.clone())));
+                }
+            }
             Command::VotePoll {
                 chat,
                 message,

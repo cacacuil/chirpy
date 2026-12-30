@@ -77,6 +77,9 @@ pub(crate) struct Media {
     links_asked: RefCell<HashSet<String>>,
     /// The larger picture of each message's link, once fetched.
     link_pictures: HashMap<String, PathBuf>,
+    /// Polls whose earlier votes were asked of the phone, so each is asked
+    /// once while the chat is open.
+    polls_asked: RefCell<HashSet<String>>,
 }
 
 /// Whether `content` downloads on its own once seen: pictures, stickers,
@@ -1289,6 +1292,26 @@ impl Shell {
         tokens: &Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // A poll that came with history has no vote snapshot yet: the phone
+        // is asked for it once the poll is in view, never for every poll of
+        // the archive. The worker paces and retries the request.
+        if state.refresh_needed
+            && !state.refreshing
+            && let Some(thread) = &self.thread
+            && thread
+                .media
+                .polls_asked
+                .borrow_mut()
+                .insert(message.id.clone())
+        {
+            self.manager.send_in_chat(
+                &thread.key,
+                Command::RefreshPoll {
+                    chat: thread.key.chat.clone(),
+                    message: message.id.clone(),
+                },
+            );
+        }
         let most = state.counts.iter().copied().max().unwrap_or(0).max(1);
         let mut column = v_flex()
             .w(px(280.))
@@ -1359,10 +1382,7 @@ impl Shell {
                     ),
             );
         }
-        let voters = chirpy_core::i18n::fill(
-            &chirpy_core::i18n::ngettext(self.locale, "{n} vote", "{n} votes", state.voters as u32),
-            &[("n", &state.voters.to_string())],
-        );
+        let voters = poll_note(self.locale, state);
         column
             .child(
                 div()
@@ -1379,7 +1399,30 @@ impl Shell {
             ))
             .into_any_element()
     }
+}
 
+/// The line under a poll's options: how many votes, or where its earlier
+/// votes stand while the phone has not sent them all.
+fn poll_note(locale: chirpy_core::i18n::Locale, state: &PollState) -> SharedString {
+    if state.history_complete {
+        chirpy_core::i18n::fill(
+            &chirpy_core::i18n::ngettext(locale, "{n} vote", "{n} votes", state.voters as u32),
+            &[("n", &state.voters.to_string())],
+        )
+        .into()
+    } else if state.refresh_failed {
+        translated(
+            locale,
+            "Waiting for your phone · earlier votes may be missing",
+        )
+    } else if state.refreshing {
+        translated(locale, "Loading earlier votes from your phone…")
+    } else {
+        translated(locale, "Earlier votes have not been loaded yet")
+    }
+}
+
+impl Shell {
     /// Picks or unpicks option `index` of poll `id`, within how many it allows.
     fn vote(&mut self, id: &str, index: usize, cx: &mut Context<Self>) {
         let Some(thread) = &self.thread else {
@@ -1714,6 +1757,33 @@ pub(crate) fn toggled_choice(selected: &[usize], index: usize, most: usize) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_poll_counts_its_votes_only_once_the_phone_sent_them_all() {
+        let locale = chirpy_core::i18n::Locale::English;
+        let mut state = PollState {
+            voters: 2,
+            history_complete: true,
+            ..PollState::default()
+        };
+        assert_eq!(poll_note(locale, &state).as_ref(), "2 votes");
+        state.history_complete = false;
+        state.refresh_needed = true;
+        assert_eq!(
+            poll_note(locale, &state).as_ref(),
+            "Earlier votes have not been loaded yet"
+        );
+        state.refreshing = true;
+        assert_eq!(
+            poll_note(locale, &state).as_ref(),
+            "Loading earlier votes from your phone…"
+        );
+        state.refresh_failed = true;
+        assert_eq!(
+            poll_note(locale, &state).as_ref(),
+            "Waiting for your phone · earlier votes may be missing"
+        );
+    }
 
     #[test]
     fn a_vcard_gives_its_first_telephone_number() {

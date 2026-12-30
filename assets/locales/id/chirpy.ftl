@@ -2247,3 +2247,9 @@ start-over-24299867 = Mulai dari awal
 start-over-457ad288 = Mulai dari awal?
 
 start-over-8a90db31 = Mulai dari awal…
+
+earlier-votes-have-not-262e3198 = Suara sebelumnya belum dimuat
+
+loading-earlier-votes-from-1e7cce7b = Memuat suara sebelumnya dari ponsel Anda…
+
+waiting-for-your-phone-82b87da2 = Menunggu ponsel Anda · suara sebelumnya mungkin belum lengkap

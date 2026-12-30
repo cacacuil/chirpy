@@ -98,7 +98,10 @@ pub fn messages(chat: &Chat, before: i64) -> Vec<Message> {
                     selected: vec![0],
                     voters: 3,
                     can_vote: true,
-                    history_complete: true,
+                    // As a poll that came with history: its votes are
+                    // asked of the phone once it is in view.
+                    history_complete: false,
+                    refresh_needed: true,
                     votes: vec![
                         poll_voter("15550100901@s.whatsapp.net", "Jonas", false, 0),
                         poll_voter("me", "You", true, 0),
