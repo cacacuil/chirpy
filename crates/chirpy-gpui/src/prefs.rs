@@ -78,6 +78,12 @@ pub struct Prefs {
     /// Asks GitHub once a day for a newer release. Off until the person
     /// turns it on; nothing is sent while it is off.
     pub check_for_updates: bool,
+    /// A new message leaves an archived chat archived, for a number whose
+    /// phone has not said its own choice; off, it returns to the list.
+    pub keep_chats_archived: bool,
+    /// The phone is asked in the background for older messages of the open,
+    /// pinned and most recent chats. Off until the person turns it on.
+    pub history_prefetch: bool,
     /// Where downloads go, for every number; `None` is each number's media
     /// cache.
     pub download_folder: Option<PathBuf>,
@@ -238,6 +244,8 @@ impl Default for Prefs {
             chat_lock: None,
             group_calls: false,
             check_for_updates: false,
+            keep_chats_archived: true,
+            history_prefetch: false,
             download_folder: None,
             proxy: String::new(),
             recent_emoji: Vec::new(),
@@ -325,6 +333,8 @@ mod tests {
             chat_lock: Some("pbkdf2-sha256$1$01$01".into()),
             group_calls: true,
             check_for_updates: true,
+            keep_chats_archived: false,
+            history_prefetch: true,
             download_folder: Some("/downloads".into()),
             proxy: "socks5h://127.0.0.1:9050".into(),
             recent_emoji: vec!["🚀".into()],

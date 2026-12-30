@@ -420,6 +420,10 @@ pub struct Shell {
     /// The picture read for it, until the window opens the dialog.
     pub(crate) sticker_picked: Option<crate::sticker_maker::Picked>,
     pub(crate) sticker_maker: Option<crate::sticker_maker::StickerMaker>,
+    /// What each number's worker was last told of fetching older history:
+    /// whether it may, and its chat on screen. A number never told has the
+    /// worker's own start, off and no chat.
+    pub(crate) prefetch_told: HashMap<AccountId, (bool, Option<ChatId>)>,
     /// Each number's starred messages, while their dialog is open.
     pub(crate) starred: HashMap<AccountId, Vec<chirpy_core::archive::Starred>>,
     /// The shared sticker pack the dialog shows.
@@ -525,6 +529,7 @@ impl Shell {
         chirpy_core::proxy::configure(&prefs.proxy);
         manager.set_proxy(&prefs.proxy);
         manager.set_download_folder(prefs.download_folder.clone());
+        manager.set_keep_chats_archived(prefs.keep_chats_archived);
         theme::apply(
             prefs.appearance,
             prefs.cached_palette().as_ref(),
@@ -605,6 +610,7 @@ impl Shell {
             sticker_picked: None,
             sticker_maker: None,
             pack_preview: None,
+            prefetch_told: HashMap::new(),
             starred: HashMap::new(),
             quick_reply_form: None,
             business: Default::default(),
@@ -1031,6 +1037,7 @@ impl Shell {
         // Whatever changed what is on screen (a chat opened, the lock, the
         // window's focus) leads to a frame, so this is where it is noticed.
         self.report_presence();
+        self.sync_prefetch();
         self.fit = size::fit(
             crate::scale::points(window.viewport_size().width),
             self.prefs.sidebar_collapsed,

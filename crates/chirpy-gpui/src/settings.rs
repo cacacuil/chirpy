@@ -438,6 +438,35 @@ impl Shell {
                     self.theme_choices(tokens, cx).into_any_element(),
                     divider(tokens),
                     self.wallpaper_choices(tokens, cx).into_any_element(),
+                    divider(tokens),
+                    section(translated(locale, "Archive and history")),
+                    Switch::new("keep-chats-archived")
+                        .checked(self.prefs.keep_chats_archived)
+                        .label(translated(locale, "Keep chats archived"))
+                        .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                            this.prefs.keep_chats_archived = *checked;
+                            this.manager.set_keep_chats_archived(*checked);
+                            this.save_prefs();
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                    note(translated(
+                        locale,
+                        "When off, a new message brings an archived chat back to the list. Your phone's own setting wins once it has synced.",
+                    )),
+                    Switch::new("history-prefetch")
+                        .checked(self.prefs.history_prefetch)
+                        .label(translated(locale, "Fetch older history"))
+                        .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                            this.prefs.history_prefetch = *checked;
+                            this.save_prefs();
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                    note(translated(
+                        locale,
+                        "Asks your phone in the background for older messages in the open, pinned and ten most recent chats.",
+                    )),
                 ];
                 if let Some(account) = &number {
                     body.push(divider(tokens));
@@ -1553,7 +1582,7 @@ impl Page {
             ),
             Page::Chats => (
                 translated(locale, "Chats"),
-                translated(locale, "Theme, wallpaper"),
+                translated(locale, "Theme, wallpaper and archive"),
             ),
             Page::Notifications => (
                 translated(locale, "Notifications"),

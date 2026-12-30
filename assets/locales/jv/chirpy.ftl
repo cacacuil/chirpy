@@ -2042,8 +2042,6 @@ profile-cd17328e = Profil
 
 search-settings-c0ae2136 = Golek setelan
 
-theme-wallpaper-0a14b650 = Tema, wallpaper
-
 updates-log-and-version-97ca7acc = Pembaruan, log lan versi
 
 background-bafc0abd = Latar
@@ -2269,3 +2267,15 @@ n-sticker-503b0d58 =
 no-starred-messages-2b459e47 = Ora ana pesen sing dibintangi
 
 starred-messages-f6ee737c = Pesen sing dibintangi
+
+archive-and-history-61088f80 = Arsip lan riwayat
+
+asks-your-phone-in-5f6659be = Nyuwun pesen lawas menyang HP sampeyan ing latar mburi kanggo chat sing dibukak, sing disemat, lan sepuluh chat paling anyar.
+
+fetch-older-history-88e267b9 = Jupuk riwayat lawas
+
+keep-chats-archived-bbca55a3 = Chat tetep diarsip
+
+when-off-a-new-c3d73709 = Yen mati, pesen anyar mbalekake chat sing diarsip menyang dhaptar. Setelan ing HP sampeyan sing dienggo sawise sinkron.
+
+theme-wallpaper-and-archive-d84b7073 = Tema, wallpaper lan arsip

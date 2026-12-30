@@ -134,6 +134,8 @@ april-98dbac97 = April
 
 archive-73690b65 = Archive
 
+archive-and-history-61088f80 = Archive and history
+
 archive-has-no-parent-467cb42f = Archive has no parent directory
 
 archive-path-is-not-45728ad1 = Archive path is not UTF-8
@@ -143,6 +145,8 @@ archive-unlock-worker-failed-b3604954 = Archive unlock worker failed
 archived-af5c5293 = Archived
 
 asks-github-once-a-500c993a = Asks GitHub once a day, sending only the Chirpy version.
+
+asks-your-phone-in-5f6659be = Asks your phone in the background for older messages in the open, pinned and ten most recent chats.
 
 attach-88a92e64 = Attach
 
@@ -850,6 +854,8 @@ february-8c67eb25 = February
 
 february-fca77633 = February
 
+fetch-older-history-88e267b9 = Fetch older history
+
 filter-by-date-52a4d1e8 = Filter by date
 
 find-packs-be052eac = Find packs
@@ -1033,6 +1039,8 @@ july-1e0896b5 = July
 june-0e040057 = June
 
 june-e920f785 = June
+
+keep-chats-archived-bbca55a3 = Keep chats archived
 
 keep-the-transparent-background-11a049e3 = Keep the transparent background
 
@@ -2058,7 +2066,7 @@ theme-0c95530a = Theme
 
 theme-4eaf7c92 = Theme
 
-theme-wallpaper-0a14b650 = Theme, wallpaper
+theme-wallpaper-and-archive-d84b7073 = Theme, wallpaper and archive
 
 thick-250a70ee = Thick
 
@@ -2361,6 +2369,8 @@ whatsapp-wants-this-account-7d295510 = WhatsApp wants this account recovered fir
 when-a-group-mentions-54b6db78 = When a group mentions you or replies to you.
 
 when-a-message-arrives-734551ed = When a message arrives in a number that is not on screen
+
+when-off-a-new-c3d73709 = When off, a new message brings an archived chat back to the list. Your phone's own setting wins once it has synced.
 
 when-turned-on-admins-2f8669fa = When turned on, admins must approve anyone who wants to join.
 

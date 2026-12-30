@@ -6,7 +6,8 @@ use gpui::{Context, Window};
 
 use chirpy_core::backend::Command;
 use chirpy_core::i18n::{self, Locale};
-use chirpy_core::model::AccountId;
+use chirpy_core::model::{AccountId, ChatId};
+use chirpy_core::store::ChatKey;
 
 use crate::prefs::SavedWindow;
 use crate::shell::Shell;
@@ -81,6 +82,20 @@ fn wants_quiet(setting: bool, recording: bool, call: bool, voice: bool, video: b
     setting && (recording || call || voice || video)
 }
 
+/// What `account`'s worker is told of fetching older history: whether it
+/// may, and while it may the open chat when it is one of its own. Off names
+/// no chat, so opening chats tells a worker nothing.
+fn prefetch_wanted(
+    on: bool,
+    open: Option<&ChatKey>,
+    account: &AccountId,
+) -> (bool, Option<ChatId>) {
+    let focused = open
+        .filter(|key| on && &key.account == account)
+        .map(|key| key.chat.clone());
+    (on, focused)
+}
+
 /// The number the person is looking at, as WhatsApp is told: the one on
 /// screen, only while the window is in front, unlocked, and a display is on.
 fn looked_at(
@@ -116,6 +131,30 @@ impl Shell {
             self.manager.send(number, Command::SetOnline(true));
         }
         self.system.online = now;
+    }
+
+    /// Tells each number's worker whether it may fetch older history in the
+    /// background, and its chat on screen so that one goes first. Sent only
+    /// when it changes, so it runs every frame and follows every way a chat
+    /// opens or closes.
+    pub(crate) fn sync_prefetch(&mut self) {
+        let on = self.prefs.history_prefetch;
+        let open = self.open_key().cloned();
+        for profile in &self.manager.roster().accounts {
+            let wanted = prefetch_wanted(on, open.as_ref(), &profile.id);
+            let told = self.prefetch_told.get(&profile.id);
+            if told.map_or(wanted == (false, None), |told| *told == wanted) {
+                continue;
+            }
+            self.manager.send(
+                &profile.id,
+                Command::SetHistoryPrefetch {
+                    on: wanted.0,
+                    focused: wanted.1.clone(),
+                },
+            );
+            self.prefetch_told.insert(profile.id.clone(), wanted);
+        }
     }
 
     /// Starts following the system in a real run: sleep and wake, the login
@@ -270,6 +309,20 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_open_chats_own_number_is_told_which_chat_goes_first() {
+        let (one, two) = (AccountId::from("1"), AccountId::from("2"));
+        let chat = "15550100001@s.whatsapp.net";
+        let open = ChatKey::new(one.clone(), chat);
+        assert_eq!(
+            prefetch_wanted(true, Some(&open), &one),
+            (true, Some(chat.into()))
+        );
+        assert_eq!(prefetch_wanted(true, Some(&open), &two), (true, None));
+        assert_eq!(prefetch_wanted(true, None, &one), (true, None));
+        assert_eq!(prefetch_wanted(false, Some(&open), &one), (false, None));
+    }
 
     #[test]
     fn only_a_number_being_looked_at_is_online() {

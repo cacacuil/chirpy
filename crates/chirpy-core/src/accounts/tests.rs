@@ -651,6 +651,26 @@ fn the_download_folder_and_proxy_reach_every_account_including_later_ones() {
 }
 
 #[test]
+fn keeping_chats_archived_reaches_every_account_including_later_ones() {
+    let mut manager = two_accounts();
+    manager.set_keep_chats_archived(false);
+    // Saying it again changes nothing, so nothing is sent twice.
+    manager.set_keep_chats_archived(false);
+    let told = |manager: &AccountManager<Mocks>, account: &str| {
+        line(manager, account)
+            .borrow()
+            .sent
+            .iter()
+            .filter(|command| matches!(command, Command::SetKeepChatsArchived(false)))
+            .count()
+    };
+    assert_eq!(told(&manager, "1"), 1);
+    assert_eq!(told(&manager, "2"), 1);
+    let added = manager.add("New").unwrap();
+    assert_eq!(told(&manager, added.as_str()), 1);
+}
+
+#[test]
 fn the_interface_language_reaches_every_account_including_later_ones() {
     use crate::i18n::Locale;
     let mut manager = two_accounts();

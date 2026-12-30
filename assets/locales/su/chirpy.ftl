@@ -2042,8 +2042,6 @@ profile-cd17328e = Profil
 
 search-settings-c0ae2136 = Milarian setélan
 
-theme-wallpaper-0a14b650 = Téma, wallpaper
-
 updates-log-and-version-97ca7acc = Pembaruan, log sareng vérsi
 
 background-bafc0abd = Latar
@@ -2269,3 +2267,15 @@ n-sticker-503b0d58 =
 no-starred-messages-2b459e47 = Teu aya pesen anu dibéntangan
 
 starred-messages-f6ee737c = Pesen anu dibéntangan
+
+archive-and-history-61088f80 = Arsip jeung riwayat
+
+asks-your-phone-in-5f6659be = Ménta pesen heubeul ka HP anjeun di latar tukang pikeun chat anu dibuka, anu disemat, jeung sapuluh chat panganyarna.
+
+fetch-older-history-88e267b9 = Cokot riwayat heubeul
+
+keep-chats-archived-bbca55a3 = Chat tetep diarsipkeun
+
+when-off-a-new-c3d73709 = Lamun pareum, pesen anyar mulangkeun chat anu diarsipkeun kana daptar. Setélan dina HP anjeun anu dipaké sanggeus singkron.
+
+theme-wallpaper-and-archive-d84b7073 = Tema, wallpaper jeung arsip

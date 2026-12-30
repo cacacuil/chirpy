@@ -26,7 +26,7 @@ each section.
 - **What was not carried is written down, not hidden.** A comparison of the
   commands each window sends found about a dozen the GPUI window never
   sends: settings (keep chats archived, history prefetch, per-chat voice
-  speed), repair tools (Reconnect, Reload history, Start over), a contact
+  speed; all three were added since), repair tools (Reconnect, Reload history, Start over), a contact
   form, the sticker maker, saving several attachments at once. None blocks
   reading or writing chats; each has a default or another way. The interface
   language and zoom settings are the losses most likely to be felt and are

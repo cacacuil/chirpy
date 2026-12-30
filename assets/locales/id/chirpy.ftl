@@ -2042,8 +2042,6 @@ profile-cd17328e = Profil
 
 search-settings-c0ae2136 = Cari pengaturan
 
-theme-wallpaper-0a14b650 = Tema, wallpaper
-
 updates-log-and-version-97ca7acc = Pembaruan, log dan versi
 
 background-bafc0abd = Latar
@@ -2269,3 +2267,15 @@ n-sticker-503b0d58 =
 no-starred-messages-2b459e47 = Tidak ada pesan berbintang
 
 starred-messages-f6ee737c = Pesan berbintang
+
+archive-and-history-61088f80 = Arsip dan riwayat
+
+asks-your-phone-in-5f6659be = Meminta ponsel Anda di latar belakang untuk pesan lama di chat yang terbuka, yang disematkan, dan sepuluh chat terbaru.
+
+fetch-older-history-88e267b9 = Ambil riwayat lama
+
+keep-chats-archived-bbca55a3 = Biarkan chat tetap diarsipkan
+
+when-off-a-new-c3d73709 = Jika mati, pesan baru mengembalikan chat yang diarsipkan ke daftar. Pengaturan di ponsel Anda yang berlaku setelah tersinkron.
+
+theme-wallpaper-and-archive-d84b7073 = Tema, wallpaper dan arsip

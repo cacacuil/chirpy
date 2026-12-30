@@ -378,6 +378,8 @@ struct Shared {
     proxy: String,
     /// The interface's language, once the interface has said it.
     locale: Option<crate::i18n::Locale>,
+    /// Whether archived chats stay archived, once the interface has said it.
+    keep_chats_archived: Option<bool>,
 }
 
 impl<F: ClientFactory> AccountManager<F> {
@@ -413,6 +415,9 @@ impl<F: ClientFactory> AccountManager<F> {
         if let Some(locale) = self.shared.locale {
             client.send(Command::SetLocale(locale));
         }
+        if let Some(keep) = self.shared.keep_chats_archived {
+            client.send(Command::SetKeepChatsArchived(keep));
+        }
         self.clients.insert(profile.id.clone(), client);
         self.roster.accounts.push(profile);
         Ok(())
@@ -439,6 +444,19 @@ impl<F: ClientFactory> AccountManager<F> {
             client.send(Command::SetProxy(proxy.to_owned()));
         }
         self.shared.proxy = proxy.to_owned();
+    }
+
+    /// Whether a new message leaves an archived chat archived, for every
+    /// account whose phone has not said its own choice. Also the choice of
+    /// accounts added later.
+    pub fn set_keep_chats_archived(&mut self, keep: bool) {
+        if self.shared.keep_chats_archived == Some(keep) {
+            return;
+        }
+        for client in self.clients.values() {
+            client.send(Command::SetKeepChatsArchived(keep));
+        }
+        self.shared.keep_chats_archived = Some(keep);
     }
 
     /// The interface's language, for every account's own words (what it

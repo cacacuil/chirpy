@@ -140,6 +140,13 @@ window stays opaque, since not every desktop can blur behind it.
 - **Wallpaper**: **Add doodles** turns the pattern over the chat background on
   or off, and the colour swatches pick the background colour, separately for
   the light and the dark palette (**Theme** follows the window).
+- **Keep chats archived**: on, a new message leaves an archived chat in
+  **Archived**; off, it brings the chat back to the list. Your phone has the
+  same setting, and once it has synced the phone's choice is the one followed.
+- **Fetch older history**: off by default. On, Chirpy asks your phone in the
+  background for older messages of the open chat, the pinned chats and the ten
+  most recent ones, so they are already here when you scroll up. It uses the
+  phone's connection and battery, and the archive grows.
 
 **Linked numbers**
 
