@@ -2225,3 +2225,9 @@ could-not-read-this-ebe4dfca = Chat iki ora bisa diwaca. Coba maneh
 whatsapp-updated-this-chat-93ed7cfe = WhatsApp wis nganyari chat iki, nanging Chirpy ora bisa nyimpen owah-owahane
 
 you-can-only-pin-7bd0ae7f = Sampeyan mung bisa nyemat { $count } chat
+
+cancel-sending-name-3f176a2e = Batalake ngirim { $name }
+
+sending-name-df7cec4a = Ngirim { $name }
+
+time-left-7133c633 = kari { $time }

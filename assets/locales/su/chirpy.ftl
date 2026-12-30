@@ -2225,3 +2225,9 @@ could-not-read-this-ebe4dfca = Chat ieu teu bisa dibaca. Cobian deui
 whatsapp-updated-this-chat-93ed7cfe = WhatsApp tos ngamutahirkeun chat ieu, tapi Chirpy teu bisa nyimpen parobahanana
 
 you-can-only-pin-7bd0ae7f = Anjeun ngan bisa nyemat { $count } chat
+
+cancel-sending-name-3f176a2e = Bolaykeun ngirim { $name }
+
+sending-name-df7cec4a = Ngirim { $name }
+
+time-left-7133c633 = sésa { $time }

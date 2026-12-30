@@ -470,6 +470,8 @@ pub struct Shell {
     /// Sleep and wake, the login item, other apps' media and the window's
     /// place (`system.rs`).
     pub(crate) system: crate::system::System,
+    /// The files going out, each with the number sending it (`uploads.rs`).
+    pub(crate) uploads: Vec<(AccountId, chirpy_core::model::Upload)>,
     /// How many chats each number may pin, where WhatsApp said so.
     pub(crate) pin_limits: HashMap<AccountId, usize>,
     /// The business buttons and list choices whose reply is still going out.
@@ -657,6 +659,7 @@ impl Shell {
             proxy_field: None,
             focus,
             system: Default::default(),
+            uploads: Vec::new(),
             pin_limits: HashMap::new(),
             interactive_sending: HashSet::new(),
             verbose: false,
@@ -677,6 +680,7 @@ impl Shell {
                 }
                 self.follow_refusals(&event, cx);
                 self.follow_outcomes(&account, &event, cx);
+                self.follow_uploads(&account, &event);
                 self.follow_wallpaper(&account, &event, cx);
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);

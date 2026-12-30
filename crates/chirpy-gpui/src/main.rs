@@ -77,6 +77,7 @@ mod theme;
 mod themes;
 mod tray;
 mod updates;
+mod uploads;
 mod video;
 mod video_note;
 mod wallpaper;

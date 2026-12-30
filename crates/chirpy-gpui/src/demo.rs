@@ -42,6 +42,12 @@ pub struct DemoClient {
     links_at: Cell<Option<Instant>>,
     /// The chat that answers the last message sent, and when.
     reply_at: RefCell<Option<(Instant, ChatId)>>,
+    /// The files on their way out, each sent once its time is up.
+    uploads: RefCell<Vec<DemoUpload>>,
+    /// How many uploads were started, for their ids.
+    uploads_made: Cell<u64>,
+    /// The next file or picture sent is an upload that finished, to send at once.
+    uploaded: Cell<bool>,
     chats: RefCell<HashMap<ChatId, Chat>>,
     history: RefCell<HashMap<ChatId, Vec<Message>>>,
     sent: Cell<u32>,
@@ -538,6 +544,100 @@ pub(crate) fn demo_art(
 
 /// How long a demo chat takes to answer.
 const DEMO_REPLY_DELAY: Duration = Duration::from_secs(3);
+/// How long a made-up file takes to go out.
+const DEMO_UPLOAD: Duration = Duration::from_secs(4);
+
+impl DemoClient {
+    /// Holds files or a pasted picture back while their strip fills.
+    fn begin_upload(&self, command: Command) {
+        // A pasted picture has no name, as in the worker.
+        let (chat, name) = match &command {
+            Command::SendFiles { chat, paths, .. } => (
+                chat,
+                paths
+                    .first()
+                    .and_then(|path| path.file_name())
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            ),
+            Command::SendImage { chat, .. } => (chat, String::new()),
+            _ => return,
+        };
+        let id = self.uploads_made.get() + 1;
+        self.uploads_made.set(id);
+        let upload = DemoUpload {
+            id,
+            gate: Default::default(),
+            began: Instant::now(),
+            chat: chat.clone(),
+            name,
+            command,
+        };
+        self.pending.borrow_mut().push(upload.report(0, None));
+        self.uploads.borrow_mut().push(upload);
+        // The strip fills a few times a second.
+        let waker = self.waker.clone();
+        waker.wake();
+        std::thread::spawn(move || {
+            let began = Instant::now();
+            while began.elapsed() < DEMO_UPLOAD + Duration::from_millis(400) {
+                std::thread::sleep(Duration::from_millis(250));
+                waker.wake();
+            }
+        });
+    }
+
+    /// Moves the made-up uploads on: a report each, and the files of one
+    /// whose time is up, unless it was stopped.
+    fn advance_uploads(&mut self) {
+        for upload in std::mem::take(self.uploads.get_mut()) {
+            let gone = upload.began.elapsed();
+            if upload.gate.is_cancelled() {
+                self.pending
+                    .get_mut()
+                    .push(Event::UploadEnded { id: upload.id });
+            } else if gone >= DEMO_UPLOAD {
+                let id = upload.id;
+                if upload.gate.commit() {
+                    self.uploaded.set(true);
+                    self.send(upload.command);
+                }
+                self.pending.get_mut().push(Event::UploadEnded { id });
+            } else {
+                let percent = (gone.as_millis() * 100 / DEMO_UPLOAD.as_millis()) as u8;
+                let left = (DEMO_UPLOAD - gone).as_secs() as u32 + 1;
+                self.pending
+                    .get_mut()
+                    .push(upload.report(percent.max(1), Some(left)));
+                self.uploads.get_mut().push(upload);
+            }
+        }
+    }
+}
+
+impl DemoUpload {
+    fn report(&self, percent: u8, seconds_left: Option<u32>) -> Event {
+        Event::UploadProgress {
+            id: self.id,
+            gate: self.gate.clone(),
+            chat: self.chat.clone(),
+            name: self.name.clone(),
+            percent,
+            seconds_left,
+        }
+    }
+}
+
+/// A made-up upload: the files wait here while their strip fills.
+struct DemoUpload {
+    id: u64,
+    gate: chirpy_core::model::UploadGate,
+    began: Instant,
+    chat: ChatId,
+    name: String,
+    /// What goes out when the time is up.
+    command: Command,
+}
 
 /// The made-up business profiles: the Corner Shop number's own, and Noor
 /// Haddad's print shop.
@@ -622,6 +722,16 @@ const DEMO_REPLY: &str = "Got it, thanks!";
 
 impl WaClient for DemoClient {
     fn send(&self, command: Command) {
+        // A file takes a few seconds to go, under a strip that can stop it.
+        let command = match command {
+            Command::SendFiles { .. } | Command::SendImage { .. }
+                if !self.uploaded.replace(false) =>
+            {
+                self.begin_upload(command);
+                return;
+            }
+            command => command,
+        };
         let mut pending = self.pending.borrow_mut();
         if let Some(events) = self.calls.borrow_mut().command(&command, &self.waker) {
             self.file_calls(&events);
@@ -2159,6 +2269,7 @@ impl WaClient for DemoClient {
     }
 
     fn poll(&mut self) -> Vec<Event> {
+        self.advance_uploads();
         let reply = self
             .reply_at
             .get_mut()
@@ -2276,6 +2387,9 @@ impl ClientFactory for DemoFactory {
             script,
             links_at: Cell::new(None),
             reply_at: RefCell::new(None),
+            uploads: RefCell::default(),
+            uploads_made: Cell::new(0),
+            uploaded: Cell::new(false),
             media: self.media.join(account.as_str()),
             calls: RefCell::default(),
             statuses: RefCell::new(crate::demo_statuses::DemoStatuses::new(

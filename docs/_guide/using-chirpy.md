@@ -247,6 +247,11 @@ Staged files wait above the message box, pictures with a thumbnail, and the
 send button sends them with whatever you typed as the caption. Remove a staged
 file with its **Remove** button.
 
+While a file goes out, a strip above the message box shows how much has gone
+and roughly how long the rest takes. Its **X** stops the send; once the file
+has gone to WhatsApp it is too late, and the strip stays until the message is
+out.
+
 Pictures go as photos, which WhatsApp shows inline but compresses. While files
 are staged, a **Send as files, in their original quality** switch sends them
 unchanged, as documents. Videos go as playable video messages only when they

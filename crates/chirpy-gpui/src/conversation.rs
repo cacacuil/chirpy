@@ -1145,6 +1145,10 @@ impl Shell {
             .capture_action(cx.listener(Self::composer_up))
             .capture_action(cx.listener(Self::composer_down))
             .capture_action(cx.listener(Self::composer_escape))
+            .when_some(
+                self.upload_strips(&thread.key, tokens, cx),
+                |column, strips| column.child(strips),
+            )
             .when_some(mode, |column, (title, summary)| {
                 column.child(
                     h_flex()

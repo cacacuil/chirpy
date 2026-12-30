@@ -220,6 +220,8 @@ cancel-35afca3b = Cancel
 
 cancel-selection-45b04b79 = Cancel selection
 
+cancel-sending-name-3f176a2e = Cancel sending { $name }
+
 caption-1fbbf805 = Caption
 
 catalog-a6a0fbb8 = Catalog
@@ -1792,6 +1794,8 @@ sender-summary-f7c5ceda = { $sender }: { $summary }
 
 sending-from-sender-not-c0797517 = Sending from { $sender }, not { $owner }, the number this chat belongs to.
 
+sending-name-df7cec4a = Sending { $name }
+
 sending-the-sticker-pack-515bd39a = Sending the sticker pack…
 
 september-44f862ea = September
@@ -2117,6 +2121,8 @@ this-sticker-pack-is-6a2c0342 = This sticker pack is no longer available
 this-video-could-not-b0151145 = This video could not be read
 
 thursday-99eb4fd7 = Thursday
+
+time-left-7133c633 = { $time } left
 
 time-not-recorded-c1b4a8df = Time not recorded
 

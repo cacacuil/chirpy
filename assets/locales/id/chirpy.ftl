@@ -2225,3 +2225,9 @@ could-not-read-this-ebe4dfca = Chat ini tidak dapat dibaca. Coba lagi
 whatsapp-updated-this-chat-93ed7cfe = WhatsApp sudah memperbarui chat ini, tetapi Chirpy tidak dapat menyimpan perubahannya
 
 you-can-only-pin-7bd0ae7f = Anda hanya dapat menyematkan { $count } chat
+
+cancel-sending-name-3f176a2e = Batalkan pengiriman { $name }
+
+sending-name-df7cec4a = Mengirim { $name }
+
+time-left-7133c633 = sisa { $time }
