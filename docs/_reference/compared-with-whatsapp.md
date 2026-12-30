@@ -88,7 +88,7 @@ Memory figures and their method are in
 | Videos that play in the chat | ✅ | At 1x, 1.5x or 2x. Formats other than H.264 MP4 open in the system player |
 | GIFs: search, send, play | ✅ | |
 | Stickers: send, packs, favourites | ✅ | Favourites synced with the phone |
-| Make your own stickers | ✅ | |
+| Make your own stickers | ✅ | From a picture, a GIF or a video |
 | Voice messages: record, play, speed | ✅ | |
 | Round video messages | ✅ | Played in their circle, and recorded from your camera |
 | View once | ✅ | Send a photo to be seen once; one you receive opens on the phone |

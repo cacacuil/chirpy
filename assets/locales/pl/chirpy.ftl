@@ -1309,8 +1309,6 @@ saved-saved-attachments-c2f12855 = Zapisano załączniki: { $saved }
 
 saved-saved-failed-could-b992c511 = Zapisano: { $saved }; nie udało się zapisać: { $failed }: { $names }
 
-pictures-0d70feae = Obrazy
-
 could-not-make-the-c69e7877 = Nie udało się utworzyć naklejki: { $error }
 
 add-a-sticker-pack-fe9969b5 = Dodaj pakiet naklejek

@@ -1040,7 +1040,7 @@ impl Shell {
                 h_flex().child(
                     button(
                         "sticker-from-picture",
-                        translated(locale, "Make a sticker from a picture…"),
+                        translated(locale, "Make a sticker from a picture or video…"),
                         Look::Plain,
                         tokens,
                     )

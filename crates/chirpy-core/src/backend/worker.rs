@@ -166,6 +166,9 @@ fn sticker_failure(locale: crate::i18n::Locale, failure: &str) -> String {
         "This picture could not be read" => {
             crate::i18n::gettext(locale, "This picture could not be read")
         }
+        "This video could not be read" => {
+            crate::i18n::gettext(locale, "This video could not be read")
+        }
         "A pack needs a name" => crate::i18n::gettext(locale, "A pack needs a name"),
         "Missing pack_id. Copy the full signal.art link" => {
             crate::i18n::gettext(locale, "Missing pack_id. Copy the full signal.art link")
@@ -9304,20 +9307,39 @@ impl Worker {
                 let locale = self.locale;
 
                 let dialogs = self.dialogs.clone();
+                let dir = self.dirs.sticker_cache_dir().join("made");
                 tokio::task::spawn_blocking(move || {
                     let result = match dialogs
                         .request(crate::dialogs::Pick::File)
                         .title(crate::i18n::gettext(locale, "Make a sticker"))
                         .filter(
-                            crate::i18n::gettext(locale, "Pictures"),
-                            &["png", "jpg", "jpeg", "webp", "gif"],
+                            crate::i18n::gettext(locale, "Pictures and videos"),
+                            &["png", "jpg", "jpeg", "webp", "gif", "mp4", "m4v", "mov"],
                         )
                         .path()
                     {
-                        Some(path) => std::fs::read(&path)
-                            .map_err(|error| error.to_string())
-                            .and_then(|bytes| super::sticker_maker::inspect(&bytes))
-                            .map(|(width, height, transparent)| (path, width, height, transparent)),
+                        Some(path) => super::sticker_maker::inspect(&path).and_then(|source| {
+                            // A video's still is filed for the window to draw.
+                            let preview = match &source.poster {
+                                Some(poster) => {
+                                    std::fs::create_dir_all(&dir)
+                                        .map_err(|error| error.to_string())?;
+                                    let hash = super::sticker_store::content_hash(poster);
+                                    let still = dir.join(format!("{hash}.png"));
+                                    std::fs::write(&still, poster)
+                                        .map_err(|error| error.to_string())?;
+                                    Some(still)
+                                }
+                                None => None,
+                            };
+                            Ok(Box::new(Event::StickerPicture {
+                                path,
+                                preview,
+                                width: source.width,
+                                height: source.height,
+                                transparent: source.transparent,
+                            }))
+                        }),
                         // Ignore file-picker cancellation.
                         None => Err(String::new()),
                     };
@@ -9325,12 +9347,7 @@ impl Worker {
                 });
             }
             Command::StickerPicturePicked { result } => match result {
-                Ok((path, width, height, transparent)) => self.emit(Event::StickerPicture {
-                    path,
-                    width,
-                    height,
-                    transparent,
-                }),
+                Ok(picture) => self.emit(*picture),
                 Err(error) if error.is_empty() => {}
                 Err(error) => self.emit(Event::Error(sticker_failure(self.locale, &error))),
             },
@@ -9345,11 +9362,7 @@ impl Worker {
                 let commands = self.commands.clone();
                 let dir = self.dirs.sticker_cache_dir().join("made");
                 tokio::task::spawn_blocking(move || {
-                    let result = std::fs::read(&source)
-                        .map_err(|error| error.to_string())
-                        .and_then(|bytes| {
-                            super::sticker_maker::make(&bytes, crop, transparent, &emojis)
-                        })
+                    let result = super::sticker_maker::make(&source, crop, transparent, &emojis)
                         .and_then(|sticker| {
                             std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
                             let hash = super::sticker_store::content_hash(&sticker);

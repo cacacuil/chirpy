@@ -3164,8 +3164,10 @@ pub struct PictureOrigin {
 /// A picture on its way to becoming a sticker.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StickerDraft {
-    /// The picture file the sticker is made from.
+    /// The picture or video file the sticker is made from.
     pub source: PathBuf,
+    /// A still to draw in the file's place when it is a video.
+    pub preview: Option<PathBuf>,
     /// Width in pixels of the source picture.
     pub width: u32,
     /// Height in pixels of the source picture.

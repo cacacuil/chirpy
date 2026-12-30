@@ -16,6 +16,28 @@ pub fn decode_frames<R: std::io::Read + std::io::Seek>(
     size: u64,
     limit: usize,
 ) -> Option<Vec<(Rgba, Duration)>> {
+    decode_each(reader, size, limit, scaled)
+}
+
+/// The video track's pictures a second, as the MP4's header gives them.
+pub fn frame_rate<R: std::io::Read + std::io::Seek>(reader: R, size: u64) -> Option<f64> {
+    let mp4 = mp4::Mp4Reader::read_header(reader, size).ok()?;
+    let track = mp4
+        .tracks()
+        .values()
+        .find(|track| track.track_type().ok() == Some(mp4::TrackType::Video))?;
+    Some(track.frame_rate()).filter(|rate| rate.is_finite() && *rate > 0.0)
+}
+
+/// Decodes up to `limit` pictures of the video track, handing each at its
+/// full size to `convert`, which keeps what it needs of it: a caller that
+/// wants less than every whole picture never holds them all.
+pub fn decode_each<R: std::io::Read + std::io::Seek, T>(
+    reader: R,
+    size: u64,
+    limit: usize,
+    mut convert: impl FnMut(image::RgbaImage) -> Option<T>,
+) -> Option<Vec<(T, Duration)>> {
     let mut mp4 = mp4::Mp4Reader::read_header(reader, size).ok()?;
     let (track_id, timescale, shift, end, sps, pps, count) = {
         let track = mp4
@@ -64,7 +86,7 @@ pub fn decode_frames<R: std::io::Read + std::io::Seek>(
         let mut annex_b = Vec::with_capacity(sample.bytes.len() + 16);
         avcc_to_annex_b(&mut annex_b, &sample.bytes);
         if let Ok(Some(yuv)) = decoder.decode(&annex_b)
-            && let Some(image) = frame_of(&yuv)
+            && let Some(image) = whole(&yuv).and_then(&mut convert)
         {
             images.push(image);
         }
@@ -75,7 +97,7 @@ pub fn decode_frames<R: std::io::Read + std::io::Seek>(
                 truncated = true;
                 break;
             }
-            if let Some(image) = frame_of(yuv) {
+            if let Some(image) = whole(yuv).and_then(&mut convert) {
                 images.push(image);
             }
         }
@@ -152,8 +174,8 @@ pub fn poster(bytes: &[u8]) -> Option<Poster> {
     })
 }
 
-/// Converts and scales one decoded frame.
-fn frame_of(yuv: &openh264::decoder::DecodedYUV<'_>) -> Option<Rgba> {
+/// One decoded frame at its full size.
+fn whole(yuv: &openh264::decoder::DecodedYUV<'_>) -> Option<image::RgbaImage> {
     use openh264::formats::YUVSource;
 
     let (width, height) = yuv.dimensions();
@@ -162,10 +184,15 @@ fn frame_of(yuv: &openh264::decoder::DecodedYUV<'_>) -> Option<Rgba> {
     }
     let mut rgba = vec![0u8; width * height * 4];
     yuv.write_rgba8(&mut rgba);
-    let image = image::RgbaImage::from_raw(width as u32, height as u32, rgba)?;
-    let out_width = (width as u32).min(MAX_WIDTH);
-    let out_height = ((height as u64 * out_width as u64 / width as u64) as u32).max(1);
-    let scaled = if out_width == width as u32 {
+    image::RgbaImage::from_raw(width as u32, height as u32, rgba)
+}
+
+/// A frame at the width an animation is drawn at.
+fn scaled(image: image::RgbaImage) -> Option<Rgba> {
+    let (width, height) = (image.width(), image.height());
+    let out_width = width.min(MAX_WIDTH);
+    let out_height = ((u64::from(height) * u64::from(out_width) / u64::from(width)) as u32).max(1);
+    let scaled = if out_width == width {
         image
     } else {
         image::imageops::resize(

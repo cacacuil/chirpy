@@ -1586,8 +1586,6 @@ photos-videos-stickers-and-fb6fab73 = Foto, video, stiker lan berkas, saben-saka
 
 picked-of-limit-chats-5dafd97e = { $picked } saka { $limit } obrolan
 
-pictures-0d70feae = Gambar
-
 pin-d4479a34 = Sematna
 
 point-your-phone-at-1dfe8002 = Arahna HP-mu menyang kode iki.
@@ -2209,3 +2207,7 @@ close-chat-91e91987 = Tutup chat
 sharing-their-screen-b68bd40d = Lagi mbagi layar
 
 screen-number-ed1cc06c = Layar { $number }
+
+make-a-sticker-from-a58047ba = Gawe stiker saka gambar utawa video…
+
+this-video-could-not-b0151145 = Video iki ora bisa diwaca

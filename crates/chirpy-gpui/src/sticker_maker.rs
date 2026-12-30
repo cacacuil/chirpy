@@ -37,6 +37,7 @@ const ROOM: (f32, f32) = (480., 320.);
 pub(crate) struct Picked {
     key: ChatKey,
     path: PathBuf,
+    preview: Option<PathBuf>,
     width: u32,
     height: u32,
     transparent: bool,
@@ -91,6 +92,7 @@ impl Shell {
     ) {
         let Event::StickerPicture {
             path,
+            preview,
             width,
             height,
             transparent,
@@ -104,6 +106,7 @@ impl Shell {
         self.sticker_picked = Some(Picked {
             key,
             path: path.clone(),
+            preview: preview.clone(),
             width: *width,
             height: *height,
             transparent: *transparent,
@@ -150,6 +153,7 @@ impl Shell {
             key: picked.key,
             draft: StickerDraft {
                 source: picked.path,
+                preview: picked.preview,
                 width,
                 height,
                 transparent: picked.transparent,
@@ -247,9 +251,13 @@ impl Shell {
             .flex_shrink_0()
             .cursor_grab()
             .child(
-                img(draft.source.clone())
-                    .w(px(view_width))
-                    .h(px(view_height)),
+                // A video is drawn by its still.
+                img(draft
+                    .preview
+                    .clone()
+                    .unwrap_or_else(|| draft.source.clone()))
+                .w(px(view_width))
+                .h(px(view_height)),
             )
             .child(
                 canvas(move |bounds, _, _| area.set(bounds), |_, (), _, _| ())

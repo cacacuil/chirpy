@@ -1913,6 +1913,7 @@ impl WaClient for DemoClient {
                 if std::fs::create_dir_all(&self.media).is_ok() && picture.save(&path).is_ok() {
                     pending.push(Event::StickerPicture {
                         path,
+                        preview: None,
                         width: 720,
                         height: 480,
                         transparent: false,

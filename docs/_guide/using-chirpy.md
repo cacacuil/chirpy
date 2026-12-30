@@ -220,12 +220,15 @@ open a `.wastickers` file, to **Import a pack**. Type a name under **Make your
 own** and choose **Create pack** to start a pack of your own. A pack's header
 sends it to the open chat and removes it after asking.
 
-To turn a picture into a sticker, choose **Make a sticker from a picture…**
-under **+** and pick a PNG, JPEG, WebP or GIF. Drag the square to the part you
-want and size it with the slider; a picture with a see-through background can
-keep it. Type the emojis that describe it, so search finds it later, then
-choose **Send** to send it to the open chat or **Add to favorites** to keep it.
-Chirpy makes a 512 by 512 pixel WebP of that square on your computer.
+To turn a picture or a short video into a sticker, choose **Make a sticker
+from a picture or video…** under **+** and pick a PNG, JPEG, WebP, GIF or MP4.
+Drag the square to the part you want and size it with the slider; a picture
+with a see-through background can keep it. Type the emojis that describe it,
+so search finds it later, then choose **Send** to send it to the open chat or
+**Add to favorites** to keep it. Chirpy makes a 512 by 512 pixel WebP of that
+square on your computer. A video or a moving GIF becomes a moving sticker of
+its first five seconds, without sound; the dialog shows the video's first
+picture to place the square on.
 
 GIF search uses GIPHY. Results load a page at a time, with **Load more**. GIF
 search needs a GIPHY API key: a build may include one, or you can paste one

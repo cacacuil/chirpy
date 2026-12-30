@@ -1323,18 +1323,18 @@ pub enum Command {
         /// Whether WhatsApp accepted it.
         accepted: bool,
     },
-    /// Chooses a picture to make a sticker from.
+    /// Chooses a picture or a video to make a sticker from.
     PickStickerPicture,
-    /// Internal: the chosen picture, its size, and whether it has see-through
-    /// pixels; or an empty error when the choice was cancelled.
+    /// Internal: the chosen file as the [`Event::StickerPicture`] to emit,
+    /// or an empty error when the choice was cancelled.
     StickerPicturePicked {
         /// The outcome: the value, or a description of the failure.
-        result: Result<(PathBuf, u32, u32, bool), String>,
+        result: Result<Box<Event>, String>,
     },
-    /// Makes a sticker from a picture, then adds it to favorites or, with a
-    /// chat, sends it there.
+    /// Makes a sticker from a picture or a video, then adds it to favorites
+    /// or, with a chat, sends it there.
     MakeSticker {
-        /// The picture the sticker is made from.
+        /// The picture or video the sticker is made from.
         source: PathBuf,
         /// The crop area.
         crop: crate::model::StickerCrop,
@@ -2330,11 +2330,13 @@ pub enum Event {
         /// The file's path.
         path: Option<PathBuf>,
     },
-    /// A picture chosen for the sticker maker: its file, size, and whether it
-    /// has see-through pixels.
+    /// A picture or video chosen for the sticker maker: its file, size, and
+    /// whether it has see-through pixels.
     StickerPicture {
         /// The file's path.
         path: PathBuf,
+        /// A still of a video, which the window cannot draw from its file.
+        preview: Option<PathBuf>,
         /// The width in pixels.
         width: u32,
         /// The height in pixels.

@@ -496,7 +496,7 @@ fn webp_bytes(bytes: Vec<u8>) -> Option<Vec<u8>> {
         return Some(bytes);
     }
     if let Some(frames) = animation_frames(&bytes) {
-        return encode_animated(frames);
+        return encode_animated(&frames, 80.0);
     }
     let picture = image::load_from_memory(&bytes).ok()?;
     let picture = if picture.width().max(picture.height()) > 512 {
@@ -518,7 +518,7 @@ fn webp_bytes(bytes: Vec<u8>) -> Option<Vec<u8>> {
 }
 
 /// Returns frames and millisecond delays for animated APNG or GIF data.
-fn animation_frames(bytes: &[u8]) -> Option<Vec<(image::RgbaImage, u32)>> {
+pub(super) fn animation_frames(bytes: &[u8]) -> Option<Vec<(image::RgbaImage, u32)>> {
     use image::AnimationDecoder;
     let cursor = std::io::Cursor::new(bytes);
     let frames = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
@@ -546,7 +546,7 @@ fn animation_frames(bytes: &[u8]) -> Option<Vec<(image::RgbaImage, u32)>> {
 }
 
 /// Encodes frames as a lossy animated WebP at sticker size.
-fn encode_animated(frames: Vec<(image::RgbaImage, u32)>) -> Option<Vec<u8>> {
+pub(super) fn encode_animated(frames: &[(image::RgbaImage, u32)], quality: f32) -> Option<Vec<u8>> {
     use webp_animation::prelude::*;
     let (source_width, source_height) = frames.first().map(|(frame, _)| frame.dimensions())?;
     let scale = (512.0 / f64::from(source_width.max(source_height))).min(1.0);
@@ -556,7 +556,7 @@ fn encode_animated(frames: Vec<(image::RgbaImage, u32)>) -> Option<Vec<u8>> {
         (width, height),
         EncoderOptions {
             encoding_config: Some(EncodingConfig {
-                quality: 80.0,
+                quality,
                 encoding_type: EncodingType::Lossy(LossyEncodingConfig::default()),
                 ..Default::default()
             }),
@@ -566,13 +566,18 @@ fn encode_animated(frames: Vec<(image::RgbaImage, u32)>) -> Option<Vec<u8>> {
     .ok()?;
     let mut clock = 0i32;
     for (frame, delay) in frames {
-        let frame = if frame.dimensions() == (width, height) {
-            frame
+        if frame.dimensions() == (width, height) {
+            encoder.add_frame(frame.as_raw(), clock).ok()?;
         } else {
-            image::imageops::resize(&frame, width, height, image::imageops::FilterType::Lanczos3)
-        };
-        encoder.add_frame(frame.as_raw(), clock).ok()?;
-        clock += delay.clamp(10, 10_000) as i32;
+            let frame = image::imageops::resize(
+                frame,
+                width,
+                height,
+                image::imageops::FilterType::Lanczos3,
+            );
+            encoder.add_frame(frame.as_raw(), clock).ok()?;
+        }
+        clock += (*delay).clamp(10, 10_000) as i32;
     }
     Some(encoder.finalize(clock).ok()?.to_vec())
 }

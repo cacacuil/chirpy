@@ -1128,7 +1128,7 @@ m-90-days-2d8a9817 = 90 days
 
 make-a-sticker-f7513e2b = Make a sticker
 
-make-a-sticker-from-3f5e755c = Make a sticker from a picture…
+make-a-sticker-from-a58047ba = Make a sticker from a picture or video…
 
 make-group-admin-ecb3a423 = Make group admin
 
@@ -1519,8 +1519,6 @@ photo-53219983 = Photo
 photos-videos-stickers-and-fb6fab73 = Photos, videos, stickers and files each number downloaded to this computer. Clearing them keeps your messages; attachments download again when you open them.
 
 picked-of-limit-chats-5dafd97e = { $picked } of { $limit } chats
-
-pictures-0d70feae = Pictures
 
 pictures-and-videos-ba381659 = Pictures and videos
 
@@ -2105,6 +2103,8 @@ this-poll-is-not-4224fd4d = This poll is not ready for voting. Reconnect and try
 this-removes-these-messages-0ef3fcbe = This removes these messages from your phone and linked devices. Other people keep their copy. Connect to WhatsApp to delete them. This cannot be undone.
 
 this-sticker-pack-is-6a2c0342 = This sticker pack is no longer available
+
+this-video-could-not-b0151145 = This video could not be read
 
 thursday-99eb4fd7 = Thursday
 

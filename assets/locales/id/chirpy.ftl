@@ -1586,8 +1586,6 @@ photos-videos-stickers-and-fb6fab73 = Foto, video, stiker, dan file yang diunduh
 
 picked-of-limit-chats-5dafd97e = { $picked } dari { $limit } chat
 
-pictures-0d70feae = Gambar
-
 pin-d4479a34 = Sematkan
 
 point-your-phone-at-1dfe8002 = Arahkan ponsel Anda ke kode ini.
@@ -2209,3 +2207,7 @@ close-chat-91e91987 = Tutup chat
 sharing-their-screen-b68bd40d = Sedang berbagi layar
 
 screen-number-ed1cc06c = Layar { $number }
+
+make-a-sticker-from-a58047ba = Buat stiker dari gambar atau video…
+
+this-video-could-not-b0151145 = Video ini tidak dapat dibaca
