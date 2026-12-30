@@ -2211,3 +2211,17 @@ screen-number-ed1cc06c = Layar { $number }
 make-a-sticker-from-a58047ba = Jieun stiker tina gambar atawa video…
 
 this-video-could-not-b0151145 = Video ieu teu bisa dibaca
+
+connect-to-whatsapp-to-041cf574 = Sambungkeun ka WhatsApp pikeun ngaluarkeun chat ieu tina arsip
+
+connect-to-whatsapp-to-f7a56579 = Sambungkeun ka WhatsApp pikeun ngarsipkeun chat ieu
+
+could-not-confirm-archiving-5d99164a = Pangarsipan can dikonfirmasi di WhatsApp. Cobian deui
+
+could-not-confirm-unarchiving-4e0001cd = Pangbatalan arsip can dikonfirmasi di WhatsApp. Cobian deui
+
+could-not-read-this-ebe4dfca = Chat ieu teu bisa dibaca. Cobian deui
+
+whatsapp-updated-this-chat-93ed7cfe = WhatsApp tos ngamutahirkeun chat ieu, tapi Chirpy teu bisa nyimpen parobahanana
+
+you-can-only-pin-7bd0ae7f = Anjeun ngan bisa nyemat { $count } chat

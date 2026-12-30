@@ -380,6 +380,8 @@ connect-to-whatsapp-to-00ff6c11 = Connect to WhatsApp to change your profile pic
 
 connect-to-whatsapp-to-03e765db = Connect to WhatsApp to change the group's description.
 
+connect-to-whatsapp-to-041cf574 = Connect to WhatsApp to unarchive this chat
+
 connect-to-whatsapp-to-166122bf = Connect to WhatsApp to change your profile.
 
 connect-to-whatsapp-to-2987fd49 = Connect to WhatsApp to change the group's photo.
@@ -403,6 +405,8 @@ connect-to-whatsapp-to-bf7d338e = Connect to WhatsApp to clear this chat
 connect-to-whatsapp-to-ce275b73 = Connect to WhatsApp to open this sticker pack
 
 connect-to-whatsapp-to-df33ddf1 = Connect to WhatsApp to change your account privacy.
+
+connect-to-whatsapp-to-f7a56579 = Connect to WhatsApp to archive this chat
 
 connected-7bf69370 = Connected
 
@@ -452,7 +456,11 @@ could-not-check-the-00235dae = Could not check the number. Please try again.
 
 could-not-clear-the-7dacfde4 = Could not clear the pending deletion
 
+could-not-confirm-archiving-5d99164a = Could not confirm archiving on WhatsApp. Try again
+
 could-not-confirm-the-4d81a010 = Could not confirm the deletion. It will be retried after reconnecting
+
+could-not-confirm-unarchiving-4e0001cd = Could not confirm unarchiving on WhatsApp. Try again
 
 could-not-connect-8e7bf819 = Could not connect
 
@@ -545,6 +553,8 @@ could-not-read-the-7cec0566 = Could not read the signal.art response: { $error }
 could-not-read-the-7d25c872 = Could not read the chat: { $error }
 
 could-not-read-this-4f2fcdae = Could not read this chat's messages. Try again
+
+could-not-read-this-ebe4dfca = Could not read this chat. Try again
 
 could-not-record-the-869f72f7 = Could not record the downloaded file in the archive. The file has been kept
 
@@ -2300,6 +2310,8 @@ whatsapp-refused-this-request-da4f3985 = WhatsApp refused this request. The line
 
 whatsapp-rejected-this-version-ff9eeaa2 = WhatsApp rejected this version of Chirpy. Update the app
 
+whatsapp-updated-this-chat-93ed7cfe = WhatsApp updated this chat, but Chirpy could not save the change
+
 whatsapp-wants-this-account-7d295510 = WhatsApp wants this account recovered first. Open WhatsApp Business on the phone, follow what it asks, then try again.
 
 when-a-group-mentions-54b6db78 = When a group mentions you or replies to you.
@@ -2335,6 +2347,8 @@ you-are-sharing-your-816148b7 = You are sharing your screen
 you-b5bdd13c = You
 
 you-blocked-this-contact-d1058d74 = You blocked this contact
+
+you-can-only-pin-7bd0ae7f = You can only pin { $count } chats
 
 you-have-created-too-12895ca6 = You have created too many groups recently. Try again later.
 

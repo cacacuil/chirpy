@@ -1391,6 +1391,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let mut column = v_flex().w(px(300.)).gap(px(6.));
+        let sending = self.thread.as_ref().is_some_and(|thread| {
+            self.interactive_sending
+                .contains(&(thread.key.clone(), message.id.clone()))
+        });
         if !card.body.is_empty() {
             column = column.child(
                 crate::markup::Body::new(&card.body, &[], tokens)
@@ -1407,6 +1411,8 @@ impl Shell {
             let id = message.id.clone();
             let url = button.url.clone();
             let action = button.action.clone();
+            // One answer at a time: a second press would send it twice.
+            let usable = usable && (button.url.is_some() || !sending);
             column = column.child(
                 div()
                     .id(SharedString::from(format!("button-{}-{index}", message.id)))
@@ -1429,6 +1435,9 @@ impl Shell {
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if let Some(url) = &url {
                             crate::invite::open_url(url, window, cx);
+                            return;
+                        }
+                        if !usable {
                             return;
                         }
                         match &action {

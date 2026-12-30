@@ -5,7 +5,7 @@
 //! keeps only what is its own: what is selected, what is open, and the
 //! remembered preferences.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -470,6 +470,10 @@ pub struct Shell {
     /// Sleep and wake, the login item, other apps' media and the window's
     /// place (`system.rs`).
     pub(crate) system: crate::system::System,
+    /// How many chats each number may pin, where WhatsApp said so.
+    pub(crate) pin_limits: HashMap<AccountId, usize>,
+    /// The business buttons and list choices whose reply is still going out.
+    pub(crate) interactive_sending: HashSet<(ChatKey, String)>,
     /// `--verbose` was asked for, and is asked again of a restart into an
     /// update.
     pub(crate) verbose: bool,
@@ -653,6 +657,8 @@ impl Shell {
             proxy_field: None,
             focus,
             system: Default::default(),
+            pin_limits: HashMap::new(),
+            interactive_sending: HashSet::new(),
             verbose: false,
             _quit: quit,
         }
@@ -670,6 +676,7 @@ impl Shell {
                     self.set_download_folder(Some(path.clone()), cx);
                 }
                 self.follow_refusals(&event, cx);
+                self.follow_outcomes(&account, &event, cx);
                 self.follow_wallpaper(&account, &event, cx);
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);
@@ -2355,10 +2362,7 @@ impl Shell {
             let change = change.clone();
             move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
                 let _ = shell.update(cx, |shell, cx| {
-                    shell
-                        .manager
-                        .send_in_chat(&key, change.clone().command(key.chat.clone()));
-                    cx.notify();
+                    shell.change_chat(&key, change.clone(), cx);
                 });
             }
         };

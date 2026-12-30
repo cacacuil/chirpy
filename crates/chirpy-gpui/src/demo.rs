@@ -1808,6 +1808,10 @@ impl WaClient for DemoClient {
                     },
                 };
                 let summary = content.summary();
+                pending.push(Event::PollCreated {
+                    chat: chat.clone(),
+                    error: None,
+                });
                 self.send_own(chat, content, summary, None, false, &mut pending);
             }
             // The worker uploads each file; the demo files it as sent.

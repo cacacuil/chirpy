@@ -44,6 +44,8 @@ const OVERDRAW: f32 = 600.;
 /// How often "typing…" is sent again while the person keeps typing;
 /// WhatsApp lets it lapse on its own after a while.
 const COMPOSING_EVERY: Duration = Duration::from_secs(10);
+/// How long after the phone's answer it may be asked for older history again.
+const PHONE_PAUSE: Duration = Duration::from_secs(5);
 
 /// The chat on screen.
 pub struct Thread {
@@ -53,8 +55,10 @@ pub struct Thread {
     /// The archive has nothing older.
     pub(crate) complete: bool,
     pub(crate) loading_older: bool,
-    /// The phone was asked for older history since the chat opened.
+    /// The phone was asked for older history and has not said it has more.
     phone_asked: bool,
+    /// When the phone last answered a request for older history.
+    phone_answered: Option<Instant>,
     pub(crate) list: ListState,
     pub(crate) composer: Entity<TextareaState>,
     /// Who the next message goes out from: the chat's own number unless
@@ -198,6 +202,7 @@ impl Shell {
             complete: false,
             loading_older: false,
             phone_asked: false,
+            phone_answered: None,
             list,
             composer,
             reply: None,
@@ -522,6 +527,17 @@ impl Shell {
             Event::HistoryUnavailable { chat, .. } if chat == thread.key.chat => {
                 thread.loading_older = false;
             }
+            Event::OlderFetched { chat, more, silent } if chat == thread.key.chat => {
+                // The phone's page is in the archive, which now holds more
+                // than was paged: the next reach for the top reads it.
+                thread.complete = false;
+                if !silent {
+                    // The reader's own request was answered: the phone may be
+                    // asked again while it says it has more.
+                    thread.phone_asked = !more;
+                    thread.phone_answered = Some(Instant::now());
+                }
+            }
             Event::MessageDeleted { chat, id } if chat == thread.key.chat => {
                 if let Some(at) = thread.messages.iter().position(|message| message.id == id) {
                     thread.messages.remove(at);
@@ -585,6 +601,8 @@ impl Shell {
     }
 
     /// The reader reached the top: the archive's next page, then the phone.
+    /// The phone is asked again only a while after its last answer, so a
+    /// phone that says it has more and sends nothing is not asked in a loop.
     fn reached_top(&mut self, cx: &mut Context<Self>) {
         let Some(thread) = &mut self.thread else {
             return;
@@ -601,7 +619,11 @@ impl Shell {
                 chat: thread.key.chat.clone(),
                 before: Some((first.timestamp, first.id.clone())),
             }
-        } else if !thread.phone_asked {
+        } else if !thread.phone_asked
+            && thread
+                .phone_answered
+                .is_none_or(|at| at.elapsed() >= PHONE_PAUSE)
+        {
             thread.phone_asked = true;
             Command::FetchOlder {
                 chat: thread.key.chat.clone(),

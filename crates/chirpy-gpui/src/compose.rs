@@ -22,11 +22,12 @@ use gpui_kit_assets::IconName;
 
 use chirpy_core::audio::Recorder;
 use chirpy_core::backend::{Command, Event, Refusal};
-use chirpy_core::model::{ChatKind, PollDraft, PollRefusal};
+use chirpy_core::i18n;
+use chirpy_core::model::{AccountId, ChatKind, PollDraft, PollRefusal};
 use chirpy_core::store::ChatKey;
 
 use crate::scale::px;
-use crate::shell::{Overlay, Shell};
+use crate::shell::{ChatChange, Overlay, Shell};
 use crate::theme::{Tokens, size};
 use crate::widgets::{Look, Reachable as _, button, icon_of, translated};
 
@@ -52,6 +53,8 @@ pub(crate) struct PollForm {
     answers: Vec<Entity<InputState>>,
     multiple: bool,
     problem: Option<PollRefusal>,
+    /// The poll went to the worker and its answer has not come.
+    sending: bool,
 }
 
 /// The answers worth sending: blank ones after the first two are dropped,
@@ -325,6 +328,7 @@ impl Shell {
             answers,
             multiple: true,
             problem: None,
+            sending: false,
         });
         self.overlay = Some(Overlay::Poll);
         cx.notify();
@@ -348,6 +352,9 @@ impl Shell {
         let Some(form) = &mut self.poll_form else {
             return;
         };
+        if form.sending {
+            return;
+        }
         let draft = PollDraft {
             question: form.question.read(cx).value().to_string(),
             options: answers_of(
@@ -376,12 +383,135 @@ impl Shell {
             chat: key.chat.clone(),
             draft,
         };
-        if !self.manager.send_from(&sender, &key, command) {
+        if self.manager.send_from(&sender, &key, command) {
+            // The form stays until WhatsApp answers, so a refused poll is
+            // not lost (`follow_outcomes`).
+            form.problem = None;
+            form.sending = true;
+        } else {
             log::warn!("a poll was not sent: its number is gone or cannot answer this chat");
+            self.poll_form = None;
+            self.overlay = None;
+            window.focus(&self.focus, cx);
         }
-        self.poll_form = None;
-        self.overlay = None;
-        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Says what WhatsApp or the archive refused: a poll, a vote, archiving
+    /// a chat. Keeps each number's pin limit and which business replies are
+    /// still going out.
+    pub(crate) fn follow_outcomes(
+        &mut self,
+        account: &AccountId,
+        event: &Event,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            Event::PollCreated { chat, error } => {
+                let ours = self
+                    .poll_form
+                    .as_ref()
+                    .is_some_and(|form| &form.key.account == account && &form.key.chat == chat);
+                match error {
+                    Some(error) => {
+                        if ours && let Some(form) = &mut self.poll_form {
+                            form.sending = false;
+                        }
+                        // The worker sends a draft's refusal back as its text.
+                        let said = match PollRefusal::of_text(self.locale, error) {
+                            Some(said) => said.into_owned(),
+                            None => {
+                                chirpy_core::blocking::localize_error(self.locale, error.clone())
+                            }
+                        };
+                        self.toast(said, cx);
+                    }
+                    None if ours => {
+                        self.poll_form = None;
+                        if matches!(self.overlay, Some(Overlay::Poll)) {
+                            self.overlay = None;
+                        }
+                    }
+                    None => {}
+                }
+            }
+            Event::PollVoted {
+                error: Some(error), ..
+            } => {
+                let said = chirpy_core::blocking::localize_error(self.locale, error.clone());
+                self.toast(said, cx);
+            }
+            Event::ArchiveFailed { archived, failure } => {
+                use chirpy_core::backend::ArchiveFailure;
+                let said = match (failure, archived) {
+                    (ArchiveFailure::Offline, true) => {
+                        translated(self.locale, "Connect to WhatsApp to archive this chat")
+                    }
+                    (ArchiveFailure::Offline, false) => {
+                        translated(self.locale, "Connect to WhatsApp to unarchive this chat")
+                    }
+                    (ArchiveFailure::Read, _) => {
+                        translated(self.locale, "Could not read this chat. Try again")
+                    }
+                    (ArchiveFailure::Sync, true) => translated(
+                        self.locale,
+                        "Could not confirm archiving on WhatsApp. Try again",
+                    ),
+                    (ArchiveFailure::Sync, false) => translated(
+                        self.locale,
+                        "Could not confirm unarchiving on WhatsApp. Try again",
+                    ),
+                    (ArchiveFailure::Write, _) => translated(
+                        self.locale,
+                        "WhatsApp updated this chat, but Chirpy could not save the change",
+                    ),
+                };
+                self.toast(said, cx);
+            }
+            Event::PinLimit(limit) => {
+                self.pin_limits.insert(account.clone(), *limit);
+            }
+            Event::InteractiveReplyState {
+                chat,
+                message,
+                pending,
+            } => {
+                let reply = (ChatKey::new(account.clone(), chat.clone()), message.clone());
+                if *pending {
+                    self.interactive_sending.insert(reply);
+                } else {
+                    self.interactive_sending.remove(&reply);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Sends a chat row's change, unless it is one pin more than the number
+    /// may have, which WhatsApp would refuse.
+    pub(crate) fn change_chat(
+        &mut self,
+        key: &ChatKey,
+        change: ChatChange,
+        cx: &mut Context<Self>,
+    ) {
+        if matches!(change, ChatChange::Pin(true)) {
+            let limit = self
+                .pin_limits
+                .get(&key.account)
+                .copied()
+                .unwrap_or(chirpy_core::backend::PINNED_CHATS);
+            let pinned = self.store().account(&key.account).map_or(0, |account| {
+                account.chats.values().filter(|chat| chat.pinned).count()
+            });
+            if pinned >= limit {
+                let said = translated(self.locale, "You can only pin {count} chats");
+                self.toast(i18n::fill(&said, &[("count", &limit.to_string())]), cx);
+                return;
+            }
+        }
+        self.manager
+            .send_in_chat(key, change.command(key.chat.clone()));
         cx.notify();
     }
 
@@ -442,6 +572,7 @@ impl Shell {
                         Look::Primary,
                         tokens,
                     )
+                    .when(form.sending, |button| button.opacity(0.5))
                     .on_click(
                         cx.listener(|this, _: &ClickEvent, window, cx| this.send_poll(window, cx)),
                     ),

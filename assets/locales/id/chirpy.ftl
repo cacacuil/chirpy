@@ -2211,3 +2211,17 @@ screen-number-ed1cc06c = Layar { $number }
 make-a-sticker-from-a58047ba = Buat stiker dari gambar atau video…
 
 this-video-could-not-b0151145 = Video ini tidak dapat dibaca
+
+connect-to-whatsapp-to-041cf574 = Sambungkan ke WhatsApp untuk mengeluarkan chat ini dari arsip
+
+connect-to-whatsapp-to-f7a56579 = Sambungkan ke WhatsApp untuk mengarsipkan chat ini
+
+could-not-confirm-archiving-5d99164a = Pengarsipan belum terkonfirmasi di WhatsApp. Coba lagi
+
+could-not-confirm-unarchiving-4e0001cd = Pembatalan arsip belum terkonfirmasi di WhatsApp. Coba lagi
+
+could-not-read-this-ebe4dfca = Chat ini tidak dapat dibaca. Coba lagi
+
+whatsapp-updated-this-chat-93ed7cfe = WhatsApp sudah memperbarui chat ini, tetapi Chirpy tidak dapat menyimpan perubahannya
+
+you-can-only-pin-7bd0ae7f = Anda hanya dapat menyematkan { $count } chat
