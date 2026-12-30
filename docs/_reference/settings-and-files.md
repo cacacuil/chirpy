@@ -89,16 +89,18 @@ KeePassXC with Secret Service enabled), Keychain on macOS, or Windows
 Credential Manager. Back up both the archive and its keyring entry: copying
 only `archive.db` to another computer is not enough.
 
-If the keyring is locked or unavailable, unlock it and start Chirpy again;
+If the keyring is locked or unavailable, unlock it and choose **Try again** on
+the number's banner above the chat list (or start Chirpy again);
 Chirpy keeps the archive intact and does not connect that number meanwhile.
 It never saves a replacement plaintext archive.
 
 A missing key is different from a locked keyring. Restore the original
 credential store or profile location if you can. Deleting the archive or
 creating new credentials will not help: neither can decrypt the existing
-archive. If the key cannot come back, unlink the number in **Settings** and
-link it again: that starts a new archive, and linking brings recent history
-back from your phone. Remove the old Chirpy entry under **Linked devices** on
+archive. If the key cannot come back, choose **Start over…** on the number's
+banner above the chat list: Chirpy keeps the unreadable archive as a separate
+file, starts a new one and asks you to link again, and linking brings recent
+history back from your phone. Remove the old Chirpy entry under **Linked devices** on
 the phone afterwards.
 
 Only the archive and its SQLite journal are encrypted. Session keys,

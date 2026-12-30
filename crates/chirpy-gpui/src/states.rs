@@ -1,7 +1,7 @@
 //! What the window says when something is wrong or nothing is there yet:
 //! the welcome before any number is linked, and a banner over the chat list
-//! for each number that is offline, unlinked, refused or whose phone has
-//! been away for days.
+//! for each number that is offline, unlinked, refused, receiving its history
+//! or whose phone has been away for days.
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -31,6 +31,8 @@ pub(crate) enum Trouble {
     Unlinked,
     /// The connection dropped and the worker is reconnecting.
     Offline,
+    /// The phone is sending the number's history, this far if it said.
+    Syncing(Option<u32>),
     /// The phone has not been heard from for this many days.
     PhoneAway(i64),
 }
@@ -50,7 +52,104 @@ pub(crate) fn trouble(link: &LinkStatus, away: PhoneAway, linking: bool) -> Opti
     }
 }
 
+/// `found` with a history sync counted: it shows unless the number has
+/// stopped or dropped, and ahead of a phone that has only gone quiet.
+fn with_sync(found: Option<Trouble>, syncing: Option<Option<u32>>) -> Option<Trouble> {
+    match (found, syncing) {
+        (None | Some(Trouble::PhoneAway(_)), Some(percent)) => Some(Trouble::Syncing(percent)),
+        (found, _) => found,
+    }
+}
+
 impl Shell {
+    /// Keeps which numbers are receiving their history and how far along
+    /// each is, and says when one has it all.
+    pub(crate) fn follow_sync(
+        &mut self,
+        account: &AccountId,
+        event: &chirpy_core::backend::Event,
+        cx: &mut Context<Self>,
+    ) {
+        use chirpy_core::backend::Event;
+        match event {
+            Event::Syncing(true) => {
+                self.syncing.entry(account.clone()).or_insert(None);
+            }
+            Event::Syncing(false) => {
+                if self.syncing.remove(account).is_some() {
+                    self.toast(translated(self.locale, "History loaded"), cx);
+                }
+            }
+            Event::SyncProgress(percent) => {
+                if let Some(known) = self.syncing.get_mut(account) {
+                    *known = Some(*percent);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Asks before an unreadable archive is set aside.
+    pub(crate) fn start_over_panel(
+        &self,
+        account: &AccountId,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let account = account.clone();
+        v_flex()
+            .gap(px(12.))
+            .child(
+                div()
+                    .text_size(size::title())
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(translated(self.locale, "Start over?")),
+            )
+            .child(div().text_color(tokens.muted_foreground).child(translated(
+                self.locale,
+                "Chirpy keeps your unreadable archive as a separate file, creates a new one, and asks you to link again. Linking again brings back only the recent history your phone sends.",
+            )))
+            .child(div().text_color(tokens.muted_foreground).child(translated(
+                self.locale,
+                "If you can restore the original keyring instead, choose Cancel and Try again: nothing is lost that way.",
+            )))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .justify_end()
+                    .child(
+                        button(
+                            "start-over-cancel",
+                            translated(self.locale, "Cancel"),
+                            Look::Plain,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            |this, _: &ClickEvent, window, cx| {
+                                this.dismiss(&crate::shell::Dismiss, window, cx)
+                            },
+                        )),
+                    )
+                    .child(
+                        button(
+                            "start-over-go",
+                            translated(self.locale, "Start over"),
+                            Look::Danger,
+                            tokens,
+                        )
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, _, cx| {
+                                this.manager
+                                    .send(&account, chirpy_core::backend::Command::StartOverArchive);
+                                this.overlay = None;
+                                cx.notify();
+                            },
+                        )),
+                    ),
+            )
+            .into_any_element()
+    }
+
     /// The numbers the list shows and what is wrong with each.
     fn troubles(&self) -> Vec<(AccountId, Trouble)> {
         let store = self.store();
@@ -67,8 +166,8 @@ impl Shell {
             .accounts()
             .filter(|(id, _)| shown(id))
             .filter_map(|(id, state)| {
-                trouble(&state.link, store.phone_away(id, now), linking == Some(id))
-                    .map(|found| (id.clone(), found))
+                let found = trouble(&state.link, store.phone_away(id, now), linking == Some(id));
+                with_sync(found, self.syncing.get(id).copied()).map(|found| (id.clone(), found))
             })
             .collect()
     }
@@ -112,6 +211,10 @@ impl Shell {
                     IconName::WifiOff,
                     translated(self.locale, "Offline. Reconnecting…").to_string(),
                 ),
+                Trouble::Syncing(_) => (
+                    IconName::RefreshCw,
+                    translated(self.locale, "Loading chat history…").to_string(),
+                ),
                 Trouble::PhoneAway(days) => (
                     IconName::Smartphone,
                     i18n::fill(
@@ -126,6 +229,35 @@ impl Shell {
                 ),
             };
             let relink = (found == Trouble::Unlinked).then(|| account.clone());
+            // A number that dropped or gave up can be tried again now; one
+            // whose archive key is gone can start over instead.
+            let retry =
+                matches!(found, Trouble::Offline | Trouble::Failed(_)).then(|| account.clone());
+            let start_over = matches!(&found, Trouble::Failed(reason)
+                if chirpy_core::backend::archive_key_lost(self.locale, reason))
+            .then(|| account.clone());
+            let again = |id: &str, label: SharedString| {
+                let retry = retry.clone();
+                div()
+                    .id(SharedString::from(format!("{id}-{}", account.as_str())))
+                    .flex_shrink_0()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tokens.accent)
+                    .cursor_pointer()
+                    .hover(|s| s.opacity(0.8))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        if let Some(account) = &retry {
+                            this.manager
+                                .send(account, chirpy_core::backend::Command::Reconnect);
+                        }
+                        cx.notify();
+                    }))
+            };
+            let tone = match found {
+                Trouble::Syncing(_) => tokens.accent,
+                _ => tokens.warning,
+            };
             // A number that failed or was unlinked has stopped and asks for
             // the reader; the others only wait, so they take one thin line
             // and leave the list its room.
@@ -136,19 +268,33 @@ impl Shell {
                         .px(px(8.))
                         .py(px(3.))
                         .rounded(size::radius())
-                        .bg(tokens.warning.opacity(0.12))
+                        .bg(tone.opacity(0.12))
                         .text_size(size::meta())
-                        .child(icon_of(icon, tokens.warning))
+                        .child(icon_of(icon, tone))
                         .child(
                             div()
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
                                 .child(format!("{number} · {text}")),
+                        )
+                        .when(found == Trouble::Offline, |line| {
+                            line.child(again("retry", translated(self.locale, "Retry")))
+                        })
+                        // How far along, where a long name cannot cut it off.
+                        .when_some(
+                            match found {
+                                Trouble::Syncing(percent) => percent,
+                                _ => None,
+                            },
+                            |line, percent| {
+                                line.child(div().flex_shrink_0().child(format!("{percent}%")))
+                            },
                         ),
                 );
                 continue;
             }
+            let failed = matches!(found, Trouble::Failed(_));
             let tone = tokens.danger;
             column = column.child(
                 v_flex()
@@ -171,6 +317,36 @@ impl Shell {
                                     .child(div().text_color(tokens.muted_foreground).child(text)),
                             ),
                     )
+                    .when(failed, |banner| {
+                        banner.child(
+                            h_flex()
+                                .gap(px(12.))
+                                .child(again("try-again", translated(self.locale, "Try again")))
+                                .when_some(start_over.clone(), |row, account| {
+                                    row.child(
+                                        div()
+                                            .id(SharedString::from(format!(
+                                                "start-over-{}",
+                                                account.as_str()
+                                            )))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(tokens.danger)
+                                            .cursor_pointer()
+                                            .hover(|s| s.opacity(0.8))
+                                            .child(translated(self.locale, "Start over…"))
+                                            .on_click(cx.listener(
+                                                move |this, _: &ClickEvent, _, cx| {
+                                                    this.overlay =
+                                                        Some(crate::shell::Overlay::StartOver(
+                                                            account.clone(),
+                                                        ));
+                                                    cx.notify();
+                                                },
+                                            )),
+                                    )
+                                }),
+                        )
+                    })
                     .when_some(relink, |banner, account| {
                         banner.child(
                             button(
@@ -306,5 +482,25 @@ mod tests {
             trouble(&LinkStatus::Connecting, PhoneAway::Fine, false),
             None
         );
+    }
+
+    #[test]
+    fn a_history_sync_shows_unless_the_number_stopped_or_dropped() {
+        let syncing = Some(Some(42));
+        assert_eq!(with_sync(None, syncing), Some(Trouble::Syncing(Some(42))));
+        assert_eq!(
+            with_sync(Some(Trouble::PhoneAway(9)), Some(None)),
+            Some(Trouble::Syncing(None)),
+            "ahead of a phone that has only gone quiet"
+        );
+        assert_eq!(
+            with_sync(Some(Trouble::Offline), syncing),
+            Some(Trouble::Offline)
+        );
+        assert_eq!(
+            with_sync(Some(Trouble::Unlinked), syncing),
+            Some(Trouble::Unlinked)
+        );
+        assert_eq!(with_sync(None, None), None);
     }
 }

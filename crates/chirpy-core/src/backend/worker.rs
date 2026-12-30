@@ -268,6 +268,52 @@ fn sticker_failure(locale: crate::i18n::Locale, failure: &str) -> String {
 /// The archive and the keyring name their reasons in English, since they
 /// have no language, each link of the failure's chain on its own as the chain
 /// is shown. What the system wrote stays as it came.
+/// Whether `message`, a failed link's words in `locale`, says the archive's
+/// key is gone for good: only then is starting over with a new archive
+/// offered, since any other failure may pass (a locked keyring, a full one).
+pub fn archive_key_lost(locale: crate::i18n::Locale, message: &str) -> bool {
+    [
+        crate::i18n::gettext(locale, "The archive key in the OS keyring is invalid"),
+        crate::i18n::gettext(
+            locale,
+            "The archive is encrypted but its OS keyring key is missing. Restore the original keyring; the archive has not been changed",
+        ),
+        crate::i18n::gettext(
+            locale,
+            "The archive could not be unlocked with its OS keyring key",
+        ),
+    ]
+    .iter()
+    .any(|lost| message.contains(lost.as_ref()))
+}
+
+#[cfg(test)]
+mod key_lost_tests {
+    use super::archive_key_lost;
+    use crate::i18n::{Locale, gettext};
+
+    #[test]
+    fn only_a_lost_key_offers_to_start_over() {
+        for locale in [Locale::English, Locale::Indonesian] {
+            let invalid = gettext(locale, "The archive key in the OS keyring is invalid");
+            assert!(archive_key_lost(locale, &invalid));
+            // The worker joins a failure's causes into one line.
+            let unlocked = format!(
+                "{}: file is not a database",
+                gettext(
+                    locale,
+                    "The archive could not be unlocked with its OS keyring key"
+                )
+            );
+            assert!(archive_key_lost(locale, &unlocked));
+            // A locked keyring may open again: nothing is lost yet.
+            let locked = gettext(locale, "Unlock your OS keyring and restart Chirpy");
+            assert!(!archive_key_lost(locale, &locked));
+            assert!(!archive_key_lost(locale, "WhatsApp rejected this version"));
+        }
+    }
+}
+
 fn archive_failure(locale: crate::i18n::Locale, error: &anyhow::Error) -> String {
     error
         .chain()

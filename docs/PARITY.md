@@ -246,7 +246,7 @@ all, and the deletion goes ahead knowing it.
 | Chat list | No Favorites or Channels chip in the list header: favourites are in the Starred folder, channels are in the list |
 | Emoji | Flags draw only where the system font joins them; `:` completions are not toned |
 | Settings egui had and GPUI does not | The interface font, Enter sends, typing indicators on or off, automatic downloads on or off, keep chats archived, history prefetch, per-chat voice speed, download updates automatically, keep running in the background, the custom title bar. The egui defaults are what GPUI does |
-| Recovery and repair tools | No "Reconnect" button (the worker reconnects by itself), no "Start over" for an archive that cannot be opened (unlinking the number and linking again does the same), no manual poll refresh |
+| Recovery and repair tools | No manual poll refresh. Retry on an offline number's line and Try again on one that could not start send `Reconnect`; Start over… (only when the archive's key is lost, `backend::archive_key_lost`) asks first, then sends `StartOverArchive` (`states.rs`) |
 | Saving several attachments at once | One at a time, from each message's menu |
 
 The interface language and zoom, the two a person was most likely to miss,

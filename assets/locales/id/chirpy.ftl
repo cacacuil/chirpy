@@ -2231,3 +2231,19 @@ cancel-sending-name-3f176a2e = Batalkan pengiriman { $name }
 sending-name-df7cec4a = Mengirim { $name }
 
 time-left-7133c633 = sisa { $time }
+
+chirpy-keeps-your-unreadable-10637de9 = Chirpy menyimpan arsip yang tidak terbaca sebagai file terpisah, membuat arsip baru, dan meminta Anda menautkan ulang. Menautkan ulang hanya mengembalikan riwayat terbaru yang dikirim ponsel Anda.
+
+history-loaded-8650dd28 = Riwayat selesai dimuat
+
+if-you-can-restore-189bd04c = Jika Anda bisa memulihkan keyring yang asli, pilih Batal lalu Coba lagi: dengan begitu tidak ada yang hilang.
+
+loading-chat-history-450933bd = Memuat riwayat chat…
+
+loading-your-chats-receiving-4117a112 = Memuat chat Anda. Menerima riwayat dari ponsel Anda.
+
+start-over-24299867 = Mulai dari awal
+
+start-over-457ad288 = Mulai dari awal?
+
+start-over-8a90db31 = Mulai dari awal…

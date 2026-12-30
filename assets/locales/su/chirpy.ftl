@@ -2231,3 +2231,19 @@ cancel-sending-name-3f176a2e = Bolaykeun ngirim { $name }
 sending-name-df7cec4a = Ngirim { $name }
 
 time-left-7133c633 = sésa { $time }
+
+chirpy-keeps-your-unreadable-10637de9 = Chirpy nyimpen arsip anu teu kabaca jadi file misah, nyieun arsip anyar, sarta ménta anjeun nautkeun deui. Nautkeun deui ngan mulangkeun riwayat panganyarna anu dikirim ku ponsel anjeun.
+
+history-loaded-8650dd28 = Riwayat tos réngsé dimuat
+
+if-you-can-restore-189bd04c = Upami anjeun tiasa mulihkeun keyring aslina, pilih Bolay teras Cobian deui: ku cara kitu moal aya anu leungit.
+
+loading-chat-history-450933bd = Ngamuat riwayat chat…
+
+loading-your-chats-receiving-4117a112 = Ngamuat chat anjeun. Nampi riwayat tina ponsel anjeun.
+
+start-over-24299867 = Mimitian ti awal
+
+start-over-457ad288 = Mimitian ti awal?
+
+start-over-8a90db31 = Mimitian ti awal…

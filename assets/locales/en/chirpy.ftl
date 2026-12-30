@@ -282,6 +282,8 @@ chirpy-is-locked-b3f124e0 = Chirpy is locked
 
 chirpy-is-not-connected-054382d9 = Chirpy is not connected to WhatsApp
 
+chirpy-keeps-your-unreadable-10637de9 = Chirpy keeps your unreadable archive as a separate file, creates a new one, and asks you to link again. Linking again brings back only the recent history your phone sends.
+
 chirpy-logs-this-number-79e8e3c7 = Chirpy logs this number out of WhatsApp here and deletes its chats, media and keys from this computer. The phone and your other devices keep everything.
 
 chirpy-posts-only-text-4a2cd583 = Chirpy posts only text to channels
@@ -964,9 +966,13 @@ hidden-3c2dfe59 = Hidden
 
 hide-number-9f8199d6 = Hide number
 
+history-loaded-8650dd28 = History loaded
+
 hours-h-8b8e1b5c = { $hours } h
 
 hours-h-minutes-min-31c95005 = { $hours } h { $minutes } min
+
+if-you-can-restore-189bd04c = If you can restore the original keyring instead, choose Cancel and Try again: nothing is lost that way.
 
 image-copied-fbf0f772 = Image copied
 
@@ -1096,11 +1102,15 @@ load-more-2b7b053e = Load more
 
 loading-c4e2f181 = Loading…
 
+loading-chat-history-450933bd = Loading chat history…
+
 loading-local-themes-6213a3ca = Loading local themes…
 
 loading-preview-d7a1c2d1 = Loading preview…
 
 loading-your-account-privacy-56bf6203 = Loading your account privacy…
+
+loading-your-chats-receiving-4117a112 = Loading your chats. Receiving history from your phone.
 
 loading-your-stickers-45c9c7b6 = Loading your stickers…
 
@@ -1863,6 +1873,12 @@ start-at-login-ba7a5d5d = Start at login
 start-chat-57cb6de3 = Start chat
 
 start-from-24b6f59d = Start from
+
+start-over-24299867 = Start over
+
+start-over-457ad288 = Start over?
+
+start-over-8a90db31 = Start over…
 
 start-video-04b420c4 = Start video
 

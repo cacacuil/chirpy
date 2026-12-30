@@ -251,6 +251,8 @@ pub enum Overlay {
     ConfirmRemoveMember(ChatKey, ChatId),
     /// Asking before a chat is cleared or deleted.
     ConfirmChat(ChatKey, crate::chat_admin::Danger),
+    /// Asking before a number's unreadable archive is set aside.
+    StartOver(AccountId),
     /// Exporting a chat to a file.
     Export(ChatKey),
     /// Who has received, read or played one of our messages.
@@ -476,6 +478,9 @@ pub struct Shell {
     pub(crate) swept: Option<crate::markup::Swept>,
     /// The files going out, each with the number sending it (`uploads.rs`).
     pub(crate) uploads: Vec<(AccountId, chirpy_core::model::Upload)>,
+    /// The numbers receiving their history from the phone, and how far
+    /// along each is, if the phone said (`states.rs`).
+    pub(crate) syncing: HashMap<AccountId, Option<u32>>,
     /// How many chats each number may pin, where WhatsApp said so.
     pub(crate) pin_limits: HashMap<AccountId, usize>,
     /// The business buttons and list choices whose reply is still going out.
@@ -665,6 +670,7 @@ impl Shell {
             system: Default::default(),
             swept: None,
             uploads: Vec::new(),
+            syncing: HashMap::new(),
             pin_limits: HashMap::new(),
             interactive_sending: HashSet::new(),
             verbose: false,
@@ -686,6 +692,7 @@ impl Shell {
                 self.follow_refusals(&event, cx);
                 self.follow_outcomes(&account, &event, cx);
                 self.follow_uploads(&account, &event);
+                self.follow_sync(&account, &event, cx);
                 self.follow_wallpaper(&account, &event, cx);
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);
@@ -2001,10 +2008,20 @@ impl Shell {
 
     fn chat_list(&self, tokens: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let list: AnyElement = if self.entries.is_empty() {
+            // An empty list is not the last word while a phone is still
+            // sending a number's history.
+            let said = if self.syncing.is_empty() {
+                translated(self.locale, "No chats here")
+            } else {
+                translated(
+                    self.locale,
+                    "Loading your chats. Receiving history from your phone.",
+                )
+            };
             div()
                 .p(px(16.))
                 .text_color(tokens.muted_foreground)
-                .child(translated(self.locale, "No chats here"))
+                .child(said)
                 .into_any_element()
         } else {
             // Only the rows in view are laid out, however many chats there are.
@@ -2475,6 +2492,7 @@ impl Shell {
                 self.confirm_remove_panel(key, member, tokens, cx)
             }
             Overlay::ConfirmChat(key, danger) => self.confirm_panel(key, *danger, tokens, cx),
+            Overlay::StartOver(account) => self.start_over_panel(account, tokens, cx),
             Overlay::Export(_) => self.export_panel(tokens, cx),
             Overlay::MessageInfo(key, id) => self.message_info_panel(key, id, tokens, cx),
             Overlay::SharedMedia(_) => self.shared_media_panel(tokens, window, cx),
@@ -2500,6 +2518,7 @@ impl Shell {
             Overlay::Crop => crate::crop::dialog_width(window.viewport_size()),
             Overlay::Palette
             | Overlay::Unlink(_)
+            | Overlay::StartOver(_)
             | Overlay::Poll
             | Overlay::Location
             | Overlay::StickerMaker

@@ -69,8 +69,11 @@ header, for the chat's menu (see [Chats](#chats)). Click a row's picture, or
 choose **View profile** in its right-click menu, to see the chat's profile in a
 dialog without opening the chat; **Open chat**, under the name, opens it.
 
-Banners above the chat list say when a number is offline and when it has been
-unlinked from the phone (**Link again**).
+Banners above the chat list say when a number is offline (**Retry** reconnects
+now instead of waiting), when it has been unlinked from the phone (**Link
+again**), and when it could not start (**Try again**). While the phone sends a
+newly linked number its history, a line says so with how far along it is, and
+Chirpy says when the history is loaded.
 
 ## Writing
 

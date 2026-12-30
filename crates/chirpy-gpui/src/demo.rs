@@ -42,6 +42,8 @@ pub struct DemoClient {
     links_at: Cell<Option<Instant>>,
     /// The chat that answers the last message sent, and when.
     reply_at: RefCell<Option<(Instant, ChatId)>>,
+    /// When a number linked here began receiving its made-up history.
+    sync_began: Cell<Option<Instant>>,
     /// The files on their way out, each sent once its time is up.
     uploads: RefCell<Vec<DemoUpload>>,
     /// How many uploads were started, for their ids.
@@ -544,6 +546,8 @@ pub(crate) fn demo_art(
 
 /// How long a demo chat takes to answer.
 const DEMO_REPLY_DELAY: Duration = Duration::from_secs(3);
+/// How long a number linked in the demo receives its history.
+const DEMO_SYNC: Duration = Duration::from_secs(6);
 /// How long a made-up file takes to go out.
 const DEMO_UPLOAD: Duration = Duration::from_secs(4);
 
@@ -2303,6 +2307,27 @@ impl WaClient for DemoClient {
                 about: None,
             });
             pending.push(Event::PhoneSeen { at: self.now });
+            // The phone then sends its history for a few seconds.
+            pending.push(Event::Syncing(true));
+            self.sync_began.set(Some(Instant::now()));
+            let waker = self.waker.clone();
+            std::thread::spawn(move || {
+                let began = Instant::now();
+                while began.elapsed() < DEMO_SYNC + Duration::from_millis(600) {
+                    std::thread::sleep(Duration::from_millis(500));
+                    waker.wake();
+                }
+            });
+        } else if let Some(began) = self.sync_began.get() {
+            let gone = began.elapsed();
+            let pending = self.pending.get_mut();
+            if gone >= DEMO_SYNC {
+                self.sync_began.set(None);
+                pending.push(Event::Syncing(false));
+            } else {
+                let percent = (gone.as_millis() * 100 / DEMO_SYNC.as_millis()) as u32;
+                pending.push(Event::SyncProgress(percent));
+            }
         }
         std::mem::take(self.pending.get_mut())
     }
@@ -2387,6 +2412,7 @@ impl ClientFactory for DemoFactory {
             script,
             links_at: Cell::new(None),
             reply_at: RefCell::new(None),
+            sync_began: Cell::new(None),
             uploads: RefCell::default(),
             uploads_made: Cell::new(0),
             uploaded: Cell::new(false),

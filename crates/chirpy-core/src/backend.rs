@@ -23,7 +23,7 @@ pub mod sticker_import;
 mod sticker_maker;
 pub mod sticker_store;
 mod worker;
-pub use worker::{PINNED_CHATS, PLUS_PINNED_CHATS, host_owned_presence};
+pub use worker::{PINNED_CHATS, PLUS_PINNED_CHATS, archive_key_lost, host_owned_presence};
 
 /// Result of a deletion request, without protocol errors crossing the bridge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
