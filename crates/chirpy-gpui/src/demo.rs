@@ -42,6 +42,8 @@ pub struct DemoClient {
     links_at: Cell<Option<Instant>>,
     /// The chat that answers the last message sent, and when.
     reply_at: RefCell<Option<(Instant, ChatId)>>,
+    /// The messages starred in this run: chat, message and when.
+    stars: RefCell<Vec<(ChatId, String, i64)>>,
     /// When a number linked here began receiving its made-up history.
     sync_began: Cell<Option<Instant>>,
     /// The files on their way out, each sent once its time is up.
@@ -1828,12 +1830,37 @@ impl WaClient for DemoClient {
                 chat,
                 message,
                 starred,
-            } => pending.push(Event::StarChanged {
-                chat,
-                message,
-                starred,
-                local: true,
-            }),
+            } => {
+                let mut stars = self.stars.borrow_mut();
+                stars.retain(|(of, id, _)| !(of == &chat && id == &message));
+                if starred {
+                    stars.push((chat.clone(), message.clone(), chirpy_core::util::now()));
+                }
+                pending.push(Event::StarChanged {
+                    chat,
+                    message,
+                    starred,
+                    local: true,
+                });
+            }
+            // Newest star first, each with its message as the chat holds it.
+            Command::LoadStarred => {
+                let history = self.history.borrow();
+                let list = self
+                    .stars
+                    .borrow()
+                    .iter()
+                    .rev()
+                    .filter_map(|(chat, id, starred_at)| {
+                        let message = history.get(chat)?.iter().find(|m| &m.id == id)?;
+                        Some(chirpy_core::archive::Starred {
+                            message: message.clone(),
+                            starred_at: *starred_at,
+                        })
+                    })
+                    .collect();
+                pending.push(Event::StarredList(list));
+            }
             Command::SendText {
                 chat,
                 text,
@@ -2479,6 +2506,7 @@ impl ClientFactory for DemoFactory {
             script,
             links_at: Cell::new(None),
             reply_at: RefCell::new(None),
+            stars: RefCell::default(),
             sync_began: Cell::new(None),
             uploads: RefCell::default(),
             uploads_made: Cell::new(0),

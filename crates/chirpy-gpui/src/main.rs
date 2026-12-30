@@ -65,6 +65,7 @@ mod shared_media;
 mod shell;
 mod showcase;
 mod sounds;
+mod starred;
 mod states;
 mod statuses;
 mod sticker_maker;

@@ -1400,6 +1400,8 @@ no-settings-match-4235491c = No settings match.
 
 no-sound-6524b26d = No sound
 
+no-starred-messages-2b459e47 = No starred messages
+
 no-stickers-could-be-b6ed10dd = No stickers could be read from this pack
 
 no-stickers-match-your-c5536e54 = No stickers match your search.
@@ -1879,6 +1881,8 @@ speaker-name-is-not-f0acff5e = Speaker “{ $name }” is not available; using t
 star-51677b91 = Star
 
 starred-ca9a8930 = Starred
+
+starred-messages-f6ee737c = Starred messages
 
 start-a-pack-then-6598e487 = Start a pack, then right-click any sticker to add it.
 

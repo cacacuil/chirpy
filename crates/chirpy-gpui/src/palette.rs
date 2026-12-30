@@ -134,6 +134,8 @@ pub(crate) enum Act {
     Settings,
     /// Opens About Chirpy.
     About,
+    /// Lists every number's starred messages.
+    Starred,
     /// Marks every chat of a number read, without read receipts.
     MarkAllRead(AccountId),
 }
@@ -368,6 +370,7 @@ impl Shell {
             }
             Act::Settings => self.overlay = Some(Overlay::Settings),
             Act::About => self.overlay = Some(Overlay::About),
+            Act::Starred => self.show_starred(None, cx),
             Act::MarkAllRead(number) => {
                 let selection = Selection::Account {
                     id: number.clone(),
@@ -572,6 +575,11 @@ impl Shell {
                 (
                     Act::Settings,
                     translated(self.locale, "Settings").to_string(),
+                    None,
+                ),
+                (
+                    Act::Starred,
+                    translated(self.locale, "Starred messages").to_string(),
                     None,
                 ),
                 (

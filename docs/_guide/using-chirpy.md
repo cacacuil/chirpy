@@ -193,7 +193,11 @@ none. **Copy text** in a message's menu copies just that message, as plain text.
 ## Pinned and starred messages
 
 **Star** in a message's menu marks it for you. A small star then shows beside
-its time. Chirpy does not list starred messages in one place.
+its time. **Starred messages** in a chat's info panel lists that chat's, and
+the same command in the command palette lists every number's, newest star
+first. Click one to open it in its chat, or the star at the end of its row to
+take the star off. A locked chat's stay out of the list until its folder is
+open.
 
 **Pin message** pins a message for everyone in the chat. WhatsApp keeps the pin
 for seven days, and a chat holds three pins at a time: Chirpy refuses a fourth

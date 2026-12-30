@@ -69,7 +69,7 @@ macOS, or on Windows: see that section and docs/reports/phase-7.md.
 | Text markup, links, mentions shown | ✅ | |
 | Reply, edit, delete for me, delete for everyone | ✅ | |
 | React | ✅ | |
-| Star | ✅ | |
+| Star | ✅ | Starred messages (`starred.rs`): a row in the chat's info panel lists that chat's and the palette command lists every shown number's, from each worker's `LoadStarred`, newest star first; a click opens the message in its chat and the star at the end of a row unstars. Seen in the demo |
 | Forward | ✅ | Within the message's own number, up to the worker's limit |
 | Select several messages | ✅ | "Select" in a message's menu starts it: each row gets a check box, a click ticks it and Shift-click ticks the run since the last one, and Escape or the X ends it. A bar replaces the composer with the count, Copy, Save… (only while a ticked message holds a downloaded file: one folder is asked for and `SaveAttachments` copies them there), Forward… (one picker for all, in the chat's order), Delete for everyone (only when every message is ours and within the window) and Delete for me, each behind a confirmation. Not selectable, as in egui: deleted messages, notices, calls, polls and anything only the phone shows. Dragging across rows to sweep is not supported |
 | Pin a message | ✅ | "Pin message" in a message's menu (three at a time, refused here when full) and a bar under the header: one pin at a time, newest first, a click goes to it and on to the next (`archive::{live_pins, shown_pin, next_pin}`, now shared with the egui window); a pin mark on the bubble; the pin is written only once WhatsApp accepted it |

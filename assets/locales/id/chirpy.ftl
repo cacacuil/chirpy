@@ -2265,3 +2265,7 @@ n-sticker-503b0d58 =
         [0] { $n } stiker
        *[1] { $n } stiker
     }
+
+no-starred-messages-2b459e47 = Tidak ada pesan berbintang
+
+starred-messages-f6ee737c = Pesan berbintang

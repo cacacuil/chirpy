@@ -329,6 +329,7 @@ impl Shell {
         let now = chirpy_core::util::now();
         let muted = chat.muted(now);
         let media_key = key.clone();
+        let starred_key = key.clone();
         let mute_key = key.clone();
         let common = self.groups_in_common(key);
         let block = self.block_item(key);
@@ -361,6 +362,19 @@ impl Shell {
                         div()
                             .flex_1()
                             .child(translated(self.locale, "Media, links and docs")),
+                    )
+                    .child(icon_of(IconName::ChevronRight, tokens.muted_foreground)),
+            )
+            .child(
+                row_frame("person-starred".into(), false, tokens)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.show_starred(Some(starred_key.clone()), cx)
+                    }))
+                    .child(icon_of(IconName::Star, tokens.muted_foreground))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(translated(self.locale, "Starred messages")),
                     )
                     .child(icon_of(IconName::ChevronRight, tokens.muted_foreground)),
             )
@@ -594,6 +608,7 @@ impl Shell {
                 Editing::Name(_) | Editing::Contact(..) => None,
             });
         let edit_key = key.clone();
+        let starred_key = key.clone();
         let permissions_key = key.clone();
         // A line under the description, when there is one or room for one.
         let described = describing.is_some() || description.is_some() || editable;
@@ -639,6 +654,19 @@ impl Shell {
             .when(described, |column| {
                 column.child(crate::widgets::rule(tokens).mx(px(8.)))
             })
+            .child(
+                row_frame("group-starred".into(), false, tokens)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.show_starred(Some(starred_key.clone()), cx)
+                    }))
+                    .child(icon_of(IconName::Star, tokens.muted_foreground))
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(translated(self.locale, "Starred messages")),
+                    )
+                    .child(icon_of(IconName::ChevronRight, tokens.muted_foreground)),
+            )
             .when(chat.can_manage_group(), |column| {
                 column.child(
                     row_frame("group-permissions".into(), false, tokens)

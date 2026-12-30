@@ -277,6 +277,8 @@ pub enum Overlay {
     },
     /// Who voted for what in a poll of the open chat.
     PollResults(ChatKey, String),
+    /// The starred messages of one chat, or of every number.
+    Starred(Option<ChatKey>),
     /// Turning a picture into a sticker.
     StickerMaker,
     /// A sticker pack shared in a chat, with its stickers.
@@ -418,6 +420,8 @@ pub struct Shell {
     /// The picture read for it, until the window opens the dialog.
     pub(crate) sticker_picked: Option<crate::sticker_maker::Picked>,
     pub(crate) sticker_maker: Option<crate::sticker_maker::StickerMaker>,
+    /// Each number's starred messages, while their dialog is open.
+    pub(crate) starred: HashMap<AccountId, Vec<chirpy_core::archive::Starred>>,
     /// The shared sticker pack the dialog shows.
     pub(crate) pack_preview: Option<crate::sticker_pack::Preview>,
     pub(crate) quick_reply_form: Option<crate::quick_reply_settings::QuickReplyForm>,
@@ -601,6 +605,7 @@ impl Shell {
             sticker_picked: None,
             sticker_maker: None,
             pack_preview: None,
+            starred: HashMap::new(),
             quick_reply_form: None,
             business: Default::default(),
             channel_link: None,
@@ -703,6 +708,7 @@ impl Shell {
                 self.follow_uploads(&account, &event);
                 self.follow_sync(&account, &event, cx);
                 self.follow_pack(&account, &event, cx);
+                self.follow_starred(&account, &event, cx);
                 self.follow_wallpaper(&account, &event, cx);
                 self.follow_avatars(&account, &event, cx);
                 self.follow_privacy(&account, &event);
@@ -2521,6 +2527,7 @@ impl Shell {
                 from_list,
             } => self.confirm_block_panel(key, *blocked, *from_list, tokens, cx),
             Overlay::PollResults(key, id) => self.poll_results_panel(key, id, tokens, cx),
+            Overlay::Starred(scope) => self.starred_panel(scope.as_ref(), tokens, cx),
             Overlay::Choose { message, button } => self.choose_panel(message, *button, tokens, cx),
         };
         let width = match overlay {
@@ -2556,6 +2563,7 @@ impl Shell {
             | Overlay::Updates
             | Overlay::ConfirmBlock { .. }
             | Overlay::PollResults(..)
+            | Overlay::Starred(_)
             | Overlay::Choose { .. } => px(520.),
             Overlay::ChatCode | Overlay::About | Overlay::Profile(_) | Overlay::VideoNote => {
                 px(420.)
