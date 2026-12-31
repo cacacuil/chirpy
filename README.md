@@ -78,9 +78,14 @@ or servers of ours.
 
 - Replies, edits, reactions, forwards, mentions and polls.
 - Photos, videos that play inside the message, GIFs, stickers and voice
-  messages at 1x, 1.5x or 2x.
+  messages at 1x, 1.5x or 2x, with each chat remembering its speed.
+- Starred messages in one list, across every number. Select a few words of a
+  message and copy just those. One click takes you back to the newest
+  message.
 - A picture editor before you send: draw, write, add emoji and stickers. A
-  sticker maker for your own packs.
+  sticker maker for your own packs, moving stickers from a video included.
+- Save the files of several messages into one folder, and watch a large file
+  go out with a way to stop it.
 - Status updates, channels and communities.
 - Voice and video calls with echo cancellation, one to one. Group calls work
   as an experiment.
@@ -101,6 +106,8 @@ or servers of ours.
 - Light, dark or following the system, twelve palettes included, and themes
   of your own as small JSON files. A wallpaper per number.
 - A tray icon, start at login, zoom from the keyboard.
+- It updates itself. Turn the check on and Chirpy downloads the next
+  version, verifies it against its own signature, and installs it on restart.
 
 Every WhatsApp feature beside what Chirpy does with it:
 [Chirpy and WhatsApp, feature by feature](docs/_reference/compared-with-whatsapp.md).
@@ -141,8 +148,10 @@ Builds are not code-signed yet:
 - **Windows:** if SmartScreen stops the installer, choose **More info** →
   **Run anyway**.
 
-Update checks are off by default. Chirpy makes no network request of its own
-beyond WhatsApp's servers, link previews you allow and media you open.
+Update checks are off by default. Turn them on in **Settings** and Chirpy
+installs each new version itself; you download a build by hand only once.
+Chirpy makes no network request of its own beyond WhatsApp's servers, link
+previews you allow and media you open.
 
 ## Link your phone
 
