@@ -619,8 +619,8 @@ each section.
    `release-signing` environment (tags `v*` only), and the public halves are
    `assets/update-public-key.hex` and `-next.hex`
    (`packaging/UPDATE_SIGNING.md`). 0.1.0-beta.9 is the first signed release.
-   Still open: an install from inside the app has not been seen end to end,
-   which needs the release after beta.9.
+   The first install from inside the app, beta.9 to beta.10, went through on
+   macOS (2026-12-31). Windows and Linux have not been tried.
 2. **Code signing.** Deferred (2026-12-19): no Apple Developer ID or Windows
    signing certificate yet; both are paid and will be bought later. Until
    then releases ship unsigned: the macOS bundle is ad-hoc signed (Gatekeeper

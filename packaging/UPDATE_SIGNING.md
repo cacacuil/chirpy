@@ -7,8 +7,8 @@
 > 0.1.0-beta.9 is the first release built with that key and the first one
 > signed. Copies up to 0.1.0-beta.8 carry ZapFast's key, verify no Chirpy
 > release, and are replaced by hand once; from beta.9 on a copy updates
-> itself. The first install from inside the app (beta.9 to the release after
-> it) has not been seen yet.
+> itself. The first install from inside the app, beta.9 to beta.10, went
+> through on macOS on 2026-12-31; Windows and Linux have not been tried.
 
 ## Making Chirpy's key
 
